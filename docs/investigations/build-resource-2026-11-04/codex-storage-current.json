@@ -1,0 +1,45 @@
+[
+  {
+    "path": "C:/Users/developer/.codex/sessions",
+    "MiB": 590,
+    "files": 439,
+    "largest": [
+      {
+        "path": "C:/Users/developer/.codex/sessions/2026/10/24/rollout-2026-10-24T23-19-58-00000000-0000-4000-8000-000000000002.jsonl.zst",
+        "size": 58066586
+      },
+      {
+        "path": "C:/Users/developer/.codex/sessions/2026/06/07/rollout-2026-06-07T16-45-58-00000000-0000-4000-8000-000000000001.jsonl.zst",
+        "size": 22395785
+      }
+    ]
+  },
+  {
+    "path": "C:/Users/developer/.codex/archived_sessions",
+    "MiB": 23,
+    "files": 8,
+    "largest": []
+  },
+  {
+    "path": "C:/Users/developer/.codex/worktrees",
+    "error": "ENOENT"
+  },
+  {
+    "path": "C:/Users/developer/.codex/log",
+    "MiB": 0,
+    "files": 1,
+    "largest": []
+  },
+  {
+    "path": "C:/Users/developer/.codex/tmp",
+    "MiB": 0,
+    "files": 47,
+    "largest": []
+  },
+  {
+    "path": "C:/Users/developer/.codex/node_repl",
+    "MiB": 0,
+    "files": 1,
+    "largest": []
+  }
+]
