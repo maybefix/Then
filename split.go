@@ -195,9 +195,9 @@ func (a *application) setPaneWidth(percent float64) {
 func (a *application) documentPanes(c *ui.Context, tab *manuscriptTab, width float32) {
 	a.activePaneInset, a.activePaneWidth = 0, width
 	beside := a.besideTab()
-	if beside == nil {
+	if beside == nil || a.focusMode {
 		tab.editor.SetPassive(false)
-		tab.apply(a.settings)
+		tab.apply(a.settings, a.uiScale())
 		a.writingEditor(c.Key(tab), tab)
 		return
 	}
@@ -298,13 +298,13 @@ func (a *application) documentPane(c *ui.Context, pane *manuscriptTab, active bo
 		}
 	})
 	pane.editor.SetPassive(!active)
-	pane.apply(a.settings)
+	pane.apply(a.settings, a.uiScale())
 	a.writingEditor(c.Key(pane), pane)
 }
 
 // paneHeaderOffset keeps the find popover below the pane header of a split.
 func paneHeaderOffset(a *application) float32 {
-	if a.besideTab() != nil {
+	if a.besideTab() != nil && !a.focusMode {
 		return paneHeaderHeight
 	}
 	return 0

@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 
 	"github.com/egoist/mygo/ui"
@@ -92,13 +93,19 @@ func (a *application) fileTreeHeadingList(c *ui.Context, data treeRow, headings 
 func (a *application) fileTreeHeading(c *ui.Context, path string, heading notation.Heading, indent float32, depth int,
 	selected, children, collapsed, disabled bool) {
 	t, colors := c.Theme(), panelTheme(c)
+	location := headingLocation{path, outlineHeadingKey{heading.Line, heading.Level, heading.Title}}
+	chosen := slices.Contains(a.selectedTreeHeadings, location)
 	ui.Box(c).FillWidth().Height(25).Shrink(0).Children(func() {
 		label := fmt.Sprintf("H%d %s、%d行目", heading.Level, heading.Title, heading.Line+1)
 		row := ui.ButtonBase(c).Role(ui.RoleTreeItem).Level(depth+2+heading.Depth).Label(label).Tooltip(heading.Title).
 			Fill().Padding(0, 59, 0, indent).Gap(5).AlignItems(ui.Center).Justify(ui.Start).
-			FocusRingOffset(-2).Disabled(disabled).AccessSelected(selected)
+			FocusRingOffset(-2).Disabled(disabled).AccessSelected(selected || chosen)
+		if !disabled {
+			row.Drag(a.headingDragFor(location))
+			a.headingDropZone(row, location)
+		}
 		ink := t.TextMuted
-		if selected {
+		if selected || chosen {
 			ink = colors.accentStrong
 			row.Background(t.Accent.Alpha(.09).Over(t.Background))
 		} else if row.Hovered() {
@@ -110,6 +117,15 @@ func (a *application) fileTreeHeading(c *ui.Context, path string, heading notati
 			ui.Text(c, heading.Title).FontSize(11).TextColor(ink).MinWidth(0).Grow(1).SingleLine().Ellipsis("…").Role(ui.RoleNone)
 			treeCount(c, heading.SectionCount)
 		}).OnClick(func() {
+			if row.ClickModifiers()&(ui.Ctrl|ui.Super) != 0 {
+				if i := slices.Index(a.selectedTreeHeadings, location); i >= 0 {
+					a.selectedTreeHeadings = slices.Delete(a.selectedTreeHeadings, i, i+1)
+				} else {
+					a.selectedTreeHeadings = append(a.selectedTreeHeadings, location)
+				}
+				return
+			}
+			a.selectedTreeHeadings = []headingLocation{location}
 			jump := func(tab *manuscriptTab) {
 				if tab != nil {
 					if line, ok := treeHeadingLine(tab.editor.Text().String(), heading); ok {

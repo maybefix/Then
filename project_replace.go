@@ -55,7 +55,7 @@ func (p projectReplacePlan) write() []projectReplaceWrite {
 }
 
 func (a *application) confirmProjectReplace() {
-	if a.navigationDisabled() || a.projectSearch.scope != searchProject {
+	if a.navigationDisabled() || a.activeComposing() || a.projectSearch.scope != searchProject {
 		return
 	}
 	a.updateProjectSearch()
@@ -134,7 +134,7 @@ func (a *application) finishProjectReplace(requested int, writes []projectReplac
 	r.details = strings.Join(details, "\n\n")
 	r.failed = len(details) > 0
 	r.writing, a.busy = false, false
-	a.treeData = nil
+	a.invalidateTreeData()
 	a.projectSearch.invalidateDisk()
 	a.links.refresh = true
 }

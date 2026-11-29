@@ -24,6 +24,7 @@ const (
 	scenePanelID       = "scene"
 	connectionsPanelID = "connections"
 	propertiesPanelID  = "properties"
+	ideaPanelID        = "idea"
 )
 
 type panelID struct {
@@ -34,7 +35,7 @@ type panelID struct {
 func (a *application) panelIDs() []panelID {
 	p := &a.panels
 	return []panelID{{filesPanelID, &p.outline}, {searchPanelID, &p.search}, {scenePanelID, &p.scene},
-		{connectionsPanelID, &p.connections}, {propertiesPanelID, &p.properties}}
+		{connectionsPanelID, &p.connections}, {propertiesPanelID, &p.properties}, {ideaPanelID, &p.ideas}}
 }
 
 type sessionState struct {

@@ -46,7 +46,22 @@ func firstFamily(value string) string {
 // loadWritingSettings applies the saved settings at startup.
 func (a *application) loadWritingSettings() {
 	st, s := &a.state, &a.settings
+	var theme string
+	if raw, ok := st.settings["theme"]; ok && json.Unmarshal(raw, &theme) == nil && theme != "" {
+		a.theme = normalizeAppTheme(theme)
+	}
 	var family string
+	if raw, ok := st.settings["uiFontFamily"]; ok && json.Unmarshal(raw, &family) == nil {
+		if name := firstFamily(family); slices.Contains(a.fonts, name) {
+			a.uiFont = name
+		}
+	}
+	var startFontSource string
+	if raw, ok := st.settings["startPageFontSource"]; ok && json.Unmarshal(raw, &startFontSource) == nil {
+		a.startPageEditorFont = startFontSource == "editor"
+	}
+	a.uiFontScale = st.settingNumber("uiFontScale", 1, uiFontScaleMin, uiFontScaleMax)
+	a.focusNativeFullscreen = st.settingBool("focusModeUsesNativeFullscreen", a.focusNativeFullscreen)
 	if raw, ok := st.settings["editorFontFamily"]; ok && json.Unmarshal(raw, &family) == nil {
 		if name := firstFamily(family); slices.Contains(a.fonts, name) {
 			s.family = name
@@ -73,6 +88,7 @@ func (a *application) loadWritingSettings() {
 	s.typewriter = st.settingBool("typewriterScroll", s.typewriter)
 	s.guide = st.settingBool("showTypewriterGuide", s.guide)
 	s.numbers = st.settingBool("showLineNumbers", s.numbers)
+	s.lineRules = st.settingBool("showLineRules", s.lineRules)
 	s.breakMarks = st.settingBool("showLineBreakMarks", s.breakMarks)
 	s.highlightLine = st.settingBool("highlightCurrentLine", s.highlightLine)
 	s.colorizeQuotes = st.settingBool("colorizeJapaneseQuotes", s.colorizeQuotes)
@@ -103,6 +119,21 @@ func (a *application) loadWritingSettings() {
 // object; keys of the other version stay as they are.
 func (a *application) storeWritingSettings() {
 	st, s := &a.state, a.settings
+	if isAppThemeID(a.theme) {
+		st.setSetting("theme", normalizeAppTheme(a.theme))
+	}
+	if a.uiFont == defaultFontLabel {
+		delete(st.settings, "uiFontFamily")
+	} else if a.uiFont != "" {
+		st.setSetting("uiFontFamily", cssFamily(a.uiFont))
+	}
+	startFontSource := "ui"
+	if a.startPageEditorFont {
+		startFontSource = "editor"
+	}
+	st.setSetting("startPageFontSource", startFontSource)
+	st.setSetting("uiFontScale", a.uiScale())
+	st.setSetting("focusModeUsesNativeFullscreen", a.focusNativeFullscreen)
 	if s.family != defaultFontLabel {
 		st.setSetting("editorFontFamily", cssFamily(s.family))
 	}
@@ -129,7 +160,7 @@ func (a *application) storeWritingSettings() {
 		"fontSize": s.size, "lineHeight": s.lineHeight,
 		"editorMeasureVertical": s.verticalWidth, "editorMeasureHorizontal": s.horizontalWidth,
 		"typewriterOffset": s.typewriterPosition, "typewriterScroll": s.typewriter,
-		"showTypewriterGuide": s.guide, "showLineNumbers": s.numbers, "showLineBreakMarks": s.breakMarks,
+		"showTypewriterGuide": s.guide, "showLineNumbers": s.numbers, "showLineRules": s.lineRules, "showLineBreakMarks": s.breakMarks,
 		"highlightCurrentLine": s.highlightLine, "colorizeJapaneseQuotes": s.colorizeQuotes,
 		"showComments": s.showComments, "countWhitespace": s.countWhitespace, "countCode": s.countCode,
 		"showStatusFilePath": a.showPath,

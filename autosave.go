@@ -206,7 +206,7 @@ func (a *application) finishAutosave(tab *manuscriptTab, file document.File, rev
 	tab.file, tab.saveError, s.failed = saved, "", false
 	tab.editor.MarkSavedAt(revision)
 	s.seenDirty = tab.editor.Dirty()
-	a.treeData = nil
+	a.updateTreeTab(tab)
 	a.projectSearch.invalidateDisk()
 	a.links.refresh = true
 	a.noteRecovery(tab)
@@ -215,8 +215,9 @@ func (a *application) finishAutosave(tab *manuscriptTab, file document.File, rev
 // --- dialogs --------------------------------------------------------------
 
 func (a *application) modalOpen() bool {
-	return a.prompt.open || a.linkChoice.open || a.fileDialog.open || a.choice.open || a.importResult.open ||
-		a.replacement.detailsOpen || a.replacement.confirming || a.home.work.open || a.home.createOpen || a.settingsOpen
+	return a.prompt.open || a.linkChoice.open || a.fileDialog.open || a.templateDialog.open || a.helpOpen || a.choice.open || a.importResult.open ||
+		a.replacement.detailsOpen || a.replacement.confirming || a.home.work.open || a.home.createOpen || a.settingsOpen || a.themePickerOpen ||
+		a.ideas.quick || a.ideas.noteOpen
 }
 
 // offerPrompts opens the next recovery or conflict question, one at a time.

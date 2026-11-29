@@ -26,6 +26,8 @@ type Editor struct {
 	images             imageHover
 	highlightLine      bool
 	lineBreakMarks     bool
+	lineRules          bool
+	transparentBg      bool
 	narrow             map[clusterFace]float32 // em widths of narrow clusters
 	rubyGlyphs         glyphCache
 	tcyGlyphs          [tcyKinds]glyphCache
@@ -65,9 +67,18 @@ func New(text, family string, size float32) *Editor {
 }
 
 func (e *Editor) Text() ui.TextSnapshot { return e.doc.Text() }
-func (e *Editor) Dirty() bool           { return e.doc.Dirty() || e.marked != nil }
-func (e *Editor) MarkSaved()            { e.pending = nil; e.doc.MarkSaved() }
-func (e *Editor) Focus()                { e.focusRequested = true }
+
+// CommittedText lets auxiliary views reuse their indexes while IME preedit
+// changes the working buffer. The editor still lays out and draws the preedit.
+func (e *Editor) CommittedText() ui.TextSnapshot {
+	if e.marked != nil {
+		return e.marked.base.Text
+	}
+	return e.Text()
+}
+func (e *Editor) Dirty() bool { return e.doc.Dirty() || e.marked != nil }
+func (e *Editor) MarkSaved()  { e.pending = nil; e.doc.MarkSaved() }
+func (e *Editor) Focus()      { e.focusRequested = true }
 
 // Revision names the committed text (see document.Revision).
 func (e *Editor) Revision() uint64 { return e.doc.Revision() }
@@ -109,13 +120,27 @@ func (e *Editor) SelectedLength() int {
 	return end - start
 }
 
+// MeasureLimit returns the 100% inline extent available for text (in editor
+// content DIPs), matching Then 6b8766b's editorMeasureLimit: width minus 64 for
+// horizontal writing, or height for vertical writing.
+func (e *Editor) MeasureLimit(horizontal bool) (float32, bool) {
+	if e.geometry.Width <= 0 || e.geometry.Height <= 0 {
+		return 0, false
+	}
+	if horizontal {
+		return max(0, e.geometry.Width-64), true
+	}
+	return max(0, e.geometry.Height), true
+}
+
 type ViewOptions struct {
 	Horizontal, LineNumbers, Typewriter, TypewriterGuide bool
 	LineHeight, Measure, TypewriterPosition              float32
 	BlockInset                                           float32
 	// Then's writing settings: comments folded (showComments off), 「」
-	// coloured, the caret's line banded and ↵ at each paragraph's end.
-	HideComments, ColorizeQuotes, HighlightLine, LineBreakMarks bool
+	// coloured, the caret's line banded, ↵ at each paragraph's end and
+	// optional visual line rules.
+	HideComments, ColorizeQuotes, HighlightLine, LineBreakMarks, LineRules bool
 	// Manuscript is Then's manuscript paper (原稿用紙); nil is off.
 	Manuscript              *Manuscript
 	Paged, VerticalPageFlow bool
@@ -184,7 +209,7 @@ func (e *Editor) SetViewOptions(options ViewOptions) {
 		}
 	}
 	e.layout.SetHideComments(options.HideComments)
-	e.colorizeQuotes, e.highlightLine, e.lineBreakMarks = options.ColorizeQuotes, options.HighlightLine, options.LineBreakMarks
+	e.colorizeQuotes, e.highlightLine, e.lineBreakMarks, e.lineRules = options.ColorizeQuotes, options.HighlightLine, options.LineBreakMarks, options.LineRules
 	e.scroll.center = options.Typewriter && !g.Paged
 	e.scroll.position = options.TypewriterPosition
 	e.typewriterGuide = options.TypewriterGuide
@@ -378,16 +403,26 @@ func (e *Editor) View(c *ui.Context, disabled bool) {
 	e.canvasView(c, disabled)
 }
 
+// SetTransparentBackground leaves the editor canvas transparent so an outer
+// container can paint a multi-layer gradient behind the text.
+func (e *Editor) SetTransparentBackground(transparent bool) { e.transparentBg = transparent }
+
+// PostTextDrop is the manuscript content supplied when a post is dragged in.
+type PostTextDrop struct{ ID, Body, Card string }
+
 func (e *Editor) canvasView(c *ui.Context, disabled bool) {
 	e.services = c.Services()
 	label := "縦書き本文"
 	if e.geometry.Horizontal {
 		label = "横書き本文"
 	}
-	canvas := ui.Box(c).Grow(1).Clip().Background(c.Theme().Surface).
+	canvas := ui.Box(c).Grow(1).Clip().
 		MinWidth(0).MinHeight(0).Cursor(ui.CursorText).
 		Label(label).Role(ui.RoleTextField).HandleTextInput(e).
 		HandleInput(e.handleInput).Disabled(disabled)
+	if !e.transparentBg {
+		canvas.Background(c.Theme().Surface)
+	}
 	if !e.passive {
 		canvas.AutoFocus()
 	}
@@ -406,6 +441,14 @@ func (e *Editor) canvasView(c *ui.Context, disabled bool) {
 		e.linkSuggestions(c, canvas.Bounds())
 	}
 	e.imagePreview(c, canvas, disabled)
+	if !disabled && !e.Composing() {
+		if post, ok := ui.Drop[PostTextDrop](canvas); ok {
+			x, y, _ := canvas.PointerPosition()
+			e.move(e.positionAt(x, y), false, false)
+			e.ReplaceText(nil, post.Body)
+			e.Focus()
+		}
+	}
 	theme := c.Theme()
 	canvas.Draw(func(p *ui.Painter, bounds ui.Rect) {
 		e.resize(bounds.W, bounds.H)

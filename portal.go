@@ -594,7 +594,11 @@ func (a *application) portalView(c *ui.Context) {
 	width, height := c.Size()
 	narrow := width < portalNarrowWidth
 	title := c.TitleBar()
-	ui.Column(c.Key("startup portal")).Fill().Background(p.page).Label("Then 起動ポータル").Children(func() {
+	root := ui.Column(c.Key("startup portal")).Fill().Background(p.page).Label("Then 起動ポータル")
+	if font := a.startPageFont(); font != "" {
+		root.Font(font)
+	}
+	root.Children(func() {
 		ui.Row(c).Height(portalHeaderHeight).Shrink(0).Padding(0, title.Right+16, 0, title.Left+16).Gap(12).
 			Background(p.band).BorderColor(p.border).BorderWidth(0, 0, 1, 0).AlignItems(ui.Center).DragWindow().Children(func() {
 			ui.Box(c).Size(24, 24).Role(ui.RoleNone).Children(func() { panelIcon(c, "menu", 17, t.TextMuted) })
@@ -1083,20 +1087,6 @@ func (a *application) libraryDialogs(c *ui.Context) {
 			a.finishImportResult(false)
 		}
 	}
-	ui.Modal(c.Key("portal help"), &a.helpOpen, func() {
-		ui.Column(c).Width(420).MaxWidth(max(0, width-48)).Gap(10).Children(func() {
-			ui.Text(c, "ヘルプ").FontSize(15).FontWeight(650).Role(ui.RoleHeading)
-			for _, line := range []string{
-				"前回の執筆を続ける: 前回のライブラリ・作品を開きます。",
-				"フォルダを開く: ライブラリか、ライブラリ内の作品を開きます。ライブラリ外の作品は、コピーして取り込みます。",
-				"取り込みでは元のフォルダに書き込みません。",
-				"執筆画面のキー操作は README の操作表を参照してください。",
-			} {
-				ui.Text(c, line).FontSize(13).LineHeight(1.6)
-			}
-			ui.Button(c, "閉じる").AlignSelf(ui.End).OnClick(func() { a.helpOpen = false })
-		})
-	})
 	if a.toast != "" {
 		ui.Row(c.Key("toast")).Absolute().Bottom(42).Left(0).Right(0).Justify(ui.Center).PassThrough().Children(func() {
 			ui.Row(c).Gap(8).Padding(8, 8, 8, 14).Radius(8).Background(p.band).Border(1, t.Border).AlignItems(ui.Center).

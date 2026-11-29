@@ -87,6 +87,7 @@ func (a *application) connectionsPanelView(c *ui.Context, disabled bool) {
 				}
 				a.connectionSection(c.Key("manuscripts"), "原稿に登場", manuscripts, disabled)
 				a.connectionSection(c.Key("notes"), "リンク元", notes, disabled)
+				a.sourceIdeaPosts(c.Key("source posts"), file.Path, disabled)
 			} else {
 				a.connectionSection(c.Key("sources"), "リンク元", cache.rows, disabled)
 			}

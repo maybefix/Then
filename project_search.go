@@ -110,7 +110,7 @@ func (a *application) updateProjectSearch() {
 	if next.query != "" {
 		for _, tab := range a.tabs {
 			if tab.file.Path != "" {
-				next.open = append(next.open, openSearchText{tab.file, tab.editor.Text()})
+				next.open = append(next.open, openSearchText{tab.file, tab.editor.CommittedText()})
 			}
 		}
 	}

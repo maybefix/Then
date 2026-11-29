@@ -84,6 +84,19 @@ func (e *Editor) draw(p *ui.Painter, bounds ui.Rect, focused bool, theme *ui.The
 		}
 		size := glyphs.font.Size
 		firstCell := g.Cell(col, 0)
+		if e.lineRules {
+			// Then's visualLineRules (commit ff2d1cf5): 1px rule along the
+			// block-end edge of each rendered row or column at 32% text-muted.
+			inlineStart, inlineLen := g.InlineStart()
+			if inlineLen > 0 {
+				ruleColor := theme.TextMuted.Alpha(.32)
+				if g.Horizontal {
+					p.Fill(ui.Rect{X: bounds.X + inlineStart, Y: bounds.Y + firstCell.Y + firstCell.H - 1, W: inlineLen, H: 1}, ruleColor, 0)
+				} else {
+					p.Fill(ui.Rect{X: bounds.X + firstCell.X, Y: bounds.Y + inlineStart, W: 1, H: inlineLen}, ruleColor, 0)
+				}
+			}
+		}
 		// Cells advance by their own widths (narrow Latin takes less).
 		unit := g.Advance() * vertical.HeadingScale(column.Heading)
 		offsets := make([]float32, len(column.Cells)+1)

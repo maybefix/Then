@@ -13,6 +13,34 @@ import (
 	"thennative/internal/document"
 )
 
+func TestManuscriptIndexesIgnoreIMEPreedit(t *testing.T) {
+	h := startSessionWork(t, portalModes[0], newSessionFixture(t))
+	tab := h.app.active
+	before := tab.editor.Text()
+	key := projectSearchPath(tab.file.Path)
+	tree := h.app.treeFileInfo()[key]
+	var search manuscriptSearch
+	search.query = "Harbor"
+	search.update(tab, document.SearchOptions{}, 100)
+	for _, preedit := range []string{"にほん", "日本"} {
+		h.view.Compose(preedit, len([]rune(preedit)))
+		if tab.editor.Text() == before {
+			t.Fatal("editor did not receive preedit")
+		}
+		h.app.treeFileInfo()
+		h.app.outline.update(tab.editor.CommittedText())
+		search.update(tab, document.SearchOptions{}, 100)
+		if tab.tree.snapshot != before || h.app.outline.snapshot != before || search.snapshot != before {
+			t.Fatal("an auxiliary view indexed uncommitted text")
+		}
+	}
+	tab.editor.ReplaceText(nil, "日本")
+	if after := h.app.treeFileInfo()[key]; tab.tree.snapshot != tab.editor.Text() ||
+		tab.tree.snapshot == before || after.visible == tree.visible {
+		t.Fatalf("tree did not index the committed edit: before %d, after %d", tree.visible, after.visible)
+	}
+}
+
 func TestProjectTreeComparison(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "海辺の試料作品")
 	const primary = "海辺の記録.md"

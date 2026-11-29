@@ -27,7 +27,7 @@ func TestBodySettingsDirectionAndManuscriptWidth(t *testing.T) {
 	if _, ok := view.Find("横書き本文"); !ok || !app.settings.horizontal || !tab.settings.horizontal {
 		t.Fatal("本文方向 did not change the editor")
 	}
-	if _, ok := view.Find("文字表示幅（横幅） 83%"); !ok {
+	if _, ok := view.Find("文字表示幅（横幅） 83%（744px）"); !ok {
 		t.Fatal("the horizontal measure was not displayed")
 	}
 	slider, ok := view.Find("文字表示幅")

@@ -300,7 +300,10 @@ func (a *application) save(saveAs bool) {
 				tab.file, tab.saveError = saved, ""
 				tab.save.failed, tab.save.conflict = false, false
 				a.noteRecovery(tab)
-				a.treeData = nil
+				a.updateTreeTab(tab)
+				if saveAs {
+					a.invalidateTreeData()
+				}
 				a.projectSearch.invalidateDisk()
 				a.links.refresh = true
 				a.status = ""
@@ -389,6 +392,7 @@ func (a *application) onClose(ev *mygo.CloseEvent) {
 	}
 	dirty := a.unsavedOutsideRecovery()
 	if a.allowClose || !a.busy && !dirty {
+		a.exitNativeFullscreenOnClose()
 		a.rememberTabPosition(a.active)
 		a.rememberBesidePosition()
 		a.session.signature = ""

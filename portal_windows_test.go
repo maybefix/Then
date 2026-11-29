@@ -376,7 +376,8 @@ func portalDeleted(t *testing.T, mode portalMode) {
 		return
 	}
 	h.click("ヘルプ")
-	h.find("取り込みでは元のフォルダに書き込みません。")
+	h.find("基本の操作")
+	h.find("作品と原稿を作る")
 	h.click("閉じる")
 	h.click("履歴を消去")
 	h.find("最近開いたライブラリや作品はありません。")

@@ -11,11 +11,22 @@ var writingIcons = map[string]*ui.SVG{
 		<path d="M12 22a9 9 0 1 1 8.8-10.9 2.4 2.4 0 0 1-2.35 2.9H17a2 2 0 0 0 0 4h.35A2.4 2.4 0 0 1 19.7 21 9.1 9.1 0 0 1 12 22z"/>`),
 	"settings": writingIcon("1.6", `<circle cx="12" cy="12" r="3.5"/>
 		<path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.04.04a2 2 0 1 1-2.83 2.83l-.04-.04a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.06A1.7 1.7 0 0 0 8.97 19.4a1.7 1.7 0 0 0-1.88.34l-.04.04a2 2 0 1 1-2.83-2.83l.04-.04A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.06A1.7 1.7 0 0 0 4.6 8.97a1.7 1.7 0 0 0-.34-1.88l-.04-.04a2 2 0 1 1 2.83-2.83l.04.04A1.7 1.7 0 0 0 8.97 4.6 1.7 1.7 0 0 0 10 3.06V3a2 2 0 1 1 4 0v.06a1.7 1.7 0 0 0 1.03 1.54 1.7 1.7 0 0 0 1.88-.34l.04-.04a2 2 0 1 1 2.83 2.83l-.04.04a1.7 1.7 0 0 0-.34 1.88A1.7 1.7 0 0 0 20.94 10H21a2 2 0 1 1 0 4h-.06A1.7 1.7 0 0 0 19.4 15z"/>`),
-	"book":          writingIcon("1.8", `<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>`),
-	"file":          writingIcon("1.65", `<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7zM14 2v6h6"/>`),
-	"folder":        writingIcon("1.65", `<path d="M3 6.5A2.5 2.5 0 0 1 5.5 4H10l2 2h6.5A2.5 2.5 0 0 1 21 8.5v8A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/>`),
-	"plus":          writingIcon("1.8", `<path d="M12 5v14M5 12h14"/>`),
-	"checkpointAdd": writingIcon("1.65", `<path d="M6.5 3.5h11v17l-5.5-4-5.5 4z"/><path d="M12 7.5v5M9.5 10h5"/>`),
+	"book":           writingIcon("1.8", `<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>`),
+	"file":           writingIcon("1.65", `<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7zM14 2v6h6"/>`),
+	"folder":         writingIcon("1.65", `<path d="M3 6.5A2.5 2.5 0 0 1 5.5 4H10l2 2h6.5A2.5 2.5 0 0 1 21 8.5v8A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/>`),
+	"plus":           writingIcon("1.8", `<path d="M12 5v14M5 12h14"/>`),
+	"idea":           writingIcon("1.65", `<path d="M9 18h6m-5 3h4m-5-6c0-2-3-3-3-7a6 6 0 0 1 12 0c0 4-3 5-3 7z"/>`),
+	"idea-reply":     writingIcon("1.9", `<path d="m9 7-5 5 5 5M4 12h10a6 6 0 0 1 6 6v1"/>`),
+	"idea-file":      writingIcon("1.9", `<path d="M4 13h5l1.5 3h3L15 13h5M6 5h12l2 8v6H4v-6zM9 9l3 3 3-3"/>`),
+	"idea-return":    writingIcon("1.9", `<path d="M4 13h5l1.5 3h3L15 13h5M6 5h12l2 8v6H4v-6zM9 11l3-3 3 3"/>`),
+	"idea-more":      writingIcon("1.9", `<circle cx="6" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18" cy="12" r="1"/>`),
+	"fullscreen":     writingIcon("1.6", `<path d="M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5"/>`),
+	"fullscreenExit": writingIcon("1.7", `<path d="M3 9h6V3M21 9h-6V3M15 21v-6h6M9 21v-6H3"/>`),
+	"checkpointAdd":  writingIcon("1.65", `<path d="M6.5 3.5h11v17l-5.5-4-5.5 4z"/><path d="M12 7.5v5M9.5 10h5"/>`),
+	"write":          writingIcon("1.8", `<path d="M6 3h9l4 4v14H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M15 3v5h4"/><path d="M8 12h8M8 16h6"/>`),
+	"canvas":         writingIcon("1.8", `<rect x="4" y="5" width="7" height="6" rx="1.5"/><rect x="13" y="13" width="7" height="6" rx="1.5"/><path d="M11 8h3.5A2.5 2.5 0 0 1 17 10.5V13"/><path d="M13 16H9.5A2.5 2.5 0 0 1 7 13.5V11"/>`),
+	"history":        writingIcon("1.8", `<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 4.5v4h4"/><path d="M12 7v5l3.5 2"/>`),
+	"chevronDown":    writingIcon("2", `<path d="m6 9 6 6 6-6"/>`),
 	// The auxiliary panels (RightSidebar.tsx) and the properties form's
 	// icons (PropertiesForm.tsx TypeIcon, PropertiesPanel.tsx), 6b8766b.
 	"scene":       writingIcon("1.65", `<rect x="5" y="3" width="14" height="18" rx="1"/><path d="M5 8h14"/><path d="M9 12h6M9 16h4"/>`),
@@ -43,31 +54,21 @@ func writingIcon(width, shapes string) *ui.SVG {
 }
 
 type writingPalette struct {
-	theme        *ui.Theme
-	tabs, status ui.Color
+	def                     themeDefinition
+	theme, editor, topbar   *ui.Theme
+	tabs, status, topbarBg  ui.Color
+	topbarGrad, sidebarGrad *ui.LinearGradient
+	editorGrad, actionGrad  *ui.LinearGradient
+	editorRadial            *themeRadialGrad
+	actionText              ui.Color
+	captionDark, editorDark bool
 }
 
 func writingColors(dark bool) writingPalette {
-	// The default and dark themes in Then 0.7.0.
-	t := ui.LightTheme()
-	t.Background, t.Surface = ui.Hex("#ffffff"), ui.Hex("#ffffff")
-	t.Text, t.TextMuted = ui.Hex("#172033"), ui.Hex("#6d798c")
-	t.Border, t.Scrollbar = ui.Hex("#dce1e8"), ui.Hex("#bcc5d1")
-	t.Accent, t.SurfaceHover = ui.Hex("#193a5a"), ui.Hex("#edf0f4")
-	t.Success, t.Warning, t.Danger = ui.Hex("#2f7d4a"), ui.Hex("#9b6519"), ui.Hex("#b64141")
-	tabs, status := ui.Hex("#f5f7fa"), ui.Hex("#f3f5f8")
 	if dark {
-		t = ui.DarkTheme()
-		t.Background, t.Surface = ui.Hex("#1f2529"), ui.Hex("#1d2226")
-		t.Text, t.TextMuted = ui.Hex("#fcfcfc"), ui.Hex("#a9b1b6")
-		t.Border, t.Scrollbar = ui.Hex("#394248"), ui.Hex("#566168")
-		t.Accent, t.SurfaceHover = ui.Hex("#e6e9ed"), ui.Hex("#373f44")
-		t.Success, t.Warning, t.Danger = ui.Hex("#79a88b"), ui.Hex("#c9aa70"), ui.Hex("#d47d72")
-		tabs, status = ui.Hex("#252c31"), t.Surface
+		return writingColorsForTheme("dark", "")
 	}
-	t.AccentHover, t.AccentPressed = t.Accent, t.Accent
-	t.Selection, t.Focus = t.Accent.Alpha(.26), t.Accent
-	return writingPalette{theme: t, tabs: tabs, status: status}
+	return writingColorsForTheme("default", "")
 }
 
 func chromeButton(c *ui.Context, symbol, label string, width, height float32, disabled bool) ui.Element {

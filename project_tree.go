@@ -62,6 +62,9 @@ func (a *application) fileTreeView(c *ui.Context, tab *manuscriptTab, disabled b
 	if tab != nil {
 		current = tab.file.Path
 	}
+	if a.treeSelect.project != project.Path {
+		a.selectedTreeHeadings = nil
+	}
 	a.treeSelect.sync(project.Path, current, treeOrder(rows, materials))
 	a.fileTreeToolbar(c, project, libraryRoot, disabled)
 	ui.Scroll(c.Key(project.Path)).Grow(1).MinHeight(0).Padding(2, 0, 8).
@@ -80,6 +83,7 @@ func (a *application) fileTreeView(c *ui.Context, tab *manuscriptTab, disabled b
 					panelIcon(c, "chevron-right", 12, colors.faint)
 				}).OnClick(func() { a.openWorkspace(work.path) })
 			}
+			a.ideaTreeSection(c, disabled)
 			return
 		}
 		a.projectTreeSection(c, project.Path, "原稿", "file", rows, total, tab, disabled)
@@ -90,6 +94,7 @@ func (a *application) fileTreeView(c *ui.Context, tab *manuscriptTab, disabled b
 				a.projectTreeSection(c, "", "素材", "write", nil, 0, tab, disabled)
 			}
 		}
+		a.ideaTreeSection(c, disabled)
 	})
 	if !libraryRoot {
 		a.checkpointSection(c, disabled)
@@ -285,6 +290,9 @@ func (a *application) projectTreeRows(c *ui.Context, entries []treeRow, depth in
 		if !disabled && !data.reference {
 			row.ContextMenu(func(m *ui.Menu) { a.entryMenu(m, entry) })
 			a.treeRowDrag(row, entry, c.Modifiers(), false)
+			if !entry.Folder {
+				a.headingDropZone(line, headingLocation{path: entry.Path})
+			}
 		}
 		if entry.Folder && !a.collapsedFolders[entry.Path] {
 			a.projectTreeRows(c, data.children, depth+1, tab, disabled)
@@ -331,6 +339,7 @@ func (a *application) treeRowBody(c *ui.Context, row ui.Element, data treeRow, i
 			treeCount(c, data.count)
 		}
 	}).OnClick(func() {
+		a.selectedTreeHeadings = nil
 		switch {
 		case entry.Folder:
 			a.treeSelect.replace()

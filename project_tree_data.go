@@ -58,18 +58,52 @@ type treeTabInfo struct {
 type projectTreeData struct {
 	project *document.Project
 	indexed bool
+	stale   bool
+	gen     uint64
 	files   map[string]treeFileInfo
 	status  map[string]string
 }
 
+func (a *application) invalidateTreeData() {
+	if a.treeData != nil {
+		a.treeData.stale = true
+	}
+}
+
+func (a *application) updateTreeTab(tab *manuscriptTab) {
+	if a.treeData == nil || a.project == nil || tab == nil || tab.file.Path == "" || !within(tab.file.Path, a.project.Path) {
+		return
+	}
+	snapshot := tab.editor.CommittedText()
+	if !tab.tree.info.readable || tab.tree.snapshot != snapshot {
+		tab.tree = treeTabInfo{snapshot, measureTreeFile(snapshot.String())}
+	}
+	if a.treeData.files == nil {
+		a.treeData.files = make(map[string]treeFileInfo)
+	}
+	a.treeData.files[projectSearchPath(tab.file.Path)] = tab.tree.info
+}
+
 func (a *application) loadTreeData() {
 	project := a.project
-	if a.treeData != nil && a.treeData.project == project {
+	if a.treeData != nil && a.treeData.project == project && !a.treeData.stale {
 		return
 	}
 	_, status, _ := document.ReadWork(project.Path)
-	index := &projectTreeData{project: project, status: status}
-	a.treeData = index
+	var index *projectTreeData
+	if a.treeData != nil && samePath(a.treeData.project.Path, project.Path) {
+		// Stale-while-revalidate: keep previously indexed files and headings
+		// visible while the refreshed project data loads in the background.
+		index = a.treeData
+		index.project = project
+		index.status = status
+		index.stale = false
+		index.gen++
+	} else {
+		index = &projectTreeData{project: project, status: status, gen: 1}
+		a.treeData = index
+	}
+	gen := index.gen
 	load := func() {
 		files := make(map[string]treeFileInfo)
 		for _, entry := range project.TextFiles() {
@@ -79,7 +113,7 @@ func (a *application) loadTreeData() {
 			}
 		}
 		apply := func() {
-			if a.project == project && a.treeData == index {
+			if a.project == project && a.treeData == index && index.gen == gen {
 				index.indexed, index.files = true, files
 			}
 		}
@@ -102,7 +136,7 @@ func (a *application) treeFileInfo() map[string]treeFileInfo {
 		if tab.file.Path == "" || !within(tab.file.Path, a.project.Path) {
 			continue
 		}
-		snapshot := tab.editor.Text()
+		snapshot := tab.editor.CommittedText()
 		if !tab.tree.info.readable || tab.tree.snapshot != snapshot {
 			tab.tree = treeTabInfo{snapshot, measureTreeFile(snapshot.String())}
 		}

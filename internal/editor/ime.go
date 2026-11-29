@@ -28,6 +28,7 @@ func (e *Editor) firstCellInput(start, end int, value string) (int, int, string,
 
 func (e *Editor) TextForRange(r ui.TextInputRange) (string, ui.TextInputRange) {
 	text := e.Text()
+	r = e.imeTextRange(text, r)
 	a, b := document.RuneRange(text, r)
 	return text.Slice(a, b), document.UTF16Range(text, a, b)
 }
@@ -180,17 +181,11 @@ func (e *Editor) BoundsForRange(r ui.TextInputRange) (ui.Rect, ui.TextInputRange
 				last++
 			}
 			bounds = e.geometry.Cell(col, first)
-			if column.Table != nil {
-				tail := e.geometry.Cell(col, last)
-				if e.geometry.Horizontal {
-					bounds.W = tail.X - bounds.X + tail.W
-				} else {
-					bounds.H = tail.Y - bounds.Y + tail.H
-				}
-			} else if e.geometry.Horizontal {
-				bounds.W *= float32(last - first + 1)
+			tail := e.geometry.Cell(col, last)
+			if e.geometry.Horizontal {
+				bounds.W = tail.X - bounds.X + tail.W
 			} else {
-				bounds.H *= float32(last - first + 1)
+				bounds.H = tail.Y - bounds.Y + tail.H
 			}
 			actual = document.UTF16Range(text, column.LineStart+column.Cells[first].Start, column.LineStart+column.Cells[last].End)
 		} else if column.Newline {

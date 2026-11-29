@@ -91,7 +91,7 @@ func (a *application) setTabMetadata(tab *manuscriptTab, metadata string) bool {
 	a.propertiesPane.history.Record(tab, current)
 	tab.file = next
 	tab.editor.Rename()
-	a.treeData = nil
+	a.updateTreeTab(tab)
 	return true
 }
 

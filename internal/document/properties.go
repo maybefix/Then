@@ -84,7 +84,7 @@ func SaveLibraryPropertyType(scope, name, propertyType string) (map[string]strin
 // Template is a text template (list_text_templates): the work's
 // .then/templates and the profile's templates folder.
 type Template struct {
-	ID, Name, Scope, Path string
+	ID, Name, Scope, Extension, Path string
 }
 
 func collectTemplates(dir, scope string) []Template {
@@ -102,7 +102,13 @@ func collectTemplates(dir, scope string) []Template {
 		if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() {
 			continue
 		}
-		out = append(out, Template{scope + ":" + entry.Name(), strings.TrimSuffix(entry.Name(), filepath.Ext(entry.Name())), scope, path})
+		out = append(out, Template{
+			ID:        scope + ":" + entry.Name(),
+			Name:      strings.TrimSuffix(entry.Name(), filepath.Ext(entry.Name())),
+			Scope:     scope,
+			Extension: strings.TrimPrefix(ext, "."),
+			Path:      path,
+		})
 	}
 	return out
 }
