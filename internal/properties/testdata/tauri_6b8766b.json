@@ -1,0 +1,2066 @@
+{
+ "analyze": [
+  {
+   "text": "# サイト用\nslug: making-then\ndate: 2026-10-16\npublish: false\ntags:\n  - 開発\n  - Then\ndescription: Thenを作った話",
+   "keys": [
+    "slug",
+    "date",
+    "publish",
+    "tags",
+    "description"
+   ],
+   "errors": [],
+   "count": 5
+  },
+  {
+   "text": "title: 海辺\nsynopsis: 港の朝\ntags:\n  - 下書き\n  - 港\npublish: true\ncount: 12\nratio: 1.50\nwhen: 2026-11-29\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a",
+   "keys": [
+    "title",
+    "synopsis",
+    "tags",
+    "publish",
+    "count",
+    "ratio",
+    "when",
+    "at",
+    "note",
+    "quoted",
+    "lit",
+    "hex",
+    "nested",
+    "empty",
+    "flow",
+    "anchor",
+    "alias",
+    "tagged",
+    "yes",
+    "neg",
+    "sq",
+    "multi",
+    "spaced key",
+    "list_c"
+   ],
+   "errors": [],
+   "count": 24
+  },
+  {
+   "text": "title: 海辺\nsynopsis: 港の朝\ntags:\n  - 下書き\n  - 港\npublish: true\ncount: 12\nratio: 1.50\nwhen: 2026-11-29\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a",
+   "keys": [
+    "title",
+    "synopsis",
+    "tags",
+    "publish",
+    "count",
+    "ratio",
+    "when",
+    "at",
+    "note",
+    "quoted",
+    "lit",
+    "hex",
+    "nested",
+    "empty",
+    "flow",
+    "anchor",
+    "alias",
+    "tagged",
+    "yes",
+    "neg",
+    "sq",
+    "multi",
+    "spaced key",
+    "list_c"
+   ],
+   "errors": [],
+   "count": 24
+  },
+  {
+   "text": "title: 港\r\nsynopsis: 朝\r\ntags: [a, b]",
+   "keys": [
+    "title",
+    "synopsis",
+    "tags"
+   ],
+   "errors": [],
+   "count": 3
+  },
+  {
+   "text": "",
+   "keys": [],
+   "errors": [],
+   "count": 0
+  },
+  {
+   "text": "# only",
+   "keys": [],
+   "errors": [],
+   "count": 0
+  },
+  {
+   "text": "a: 1\na: 2",
+   "keys": [
+    "a",
+    "a"
+   ],
+   "errors": [
+    {
+     "line": 2,
+     "message": "「a」が重複しています"
+    }
+   ],
+   "count": 2
+  },
+  {
+   "text": "a:\n\t- x",
+   "keys": [
+    "a"
+   ],
+   "errors": [
+    {
+     "line": 2,
+     "message": "字下げにタブは使えません"
+    }
+   ],
+   "count": 1
+  },
+  {
+   "text": "a: \"x",
+   "keys": [
+    "a"
+   ],
+   "errors": [
+    {
+     "line": 1,
+     "message": "引用符や括弧の閉じ、または「:」が足りません"
+    }
+   ],
+   "count": 1
+  },
+  {
+   "text": "a: [x",
+   "keys": [
+    "a"
+   ],
+   "errors": [
+    {
+     "line": 1,
+     "message": "字下げか書き方が正しくありません"
+    }
+   ],
+   "count": 1
+  },
+  {
+   "text": "a: [",
+   "keys": [
+    "a"
+   ],
+   "errors": [
+    {
+     "line": 1,
+     "message": "字下げか書き方が正しくありません"
+    }
+   ],
+   "count": 1
+  },
+  {
+   "text": "a: {x",
+   "keys": [
+    "a"
+   ],
+   "errors": [
+    {
+     "line": 1,
+     "message": "字下げか書き方が正しくありません"
+    }
+   ],
+   "count": 1
+  },
+  {
+   "text": "a: {",
+   "keys": [
+    "a"
+   ],
+   "errors": [
+    {
+     "line": 1,
+     "message": "字下げか書き方が正しくありません"
+    }
+   ],
+   "count": 1
+  },
+  {
+   "text": "a: b: c",
+   "keys": [
+    "a"
+   ],
+   "errors": [
+    {
+     "line": 1,
+     "message": "字下げか書き方が正しくありません"
+    }
+   ],
+   "count": 1
+  },
+  {
+   "text": "- a\n- b",
+   "keys": [],
+   "errors": [
+    {
+     "line": 1,
+     "message": "プロパティは「名前: 値」の形で書いてください（「:」の後に空白）"
+    }
+   ],
+   "count": 0
+  },
+  {
+   "text": "plain text here",
+   "keys": [],
+   "errors": [
+    {
+     "line": 1,
+     "message": "プロパティは「名前: 値」の形で書いてください（「:」の後に空白）"
+    }
+   ],
+   "count": 0
+  },
+  {
+   "text": "ok: 1\nbad",
+   "keys": [
+    "ok",
+    "bad"
+   ],
+   "errors": [
+    {
+     "line": 2,
+     "message": "引用符や括弧の閉じ、または「:」が足りません"
+    }
+   ],
+   "count": 1
+  },
+  {
+   "text": "k:\n  - a\n   - b",
+   "keys": [
+    "k"
+   ],
+   "errors": [],
+   "count": 1
+  },
+  {
+   "text": "a: 1\n\nb:\n\n  - x\nc: 2",
+   "keys": [
+    "a",
+    "b",
+    "c"
+   ],
+   "errors": [],
+   "count": 3
+  },
+  {
+   "text": "synopsis: |\n  一行目\n  二行目",
+   "keys": [
+    "synopsis"
+   ],
+   "errors": [],
+   "count": 1
+  },
+  {
+   "text": "x: 1\n  y: 2",
+   "keys": [
+    "x"
+   ],
+   "errors": [
+    {
+     "line": 1,
+     "message": "字下げか書き方が正しくありません"
+    }
+   ],
+   "count": 1
+  },
+  {
+   "text": "a: \"x\ny\"\nb: 1",
+   "keys": [
+    "a",
+    "y\" b"
+   ],
+   "errors": [
+    {
+     "line": 1,
+     "message": "引用符や括弧の閉じ、または「:」が足りません"
+    },
+    {
+     "line": 2,
+     "message": "字下げか書き方が正しくありません"
+    }
+   ],
+   "count": 2
+  },
+  {
+   "text": "a: x\ny\nb: 1",
+   "keys": [
+    "a",
+    "y",
+    "b"
+   ],
+   "errors": [
+    {
+     "line": 2,
+     "message": "引用符や括弧の閉じ、または「:」が足りません"
+    }
+   ],
+   "count": 2
+  }
+ ],
+ "read": [
+  {
+   "text": "# サイト用\nslug: making-then\ndate: 2026-10-16\npublish: false\ntags:\n  - 開発\n  - Then\ndescription: Thenを作った話",
+   "settings": {},
+   "sheet": {
+    "rows": [
+     {
+      "key": "slug",
+      "type": "text",
+      "value": "making-then",
+      "readOnly": null,
+      "raw": "slug: making-then",
+      "startLine": 1,
+      "lineCount": 1
+     },
+     {
+      "key": "date",
+      "type": "date",
+      "value": "2026-10-16",
+      "readOnly": null,
+      "raw": "date: 2026-10-16",
+      "startLine": 2,
+      "lineCount": 1
+     },
+     {
+      "key": "publish",
+      "type": "checkbox",
+      "value": false,
+      "readOnly": null,
+      "raw": "publish: false",
+      "startLine": 3,
+      "lineCount": 1
+     },
+     {
+      "key": "tags",
+      "type": "list",
+      "value": [
+       "開発",
+       "Then"
+      ],
+      "readOnly": null,
+      "raw": "tags:\n  - 開発\n  - Then",
+      "startLine": 4,
+      "lineCount": 3
+     },
+     {
+      "key": "description",
+      "type": "text",
+      "value": "Thenを作った話",
+      "readOnly": null,
+      "raw": "description: Thenを作った話",
+      "startLine": 7,
+      "lineCount": 1
+     }
+    ],
+    "errors": []
+   }
+  },
+  {
+   "text": "title: 海辺\nsynopsis: 港の朝\ntags:\n  - 下書き\n  - 港\npublish: true\ncount: 12\nratio: 1.50\nwhen: 2026-11-29\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a",
+   "settings": {},
+   "sheet": {
+    "rows": [
+     {
+      "key": "title",
+      "type": "text",
+      "value": "海辺",
+      "readOnly": null,
+      "raw": "title: 海辺",
+      "startLine": 0,
+      "lineCount": 1
+     },
+     {
+      "key": "synopsis",
+      "type": "text",
+      "value": "港の朝",
+      "readOnly": null,
+      "raw": "synopsis: 港の朝",
+      "startLine": 1,
+      "lineCount": 1
+     },
+     {
+      "key": "tags",
+      "type": "list",
+      "value": [
+       "下書き",
+       "港"
+      ],
+      "readOnly": null,
+      "raw": "tags:\n  - 下書き\n  - 港",
+      "startLine": 2,
+      "lineCount": 3
+     },
+     {
+      "key": "publish",
+      "type": "checkbox",
+      "value": true,
+      "readOnly": null,
+      "raw": "publish: true",
+      "startLine": 5,
+      "lineCount": 1
+     },
+     {
+      "key": "count",
+      "type": "number",
+      "value": "12",
+      "readOnly": null,
+      "raw": "count: 12",
+      "startLine": 6,
+      "lineCount": 1
+     },
+     {
+      "key": "ratio",
+      "type": "number",
+      "value": "1.50",
+      "readOnly": null,
+      "raw": "ratio: 1.50",
+      "startLine": 7,
+      "lineCount": 1
+     },
+     {
+      "key": "when",
+      "type": "date",
+      "value": "2026-11-29",
+      "readOnly": null,
+      "raw": "when: 2026-11-29",
+      "startLine": 8,
+      "lineCount": 1
+     },
+     {
+      "key": "at",
+      "type": "datetime",
+      "value": "2026-11-29T10:30",
+      "readOnly": null,
+      "raw": "at: 2026-11-29 10:30",
+      "startLine": 9,
+      "lineCount": 1
+     },
+     {
+      "key": "note",
+      "type": "text",
+      "value": "x",
+      "readOnly": "comment",
+      "raw": "note: x # 注",
+      "startLine": 11,
+      "lineCount": 1
+     },
+     {
+      "key": "quoted",
+      "type": "text",
+      "value": "a: b",
+      "readOnly": null,
+      "raw": "quoted: \"a: b\"",
+      "startLine": 12,
+      "lineCount": 1
+     },
+     {
+      "key": "lit",
+      "type": "text",
+      "value": null,
+      "readOnly": "structure",
+      "raw": "lit: |\n  line1\n  line2",
+      "startLine": 13,
+      "lineCount": 3
+     },
+     {
+      "key": "hex",
+      "type": "text",
+      "value": null,
+      "readOnly": "structure",
+      "raw": "hex: 0x1F",
+      "startLine": 16,
+      "lineCount": 1
+     },
+     {
+      "key": "nested",
+      "type": "text",
+      "value": null,
+      "readOnly": "structure",
+      "raw": "nested:\n  a: 1",
+      "startLine": 17,
+      "lineCount": 2
+     },
+     {
+      "key": "empty",
+      "type": "text",
+      "value": null,
+      "readOnly": null,
+      "raw": "empty:",
+      "startLine": 19,
+      "lineCount": 1
+     },
+     {
+      "key": "flow",
+      "type": "list",
+      "value": [
+       "a",
+       "1",
+       "true",
+       "",
+       "1.5"
+      ],
+      "readOnly": null,
+      "raw": "flow: [a, 1, true, ~, 1.50]",
+      "startLine": 20,
+      "lineCount": 1
+     },
+     {
+      "key": "anchor",
+      "type": "text",
+      "value": null,
+      "readOnly": "structure",
+      "raw": "anchor: &x 1",
+      "startLine": 21,
+      "lineCount": 1
+     },
+     {
+      "key": "alias",
+      "type": "text",
+      "value": null,
+      "readOnly": "structure",
+      "raw": "alias: *x",
+      "startLine": 22,
+      "lineCount": 1
+     },
+     {
+      "key": "tagged",
+      "type": "text",
+      "value": null,
+      "readOnly": "structure",
+      "raw": "tagged: !!str 1",
+      "startLine": 23,
+      "lineCount": 1
+     },
+     {
+      "key": "yes",
+      "type": "text",
+      "value": "yes",
+      "readOnly": null,
+      "raw": "yes: yes",
+      "startLine": 24,
+      "lineCount": 1
+     },
+     {
+      "key": "neg",
+      "type": "number",
+      "value": "-3",
+      "readOnly": null,
+      "raw": "neg: -3",
+      "startLine": 25,
+      "lineCount": 1
+     },
+     {
+      "key": "sq",
+      "type": "text",
+      "value": "single",
+      "readOnly": null,
+      "raw": "sq: 'single'",
+      "startLine": 26,
+      "lineCount": 1
+     },
+     {
+      "key": "multi",
+      "type": "text",
+      "value": null,
+      "readOnly": "structure",
+      "raw": "multi: \"a\\nb\"",
+      "startLine": 27,
+      "lineCount": 1
+     },
+     {
+      "key": "spaced key",
+      "type": "text",
+      "value": "v",
+      "readOnly": null,
+      "raw": "\"spaced key\": v",
+      "startLine": 28,
+      "lineCount": 1
+     },
+     {
+      "key": "list_c",
+      "type": "list",
+      "value": [
+       "a"
+      ],
+      "readOnly": "comment",
+      "raw": "list_c:\n  # 注\n  - a",
+      "startLine": 29,
+      "lineCount": 3
+     }
+    ],
+    "errors": []
+   }
+  },
+  {
+   "text": "title: 海辺\nsynopsis: 港の朝\ntags:\n  - 下書き\n  - 港\npublish: true\ncount: 12\nratio: 1.50\nwhen: 2026-11-29\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a",
+   "settings": {
+    "when": "text",
+    "count": "checkbox",
+    "tags": "text",
+    "title": "number",
+    "publish": "text"
+   },
+   "sheet": {
+    "rows": [
+     {
+      "key": "title",
+      "type": "number",
+      "value": null,
+      "readOnly": "type-mismatch",
+      "raw": "title: 海辺",
+      "startLine": 0,
+      "lineCount": 1
+     },
+     {
+      "key": "synopsis",
+      "type": "text",
+      "value": "港の朝",
+      "readOnly": null,
+      "raw": "synopsis: 港の朝",
+      "startLine": 1,
+      "lineCount": 1
+     },
+     {
+      "key": "tags",
+      "type": "text",
+      "value": null,
+      "readOnly": "type-mismatch",
+      "raw": "tags:\n  - 下書き\n  - 港",
+      "startLine": 2,
+      "lineCount": 3
+     },
+     {
+      "key": "publish",
+      "type": "text",
+      "value": null,
+      "readOnly": "type-mismatch",
+      "raw": "publish: true",
+      "startLine": 5,
+      "lineCount": 1
+     },
+     {
+      "key": "count",
+      "type": "checkbox",
+      "value": null,
+      "readOnly": "type-mismatch",
+      "raw": "count: 12",
+      "startLine": 6,
+      "lineCount": 1
+     },
+     {
+      "key": "ratio",
+      "type": "number",
+      "value": "1.50",
+      "readOnly": null,
+      "raw": "ratio: 1.50",
+      "startLine": 7,
+      "lineCount": 1
+     },
+     {
+      "key": "when",
+      "type": "text",
+      "value": "2026-11-29",
+      "readOnly": null,
+      "raw": "when: 2026-11-29",
+      "startLine": 8,
+      "lineCount": 1
+     },
+     {
+      "key": "at",
+      "type": "datetime",
+      "value": "2026-11-29T10:30",
+      "readOnly": null,
+      "raw": "at: 2026-11-29 10:30",
+      "startLine": 9,
+      "lineCount": 1
+     },
+     {
+      "key": "note",
+      "type": "text",
+      "value": "x",
+      "readOnly": "comment",
+      "raw": "note: x # 注",
+      "startLine": 11,
+      "lineCount": 1
+     },
+     {
+      "key": "quoted",
+      "type": "text",
+      "value": "a: b",
+      "readOnly": null,
+      "raw": "quoted: \"a: b\"",
+      "startLine": 12,
+      "lineCount": 1
+     },
+     {
+      "key": "lit",
+      "type": "text",
+      "value": null,
+      "readOnly": "structure",
+      "raw": "lit: |\n  line1\n  line2",
+      "startLine": 13,
+      "lineCount": 3
+     },
+     {
+      "key": "hex",
+      "type": "text",
+      "value": null,
+      "readOnly": "structure",
+      "raw": "hex: 0x1F",
+      "startLine": 16,
+      "lineCount": 1
+     },
+     {
+      "key": "nested",
+      "type": "text",
+      "value": null,
+      "readOnly": "structure",
+      "raw": "nested:\n  a: 1",
+      "startLine": 17,
+      "lineCount": 2
+     },
+     {
+      "key": "empty",
+      "type": "text",
+      "value": null,
+      "readOnly": null,
+      "raw": "empty:",
+      "startLine": 19,
+      "lineCount": 1
+     },
+     {
+      "key": "flow",
+      "type": "list",
+      "value": [
+       "a",
+       "1",
+       "true",
+       "",
+       "1.5"
+      ],
+      "readOnly": null,
+      "raw": "flow: [a, 1, true, ~, 1.50]",
+      "startLine": 20,
+      "lineCount": 1
+     },
+     {
+      "key": "anchor",
+      "type": "text",
+      "value": null,
+      "readOnly": "structure",
+      "raw": "anchor: &x 1",
+      "startLine": 21,
+      "lineCount": 1
+     },
+     {
+      "key": "alias",
+      "type": "text",
+      "value": null,
+      "readOnly": "structure",
+      "raw": "alias: *x",
+      "startLine": 22,
+      "lineCount": 1
+     },
+     {
+      "key": "tagged",
+      "type": "text",
+      "value": null,
+      "readOnly": "structure",
+      "raw": "tagged: !!str 1",
+      "startLine": 23,
+      "lineCount": 1
+     },
+     {
+      "key": "yes",
+      "type": "text",
+      "value": "yes",
+      "readOnly": null,
+      "raw": "yes: yes",
+      "startLine": 24,
+      "lineCount": 1
+     },
+     {
+      "key": "neg",
+      "type": "number",
+      "value": "-3",
+      "readOnly": null,
+      "raw": "neg: -3",
+      "startLine": 25,
+      "lineCount": 1
+     },
+     {
+      "key": "sq",
+      "type": "text",
+      "value": "single",
+      "readOnly": null,
+      "raw": "sq: 'single'",
+      "startLine": 26,
+      "lineCount": 1
+     },
+     {
+      "key": "multi",
+      "type": "text",
+      "value": null,
+      "readOnly": "structure",
+      "raw": "multi: \"a\\nb\"",
+      "startLine": 27,
+      "lineCount": 1
+     },
+     {
+      "key": "spaced key",
+      "type": "text",
+      "value": "v",
+      "readOnly": null,
+      "raw": "\"spaced key\": v",
+      "startLine": 28,
+      "lineCount": 1
+     },
+     {
+      "key": "list_c",
+      "type": "list",
+      "value": [
+       "a"
+      ],
+      "readOnly": "comment",
+      "raw": "list_c:\n  # 注\n  - a",
+      "startLine": 29,
+      "lineCount": 3
+     }
+    ],
+    "errors": []
+   }
+  },
+  {
+   "text": "title: 港\r\nsynopsis: 朝\r\ntags: [a, b]",
+   "settings": {},
+   "sheet": {
+    "rows": [
+     {
+      "key": "title",
+      "type": "text",
+      "value": "港",
+      "readOnly": null,
+      "raw": "title: 港",
+      "startLine": 0,
+      "lineCount": 1
+     },
+     {
+      "key": "synopsis",
+      "type": "text",
+      "value": "朝",
+      "readOnly": null,
+      "raw": "synopsis: 朝",
+      "startLine": 1,
+      "lineCount": 1
+     },
+     {
+      "key": "tags",
+      "type": "list",
+      "value": [
+       "a",
+       "b"
+      ],
+      "readOnly": null,
+      "raw": "tags: [a, b]",
+      "startLine": 2,
+      "lineCount": 1
+     }
+    ],
+    "errors": []
+   }
+  },
+  {
+   "text": "",
+   "settings": {},
+   "sheet": {
+    "rows": [],
+    "errors": []
+   }
+  },
+  {
+   "text": "# only",
+   "settings": {},
+   "sheet": {
+    "rows": [],
+    "errors": []
+   }
+  },
+  {
+   "text": "a: 1\na: 2",
+   "settings": {},
+   "sheet": {
+    "rows": [],
+    "errors": [
+     {
+      "line": 2,
+      "message": "「a」が重複しています"
+     }
+    ]
+   }
+  },
+  {
+   "text": "a:\n\t- x",
+   "settings": {},
+   "sheet": {
+    "rows": [],
+    "errors": [
+     {
+      "line": 2,
+      "message": "字下げにタブは使えません"
+     }
+    ]
+   }
+  },
+  {
+   "text": "a: \"x",
+   "settings": {},
+   "sheet": {
+    "rows": [],
+    "errors": [
+     {
+      "line": 1,
+      "message": "引用符や括弧の閉じ、または「:」が足りません"
+     }
+    ]
+   }
+  },
+  {
+   "text": "a: [x",
+   "settings": {},
+   "sheet": {
+    "rows": [],
+    "errors": [
+     {
+      "line": 1,
+      "message": "字下げか書き方が正しくありません"
+     }
+    ]
+   }
+  },
+  {
+   "text": "a: [",
+   "settings": {},
+   "sheet": {
+    "rows": [],
+    "errors": [
+     {
+      "line": 1,
+      "message": "字下げか書き方が正しくありません"
+     }
+    ]
+   }
+  },
+  {
+   "text": "a: {x",
+   "settings": {},
+   "sheet": {
+    "rows": [],
+    "errors": [
+     {
+      "line": 1,
+      "message": "字下げか書き方が正しくありません"
+     }
+    ]
+   }
+  },
+  {
+   "text": "a: {",
+   "settings": {},
+   "sheet": {
+    "rows": [],
+    "errors": [
+     {
+      "line": 1,
+      "message": "字下げか書き方が正しくありません"
+     }
+    ]
+   }
+  },
+  {
+   "text": "a: b: c",
+   "settings": {},
+   "sheet": {
+    "rows": [],
+    "errors": [
+     {
+      "line": 1,
+      "message": "字下げか書き方が正しくありません"
+     }
+    ]
+   }
+  },
+  {
+   "text": "- a\n- b",
+   "settings": {},
+   "sheet": {
+    "rows": [],
+    "errors": [
+     {
+      "line": 1,
+      "message": "プロパティは「名前: 値」の形で書いてください（「:」の後に空白）"
+     }
+    ]
+   }
+  },
+  {
+   "text": "plain text here",
+   "settings": {},
+   "sheet": {
+    "rows": [],
+    "errors": [
+     {
+      "line": 1,
+      "message": "プロパティは「名前: 値」の形で書いてください（「:」の後に空白）"
+     }
+    ]
+   }
+  },
+  {
+   "text": "ok: 1\nbad",
+   "settings": {},
+   "sheet": {
+    "rows": [],
+    "errors": [
+     {
+      "line": 2,
+      "message": "引用符や括弧の閉じ、または「:」が足りません"
+     }
+    ]
+   }
+  },
+  {
+   "text": "k:\n  - a\n   - b",
+   "settings": {},
+   "sheet": {
+    "rows": [
+     {
+      "key": "k",
+      "type": "list",
+      "value": [
+       "a - b"
+      ],
+      "readOnly": null,
+      "raw": "k:\n  - a\n   - b",
+      "startLine": 0,
+      "lineCount": 3
+     }
+    ],
+    "errors": []
+   }
+  },
+  {
+   "text": "a: 1\n\nb:\n\n  - x\nc: 2",
+   "settings": {},
+   "sheet": {
+    "rows": [
+     {
+      "key": "a",
+      "type": "number",
+      "value": "1",
+      "readOnly": null,
+      "raw": "a: 1",
+      "startLine": 0,
+      "lineCount": 1
+     },
+     {
+      "key": "b",
+      "type": "list",
+      "value": [
+       "x"
+      ],
+      "readOnly": null,
+      "raw": "b:\n\n  - x",
+      "startLine": 2,
+      "lineCount": 3
+     },
+     {
+      "key": "c",
+      "type": "number",
+      "value": "2",
+      "readOnly": null,
+      "raw": "c: 2",
+      "startLine": 5,
+      "lineCount": 1
+     }
+    ],
+    "errors": []
+   }
+  },
+  {
+   "text": "synopsis: |\n  一行目\n  二行目",
+   "settings": {},
+   "sheet": {
+    "rows": [
+     {
+      "key": "synopsis",
+      "type": "text",
+      "value": null,
+      "readOnly": "structure",
+      "raw": "synopsis: |\n  一行目\n  二行目",
+      "startLine": 0,
+      "lineCount": 3
+     }
+    ],
+    "errors": []
+   }
+  },
+  {
+   "text": "x: 1\n  y: 2",
+   "settings": {},
+   "sheet": {
+    "rows": [],
+    "errors": [
+     {
+      "line": 1,
+      "message": "字下げか書き方が正しくありません"
+     }
+    ]
+   }
+  },
+  {
+   "text": "a: \"x\ny\"\nb: 1",
+   "settings": {},
+   "sheet": {
+    "rows": [],
+    "errors": [
+     {
+      "line": 1,
+      "message": "引用符や括弧の閉じ、または「:」が足りません"
+     },
+     {
+      "line": 2,
+      "message": "字下げか書き方が正しくありません"
+     }
+    ]
+   }
+  },
+  {
+   "text": "a: x\ny\nb: 1",
+   "settings": {},
+   "sheet": {
+    "rows": [],
+    "errors": [
+     {
+      "line": 2,
+      "message": "引用符や括弧の閉じ、または「:」が足りません"
+     }
+    ]
+   }
+  }
+ ],
+ "ops": [
+  {
+   "op": "set",
+   "text": "title: 海辺\nsynopsis: 港の朝\ntags:\n  - 下書き\n  - 港\npublish: true\ncount: 12\nratio: 1.50\nwhen: 2026-11-29\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a",
+   "key": "title",
+   "type": "text",
+   "value": "新しい: 題",
+   "result": {
+    "ok": "title: \"新しい: 題\"\nsynopsis: 港の朝\ntags:\n  - 下書き\n  - 港\npublish: true\ncount: 12\nratio: 1.50\nwhen: 2026-11-29\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a"
+   }
+  },
+  {
+   "op": "set",
+   "text": "title: 海辺\nsynopsis: 港の朝\ntags:\n  - 下書き\n  - 港\npublish: true\ncount: 12\nratio: 1.50\nwhen: 2026-11-29\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a",
+   "key": "tags",
+   "type": "list",
+   "value": [
+    "下書き",
+    "港",
+    "true",
+    "1.5",
+    "#x"
+   ],
+   "result": {
+    "ok": "title: 海辺\nsynopsis: 港の朝\ntags:\n  - 下書き\n  - 港\n  - \"true\"\n  - \"1.5\"\n  - \"#x\"\npublish: true\ncount: 12\nratio: 1.50\nwhen: 2026-11-29\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a"
+   }
+  },
+  {
+   "op": "set",
+   "text": "title: 海辺\nsynopsis: 港の朝\ntags:\n  - 下書き\n  - 港\npublish: true\ncount: 12\nratio: 1.50\nwhen: 2026-11-29\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a",
+   "key": "publish",
+   "type": "checkbox",
+   "value": false,
+   "result": {
+    "ok": "title: 海辺\nsynopsis: 港の朝\ntags:\n  - 下書き\n  - 港\npublish: false\ncount: 12\nratio: 1.50\nwhen: 2026-11-29\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a"
+   }
+  },
+  {
+   "op": "set",
+   "text": "title: 海辺\nsynopsis: 港の朝\ntags:\n  - 下書き\n  - 港\npublish: true\ncount: 12\nratio: 1.50\nwhen: 2026-11-29\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a",
+   "key": "count",
+   "type": "number",
+   "value": "13",
+   "result": {
+    "ok": "title: 海辺\nsynopsis: 港の朝\ntags:\n  - 下書き\n  - 港\npublish: true\ncount: 13\nratio: 1.50\nwhen: 2026-11-29\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a"
+   }
+  },
+  {
+   "op": "set",
+   "text": "title: 海辺\nsynopsis: 港の朝\ntags:\n  - 下書き\n  - 港\npublish: true\ncount: 12\nratio: 1.50\nwhen: 2026-11-29\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a",
+   "key": "when",
+   "type": "date",
+   "value": "2026-12-01",
+   "result": {
+    "ok": "title: 海辺\nsynopsis: 港の朝\ntags:\n  - 下書き\n  - 港\npublish: true\ncount: 12\nratio: 1.50\nwhen: 2026-12-01\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a"
+   }
+  },
+  {
+   "op": "set",
+   "text": "title: 海辺\nsynopsis: 港の朝\ntags:\n  - 下書き\n  - 港\npublish: true\ncount: 12\nratio: 1.50\nwhen: 2026-11-29\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a",
+   "key": "at",
+   "type": "datetime",
+   "value": "2026-11-29T11:00",
+   "result": {
+    "ok": "title: 海辺\nsynopsis: 港の朝\ntags:\n  - 下書き\n  - 港\npublish: true\ncount: 12\nratio: 1.50\nwhen: 2026-11-29\nat: 2026-11-29T11:00\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a"
+   }
+  },
+  {
+   "op": "set",
+   "text": "title: 海辺\nsynopsis: 港の朝\ntags:\n  - 下書き\n  - 港\npublish: true\ncount: 12\nratio: 1.50\nwhen: 2026-11-29\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a",
+   "key": "lit",
+   "type": "text",
+   "value": "x",
+   "result": {
+    "error": "プロパティ「lit」はフォームでは変更できません"
+   }
+  },
+  {
+   "op": "set",
+   "text": "title: 海辺\nsynopsis: 港の朝\ntags:\n  - 下書き\n  - 港\npublish: true\ncount: 12\nratio: 1.50\nwhen: 2026-11-29\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a",
+   "key": "note",
+   "type": "text",
+   "value": "y",
+   "result": {
+    "error": "プロパティ「note」はフォームでは変更できません"
+   }
+  },
+  {
+   "op": "set",
+   "text": "title: 海辺\nsynopsis: 港の朝\ntags:\n  - 下書き\n  - 港\npublish: true\ncount: 12\nratio: 1.50\nwhen: 2026-11-29\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a",
+   "key": "empty",
+   "type": "text",
+   "value": null,
+   "result": {
+    "ok": "title: 海辺\nsynopsis: 港の朝\ntags:\n  - 下書き\n  - 港\npublish: true\ncount: 12\nratio: 1.50\nwhen: 2026-11-29\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a"
+   }
+  },
+  {
+   "op": "set",
+   "text": "title: 海辺\nsynopsis: 港の朝\ntags:\n  - 下書き\n  - 港\npublish: true\ncount: 12\nratio: 1.50\nwhen: 2026-11-29\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a",
+   "key": "empty",
+   "type": "list",
+   "value": [],
+   "result": {
+    "ok": "title: 海辺\nsynopsis: 港の朝\ntags:\n  - 下書き\n  - 港\npublish: true\ncount: 12\nratio: 1.50\nwhen: 2026-11-29\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty: []\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a"
+   }
+  },
+  {
+   "op": "set",
+   "text": "title: 海辺\nsynopsis: 港の朝\ntags:\n  - 下書き\n  - 港\npublish: true\ncount: 12\nratio: 1.50\nwhen: 2026-11-29\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a",
+   "key": "title",
+   "type": "text",
+   "value": "",
+   "result": {
+    "ok": "title:\nsynopsis: 港の朝\ntags:\n  - 下書き\n  - 港\npublish: true\ncount: 12\nratio: 1.50\nwhen: 2026-11-29\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a"
+   }
+  },
+  {
+   "op": "set",
+   "text": "title: 海辺\nsynopsis: 港の朝\ntags:\n  - 下書き\n  - 港\npublish: true\ncount: 12\nratio: 1.50\nwhen: 2026-11-29\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a",
+   "key": "missing",
+   "type": "text",
+   "value": "x",
+   "result": {
+    "error": "プロパティ「missing」がありません"
+   }
+  },
+  {
+   "op": "set",
+   "text": "title: 港\r\nsynopsis: 朝\r\ntags: [a, b]",
+   "key": "tags",
+   "type": "list",
+   "value": [
+    "a",
+    "b",
+    "c"
+   ],
+   "result": {
+    "ok": "title: 港\r\nsynopsis: 朝\r\ntags:\r\n  - a\r\n  - b\r\n  - c"
+   }
+  },
+  {
+   "op": "set",
+   "text": "title: 港\r\nsynopsis: 朝\r\ntags: [a, b]",
+   "key": "title",
+   "type": "text",
+   "value": " 前後 ",
+   "result": {
+    "ok": "title: \" 前後 \"\r\nsynopsis: 朝\r\ntags: [a, b]"
+   }
+  },
+  {
+   "op": "set",
+   "text": "a: 1\na: 2",
+   "key": "a",
+   "type": "text",
+   "value": "x",
+   "result": {
+    "error": "YAMLにエラーがあるため、フォームからは書き込めません"
+   }
+  },
+  {
+   "op": "set",
+   "text": "title: 海辺\nsynopsis: 港の朝\ntags:\n  - 下書き\n  - 港\npublish: true\ncount: 12\nratio: 1.50\nwhen: 2026-11-29\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a",
+   "key": "spaced key",
+   "type": "text",
+   "value": "w",
+   "result": {
+    "ok": "title: 海辺\nsynopsis: 港の朝\ntags:\n  - 下書き\n  - 港\npublish: true\ncount: 12\nratio: 1.50\nwhen: 2026-11-29\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\nspaced key: w\nlist_c:\n  # 注\n  - a"
+   }
+  },
+  {
+   "op": "set",
+   "text": "title: 海辺\nsynopsis: 港の朝\ntags:\n  - 下書き\n  - 港\npublish: true\ncount: 12\nratio: 1.50\nwhen: 2026-11-29\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a",
+   "key": "when",
+   "type": "text",
+   "value": "2026-12-02",
+   "settings": {
+    "when": "text"
+   },
+   "result": {
+    "ok": "title: 海辺\nsynopsis: 港の朝\ntags:\n  - 下書き\n  - 港\npublish: true\ncount: 12\nratio: 1.50\nwhen: \"2026-12-02\"\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a"
+   }
+  },
+  {
+   "op": "rename",
+   "text": "title: 海辺\nsynopsis: 港の朝\ntags:\n  - 下書き\n  - 港\npublish: true\ncount: 12\nratio: 1.50\nwhen: 2026-11-29\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a",
+   "key": "title",
+   "next": "題名",
+   "result": {
+    "ok": "題名: 海辺\nsynopsis: 港の朝\ntags:\n  - 下書き\n  - 港\npublish: true\ncount: 12\nratio: 1.50\nwhen: 2026-11-29\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a"
+   }
+  },
+  {
+   "op": "rename",
+   "text": "title: 海辺\nsynopsis: 港の朝\ntags:\n  - 下書き\n  - 港\npublish: true\ncount: 12\nratio: 1.50\nwhen: 2026-11-29\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a",
+   "key": "title",
+   "next": "tags",
+   "result": {
+    "error": "「tags」はすでにあります"
+   }
+  },
+  {
+   "op": "rename",
+   "text": "title: 海辺\nsynopsis: 港の朝\ntags:\n  - 下書き\n  - 港\npublish: true\ncount: 12\nratio: 1.50\nwhen: 2026-11-29\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a",
+   "key": "tags",
+   "next": "タグ: x",
+   "result": {
+    "ok": "title: 海辺\nsynopsis: 港の朝\n\"タグ: x\":\n  - 下書き\n  - 港\npublish: true\ncount: 12\nratio: 1.50\nwhen: 2026-11-29\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a"
+   }
+  },
+  {
+   "op": "rename",
+   "text": "title: 港\r\nsynopsis: 朝\r\ntags: [a, b]",
+   "key": "tags",
+   "next": "labels",
+   "result": {
+    "ok": "title: 港\r\nsynopsis: 朝\r\nlabels: [a, b]"
+   }
+  },
+  {
+   "op": "rename",
+   "text": "key  : v",
+   "key": "key",
+   "next": "k2",
+   "result": {
+    "ok": "k2: v"
+   }
+  },
+  {
+   "op": "remove",
+   "text": "title: 海辺\nsynopsis: 港の朝\ntags:\n  - 下書き\n  - 港\npublish: true\ncount: 12\nratio: 1.50\nwhen: 2026-11-29\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a",
+   "key": "tags",
+   "result": {
+    "ok": "title: 海辺\nsynopsis: 港の朝\npublish: true\ncount: 12\nratio: 1.50\nwhen: 2026-11-29\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a"
+   }
+  },
+  {
+   "op": "remove",
+   "text": "title: 海辺\nsynopsis: 港の朝\ntags:\n  - 下書き\n  - 港\npublish: true\ncount: 12\nratio: 1.50\nwhen: 2026-11-29\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a",
+   "key": "lit",
+   "result": {
+    "ok": "title: 海辺\nsynopsis: 港の朝\ntags:\n  - 下書き\n  - 港\npublish: true\ncount: 12\nratio: 1.50\nwhen: 2026-11-29\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a"
+   }
+  },
+  {
+   "op": "remove",
+   "text": "title: 港\r\nsynopsis: 朝\r\ntags: [a, b]",
+   "key": "title",
+   "result": {
+    "ok": "synopsis: 朝\r\ntags: [a, b]"
+   }
+  },
+  {
+   "op": "add",
+   "text": "title: 海辺\nsynopsis: 港の朝\ntags:\n  - 下書き\n  - 港\npublish: true\ncount: 12\nratio: 1.50\nwhen: 2026-11-29\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a",
+   "key": "status",
+   "type": "text",
+   "value": null,
+   "result": {
+    "ok": "title: 海辺\nsynopsis: 港の朝\ntags:\n  - 下書き\n  - 港\npublish: true\ncount: 12\nratio: 1.50\nwhen: 2026-11-29\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a\nstatus:"
+   }
+  },
+  {
+   "op": "add",
+   "text": "",
+   "key": "synopsis",
+   "type": "text",
+   "value": "あ",
+   "result": {
+    "ok": "synopsis: あ"
+   }
+  },
+  {
+   "op": "add",
+   "text": "title: 港\r\nsynopsis: 朝\r\ntags: [a, b]\r\n",
+   "key": "n",
+   "type": "list",
+   "value": [],
+   "result": {
+    "ok": "title: 港\r\nsynopsis: 朝\r\ntags: [a, b]\r\nn: []"
+   }
+  },
+  {
+   "op": "add",
+   "text": "title: 海辺\nsynopsis: 港の朝\ntags:\n  - 下書き\n  - 港\npublish: true\ncount: 12\nratio: 1.50\nwhen: 2026-11-29\nat: 2026-11-29 10:30\n# メモ\nnote: x # 注\nquoted: \"a: b\"\nlit: |\n  line1\n  line2\nhex: 0x1F\nnested:\n  a: 1\nempty:\nflow: [a, 1, true, ~, 1.50]\nanchor: &x 1\nalias: *x\ntagged: !!str 1\nyes: yes\nneg: -3\nsq: 'single'\nmulti: \"a\\nb\"\n\"spaced key\": v\nlist_c:\n  # 注\n  - a",
+   "key": "title",
+   "type": "text",
+   "value": null,
+   "result": {
+    "error": "「title」はすでにあります"
+   }
+  },
+  {
+   "op": "add",
+   "text": "title: 港\nsynopsis: 朝\ntags: [a, b]",
+   "key": "#weird",
+   "type": "checkbox",
+   "value": false,
+   "result": {
+    "ok": "title: 港\nsynopsis: 朝\ntags: [a, b]\n\"#weird\": false"
+   }
+  },
+  {
+   "op": "missing",
+   "text": "title: 港\nsynopsis: 朝\ntags: [a, b]",
+   "set": "article",
+   "result": {
+    "ok": {
+     "metadata": "title: 港\nsynopsis: 朝\ntags: [a, b]\nslug:\ndate:\npublish: false\ndescription:",
+     "added": [
+      {
+       "key": "slug",
+       "type": "text"
+      },
+      {
+       "key": "date",
+       "type": "date"
+      },
+      {
+       "key": "publish",
+       "type": "checkbox"
+      },
+      {
+       "key": "description",
+       "type": "text"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "op": "missing",
+   "text": "# サイト用\nslug: making-then\ndate: 2026-10-16\npublish: false\ntags:\n  - 開発\n  - Then\ndescription: Thenを作った話",
+   "set": "article",
+   "result": {
+    "ok": {
+     "metadata": "# サイト用\nslug: making-then\ndate: 2026-10-16\npublish: false\ntags:\n  - 開発\n  - Then\ndescription: Thenを作った話",
+     "added": []
+    }
+   }
+  },
+  {
+   "op": "missing",
+   "text": "title: 港\r\nsynopsis: 朝\r\ntags: [a, b]",
+   "set": "article",
+   "result": {
+    "ok": {
+     "metadata": "title: 港\r\nsynopsis: 朝\r\ntags: [a, b]\r\nslug:\r\ndate:\r\npublish: false\r\ndescription:",
+     "added": [
+      {
+       "key": "slug",
+       "type": "text"
+      },
+      {
+       "key": "date",
+       "type": "date"
+      },
+      {
+       "key": "publish",
+       "type": "checkbox"
+      },
+      {
+       "key": "description",
+       "type": "text"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "op": "missing",
+   "text": "",
+   "set": "title:\ndate: 2026-01-01\ncount: 3\ntags: []",
+   "result": {
+    "ok": {
+     "metadata": "title:\ndate: 2026-01-01\ncount: 3\ntags: []",
+     "added": [
+      {
+       "key": "title",
+       "type": null
+      },
+      {
+       "key": "date",
+       "type": "date"
+      },
+      {
+       "key": "count",
+       "type": "number"
+      },
+      {
+       "key": "tags",
+       "type": "list"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "op": "missing",
+   "text": "title: 港\nsynopsis: 朝\ntags: [a, b]",
+   "set": "a: [",
+   "result": {
+    "error": "「テンプレート」のプロパティにエラーがあります"
+   }
+  },
+  {
+   "op": "format",
+   "key": "k",
+   "type": "text",
+   "value": "yes",
+   "result": {
+    "ok": "k: \"yes\""
+   }
+  },
+  {
+   "op": "format",
+   "key": "k",
+   "type": "text",
+   "value": "12abc",
+   "result": {
+    "ok": "k: \"12abc\""
+   }
+  },
+  {
+   "op": "format",
+   "key": "k",
+   "type": "text",
+   "value": "a #b",
+   "result": {
+    "ok": "k: \"a #b\""
+   }
+  },
+  {
+   "op": "format",
+   "key": "k",
+   "type": "text",
+   "value": "trail ",
+   "result": {
+    "ok": "k: \"trail \""
+   }
+  },
+  {
+   "op": "format",
+   "key": "k",
+   "type": "text",
+   "value": "end:",
+   "result": {
+    "ok": "k: \"end:\""
+   }
+  },
+  {
+   "op": "format",
+   "key": "k",
+   "type": "text",
+   "value": "引用\"符",
+   "result": {
+    "ok": "k: 引用\"符"
+   }
+  },
+  {
+   "op": "format",
+   "key": "k",
+   "type": "list",
+   "value": [
+    "",
+    "- x",
+    "ok"
+   ],
+   "result": {
+    "ok": "k:\n  - \"\"\n  - \"- x\"\n  - ok"
+   }
+  },
+  {
+   "op": "format",
+   "key": "k-1",
+   "type": "text",
+   "value": "v",
+   "result": {
+    "ok": "k-1: v"
+   }
+  },
+  {
+   "op": "format",
+   "key": "k#1",
+   "type": "text",
+   "value": "v",
+   "result": {
+    "ok": "\"k#1\": v"
+   }
+  },
+  {
+   "op": "format",
+   "key": " k",
+   "type": "text",
+   "value": "v",
+   "result": {
+    "ok": "\" k\": v"
+   }
+  },
+  {
+   "op": "format",
+   "key": "k",
+   "type": "checkbox",
+   "value": true,
+   "result": {
+    "ok": "k: true"
+   }
+  },
+  {
+   "op": "format",
+   "key": "k",
+   "type": "number",
+   "value": "1.5",
+   "result": {
+    "ok": "k: 1.5"
+   }
+  },
+  {
+   "op": "format",
+   "key": "k",
+   "type": "text",
+   "value": "<a>&",
+   "result": {
+    "ok": "k: <a>&"
+   }
+  }
+ ],
+ "replace": [
+  {
+   "markdown": "﻿---\r\ntitle: 港\r\n---\r\n本文\r\n二行目",
+   "metadata": "title: 新",
+   "result": "﻿---\r\ntitle: 新\r\n---\r\n本文\r\n二行目",
+   "parsed": {
+    "metadata": "title: 港",
+    "body": "本文\r\n二行目",
+    "hasFrontMatter": true,
+    "bom": true
+   }
+  },
+  {
+   "markdown": "﻿---\r\ntitle: 港\r\n---\r\n本文\r\n二行目",
+   "metadata": "",
+   "result": "﻿本文\r\n二行目",
+   "parsed": {
+    "metadata": "title: 港",
+    "body": "本文\r\n二行目",
+    "hasFrontMatter": true,
+    "bom": true
+   }
+  },
+  {
+   "markdown": "﻿---\r\ntitle: 港\r\n---\r\n本文\r\n二行目",
+   "metadata": "a: 1\nb: 2",
+   "result": "﻿---\r\na: 1\r\nb: 2\r\n---\r\n本文\r\n二行目",
+   "parsed": {
+    "metadata": "title: 港",
+    "body": "本文\r\n二行目",
+    "hasFrontMatter": true,
+    "bom": true
+   }
+  },
+  {
+   "markdown": "---\n---\n---\n本文",
+   "metadata": "title: 新",
+   "result": "---\ntitle: 新\n---\n---\n本文",
+   "parsed": {
+    "metadata": "",
+    "body": "---\n本文",
+    "hasFrontMatter": true,
+    "bom": false
+   }
+  },
+  {
+   "markdown": "---\n---\n---\n本文",
+   "metadata": "",
+   "result": "---\n---\n---\n本文",
+   "parsed": {
+    "metadata": "",
+    "body": "---\n本文",
+    "hasFrontMatter": true,
+    "bom": false
+   }
+  },
+  {
+   "markdown": "---\n---\n---\n本文",
+   "metadata": "a: 1\nb: 2",
+   "result": "---\na: 1\nb: 2\n---\n---\n本文",
+   "parsed": {
+    "metadata": "",
+    "body": "---\n本文",
+    "hasFrontMatter": true,
+    "bom": false
+   }
+  },
+  {
+   "markdown": "本文だけ",
+   "metadata": "title: 新",
+   "result": "---\ntitle: 新\n---\n本文だけ",
+   "parsed": {
+    "metadata": "",
+    "body": "本文だけ",
+    "hasFrontMatter": false,
+    "bom": false
+   }
+  },
+  {
+   "markdown": "本文だけ",
+   "metadata": "",
+   "result": "本文だけ",
+   "parsed": {
+    "metadata": "",
+    "body": "本文だけ",
+    "hasFrontMatter": false,
+    "bom": false
+   }
+  },
+  {
+   "markdown": "本文だけ",
+   "metadata": "a: 1\nb: 2",
+   "result": "---\na: 1\nb: 2\n---\n本文だけ",
+   "parsed": {
+    "metadata": "",
+    "body": "本文だけ",
+    "hasFrontMatter": false,
+    "bom": false
+   }
+  },
+  {
+   "markdown": "本文\r\n次",
+   "metadata": "title: 新",
+   "result": "---\r\ntitle: 新\r\n---\r\n本文\r\n次",
+   "parsed": {
+    "metadata": "",
+    "body": "本文\r\n次",
+    "hasFrontMatter": false,
+    "bom": false
+   }
+  },
+  {
+   "markdown": "本文\r\n次",
+   "metadata": "",
+   "result": "本文\r\n次",
+   "parsed": {
+    "metadata": "",
+    "body": "本文\r\n次",
+    "hasFrontMatter": false,
+    "bom": false
+   }
+  },
+  {
+   "markdown": "本文\r\n次",
+   "metadata": "a: 1\nb: 2",
+   "result": "---\r\na: 1\r\nb: 2\r\n---\r\n本文\r\n次",
+   "parsed": {
+    "metadata": "",
+    "body": "本文\r\n次",
+    "hasFrontMatter": false,
+    "bom": false
+   }
+  },
+  {
+   "markdown": "---\n本文が区切りで始まる",
+   "metadata": "title: 新",
+   "result": "---\ntitle: 新\n---\n---\n本文が区切りで始まる",
+   "parsed": {
+    "metadata": "",
+    "body": "---\n本文が区切りで始まる",
+    "hasFrontMatter": false,
+    "bom": false
+   }
+  },
+  {
+   "markdown": "---\n本文が区切りで始まる",
+   "metadata": "",
+   "result": "---\n本文が区切りで始まる",
+   "parsed": {
+    "metadata": "",
+    "body": "---\n本文が区切りで始まる",
+    "hasFrontMatter": false,
+    "bom": false
+   }
+  },
+  {
+   "markdown": "---\n本文が区切りで始まる",
+   "metadata": "a: 1\nb: 2",
+   "result": "---\na: 1\nb: 2\n---\n---\n本文が区切りで始まる",
+   "parsed": {
+    "metadata": "",
+    "body": "---\n本文が区切りで始まる",
+    "hasFrontMatter": false,
+    "bom": false
+   }
+  },
+  {
+   "markdown": "---\na: 1\n---",
+   "metadata": "title: 新",
+   "result": "---\ntitle: 新\n---",
+   "parsed": {
+    "metadata": "a: 1",
+    "body": "",
+    "hasFrontMatter": true,
+    "bom": false
+   }
+  },
+  {
+   "markdown": "---\na: 1\n---",
+   "metadata": "",
+   "result": "",
+   "parsed": {
+    "metadata": "a: 1",
+    "body": "",
+    "hasFrontMatter": true,
+    "bom": false
+   }
+  },
+  {
+   "markdown": "---\na: 1\n---",
+   "metadata": "a: 1\nb: 2",
+   "result": "---\na: 1\nb: 2\n---",
+   "parsed": {
+    "metadata": "a: 1",
+    "body": "",
+    "hasFrontMatter": true,
+    "bom": false
+   }
+  },
+  {
+   "markdown": "﻿本文",
+   "metadata": "title: 新",
+   "result": "﻿---\ntitle: 新\n---\n本文",
+   "parsed": {
+    "metadata": "",
+    "body": "本文",
+    "hasFrontMatter": false,
+    "bom": true
+   }
+  },
+  {
+   "markdown": "﻿本文",
+   "metadata": "",
+   "result": "﻿本文",
+   "parsed": {
+    "metadata": "",
+    "body": "本文",
+    "hasFrontMatter": false,
+    "bom": true
+   }
+  },
+  {
+   "markdown": "﻿本文",
+   "metadata": "a: 1\nb: 2",
+   "result": "﻿---\na: 1\nb: 2\n---\n本文",
+   "parsed": {
+    "metadata": "",
+    "body": "本文",
+    "hasFrontMatter": false,
+    "bom": true
+   }
+  },
+  {
+   "markdown": "---\nscene\n---\nprose",
+   "metadata": "title: 新",
+   "result": "---\ntitle: 新\n---\n---\nscene\n---\nprose",
+   "parsed": {
+    "metadata": "",
+    "body": "---\nscene\n---\nprose",
+    "hasFrontMatter": false,
+    "bom": false
+   }
+  },
+  {
+   "markdown": "---\nscene\n---\nprose",
+   "metadata": "",
+   "result": "---\nscene\n---\nprose",
+   "parsed": {
+    "metadata": "",
+    "body": "---\nscene\n---\nprose",
+    "hasFrontMatter": false,
+    "bom": false
+   }
+  },
+  {
+   "markdown": "---\nscene\n---\nprose",
+   "metadata": "a: 1\nb: 2",
+   "result": "---\na: 1\nb: 2\n---\n---\nscene\n---\nprose",
+   "parsed": {
+    "metadata": "",
+    "body": "---\nscene\n---\nprose",
+    "hasFrontMatter": false,
+    "bom": false
+   }
+  }
+ ],
+ "synopsis": [
+  {
+   "metadata": "",
+   "text": "概要",
+   "read": {
+    "kind": "none"
+   },
+   "write": {
+    "ok": "synopsis: 概要"
+   }
+  },
+  {
+   "metadata": "",
+   "text": "",
+   "read": {
+    "kind": "none"
+   },
+   "write": {
+    "ok": ""
+   }
+  },
+  {
+   "metadata": "synopsis: 古い",
+   "text": "新しい",
+   "read": {
+    "kind": "text",
+    "text": "古い"
+   },
+   "write": {
+    "ok": "synopsis: 新しい"
+   }
+  },
+  {
+   "metadata": "synopsis: 古い",
+   "text": "",
+   "read": {
+    "kind": "text",
+    "text": "古い"
+   },
+   "write": {
+    "ok": "synopsis:"
+   }
+  },
+  {
+   "metadata": "synopsis:",
+   "text": "改\n行",
+   "read": {
+    "kind": "text",
+    "text": ""
+   },
+   "write": {
+    "ok": "synopsis: 改行"
+   }
+  },
+  {
+   "metadata": "synopsis: |\n  一\n  二",
+   "text": "x",
+   "read": {
+    "kind": "readonly",
+    "text": "一 二"
+   },
+   "write": {
+    "error": "この概要はプロパティ欄のYAMLで編集してください"
+   }
+  },
+  {
+   "metadata": "synopsis: [a]",
+   "text": "x",
+   "read": {
+    "kind": "readonly",
+    "text": "[a]"
+   },
+   "write": {
+    "error": "この概要はプロパティ欄のYAMLで編集してください"
+   }
+  },
+  {
+   "metadata": "a: [",
+   "text": "x",
+   "read": {
+    "kind": "error"
+   },
+   "write": {
+    "error": "YAMLにエラーがあるため、概要を書き込めません"
+   }
+  },
+  {
+   "metadata": "title: t",
+   "text": "あ",
+   "read": {
+    "kind": "none"
+   },
+   "write": {
+    "ok": "title: t\nsynopsis: あ"
+   }
+  },
+  {
+   "metadata": "synopsis: true",
+   "text": "x",
+   "read": {
+    "kind": "readonly",
+    "text": "true"
+   },
+   "write": {
+    "error": "この概要はプロパティ欄のYAMLで編集してください"
+   }
+  }
+ ]
+}

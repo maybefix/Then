@@ -1,0 +1,62 @@
+[
+ {
+  "text": "# 第一章\n\n本文です。　全角空白。\n## 節\n- 項目\n  - 入れ子\n1. 番号\n\n>> 地付き\n［＃地付き］注記\n中央[(al:center)]です\n\\// 逃がし\n// コメント\n<!-- 注釈\n続き -->\n```js\n# not heading\n```\n|漢字《かんじ》と《《傍点》》\n😀絵文字\t\nend",
+  "textHash": "807604cce38a1e00",
+  "semanticHash": "4178e0d89ab49f40",
+  "lineCount": 21,
+  "textLength": 135,
+  "visibleTextLength": 105,
+  "outlineRoots": 1,
+  "outlineCount": 2
+ },
+ {
+  "text": "",
+  "textHash": "811c9dc5c2b2ae35",
+  "semanticHash": "60d8c6f8b06b1e00",
+  "lineCount": 1,
+  "textLength": 0,
+  "visibleTextLength": 0,
+  "outlineRoots": 0,
+  "outlineCount": 0
+ },
+ {
+  "text": "\n\n",
+  "textHash": "868f54e27f3d8300",
+  "semanticHash": "a94b66080aff2e00",
+  "lineCount": 3,
+  "textLength": 2,
+  "visibleTextLength": 0,
+  "outlineRoots": 0,
+  "outlineCount": 0
+ },
+ {
+  "text": "#\n#見出しなし\n####### 七\n###### 六\n#　全角後",
+  "textHash": "2234f26c6ab14200",
+  "semanticHash": "97c39308a1229000",
+  "lineCount": 5,
+  "textLength": 33,
+  "visibleTextLength": 26,
+  "outlineRoots": 2,
+  "outlineCount": 2
+ },
+ {
+  "text": "本文だけ\nCRLF\n",
+  "textHash": "ab34c7c0c695b400",
+  "semanticHash": "41097aa47ca11c00",
+  "lineCount": 3,
+  "textLength": 10,
+  "visibleTextLength": 8,
+  "outlineRoots": 0,
+  "outlineCount": 0
+ },
+ {
+  "text": "~~~\nopen only\n<!-- unclosed\n\t* タブ\n10) 十\n<!-- same -->\n  // indented comment\n末尾",
+  "textHash": "1c74956a6e615d40",
+  "semanticHash": "afc072a09b142000",
+  "lineCount": 8,
+  "textLength": 16,
+  "visibleTextLength": 13,
+  "outlineRoots": 0,
+  "outlineCount": 0
+ }
+]
