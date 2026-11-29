@@ -1,0 +1,538 @@
+{
+  "revision": "5369bea50011fc2830bf6f3a7f4923e1e3f8c494",
+  "source": "src/editor/ast/documentAst.ts",
+  "cases": [
+    {
+      "text": "𠮷😀の前に｜灯台《とうだい》と海辺《うみべ》。",
+      "marks": [
+        {
+          "type": "ruby",
+          "syntax": "legacy",
+          "contentText": "灯台",
+          "fullRange": {
+            "offset": 7,
+            "length": 9
+          },
+          "contentRange": {
+            "offset": 8,
+            "length": 2
+          },
+          "rubyText": "とうだい",
+          "rubyMode": "group"
+        },
+        {
+          "type": "ruby",
+          "syntax": "legacy",
+          "contentText": "海辺",
+          "fullRange": {
+            "offset": 17,
+            "length": 7
+          },
+          "contentRange": {
+            "offset": 17,
+            "length": 2
+          },
+          "rubyText": "うみべ",
+          "rubyMode": "group"
+        }
+      ]
+    },
+    {
+      "text": "[灯台(rb,とう だい)]と[灯台(rb,とうだい)]。",
+      "marks": [
+        {
+          "type": "ruby",
+          "syntax": "layoutsystem_v1",
+          "contentText": "灯台",
+          "fullRange": {
+            "offset": 0,
+            "length": 14
+          },
+          "contentRange": {
+            "offset": 1,
+            "length": 2
+          },
+          "rubyText": "とう だい",
+          "rubyMode": "mono",
+          "rubyItems": [
+            {
+              "text": "灯",
+              "reading": "とう",
+              "range": {
+                "offset": 1,
+                "length": 1
+              }
+            },
+            {
+              "text": "台",
+              "reading": "だい",
+              "range": {
+                "offset": 2,
+                "length": 1
+              }
+            }
+          ]
+        },
+        {
+          "type": "ruby",
+          "syntax": "layoutsystem_v1",
+          "contentText": "灯台",
+          "fullRange": {
+            "offset": 15,
+            "length": 13
+          },
+          "contentRange": {
+            "offset": 16,
+            "length": 2
+          },
+          "rubyText": "とうだい",
+          "rubyMode": "group"
+        }
+      ]
+    },
+    {
+      "text": "[𠮷野(rb,よし の)] [が(rb,か ゙)]",
+      "marks": [
+        {
+          "type": "ruby",
+          "syntax": "layoutsystem_v1",
+          "contentText": "𠮷野",
+          "fullRange": {
+            "offset": 0,
+            "length": 14
+          },
+          "contentRange": {
+            "offset": 1,
+            "length": 3
+          },
+          "rubyText": "よし の",
+          "rubyMode": "mono",
+          "rubyItems": [
+            {
+              "text": "𠮷",
+              "reading": "よし",
+              "range": {
+                "offset": 1,
+                "length": 2
+              }
+            },
+            {
+              "text": "野",
+              "reading": "の",
+              "range": {
+                "offset": 3,
+                "length": 1
+              }
+            }
+          ]
+        },
+        {
+          "type": "ruby",
+          "syntax": "layoutsystem_v1",
+          "contentText": "が",
+          "fullRange": {
+            "offset": 15,
+            "length": 12
+          },
+          "contentRange": {
+            "offset": 16,
+            "length": 2
+          },
+          "rubyText": "か ゙",
+          "rubyMode": "mono",
+          "rubyItems": [
+            {
+              "text": "か",
+              "reading": "か",
+              "range": {
+                "offset": 16,
+                "length": 1
+              }
+            },
+            {
+              "text": "゙",
+              "reading": "゙",
+              "range": {
+                "offset": 17,
+                "length": 1
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "text": "[親文字　(rb, 読 み )]と[ (rb,空)]",
+      "marks": [
+        {
+          "type": "ruby",
+          "syntax": "layoutsystem_v1",
+          "contentText": "親文字",
+          "fullRange": {
+            "offset": 0,
+            "length": 16
+          },
+          "contentRange": {
+            "offset": 1,
+            "length": 3
+          },
+          "rubyText": "読 み",
+          "rubyMode": "group"
+        },
+        {
+          "type": "ruby",
+          "syntax": "layoutsystem_v1",
+          "contentText": "",
+          "fullRange": {
+            "offset": 17,
+            "length": 9
+          },
+          "contentRange": {
+            "offset": 18,
+            "length": 0
+          },
+          "rubyText": "空",
+          "rubyMode": "group"
+        }
+      ]
+    },
+    {
+      "text": "《《灯》》と[赤い(em)] [丸(em, dot)] [胡麻(em,goma)] [未定(em,other)]。",
+      "marks": [
+        {
+          "type": "emphasis",
+          "syntax": "legacy",
+          "contentText": "灯",
+          "fullRange": {
+            "offset": 0,
+            "length": 5
+          },
+          "contentRange": {
+            "offset": 2,
+            "length": 1
+          },
+          "emStyle": "auto"
+        },
+        {
+          "type": "emphasis",
+          "syntax": "layoutsystem_v1",
+          "contentText": "赤い",
+          "fullRange": {
+            "offset": 6,
+            "length": 8
+          },
+          "contentRange": {
+            "offset": 7,
+            "length": 2
+          },
+          "emStyle": "auto"
+        },
+        {
+          "type": "emphasis",
+          "syntax": "layoutsystem_v1",
+          "contentText": "丸",
+          "fullRange": {
+            "offset": 15,
+            "length": 12
+          },
+          "contentRange": {
+            "offset": 16,
+            "length": 1
+          },
+          "emStyle": "dot"
+        },
+        {
+          "type": "emphasis",
+          "syntax": "layoutsystem_v1",
+          "contentText": "胡麻",
+          "fullRange": {
+            "offset": 28,
+            "length": 13
+          },
+          "contentRange": {
+            "offset": 29,
+            "length": 2
+          },
+          "emStyle": "goma"
+        },
+        {
+          "type": "emphasis",
+          "syntax": "layoutsystem_v1",
+          "contentText": "未定",
+          "fullRange": {
+            "offset": 42,
+            "length": 14
+          },
+          "contentRange": {
+            "offset": 43,
+            "length": 2
+          },
+          "emStyle": "auto"
+        }
+      ]
+    },
+    {
+      "text": "[12(tcy)] [!?️(tcy)] [１２３４(tcy)] [12345(tcy)]",
+      "marks": [
+        {
+          "type": "tcy",
+          "syntax": "layoutsystem_v1",
+          "contentText": "12",
+          "fullRange": {
+            "offset": 0,
+            "length": 9
+          },
+          "contentRange": {
+            "offset": 1,
+            "length": 2
+          }
+        },
+        {
+          "type": "tcy",
+          "syntax": "layoutsystem_v1",
+          "contentText": "!?️",
+          "fullRange": {
+            "offset": 10,
+            "length": 10
+          },
+          "contentRange": {
+            "offset": 11,
+            "length": 3
+          }
+        },
+        {
+          "type": "tcy",
+          "syntax": "layoutsystem_v1",
+          "contentText": "１２３４",
+          "fullRange": {
+            "offset": 21,
+            "length": 11
+          },
+          "contentRange": {
+            "offset": 22,
+            "length": 4
+          }
+        },
+        {
+          "type": "tcy",
+          "syntax": "layoutsystem_v1",
+          "contentText": "12345",
+          "fullRange": {
+            "offset": 33,
+            "length": 12
+          },
+          "contentRange": {
+            "offset": 34,
+            "length": 5
+          }
+        }
+      ]
+    },
+    {
+      "text": "[無効(rb)] [空(rb,  )] [変(em, )] [幅(tcy,arg)] ［記法］",
+      "marks": [
+        {
+          "type": "emphasis",
+          "syntax": "layoutsystem_v1",
+          "contentText": "変",
+          "fullRange": {
+            "offset": 20,
+            "length": 9
+          },
+          "contentRange": {
+            "offset": 21,
+            "length": 1
+          },
+          "emStyle": "auto"
+        },
+        {
+          "type": "tcy",
+          "syntax": "layoutsystem_v1",
+          "contentText": "幅",
+          "fullRange": {
+            "offset": 30,
+            "length": 12
+          },
+          "contentRange": {
+            "offset": 31,
+            "length": 1
+          }
+        }
+      ]
+    },
+    {
+      "text": "`[灯台(rb,とうだい)]` ＆ ``《《光》》`x`` [12(tcy)]",
+      "marks": [
+        {
+          "type": "tcy",
+          "syntax": "layoutsystem_v1",
+          "contentText": "12",
+          "fullRange": {
+            "offset": 30,
+            "length": 9
+          },
+          "contentRange": {
+            "offset": 31,
+            "length": 2
+          }
+        }
+      ]
+    },
+    {
+      "text": "**《《太字》》** ［＃[12(tcy)]］ [34(tcy)]",
+      "marks": [
+        {
+          "type": "tcy",
+          "syntax": "layoutsystem_v1",
+          "contentText": "34",
+          "fullRange": {
+            "offset": 24,
+            "length": 9
+          },
+          "contentRange": {
+            "offset": 25,
+            "length": 2
+          }
+        }
+      ]
+    },
+    {
+      "text": "![《《画像》》](cover.png) [(al:center)] ｜外《よそ》",
+      "marks": [
+        {
+          "type": "ruby",
+          "syntax": "legacy",
+          "contentText": "外",
+          "fullRange": {
+            "offset": 35,
+            "length": 6
+          },
+          "contentRange": {
+            "offset": 36,
+            "length": 1
+          },
+          "rubyText": "よそ",
+          "rubyMode": "group"
+        }
+      ]
+    },
+    {
+      "text": "《《｜灯台《とうだい》》》 [《《光》》(em)]",
+      "marks": [
+        {
+          "type": "ruby",
+          "syntax": "legacy",
+          "contentText": "灯台",
+          "fullRange": {
+            "offset": 2,
+            "length": 9
+          },
+          "contentRange": {
+            "offset": 3,
+            "length": 2
+          },
+          "rubyText": "とうだい",
+          "rubyMode": "group"
+        },
+        {
+          "type": "emphasis",
+          "syntax": "layoutsystem_v1",
+          "contentText": "《《光》》",
+          "fullRange": {
+            "offset": 14,
+            "length": 11
+          },
+          "contentRange": {
+            "offset": 15,
+            "length": 5
+          },
+          "emStyle": "auto"
+        }
+      ]
+    },
+    {
+      "text": "[[12(tcy)] [12(tcy) [rb] 𠮷《よし》 ｜𠮷《よし》",
+      "marks": [
+        {
+          "type": "tcy",
+          "syntax": "layoutsystem_v1",
+          "contentText": "12",
+          "fullRange": {
+            "offset": 1,
+            "length": 9
+          },
+          "contentRange": {
+            "offset": 2,
+            "length": 2
+          }
+        },
+        {
+          "type": "ruby",
+          "syntax": "legacy",
+          "contentText": "𠮷",
+          "fullRange": {
+            "offset": 32,
+            "length": 7
+          },
+          "contentRange": {
+            "offset": 33,
+            "length": 2
+          },
+          "rubyText": "よし",
+          "rubyMode": "group"
+        }
+      ]
+    },
+    {
+      "text": "文字だけ　と `code`。",
+      "marks": []
+    },
+    {
+      "text": "[番号 (tcy)]｜𠮷々《よしよし》[強調(em,dot)]と末尾",
+      "marks": [
+        {
+          "type": "tcy",
+          "syntax": "layoutsystem_v1",
+          "contentText": "番号",
+          "fullRange": {
+            "offset": 0,
+            "length": 10
+          },
+          "contentRange": {
+            "offset": 1,
+            "length": 2
+          }
+        },
+        {
+          "type": "ruby",
+          "syntax": "legacy",
+          "contentText": "𠮷々",
+          "fullRange": {
+            "offset": 10,
+            "length": 10
+          },
+          "contentRange": {
+            "offset": 11,
+            "length": 3
+          },
+          "rubyText": "よしよし",
+          "rubyMode": "group"
+        },
+        {
+          "type": "emphasis",
+          "syntax": "layoutsystem_v1",
+          "contentText": "強調",
+          "fullRange": {
+            "offset": 20,
+            "length": 12
+          },
+          "contentRange": {
+            "offset": 21,
+            "length": 2
+          },
+          "emStyle": "dot"
+        }
+      ]
+    }
+  ]
+}
