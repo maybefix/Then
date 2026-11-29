@@ -38,20 +38,54 @@ func (a *application) fileTreeHeadings(c *ui.Context, data treeRow, depth int, t
 	}
 	path := projectSearchPath(data.Path)
 	states := a.treeHeadingCollapsed[path]
-	hiddenDepth := len(chain)
-	for i, heading := range headings {
-		if heading.Depth > hiddenDepth {
-			continue
+	guides := a.showOutlineGuides()
+	box := ui.Column(c.Key("outline:"+path)).FillWidth().Padding(1, 0, 4, 0)
+	if guides {
+		t := c.Theme()
+		guideX := float32(35 + depth*14)
+		box.Draw(func(p *ui.Painter, r ui.Rect) {
+			if r.H > 5 {
+				p.Fill(ui.Rect{X: r.X + guideX, Y: r.Y, W: 1, H: r.H - 5}, t.Border, 0)
+			}
+		})
+	}
+	box.Children(func() {
+		a.fileTreeHeadingList(c, data, headings, 0, len(headings), depth, chain, states, guides, disabled)
+	})
+}
+
+func (a *application) fileTreeHeadingList(c *ui.Context, data treeRow, headings []notation.Heading, start, end, depth int,
+	chain [6]int, states map[outlineHeadingKey]bool, guides, disabled bool) {
+	t := c.Theme()
+	for i := start; i < end; {
+		heading := headings[i]
+		next := i + 1
+		for next < end && headings[next].Depth > heading.Depth {
+			next++
 		}
-		hiddenDepth = len(chain)
+		children := next > i+1
 		key := outlineHeadingKey{heading.Line, heading.Level, heading.Title}
-		children := i+1 < len(headings) && headings[i+1].Depth > heading.Depth
 		collapsed := children && states[key]
-		if collapsed {
-			hiddenDepth = heading.Depth
-		}
 		indent := 47 + 14*float32(depth) + 16*float32(heading.Depth)
 		a.fileTreeHeading(c.Key(key), data.Path, heading, indent, depth, chain[heading.Depth] == i, children, collapsed, disabled)
+		if children && !collapsed {
+			box := ui.Column(c.Key(struct {
+				outlineHeadingKey
+				children bool
+			}{key, true})).FillWidth()
+			if guides {
+				guideX := float32(35 + depth*14 + (heading.Depth+1)*16)
+				box.Draw(func(p *ui.Painter, r ui.Rect) {
+					if r.H > 4 {
+						p.Fill(ui.Rect{X: r.X + guideX, Y: r.Y, W: 1, H: r.H - 4}, t.Border, 0)
+					}
+				})
+			}
+			box.Children(func() {
+				a.fileTreeHeadingList(c, data, headings, i+1, next, depth, chain, states, guides, disabled)
+			})
+		}
+		i = next
 	}
 }
 

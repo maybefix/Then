@@ -43,12 +43,19 @@ func TestWritingSettingsRoundTrip(t *testing.T) {
 
 	// Then's own values: out of range and unknown fonts fall back.
 	c := &application{settings: defaultWritingSettings(), fonts: a.fonts}
-	if err := json.Unmarshal([]byte(`{"settings":{"fontSize":99,"editorFontFamily":"\"Noto Serif JP\", serif","manuscript":{"layoutMode":"normal","charactersPerLine":3}}}`), &c.state); err != nil {
+	if err := json.Unmarshal([]byte(`{"settings":{"fontSize":99,"editorFontFamily":"\"Noto Serif JP\", serif","manuscript":{"layoutMode":"normal","charactersPerLine":3},"showOutlineGuides":false,"showDocumentTabs":false,"documentTabsDisplayMode":"hover"}}`), &c.state); err != nil {
 		t.Fatal(err)
 	}
 	c.loadWritingSettings()
 	if c.settings.size != 24 || c.settings.family != defaultFontLabel || c.settings.manuscript || c.settings.msChars != 5 ||
 		c.settings.paged || c.settings.verticalPageFlow || c.settings.customHeadingFont || c.settings.headingFamily != "Noto Sans JP" {
 		t.Fatalf("clamped %+v", c.settings)
+	}
+	if c.showOutlineGuides() || c.showDocumentTabs() || c.documentTabsDisplayMode() != tabsDisplayHover {
+		t.Fatalf("file settings guides=%v tabs=%v mode=%q", c.showOutlineGuides(), c.showDocumentTabs(), c.documentTabsDisplayMode())
+	}
+	c.state.setSetting("documentTabsDisplayMode", "invalid")
+	if c.documentTabsDisplayMode() != tabsDisplayAlways {
+		t.Fatalf("invalid display mode fell back to %q", c.documentTabsDisplayMode())
 	}
 }
