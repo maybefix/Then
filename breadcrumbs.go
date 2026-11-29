@@ -60,7 +60,7 @@ func (a *application) breadcrumbs(c *ui.Context, captionWidth float32) {
 			trail = append(trail, document.ProjectEntry{Path: tab.file.Path, Name: tab.name()})
 		}
 		if tab.file.Path != "" {
-			a.outline.update(tab.editor.Text())
+			a.outline.update(tab.editor.CommittedText())
 			depth := 6
 			for i := max(0, a.outline.headingAt(tab.editor.CaretLine())); i < len(a.outline.headings) && i >= 0 && depth > 0; i-- {
 				h := a.outline.headings[i]

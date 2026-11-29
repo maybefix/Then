@@ -17,11 +17,44 @@ func (a *application) writingEditor(c *ui.Context, tab *manuscriptTab) {
 		a.activateBodyLink(tab, link)
 	})
 	tab.editor.SetImages(tab.file.Path, a.editorImage)
+	if a.palette.editorGrad != nil {
+		// Gradient themes (Promise, Flat, Bronze, Moss, Violet, Rose) paint a
+		// diagonal linear gradient + optional radial glow behind the manuscript.
+		tab.editor.SetTransparentBackground(true)
+		container := ui.Box(c).Grow(1).MinWidth(0).MinHeight(0).Fill().LinearGradient(*a.palette.editorGrad)
+		container.Children(func() {
+			if rg := a.palette.editorRadial; rg != nil {
+				glow := ui.Hex(rg.color).Alpha(rg.alpha)
+				ui.Box(c).Absolute().Top(0).Right(0).Bottom(0).Left(0).RadialGradient(ui.RadialGradient{
+					Center: ui.Point{X: rg.cx, Y: rg.cy},
+					Stops: []ui.GradientStop{
+						{Color: glow, At: 0},
+						{Color: ui.Transparent, At: rg.radiusFrac},
+					},
+				})
+			}
+			if a.editorTheme != nil {
+				ui.Themed(c, a.editorTheme).Grow(1).MinWidth(0).MinHeight(0).Fill().Children(func() {
+					tab.editor.WritingView(c, a.busy)
+				})
+			} else {
+				tab.editor.WritingView(c, a.busy)
+			}
+		})
+		return
+	}
+	tab.editor.SetTransparentBackground(false)
+	if a.editorTheme != nil {
+		ui.Themed(c, a.editorTheme).Grow(1).MinWidth(0).MinHeight(0).Fill().Background(a.editorTheme.Background).Children(func() {
+			tab.editor.WritingView(c, a.busy)
+		})
+		return
+	}
 	tab.editor.WritingView(c, a.busy)
 }
 
 func (a *application) activateBodyLink(tab *manuscriptTab, link editor.BodyLink) {
-	if a.navigationDisabled() || a.modalOpen() {
+	if a.navigationDisabled() || a.modalOpen() || tab.editor.Composing() {
 		return
 	}
 	files := a.links.index.Candidates(link.Link)
@@ -109,7 +142,7 @@ func (a *application) undoLinkOnDisk(path, before, after, target string) {
 		a.postFileResult(func() {
 			a.busy = false
 			a.links.refresh = true
-			a.treeData = nil
+			a.invalidateTreeData()
 			a.projectSearch.invalidateDisk()
 			a.showToast(message)
 		})

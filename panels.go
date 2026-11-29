@@ -31,6 +31,7 @@ type panelWindow struct {
 type writingPanels struct {
 	outline, search                panelWindow
 	scene, connections, properties panelWindow
+	ideas                          panelWindow
 	// order is Tauri's layout order: the last open panel is in front.
 	order        []*panelWindow
 	launcher     bool
@@ -58,14 +59,12 @@ func (p *writingPanels) zIndex(panel *panelWindow) int {
 }
 
 func (a *application) navigationDisabled() bool {
-	if a.busy || a.linkChoice.open || a.settingsOpen || a.replacement.detailsOpen || a.home.work.open || a.home.createOpen {
-		return true
-	}
-	if a.active == nil {
-		return false
-	}
-	_, marked := a.active.editor.MarkedRange()
-	return marked
+	return a.busy || a.linkChoice.open || a.settingsOpen || a.helpOpen || a.templateDialog.open || a.replacement.detailsOpen || a.home.work.open || a.home.createOpen ||
+		a.ideas.quick || a.ideas.noteOpen
+}
+
+func (a *application) activeComposing() bool {
+	return a.active != nil && a.active.editor.Composing()
 }
 
 func (a *application) openPanel(panel *panelWindow) {
@@ -78,6 +77,8 @@ func (a *application) openPanel(panel *panelWindow) {
 		a.search.focus = true
 	} else if panel == &a.panels.outline {
 		a.outline.focus = a.panels.showHeadings
+	} else if panel == &a.panels.ideas {
+		a.updateIdeas(true)
 	}
 }
 
@@ -237,7 +238,7 @@ type panelItem struct {
 func (a *application) panelItems() []panelItem {
 	return []panelItem{{&a.panels.outline, outlinePanelTitle, "files", 121}, {&a.panels.search, searchPanelTitle, "search", 55},
 		{&a.panels.scene, scenePanelTitle, "scene", 77}, {&a.panels.connections, connectionsPanelTitle, "connections", 77},
-		{&a.panels.properties, propertiesPanelTitle, "properties", 87}}
+		{&a.panels.properties, propertiesPanelTitle, "properties", 87}, {&a.panels.ideas, ideaPanelTitle, "idea", 77}}
 }
 
 func (a *application) taskPanelItems() []panelItem {
@@ -315,6 +316,11 @@ func (a *application) panelLayer(c *ui.Context, tab *manuscriptTab, width, heigh
 			a.propertiesPanelView(c, disabled)
 		})
 	}
+	if p.ideas.status == panelOpen {
+		frame := ui.Rect{X: -1, Y: 68, W: 340, H: 460}
+		a.floatingPanel(c, &p.ideas, ideaPanelTitle, "アイデアパネルを閉じる", frame, width, height, disabled,
+			func(_ ui.Element, _ float32) { a.ideaPanel(c, disabled) })
+	}
 	a.treeReferencePanel(c, width, height, disabled)
 	if a.quickFindOpen && tab != nil {
 		if !p.search.focusWithin || a.quickFind.focus || a.projectSearch.scope != searchDocument {
@@ -326,10 +332,12 @@ func (a *application) panelLayer(c *ui.Context, tab *manuscriptTab, width, heigh
 			// Inside the active pane, as Tauri's .editorFrame[data-split] .editorFindPopover.
 			popoverWidth, right = min(452, max(0, a.activePaneWidth-16)), a.activePaneInset+8
 		}
+		popoverRadius := min(float32(16), max(a.palette.def.radiusCard, 0))
 		popover := ui.Column(c.Key("quick find")).Absolute().Top(14+paneHeaderOffset(a)).Right(right).Width(popoverWidth).
 			ZIndex(20).Label("ファイル内検索・置換").Role(ui.RoleGroup).
-			Background(t.Background).Border(1, t.Border).Radius(8).Clip().
-			Shadow(0, 10, 28, 0, ui.Hex("#000000").Alpha(.18)).Focusable().TabStop(false)
+			Background(t.Background).Border(1, t.Border).Radius(popoverRadius).Clip().
+			Focusable().TabStop(false)
+		applyThemeShadow(popover, a.palette.def.shadowPopover)
 		popover.Pressed()
 		if !disabled {
 			popover.OnShortcut(0, ui.KeyEscape, a.closeQuickFind)
@@ -369,10 +377,21 @@ func (a *application) floatingPanel(c *ui.Context, panel *panelWindow, title, cl
 	}
 	actual := fitPanel(frame, width, height)
 	panel.shown = actual
+	panelRadius := min(float32(16), max(a.palette.def.radiusCard, 0))
 	box := ui.Column(c).Absolute().Left(actual.X).Top(actual.Y).Size(actual.W, actual.H).
-		Role(ui.RoleGroup).Label(title+"パネル").Background(t.Background).
-		Border(1, colors.border).Radius(8).Shadow(0, 12, 32, 0, ui.Hex("#000000").Alpha(.22)).Clip().
+		Role(ui.RoleGroup).Label(title+"パネル").
+		Border(1, colors.border).Radius(panelRadius).Clip().
 		Focusable().TabStop(false)
+	if a.palette.sidebarGrad != nil {
+		box.LinearGradient(*a.palette.sidebarGrad)
+	} else {
+		box.Background(t.Background)
+	}
+	if !a.palette.def.shadowCard.none {
+		applyThemeShadow(box, a.palette.def.shadowCard)
+	} else {
+		applyThemeShadow(box, a.palette.def.shadowPopover)
+	}
 	focused := box.FocusWithin()
 	if focused && !panel.focusWithin {
 		a.panels.raise(panel)
@@ -407,6 +426,8 @@ func (a *application) floatingPanel(c *ui.Context, panel *panelWindow, title, cl
 			icon = "connections"
 		case &a.panels.properties:
 			icon = "properties"
+		case &a.panels.ideas:
+			icon = "idea"
 		}
 		if panel == &a.panels.outline {
 			headerHeight, headerBackground, separator = 35, t.Background, 0
@@ -424,6 +445,10 @@ func (a *application) floatingPanel(c *ui.Context, panel *panelWindow, title, cl
 				ui.Text(c, heading).FontSize(12).TextColor(ink).FontWeight(650).SingleLine().Ellipsis("…").MinWidth(0)
 			})
 			panelGesture(panel, grip, actual, width, height, false)
+			if panel == &a.panels.ideas {
+				panelIconButton(c, "canvas", "Idea Board を開く", 25, 25, 4, disabled || a.project == nil, false).
+					OnClick(a.openCanvas)
+			}
 			panelIconButton(c, "minimize", title+"パネルを最小化", 25, 25, 4, disabled, false).
 				OnClick(func() { a.hidePanel(panel, panelMinimized) })
 			closeButton = panelIconButton(c, "close", closeLabel, 25, 25, 4, disabled, false).

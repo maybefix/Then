@@ -93,8 +93,7 @@ func (a *application) tablePaletteView(c *ui.Context) {
 			if inTable {
 				hint = fmt.Sprintf("%d列目", column)
 			}
-			// Then's paletteCommands.ts, in its order. Idea Board and plugins
-			// are not in Go.
+			// Then's paletteCommands.ts, in its order.
 			all := []command{
 				{label: insertTableLabel + "…", hint: "行数・列数を指定"},
 				{label: "表：この列を開始揃え（横書き：左／縦書き：上）", hint: hint, alignment: "start", reason: table},
@@ -118,6 +117,8 @@ func (a *application) tablePaletteView(c *ui.Context) {
 				command{label: "文章方向…", hint: "[(al:start|center|end)]", run: (*editor.Editor).RequestDirection},
 				command{label: "記法をクリア", run: (*editor.Editor).ClearNotation},
 				command{label: "原稿を整える…", hint: "字下げ・！？の後の空き", run: (*editor.Editor).RequestTidy},
+				command{label: "アイデアに投稿…", hint: "Ctrl+Alt+I", app: a.openQuickIdea, reason: project},
+				command{label: "Idea Board を開く", hint: "Ctrl+Alt+B", app: a.openCanvas, reason: project},
 				command{label: "別のプロジェクトを開く...", hint: "プロジェクト", app: a.openProject})
 			// The works opened lately, without the one open now; a library
 			// itself is opened as one.

@@ -3,9 +3,11 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"slices"
 
 	"github.com/egoist/mygo/ui"
+	"thennative/internal/platform"
 )
 
 func (a *application) openSettings() {
@@ -32,7 +34,9 @@ func (a *application) settingsView(c *ui.Context) {
 	}
 	ui.DialogBase(c.Key("settings dialog"), &a.settingsOpen, func(backdrop, panel ui.Element) {
 		backdrop.Background(ui.Hex("#000000").Alpha(.38))
-		panel.Label("設定").Size(width, height).Background(t.Background).Border(1, t.Border).Radius(12).Clip()
+		modalRadius := min(float32(16), max(a.palette.def.radiusCard, 0))
+		panel.Label("設定").Size(width, height).Background(t.Background).Border(1, t.Border).Radius(modalRadius).Clip()
+		applyThemeShadow(panel, a.palette.def.shadowModal)
 		ui.Row(c).FillWidth().Height(54).Shrink(0).AlignItems(ui.Center).Padding(0, 16).
 			BorderColor(t.Border).BorderWidth(0, 0, 1, 0).Children(func() {
 			ui.Text(c, "設定").Role(ui.RoleHeading).FontSize(18).FontWeight(650).Grow(1)
@@ -102,16 +106,157 @@ func (a *application) settingsView(c *ui.Context) {
 	}
 }
 
-func (a *application) appearanceSettings(c *ui.Context) {
-	theme := a.theme
-	if theme == "" {
-		theme = "システム"
+var uiFontScaleChoices = []float64{0.85, 1, 1.05, 1.1, 1.15, 1.3}
+
+const (
+	uiFontScaleMin = 0.7
+	uiFontScaleMax = 1.6
+)
+
+func (a *application) uiFontFamily() string {
+	if a.uiFont == "" || a.uiFont == defaultFontLabel {
+		return ""
 	}
-	ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, "テーマ").Width(88)
-		if ui.Select(c, &theme, []string{"システム", "ライト", "ダーク"}).Grow(1).MinWidth(0).Label("テーマ").Changed() {
-			a.theme = theme
+	return a.uiFont
+}
+
+func (a *application) startPageFont() string {
+	if !a.startPageEditorFont {
+		return a.uiFontFamily()
+	}
+	if a.settings.family != "" && a.settings.family != defaultFontLabel {
+		return a.settings.family
+	}
+	return platform.DefaultFont()
+}
+
+func (a *application) uiScale() float64 {
+	if a.uiFontScale == 0 || !finite(a.uiFontScale) {
+		return 1
+	}
+	return min(uiFontScaleMax, max(uiFontScaleMin, a.uiFontScale))
+}
+
+func formatScalePercent(scale float64) string {
+	return fmt.Sprintf("%d%%", int(math.Round(scale*100)))
+}
+
+func (a *application) editorMeasureLimit() (int, bool) {
+	if a.active == nil {
+		return 0, false
+	}
+	raw, ok := a.active.editor.MeasureLimit(a.settings.horizontal)
+	if !ok {
+		return 0, false
+	}
+	z := a.uiScale()
+	if a.settings.horizontal {
+		// Undo horizontal margin before scaling back to window DIPs, then subtract 64.
+		windowW := float64(raw+64) * z
+		return max(0, int(math.Floor(windowW-64))), true
+	}
+	return max(0, int(math.Floor(float64(raw)*z))), true
+}
+
+// appearanceSettings matches Then 6b8766b's AppearanceSettings.tsx.
+func (a *application) appearanceSettings(c *ui.Context) {
+	t := c.Theme()
+	def := getThemeDefinition(a.resolvedThemeID(t.Dark))
+
+	ui.Text(c, "テーマ").FontWeight(600)
+	cardRadius := min(float32(16), max(a.palette.def.radiusCard, 0))
+	btnRadius := clampButtonRadius(a.palette.def.radiusBtn, 32)
+	ui.Row(c).FillWidth().Padding(10).Gap(10).AlignItems(ui.Center).
+		Background(t.Surface).Border(1, t.Border).Radius(cardRadius).Children(func() {
+		drawThemeSwatch(c, def.swatch, 40)
+		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+			ui.Text(c, "テーマ").FontSize(10).TextColor(t.TextMuted)
+			ui.Text(c, def.label).FontSize(13).FontWeight(650).SingleLine().Ellipsis("…")
+			ui.Text(c, def.description).FontSize(10).TextColor(t.TextMuted)
+		})
+		pickerBtn := ui.ButtonBase(c.Key("open theme picker")).Role(ui.RoleButton).Label("テーマを選ぶ").
+			Height(32).Padding(0, 12).Radius(btnRadius).AlignItems(ui.Center).Justify(ui.Center)
+		ink := t.Accent
+		switch {
+		case a.palette.actionGrad != nil:
+			pickerBtn.LinearGradient(*a.palette.actionGrad)
+			ink = a.palette.actionText
+		case pickerBtn.Hovered() || pickerBtn.Pressed():
+			pickerBtn.Background(t.Accent).Border(1, t.Accent)
+			ink = t.AccentText
+		default:
+			pickerBtn.Background(t.Accent.Alpha(.12)).Border(1, t.Accent.Alpha(.45))
 		}
+		pickerBtn.Children(func() {
+			ui.Text(c, "テーマを選ぶ").FontSize(11).FontWeight(650).TextColor(ink).Role(ui.RoleNone)
+		})
+		if pickerBtn.Clicked() {
+			a.openThemePicker(true)
+		}
+	})
+
+	ui.Box(c).Height(1).FillWidth().Background(t.Border)
+	ui.Text(c, "フォントとサイズ").FontWeight(600)
+	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+		uiFont := a.uiFont
+		if uiFont == "" {
+			uiFont = defaultFontLabel
+		}
+		fonts := a.fonts
+		if len(fonts) == 0 {
+			fonts = []string{defaultFontLabel}
+		}
+		if !slices.Contains(fonts, uiFont) {
+			fonts = slices.Concat([]string{uiFont}, fonts)
+		}
+		ui.Text(c, "UIフォント").Width(204)
+		if ui.Select(c, &uiFont, fonts).Grow(1).MinWidth(0).Label("UIフォント").Changed() {
+			a.uiFont = uiFont
+		}
+	})
+	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+		const uiOpt, editorOpt = "UIフォント", "本文フォント"
+		source := uiOpt
+		if a.startPageEditorFont {
+			source = editorOpt
+		}
+		ui.Text(c, "作品一覧・スタート画面のフォント").Width(204)
+		if ui.Select(c, &source, []string{uiOpt, editorOpt}).Grow(1).MinWidth(0).
+			Label("作品一覧・スタート画面のフォント").Changed() {
+			a.startPageEditorFont = source == editorOpt
+		}
+	})
+	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+		cur := a.uiScale()
+		curLabel := formatScalePercent(cur)
+		labels := make([]string, 0, len(uiFontScaleChoices)+1)
+		scaleByLabel := make(map[string]float64, len(uiFontScaleChoices)+1)
+		found := false
+		for _, v := range uiFontScaleChoices {
+			lbl := formatScalePercent(v)
+			labels = append(labels, lbl)
+			scaleByLabel[lbl] = v
+			if lbl == curLabel {
+				found = true
+			}
+		}
+		if !found {
+			labels = append([]string{curLabel}, labels...)
+			scaleByLabel[curLabel] = cur
+		}
+		ui.Text(c, "UI表示サイズ").Width(204)
+		if ui.Select(c, &curLabel, labels).Grow(1).MinWidth(0).Label("UI表示サイズ").Changed() {
+			if v, ok := scaleByLabel[curLabel]; ok {
+				a.uiFontScale = v
+			}
+		}
+	})
+
+	ui.Box(c).Height(1).FillWidth().Background(t.Border)
+	ui.Text(c, "画面の表示").FontWeight(600)
+	ui.Column(c).Gap(2).Children(func() {
+		ui.Checkbox(c, &a.focusNativeFullscreen, "集中表示で完全フルスクリーンを使用")
+		ui.Text(c, "タイトルバーとWindowsのタスクバーも隠します").FontSize(11).TextColor(t.TextMuted).Padding(0, 0, 0, 26)
 	})
 }
 
@@ -261,7 +406,12 @@ func (a *application) bodySettings(c *ui.Context) {
 	if s.horizontal {
 		measure, axis = &s.horizontalWidth, "横幅"
 	}
-	ui.Text(c, fmt.Sprintf("文字表示幅（%s） %.0f%%", axis, *measure)).Disabled(s.manuscript)
+	measureLabel := fmt.Sprintf("文字表示幅（%s） %.0f%%", axis, *measure)
+	if limit, ok := a.editorMeasureLimit(); ok {
+		px := int(math.Round(float64(limit) * (*measure) / 100))
+		measureLabel = fmt.Sprintf("文字表示幅（%s） %.0f%%（%dpx）", axis, *measure, px)
+	}
+	ui.Text(c, measureLabel).Disabled(s.manuscript)
 	ui.Slider(c, measure, 30, 100).Step(1).FillWidth().Label("文字表示幅").Disabled(s.manuscript)
 	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 		ui.Text(c, "編集表示").Width(88)
@@ -297,9 +447,10 @@ func (a *application) writingSupportSettings(c *ui.Context) {
 	ui.Checkbox(c, &s.guide, "タイプライター中央線を表示").Disabled(!s.typewriter)
 	ui.Box(c).Height(1).FillWidth().Background(t.Border)
 	ui.Text(c, "表示の補助").FontWeight(600)
-	ui.Checkbox(c, &s.numbers, "行番号を表示")
 	// Then's display settings (WritingSettings.tsx), same words.
 	ui.Checkbox(c, &s.breakMarks, "改行記号を表示")
+	ui.Checkbox(c, &s.numbers, "行番号を表示")
+	ui.Checkbox(c, &s.lineRules, "行罫線を表示")
 	ui.Checkbox(c, &s.highlightLine, "現在行をハイライト")
 	ui.Checkbox(c, &s.colorizeQuotes, "「」内を色分け")
 	ui.Text(c, "鉤括弧を含む会話文を落ち着いた色で表示します").FontSize(11).TextColor(t.TextMuted)

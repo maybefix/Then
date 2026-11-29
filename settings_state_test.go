@@ -6,8 +6,13 @@ import (
 )
 
 func TestWritingSettingsRoundTrip(t *testing.T) {
-	a := &application{settings: defaultWritingSettings(), fonts: []string{defaultFontLabel, "BIZ UDMincho"}}
-	a.settings.family, a.settings.size, a.settings.numbers = "BIZ UDMincho", 18, true
+	a := &application{settings: defaultWritingSettings(), fonts: []string{defaultFontLabel, "BIZ UDMincho", "BIZ UDGothic"}}
+	a.theme = "coral-light"
+	a.uiFont = "BIZ UDGothic"
+	a.startPageEditorFont = true
+	a.uiFontScale = 1.15
+	a.focusNativeFullscreen = true
+	a.settings.family, a.settings.size, a.settings.numbers, a.settings.lineRules = "BIZ UDMincho", 18, true, true
 	a.settings.showComments, a.settings.countCode = false, false
 	a.settings.customHeadingFont, a.settings.headingFamily = true, "BIZ UDMincho"
 	a.settings.paged, a.settings.verticalPageFlow = true, true
@@ -25,7 +30,11 @@ func TestWritingSettingsRoundTrip(t *testing.T) {
 	}
 	settings := raw["settings"]
 	manuscript := settings["manuscript"].(map[string]any)
-	if settings["editorFontFamily"] != `"BIZ UDMincho"` || settings["fontSize"] != 18.0 || settings["showComments"] != false ||
+	if settings["theme"] != "coral-light" || settings["uiFontFamily"] != `"BIZ UDGothic"` ||
+		settings["startPageFontSource"] != "editor" || settings["uiFontScale"] != 1.15 ||
+		settings["focusModeUsesNativeFullscreen"] != true ||
+		settings["editorFontFamily"] != `"BIZ UDMincho"` || settings["fontSize"] != 18.0 || settings["showComments"] != false ||
+		settings["showLineRules"] != true ||
 		settings["editorDisplayMode"] != "paged" || settings["pageFlowDirection"] != "vertical" ||
 		manuscript["layoutMode"] != "manuscript" || manuscript["charactersPerLine"] != 40.0 || settings["proofread"] == nil ||
 		settings["headingFontSource"] != "custom" || settings["headingFontFamily"] != `"BIZ UDMincho"` {
@@ -37,16 +46,25 @@ func TestWritingSettingsRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.loadWritingSettings()
-	if b.settings != a.settings || !b.showPath {
-		t.Fatalf("restored %+v, want %+v", b.settings, a.settings)
+	if b.settings != a.settings || !b.showPath || b.theme != "coral-light" || b.uiFont != "BIZ UDGothic" ||
+		!b.startPageEditorFont || b.uiFontScale != 1.15 || !b.focusNativeFullscreen {
+		t.Fatalf("restored settings=%+v theme=%q uiFont=%q startEditor=%v scale=%v fs=%v",
+			b.settings, b.theme, b.uiFont, b.startPageEditorFont, b.uiFontScale, b.focusNativeFullscreen)
 	}
 
-	// Then's own values: out of range and unknown fonts fall back.
+	// Then's own values: legacy theme aliases, out-of-range numbers, and unknown fonts fall back.
 	c := &application{settings: defaultWritingSettings(), fonts: a.fonts}
-	if err := json.Unmarshal([]byte(`{"settings":{"fontSize":99,"editorFontFamily":"\"Noto Serif JP\", serif","manuscript":{"layoutMode":"normal","charactersPerLine":3},"showOutlineGuides":false,"showDocumentTabs":false,"documentTabsDisplayMode":"hover"}}`), &c.state); err != nil {
+	if err := json.Unmarshal([]byte(`{"settings":{"theme":"claude","uiFontFamily":"\"Unknown Font\"","startPageFontSource":"ui","uiFontScale":9.5,"focusModeUsesNativeFullscreen":false,"fontSize":99,"editorFontFamily":"\"Noto Serif JP\", serif","manuscript":{"layoutMode":"normal","charactersPerLine":3},"showOutlineGuides":false,"showDocumentTabs":false,"documentTabsDisplayMode":"hover"}}`), &c.state); err != nil {
 		t.Fatal(err)
 	}
 	c.loadWritingSettings()
+	if c.theme != "coral-light" || c.uiFont != "" || c.startPageEditorFont || c.uiFontScale != uiFontScaleMax || c.focusNativeFullscreen {
+		t.Fatalf("appearance normalized: theme=%q uiFont=%q startEditor=%v scale=%v fs=%v",
+			c.theme, c.uiFont, c.startPageEditorFont, c.uiFontScale, c.focusNativeFullscreen)
+	}
+	if normalizeAppTheme("notion") != "worker-light" || normalizeAppTheme("skeuo-dark") != "newsroom-dark" || normalizeAppTheme("no-such-theme") != "dark" {
+		t.Fatalf("legacy/unknown theme normalization failed")
+	}
 	if c.settings.size != 24 || c.settings.family != defaultFontLabel || c.settings.manuscript || c.settings.msChars != 5 ||
 		c.settings.paged || c.settings.verticalPageFlow || c.settings.customHeadingFont || c.settings.headingFamily != "Noto Sans JP" {
 		t.Fatalf("clamped %+v", c.settings)

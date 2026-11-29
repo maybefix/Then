@@ -2,7 +2,6 @@ package main
 
 import (
 	"cmp"
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -49,7 +48,12 @@ type scopeHomeState struct {
 	canvas, table, createOpen bool
 	query, filter, order      string
 	createName, createErr     string
-	boards                    []string
+	boards                    []document.CanvasBoardInfo
+	board                     *document.CanvasBoardInfo
+	boardSelected, boardEdit  string
+	boardDraft                string
+	boardEditBase             document.Post
+	boardEditFocus            bool
 }
 
 func (a *application) scopeName() string {
@@ -162,7 +166,11 @@ func (a *application) scopeHome(c *ui.Context, width, height float32) {
 	}
 	t, colors := c.Theme(), panelTheme(c)
 	disabled := a.navigationDisabled()
-	ui.Scroll(c.Key("project home scroll")).Fill().MinHeight(0).Children(func() {
+	scroll := ui.Scroll(c.Key("project home scroll")).Fill().MinHeight(0)
+	if font := a.startPageFont(); font != "" {
+		scroll.Font(font)
+	}
+	scroll.Children(func() {
 		ui.Column(c).Role(ui.RoleGroup).Label("作品ホーム").Width(min(560, max(0, width-64))).
 			MinHeight(max(360, height)).AlignSelf(ui.Center).Justify(ui.Center).Padding(12, 0).Gap(28).Children(func() {
 			ui.Column(c).Gap(10).Children(func() {
@@ -240,7 +248,11 @@ func (a *application) libraryHome(c *ui.Context, width float32) {
 		h.order = workSortLabels[0]
 	}
 	disabled := a.navigationDisabled()
-	ui.Scroll(c.Key("library home scroll")).Fill().MinHeight(0).Children(func() {
+	scroll := ui.Scroll(c.Key("library home scroll")).Fill().MinHeight(0)
+	if font := a.startPageFont(); font != "" {
+		scroll.Font(font)
+	}
+	scroll.Children(func() {
 		ui.Column(c).Role(ui.RoleGroup).Label("ライブラリ「"+name+"」の作品").Width(min(980, max(0, width-48))).
 			AlignSelf(ui.Center).Gap(16).Padding(40, 0, 40).Children(func() {
 			ui.Row(c).Wrap().Gap(12).AlignItems(ui.End).Justify(ui.SpaceBetween).Children(func() {
@@ -427,22 +439,8 @@ func (a *application) scopeDialogs(c *ui.Context) {
 
 func (a *application) openCanvas() {
 	a.home.canvas = true
-	a.home.boards = nil
-	folder := filepath.Join(a.project.Path, ".then", "boards")
-	entries, _ := os.ReadDir(folder)
-	for _, entry := range entries {
-		if entry.IsDir() || filepath.Ext(entry.Name()) != ".canvas" {
-			continue
-		}
-		name := strings.TrimSuffix(entry.Name(), ".canvas")
-		if data, err := os.ReadFile(filepath.Join(folder, entry.Name())); err == nil {
-			var board struct{ Then struct{ Name string } }
-			if json.Unmarshal(data, &board) == nil {
-				name = cmpOr(board.Then.Name, name)
-			}
-		}
-		a.home.boards = append(a.home.boards, name)
-	}
+	a.home.board = nil
+	a.home.boards = document.CanvasBoards(a.project.Path)
 }
 
 func (a *application) canvasView(c *ui.Context) {
@@ -451,15 +449,24 @@ func (a *application) canvasView(c *ui.Context) {
 		ui.Row(c).Height(36).Gap(8).Padding(0, 12).Background(panelTheme(c).strong).AlignItems(ui.Center).Children(func() {
 			homeButton(c, "本文へ戻る", 26, 12, false).Border(1, t.Border).OnClick(func() { a.home.canvas = false })
 			ui.Text(c, "キャンバス").FontSize(13).FontWeight(650)
+			if a.home.board != nil {
+				homeButton(c, "ボード一覧", 26, 12, false).OnClick(a.openCanvas)
+				ui.Text(c, a.home.board.Name).FontSize(13).SingleLine().Ellipsis("…").MinWidth(0)
+			}
 		})
+		if a.home.board != nil {
+			a.ideaBoardView(c)
+			return
+		}
 		ui.Scroll(c).Grow(1).MinHeight(0).Children(func() {
 			ui.Column(c).Padding(12).Gap(8).Children(func() {
 				if len(a.home.boards) == 0 {
 					ui.Text(c, "ボードがありません").TextColor(t.TextMuted).FontSize(14).AlignSelf(ui.Center)
 				}
-				for i, name := range a.home.boards {
-					ui.Text(c.Key(i), name).FontSize(14)
+				for _, board := range a.home.boards {
+					ui.Button(c.Key(board.Path), board.Name).AlignSelf(ui.Center).OnClick(func() { a.openIdeaBoard(board, "") })
 				}
+				ui.Button(c, "新しい Idea Board").AlignSelf(ui.Center).OnClick(a.createIdeaBoard)
 			})
 		})
 	})

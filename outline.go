@@ -33,7 +33,7 @@ func (o *manuscriptOutline) headingAt(line int) int {
 }
 
 func (a *application) toggleOutline() {
-	if a.active == nil || a.navigationDisabled() {
+	if a.active == nil || a.navigationDisabled() || a.activeComposing() {
 		return
 	}
 	panel := &a.panels.outline
@@ -47,7 +47,7 @@ func (a *application) toggleOutline() {
 
 func (a *application) outlineView(c *ui.Context, tab *manuscriptTab, closeButton ui.Element, disabled bool) {
 	o := &a.outline
-	text := tab.editor.Text()
+	text := tab.editor.CommittedText()
 	o.update(text)
 	active := o.headingAt(tab.editor.CaretLine())
 	if o.jumpedTab != nil {

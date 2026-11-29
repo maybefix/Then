@@ -32,6 +32,8 @@ type fileDialog struct {
 	kind             string // "file", "folder", "rename", "delete", "stale"
 	value, extension string
 	folder           string // where a new entry goes
+	templates        []document.Template
+	templateID       string // "" = none, otherwise Template.ID
 	path, name       string // the entry renamed or deleted
 	isFolder         bool
 	message, detail  string
@@ -80,7 +82,9 @@ func (a *application) askCreateFile(folder string) {
 	if a.busy || a.project == nil {
 		return
 	}
-	a.fileDialog = fileDialog{open: true, kind: "file", value: "新規ノート", extension: "txt", folder: folder, focus: true}
+	root, profile := a.templateDirs()
+	templates := document.ListTemplates(root, profile)
+	a.fileDialog = fileDialog{open: true, kind: "file", value: "新規ノート", extension: "txt", folder: folder, templates: templates, focus: true}
 }
 
 func (a *application) askCreateFolder(folder string) {
@@ -159,8 +163,9 @@ func (a *application) submitFileDialog() {
 			d.err = "テキストファイル名を入力してください"
 			return
 		}
+		templateID := d.templateID
 		d.open = false
-		a.createFile(d.folder, base+"."+d.extension)
+		a.createFile(d.folder, base+"."+d.extension, templateID)
 	case "folder", "rename":
 		if strings.TrimSpace(d.value) == "" {
 			d.err = "名前を入力してください"
@@ -196,8 +201,17 @@ func (a *application) fileOpFailed(toast string, err error) {
 	a.showToast(toast)
 }
 
-func (a *application) createFile(folder, name string) {
-	path, err := document.CreateTextFile(folder, name)
+func (a *application) createFile(folder, name, templateID string) {
+	var (
+		path string
+		err  error
+	)
+	if templateID != "" {
+		root, profile := a.templateDirs()
+		path, err = document.CreateTextFileFromTemplate(folder, name, root, profile, templateID)
+	} else {
+		path, err = document.CreateTextFile(folder, name)
+	}
 	if err != nil {
 		a.fileOpFailed("ファイルを作成できませんでした", err)
 		return
@@ -259,6 +273,14 @@ func (a *application) retargetTabs(from, to string) {
 		a.focusedFolder = next
 	}
 	a.retargetTreePaths(from, to)
+	if a.project != nil && to != "" {
+		if err := document.NewPostStore(a.project.Path).RetargetNotes(from, to); err != nil {
+			a.status = err.Error()
+		}
+		if a.panels.ideas.status == panelOpen {
+			a.updateIdeas(true)
+		}
+	}
 	if a.active != nil {
 		a.rememberFile(a.active.file.Path)
 	}
@@ -635,6 +657,43 @@ func (a *application) fileDialogs(c *ui.Context) {
 									ui.Radio(c, &d.extension, "md", ".md Markdown").FontSize(13)
 								})
 							})
+						})
+						ui.Column(c).Gap(6).Children(func() {
+							ui.Text(c, "テンプレート").FontSize(12).TextColor(t.TextMuted).Role(ui.RoleNone)
+							options := make([]string, 1+len(d.templates))
+							ids := make([]string, 1+len(d.templates))
+							options[0], ids[0] = "なし", ""
+							counts := map[string]int{}
+							rawLabels := make([]string, len(d.templates))
+							for i, tpl := range d.templates {
+								scopeLabel := "共通"
+								if tpl.Scope == "workspace" {
+									scopeLabel = "ワークスペース"
+								}
+								rawLabels[i] = tpl.Name + "（" + scopeLabel + "）"
+								counts[rawLabels[i]]++
+							}
+							selected := options[0]
+							for i, tpl := range d.templates {
+								label := rawLabels[i]
+								if counts[label] > 1 && tpl.Extension != "" {
+									label = tpl.Name + "." + tpl.Extension + "（" + map[bool]string{true: "ワークスペース", false: "共通"}[tpl.Scope == "workspace"] + "）"
+								}
+								options[i+1], ids[i+1] = label, tpl.ID
+								if tpl.ID == d.templateID {
+									selected = label
+								}
+							}
+							if ui.Select(c, &selected, options).Label("テンプレート").Height(34).FillWidth().Changed() {
+								d.templateID = ""
+								for i, opt := range options {
+									if opt == selected {
+										d.templateID = ids[i]
+										break
+									}
+								}
+							}
+							ui.Text(c, "選択したテキストを、そのまま新規ファイルの本文へコピーします").FontSize(11).LineHeight(1.5).TextColor(t.TextMuted)
 						})
 					}
 				default:

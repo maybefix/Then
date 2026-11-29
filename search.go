@@ -24,7 +24,7 @@ type manuscriptSearch struct {
 }
 
 func (a *application) openQuickFind() {
-	if a.active == nil || a.navigationDisabled() {
+	if a.active == nil || a.navigationDisabled() || a.activeComposing() {
 		return
 	}
 	selection := a.active.editor.Selection().Range
@@ -43,7 +43,7 @@ func (a *application) closeQuickFind() {
 }
 
 func (s *manuscriptSearch) update(tab *manuscriptTab, options document.SearchOptions, limit int) {
-	text := tab.editor.Text()
+	text := tab.editor.CommittedText()
 	query := document.Normalize(s.query)
 	if s.searched != query {
 		s.activeIndex = 0
@@ -59,6 +59,9 @@ func (s *manuscriptSearch) update(tab *manuscriptTab, options document.SearchOpt
 }
 
 func (s *manuscriptSearch) position() (index int, selected bool) {
+	if s.tab == nil || s.tab.editor.Composing() {
+		return 0, false
+	}
 	a, b := document.RuneRange(s.snapshot, s.tab.editor.Selection().Range)
 	matches := s.results.Matches
 	i := sort.Search(len(matches), func(i int) bool { return matches[i].Start >= a })
@@ -86,7 +89,7 @@ func (s *manuscriptSearch) move(tab *manuscriptTab, delta int, quick bool) {
 
 func (a *application) replaceFind(tab *manuscriptTab, s *manuscriptSearch, all bool) {
 	matches := s.results.Matches
-	if len(matches) == 0 || tab != a.active || tab != s.tab || tab.editor.Text() != s.snapshot || a.navigationDisabled() {
+	if len(matches) == 0 || tab != a.active || tab != s.tab || tab.editor.Text() != s.snapshot || a.navigationDisabled() || tab.editor.Composing() {
 		return
 	}
 	if all {

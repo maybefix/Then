@@ -151,6 +151,9 @@ func (a *application) noticeWindowFocus(c *ui.Context) {
 	if active && a.windowSeen && !a.windowActive {
 		a.links.refresh, a.links.includeOpen = true, true
 		a.refreshPortableState(true)
+		if a.panels.ideas.status == panelOpen || a.panels.connections.status == panelOpen || a.home.canvas {
+			a.updateIdeas(true)
+		}
 	}
 	a.windowActive, a.windowSeen = active, true
 }
@@ -616,7 +619,7 @@ func (a *application) showRestored(restored map[string]document.File, texts map[
 		}
 	}
 	a.refreshProject()
-	a.treeData = nil
+	a.invalidateTreeData()
 	if a.active != nil {
 		a.rememberFile(a.active.file.Path)
 	}

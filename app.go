@@ -42,8 +42,8 @@ type writingSettings struct {
 	typewriter, guide              bool
 	paged, verticalPageFlow        bool
 	// Then's display settings (storedStateModel defaults).
-	showComments, colorizeQuotes bool
-	highlightLine, breakMarks    bool
+	showComments, colorizeQuotes         bool
+	highlightLine, breakMarks, lineRules bool
 	// Then's manuscript paper (ManuscriptSettings, same defaults).
 	countWhitespace, countCode bool // 文字数の集計 (both on in Then)
 	manuscript                 bool
@@ -66,6 +66,7 @@ type manuscriptTab struct {
 	editor            *editor.Editor
 	file              document.File
 	settings          writingSettings
+	zoom              float64
 	saveError         string
 	report            *metrics.Sample
 	collapsedHeadings map[outlineHeadingKey]bool
@@ -91,7 +92,7 @@ type tabCount struct {
 func (tab *manuscriptTab) characters(whitespace, code bool) int {
 	c := &tab.count
 	if !c.valid || c.revision != tab.editor.Revision() || c.whitespace != whitespace || c.code != code {
-		*c = tabCount{tab.editor.Revision(), whitespace, code, notation.CountCharacters(tab.editor.Text().String(), whitespace, code), true}
+		*c = tabCount{tab.editor.Revision(), whitespace, code, notation.CountCharacters(tab.editor.CommittedText().String(), whitespace, code), true}
 	}
 	return c.n
 }
@@ -106,11 +107,15 @@ func (tab *manuscriptTab) name() string {
 	return filepath.Base(tab.file.Path)
 }
 
-func (tab *manuscriptTab) apply(s writingSettings) {
-	if tab.settings == s {
+func (tab *manuscriptTab) apply(s writingSettings, zoom float64) {
+	if zoom <= 0 {
+		zoom = 1
+	}
+	if tab.settings == s && tab.zoom == zoom {
 		return
 	}
 	tab.settings = s
+	tab.zoom = zoom
 	family := s.family
 	if family == defaultFontLabel {
 		family = platform.DefaultFont()
@@ -130,54 +135,71 @@ func (tab *manuscriptTab) apply(s writingSettings) {
 	if s.customHeadingFont {
 		headingFamily = cssFamily(s.headingFamily) + ", " + family
 	}
-	tab.editor.SetFonts(family, headingFamily, float32(size))
+	// UI zoom scales chrome via Context.SetZoom; divide editor font size and
+	// block inset by zoom so the manuscript stays at its configured px size,
+	// matching Then's --ui-font-scale which zooms only non-editor UI.
+	tab.editor.SetFonts(family, headingFamily, float32(size/zoom))
 	tab.editor.SetViewOptions(editor.ViewOptions{
 		Horizontal: s.horizontal, LineNumbers: s.numbers, Typewriter: s.typewriter,
 		TypewriterGuide: s.guide, LineHeight: float32(s.lineHeight),
 		Measure: float32(measure / 100), TypewriterPosition: float32(s.typewriterPosition / 100),
-		BlockInset: 48, HideComments: !s.showComments, ColorizeQuotes: s.colorizeQuotes,
-		HighlightLine: s.highlightLine, LineBreakMarks: s.breakMarks, Manuscript: manuscript,
+		BlockInset: float32(48 / zoom), HideComments: !s.showComments, ColorizeQuotes: s.colorizeQuotes,
+		HighlightLine: s.highlightLine, LineBreakMarks: s.breakMarks, LineRules: s.lineRules, Manuscript: manuscript,
 		Paged: s.paged, VerticalPageFlow: s.verticalPageFlow,
 	})
 }
 
 type application struct {
-	window                    *mygo.Window
-	postFileResult            func(func())
-	showOpenDialog            func(mygo.OpenDialogOptions) ([]string, error)
-	tabs                      []*manuscriptTab
-	active, saving, revealTab *manuscriptTab
-	scopeActive               map[string]*manuscriptTab
-	closed                    []document.File
-	settings                  writingSettings
-	search, quickFind         manuscriptSearch
-	projectSearch             projectSearchState
-	replacement               projectReplacement
-	outline                   manuscriptOutline
-	project                   *document.Project
-	libraryDisplayName        string
-	collapsedFolders          map[string]bool
-	treeData                  *projectTreeData
-	treeFilter                treeProgress
-	collapsedFileOutlines     map[string]bool
-	treeHeadingCollapsed      map[string]map[outlineHeadingKey]bool
-	treeReference             treeReference
-	treeSelect                treeSelection
-	editorImages              map[string]*editorImage
-	focusedFolder             string
-	fileDialog                fileDialog
-	panels                    writingPanels
-	fonts                     []string
-	theme                     string
-	quickFindOpen             bool
-	searchOptions             document.SearchOptions
-	settingsOpen, showPath    bool
-	settingsTab               int
-	busy, allowClose          bool
-	status                    string
-	breadcrumb                breadcrumbState
-	home                      scopeHomeState
-	session                   sessionState
+	window                                      *mygo.Window
+	postFileResult                              func(func())
+	showOpenDialog                              func(mygo.OpenDialogOptions) ([]string, error)
+	tabs                                        []*manuscriptTab
+	active, saving, revealTab                   *manuscriptTab
+	scopeActive                                 map[string]*manuscriptTab
+	closed                                      []document.File
+	settings                                    writingSettings
+	search, quickFind                           manuscriptSearch
+	projectSearch                               projectSearchState
+	replacement                                 projectReplacement
+	outline                                     manuscriptOutline
+	project                                     *document.Project
+	libraryDisplayName                          string
+	collapsedFolders                            map[string]bool
+	treeData                                    *projectTreeData
+	treeFilter                                  treeProgress
+	collapsedFileOutlines                       map[string]bool
+	treeHeadingCollapsed                        map[string]map[outlineHeadingKey]bool
+	treeReference                               treeReference
+	treeSelect                                  treeSelection
+	selectedTreeHeadings                        []headingLocation
+	ideas                                       ideaPane
+	editorImages                                map[string]*editorImage
+	focusedFolder                               string
+	fileDialog                                  fileDialog
+	panels                                      writingPanels
+	fonts                                       []string
+	theme                                       string
+	uiFont                                      string
+	startPageEditorFont                         bool
+	uiFontScale                                 float64
+	palette                                     writingPalette
+	editorTheme                                 *ui.Theme
+	windowChromeSynced                          bool
+	lastWindowDark, lastCaptionDark             bool
+	setWindowChrome                             func(darkApp, captionDark bool)
+	themePickerOpen, returnToSettingsAfterTheme bool
+	focusMode, focusNativeFullscreen            bool
+	nativeFullscreen, restoreMaximized          bool
+	setNativeFullscreen                         func(bool)
+	quickFindOpen                               bool
+	searchOptions                               document.SearchOptions
+	settingsOpen, showPath                      bool
+	settingsTab                                 int
+	busy, allowClose                            bool
+	status                                      string
+	breadcrumb                                  breadcrumbState
+	home                                        scopeHomeState
+	session                                     sessionState
 
 	// Split, autosave and recovery (split.go, autosave.go, recovery.go).
 	split                            *documentSplit
@@ -216,6 +238,7 @@ type application struct {
 	choice               importChoice
 	importResult         importResult
 	helpOpen             bool
+	templateDialog       templateDialogState
 	tablePalette         tablePaletteState
 	notation             notationDialogState
 	tidy                 tidyDialogState
@@ -229,9 +252,21 @@ type application struct {
 }
 
 func (a *application) view(c *ui.Context) {
-	colors := writingColors(c.Theme().Dark && a.theme == "システム" || a.theme == "ダーク")
+	c.SetZoom(float32(a.uiScale()))
+	colors := writingColorsForTheme(a.resolvedThemeID(c.Theme().Dark), a.uiFontFamily())
+	a.palette = colors
+	a.editorTheme = colors.editor
 	c.SetTheme(colors.theme)
 	theme := c.Theme()
+	if !a.inWriteMode() {
+		a.focusMode = false
+	}
+	a.syncNativeFullscreen()
+	captionDark := colors.captionDark
+	if a.focusMode && !a.nativeFullscreen {
+		captionDark = colors.editorDark
+	}
+	a.syncWindowChrome(colors.def.dark, captionDark)
 	if a.portalOpen() {
 		if a.setup != nil {
 			a.setupView(c)
@@ -239,6 +274,7 @@ func (a *application) view(c *ui.Context) {
 			a.portalView(c)
 		}
 		a.libraryDialogs(c)
+		a.helpDialog(c)
 		a.promptDialog(c)
 		return
 	}
@@ -248,14 +284,28 @@ func (a *application) view(c *ui.Context) {
 	a.dropStaleSplit()
 	a.shortcuts(c)
 	ui.Column(c).Fill().Background(theme.Background).Children(func() {
+		if a.focusMode && a.checkpoints.studio == nil {
+			tab := a.active
+			width, height := c.Size()
+			ui.Column(c.Key("writing area")).Grow(1).MinHeight(0).FillWidth().Clip().Children(func() {
+				switch {
+				case tab != nil:
+					a.documentPanes(c, tab, width)
+				case a.project != nil:
+					a.scopeHome(c, width, max(0, height))
+				}
+			})
+			a.focusOverlay(c, colors)
+			return
+		}
 		a.topbar(c)
-		tab := a.active
 		if a.checkpoints.studio != nil {
 			width, _ := c.Size()
 			ui.Column(c.Key("checkpoint area")).Grow(1).MinHeight(0).FillWidth().Clip().Children(func() { a.checkpointStudioView(c, width) })
 			a.statusbar(c, colors.status)
 			return
 		}
+		tab := a.active
 		showTabs := a.showDocumentTabs()
 		hoverTabs := showTabs && a.documentTabsDisplayMode() == tabsDisplayHover
 		tabsHeight := float32(0)
@@ -292,9 +342,13 @@ func (a *application) view(c *ui.Context) {
 		}
 	})
 	a.settingsView(c)
+	a.themePickerView(c)
 	a.projectReplaceDialogs(c)
+	a.ideasDialogs(c)
 	a.libraryDialogs(c)
+	a.helpDialog(c)
 	a.fileDialogs(c)
+	a.templateDialogView(c)
 	a.scopeDialogs(c)
 	a.checkpointDetailsDialog(c)
 	a.materialLinkDialog(c)
@@ -331,14 +385,26 @@ func (a *application) shortcuts(c *ui.Context) {
 	outline := c.Shortcut(ui.Cmd|ui.Shift, ui.KeyO)
 	comments := c.Shortcut(ui.Cmd|ui.Shift, ui.KeySlash)
 	palette := c.Shortcut(ui.Cmd, ui.KeyP)
-	if a.tablePalette.open || a.tablePalette.insert || a.notation.open || a.tidy.open {
+	quickIdea := c.Shortcut(ui.Cmd|ui.Alt, ui.KeyI)
+	ideaBoard := c.Shortcut(ui.Cmd|ui.Alt, ui.KeyB)
+	if a.tablePalette.open || a.tablePalette.insert || a.notation.open || a.tidy.open || a.ideas.quick || a.ideas.noteOpen {
 		return
 	}
-	if a.busy || a.prompt.open || a.linkChoice.open || a.settingsOpen || a.replacement.detailsOpen || a.choice.open || a.importResult.open || a.fileDialog.open || a.home.work.open || a.home.createOpen || a.checkpoints.edit != nil ||
+	if a.busy || a.prompt.open || a.linkChoice.open || a.settingsOpen || a.themePickerOpen || a.helpOpen || a.templateDialog.open || a.replacement.detailsOpen || a.choice.open || a.importResult.open || a.fileDialog.open || a.home.work.open || a.home.createOpen || a.checkpoints.edit != nil ||
 		a.checkpoints.studio != nil && a.checkpoints.studio.confirm != nil {
 		return
 	}
+	if a.focusMode && !a.quickFindOpen && c.Shortcut(0, ui.KeyEscape) {
+		a.leaveFocusMode()
+		return
+	}
 	switch {
+	case quickIdea:
+		a.openQuickIdea()
+	case ideaBoard:
+		if a.project != nil && !a.activeComposing() {
+			a.openCanvas()
+		}
 	case palette:
 		a.openTablePalette()
 	case comments:
@@ -373,36 +439,54 @@ func (a *application) shortcuts(c *ui.Context) {
 func (a *application) topbar(c *ui.Context) {
 	t := c.Theme()
 	title := c.TitleBar()
-	ui.Row(c).Height(topbarHeight).Shrink(0).Padding(0, title.Right+10, 0, title.Left+8).Gap(8).
-		Background(t.Background).BorderColor(t.Border).BorderWidth(0, 0, 1, 0).
-		AlignItems(ui.Center).Children(func() {
-		chromeButton(c, "menu", "ファイルメニュー", 24, 24, a.busy).
-			PopoverMenuButton(a.fileMenu)
-		a.breadcrumbs(c, title.Left+title.Right)
-		direction, label := "vertical", "横書きに切り替え"
-		if a.settings.horizontal {
-			direction, label = "horizontal", "縦書きに切り替え"
+	pal := a.palette
+	drawRow := func() {
+		row := ui.Row(c).Height(topbarHeight).Shrink(0).Padding(0, title.Right+10, 0, title.Left+8).Gap(8).
+			BorderColor(t.Border).BorderWidth(0, 0, 1, 0).AlignItems(ui.Center)
+		if pal.topbarGrad != nil {
+			row.LinearGradient(*pal.topbarGrad)
+		} else {
+			row.Background(pal.topbarBg)
 		}
-		if a.project != nil && a.checkpoints.studio == nil {
-			chromeButton(c, "checkpointAdd", "今の状態を保存点にする（Ctrl+Shift+S）", 24, 24, a.busy).OnClick(a.quickCheckpoint)
-		}
-		if chromeButton(c, direction, label, 24, 24, a.busy).Clicked() {
-			a.settings.horizontal = !a.settings.horizontal
-			a.focusManuscript()
-		}
-		chromeButton(c, "theme", "テーマを選択", 24, 24, a.busy).PopoverMenuButton(func(m *ui.Menu) {
-			for _, name := range []string{"システム", "ライト", "ダーク"} {
-				if m.Item(name).Radio(a.theme == name).Chosen() {
-					a.theme = name
-					a.focusManuscript()
+		row.Children(func() {
+			chromeButton(c, "menu", "ファイルメニュー", 24, 24, a.busy).
+				PopoverMenuButton(a.fileMenu)
+			a.breadcrumbs(c, title.Left+title.Right)
+			direction, label := "vertical", "横書きに切り替え"
+			if a.settings.horizontal {
+				direction, label = "horizontal", "縦書きに切り替え"
+			}
+			if a.inWriteMode() {
+				focusLabel := "エディタをフルスクリーン表示"
+				if a.focusNativeFullscreen {
+					focusLabel = "エディタを完全フルスクリーン表示"
+				}
+				if chromeButton(c, "fullscreen", focusLabel, 24, 24, a.busy).Clicked() {
+					a.toggleFocusMode()
 				}
 			}
+			if a.project != nil && a.checkpoints.studio == nil {
+				chromeButton(c, "checkpointAdd", "今の状態を保存点にする（Ctrl+Shift+S）", 24, 24, a.busy).OnClick(a.quickCheckpoint)
+			}
+			if chromeButton(c, direction, label, 24, 24, a.busy).Clicked() {
+				a.settings.horizontal = !a.settings.horizontal
+				a.focusManuscript()
+			}
+			if chromeButton(c, "theme", "テーマを選択", 24, 24, a.busy).Clicked() {
+				a.openThemePicker(false)
+			}
+			settings := chromeButton(c, "settings", "設定", 24, 24, a.busy)
+			if settings.Clicked() {
+				a.openSettings()
+			}
+			a.topbarModeSwitcher(c)
 		})
-		settings := chromeButton(c, "settings", "設定", 24, 24, a.busy)
-		if settings.Clicked() {
-			a.openSettings()
-		}
-	})
+	}
+	if pal.topbar != nil {
+		ui.Themed(c, pal.topbar).FillWidth().Shrink(0).Children(drawRow)
+		return
+	}
+	drawRow()
 }
 
 func (a *application) fileMenu(m *ui.Menu) {
@@ -421,6 +505,17 @@ func (a *application) fileMenu(m *ui.Menu) {
 	}
 	if m.Item("別名で保存").Chosen() {
 		a.save(true)
+	}
+	m.Separator()
+	if m.Item("テンプレートに登録").Disabled(!a.canRegisterTemplate()).Chosen() {
+		a.openTemplateDialog()
+	}
+	if m.Item("原稿を整える").Disabled(!a.canTidyManuscript()).Chosen() {
+		a.openTidyFromMenu()
+	}
+	m.Separator()
+	if m.Item("ヘルプ").Chosen() {
+		a.openHelp()
 	}
 	m.Separator()
 	// Tauri offers these in the command palette and the mode switcher.
@@ -449,7 +544,7 @@ func (a *application) hoverTabbar(c *ui.Context, background ui.Color) {
 	// focused, staying beneath modals.
 	zone := ui.Box(c.Key("tabbar hover zone")).Absolute().Top(topbarHeight).Left(0).Right(0).ZIndex(20)
 	blocked := a.navigationDisabled() || a.tablePalette.open || a.tablePalette.insert ||
-		a.notation.open || a.tidy.open || a.prompt.open
+		a.notation.open || a.tidy.open || a.prompt.open || a.themePickerOpen
 	open := !blocked && (zone.Hovered() || zone.FocusWithin())
 	if !open {
 		zone.Height(tabbarHoverStripHeight)
@@ -557,6 +652,76 @@ func (a *application) tabbar(c *ui.Context, background ui.Color, overlay bool) {
 	}
 }
 
+func (a *application) screenModeLabel() string {
+	switch {
+	case a.checkpoints.studio != nil:
+		return "チェックポイント"
+	case a.home.canvas:
+		return "キャンバス"
+	default:
+		return "本文"
+	}
+}
+
+func (a *application) screenModeIcon() string {
+	switch {
+	case a.checkpoints.studio != nil:
+		return "history"
+	case a.home.canvas:
+		return "canvas"
+	default:
+		return "write"
+	}
+}
+
+func (a *application) modeMenu(m *ui.Menu) {
+	isWrite := a.checkpoints.studio == nil && !a.home.canvas
+	if m.Item("本文").Radio(isWrite).Chosen() {
+		a.checkpoints.studio = nil
+		a.home.canvas = false
+		a.focusManuscript()
+	}
+	if m.Item("キャンバス").Radio(a.home.canvas).Disabled(a.project == nil).Chosen() {
+		a.checkpoints.studio = nil
+		a.openCanvas()
+	}
+	if m.Item("チェックポイント").Radio(a.checkpoints.studio != nil).Disabled(a.project == nil).Chosen() {
+		a.home.canvas = false
+		a.openCheckpointStudio("")
+	}
+}
+
+func (a *application) topbarModeSwitcher(c *ui.Context) {
+	// Matches Then 6b8766b's .modeMenuButton in workspaceModes.css.
+	base := a.palette.theme
+	if base == nil {
+		base = c.Theme()
+	}
+	modeLabel := a.screenModeLabel()
+	btn := ui.ButtonBase(c.Key("topbar mode switcher")).Role(ui.RoleButton).
+		Label("画面モード："+modeLabel).Tooltip("画面モードを切り替え").
+		Height(26).MaxWidth(180).Shrink(0).Padding(0, 6, 0, 8).Gap(6).
+		Radius(6).BorderColor(base.Border).BorderWidth(1).
+		AlignItems(ui.Center).FocusRingOffset(-2).Disabled(a.busy)
+	if btn.Hovered() || btn.Pressed() {
+		btn.Background(base.SurfaceHover)
+	} else {
+		btn.Background(base.Surface.Alpha(.72))
+	}
+	ink := base.Text
+	btn.Children(func() {
+		if icon := writingIcons[a.screenModeIcon()]; icon != nil {
+			ui.Icon(c, icon).Size(15, 15).Shrink(0).TextColor(ink)
+		}
+		ui.Text(c, modeLabel).FontSize(12).TextColor(ink).
+			Shrink(1).MinWidth(0).SingleLine().Ellipsis("…").Role(ui.RoleNone)
+		if chevron := writingIcons["chevronDown"]; chevron != nil {
+			ui.Icon(c, chevron).Size(12, 12).Shrink(0).TextColor(ink)
+		}
+	})
+	btn.PopoverMenuButton(a.modeMenu)
+}
+
 func (a *application) statusbar(c *ui.Context, background ui.Color) {
 	tab := a.active
 	t := c.Theme()
@@ -566,7 +731,7 @@ func (a *application) statusbar(c *ui.Context, background ui.Color) {
 			ui.Text(c, a.status).FontSize(11).TextColor(t.TextMuted).Shrink(1).MinWidth(0).SingleLine().Ellipsis("…")
 			a.checkpointStatus(c)
 			ui.Box(c).Grow(1)
-			ui.Text(c, "0文字").FontSize(11).TextColor(t.TextMuted)
+			ui.Text(c, "0文字").FontSize(11).TextColor(t.TextMuted).Shrink(0)
 			return
 		}
 		state, icon, color := "保存済み", "✓", t.Success
