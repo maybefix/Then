@@ -20,11 +20,12 @@ import (
 const defaultFontLabel = "標準の和文フォント"
 
 const (
-	topbarHeight    = 36
-	tabbarHeight    = 35
-	taskbarHeight   = 24
-	statusbarHeight = 26
-	reportHeight    = 22
+	topbarHeight           = 36
+	tabbarHeight           = 35
+	tabbarHoverStripHeight = 6
+	taskbarHeight          = 24
+	statusbarHeight        = 26
+	reportHeight           = 22
 )
 
 var sampleLabels = []string{"1,000 字", "10,000 字", "100,000 字"}
@@ -255,10 +256,20 @@ func (a *application) view(c *ui.Context) {
 			a.statusbar(c, colors.status)
 			return
 		}
-		a.tabbar(c, colors.tabs)
+		showTabs := a.showDocumentTabs()
+		hoverTabs := showTabs && a.documentTabsDisplayMode() == tabsDisplayHover
+		tabsHeight := float32(0)
+		switch {
+		case showTabs && !hoverTabs:
+			tabsHeight = tabbarHeight
+			a.tabbar(c, colors.tabs, false)
+		case hoverTabs:
+			tabsHeight = tabbarHoverStripHeight
+			ui.Box(c.Key("tabbar hover spacer")).Height(tabbarHoverStripHeight).Shrink(0).FillWidth()
+		}
 		if tab != nil || a.project != nil {
 			width, height := c.Size()
-			height -= topbarHeight + tabbarHeight + taskbarHeight + statusbarHeight
+			height -= topbarHeight + tabsHeight + taskbarHeight + statusbarHeight
 			if tab != nil && tab.report != nil {
 				height -= reportHeight
 			}
@@ -276,6 +287,9 @@ func (a *application) view(c *ui.Context) {
 		}
 		a.panelTaskbar(c)
 		a.statusbar(c, colors.status)
+		if hoverTabs {
+			a.hoverTabbar(c, colors.tabs)
+		}
 	})
 	a.settingsView(c)
 	a.projectReplaceDialogs(c)
@@ -429,13 +443,34 @@ func (a *application) fileMenu(m *ui.Menu) {
 	}
 }
 
-func (a *application) tabbar(c *ui.Context, background ui.Color) {
+func (a *application) hoverTabbar(c *ui.Context, background ui.Color) {
+	// Then's documentTabsHoverZone: a 6 DIP trigger strip expands into the full
+	// 35 DIP tab bar overlaid over the top of the writing area while hovered or
+	// focused, staying beneath modals.
+	zone := ui.Box(c.Key("tabbar hover zone")).Absolute().Top(topbarHeight).Left(0).Right(0).ZIndex(20)
+	blocked := a.navigationDisabled() || a.tablePalette.open || a.tablePalette.insert ||
+		a.notation.open || a.tidy.open || a.prompt.open
+	open := !blocked && (zone.Hovered() || zone.FocusWithin())
+	if !open {
+		zone.Height(tabbarHoverStripHeight)
+		return
+	}
+	zone.Height(tabbarHeight).Children(func() {
+		a.tabbar(c, background, true)
+	})
+}
+
+func (a *application) tabbar(c *ui.Context, background ui.Color, overlay bool) {
 	t := c.Theme()
 	reveal := a.revealTab
 	a.revealTab = nil
 	var closeTab *manuscriptTab
-	ui.Row(c).Height(tabbarHeight).Shrink(0).Background(background).
-		BorderColor(t.Border).BorderWidth(0, 0, 1, 0).AlignItems(ui.Center).Children(func() {
+	row := ui.Row(c).Height(tabbarHeight).FillWidth().Shrink(0).Background(background).
+		BorderColor(t.Border).BorderWidth(0, 0, 1, 0).AlignItems(ui.Center)
+	if overlay {
+		row.Shadow(0, 8, 18, 0, ui.Hex("#000000").Alpha(.18))
+	}
+	row.Children(func() {
 		visible := a.visibleTabs()
 		if len(visible) == 0 {
 			ui.Text(c, "開いている文書はありません").FontSize(12).TextColor(t.TextMuted).Padding(0, 14)

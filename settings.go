@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"slices"
 
@@ -114,11 +115,19 @@ func (a *application) appearanceSettings(c *ui.Context) {
 	})
 }
 
-// fileSettings is Then's FileSettings.tsx, in its wording. The outline
-// guides and the document tab options are not in Go yet.
+const (
+	tabsDisplayAlways = "always"
+	tabsDisplayHover  = "hover"
+)
+
+// fileSettings is Then's FileSettings.tsx, in its wording.
 func (a *application) fileSettings(c *ui.Context) {
 	t := c.Theme()
 	ui.Text(c, "ファイルとパスの表示").FontWeight(600)
+	guides := a.showOutlineGuides()
+	if ui.Checkbox(c, &guides, "見出しのガイド線を表示").Changed() {
+		a.state.setSettingBool("showOutlineGuides", guides)
+	}
 	paths := a.showWorkspacePaths()
 	if ui.Checkbox(c, &paths, "プロジェクト切替にパスを表示").Changed() {
 		a.state.setSettingBool("showWorkspacePaths", paths)
@@ -136,16 +145,61 @@ func (a *application) fileSettings(c *ui.Context) {
 	if ui.Checkbox(c, &section, "サイドバーにチェックポイントを表示").Changed() {
 		a.state.setSettingBool("showCheckpointSection", section)
 	}
+	ui.Text(c, "文書タブ").FontWeight(600)
+	showTabs := a.showDocumentTabs()
+	ui.Column(c).Gap(2).Children(func() {
+		if ui.Checkbox(c, &showTabs, "タブを表示").Changed() {
+			a.state.setSettingBool("showDocumentTabs", showTabs)
+		}
+		ui.Text(c, "開いている文書をパンくずの下に表示します").FontSize(11).TextColor(t.TextMuted).Padding(0, 0, 0, 26)
+	})
+	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+		const alwaysLabel, hoverLabel = "常に表示", "上端にカーソルを寄せたときだけ表示"
+		displayMode := alwaysLabel
+		if a.documentTabsDisplayMode() == tabsDisplayHover {
+			displayMode = hoverLabel
+		}
+		ui.Text(c, "タブバーの表示方法").Width(136)
+		if ui.Select(c, &displayMode, []string{alwaysLabel, hoverLabel}).Grow(1).MinWidth(0).
+			Label("タブバーの表示方法").Disabled(!showTabs).Changed() {
+			value := tabsDisplayAlways
+			if displayMode == hoverLabel {
+				value = tabsDisplayHover
+			}
+			a.state.setSetting("documentTabsDisplayMode", value)
+		}
+	})
 	ui.Text(c, "起動時の動作").FontWeight(600)
 	if ui.Checkbox(c, &a.state.SkipStartupPortal, "起動時に前回のワークスペースを直接開く").Changed() {
 		a.saveState()
 	}
 }
 
+// showOutlineGuides is Then's showOutlineGuides, on by default: draws vertical
+// guide lines alongside expanded headings in the file tree.
+func (a *application) showOutlineGuides() bool {
+	return a.state.settingBool("showOutlineGuides", true)
+}
+
 // showWorkspacePaths is Then's showWorkspacePaths, on by default: the
 // project switcher and the palette show where each work is.
 func (a *application) showWorkspacePaths() bool {
 	return a.state.settingBool("showWorkspacePaths", true)
+}
+
+// showDocumentTabs is Then's showDocumentTabs, on by default.
+func (a *application) showDocumentTabs() bool {
+	return a.state.settingBool("showDocumentTabs", true)
+}
+
+// documentTabsDisplayMode is Then's documentTabsDisplayMode ("always" or "hover").
+func (a *application) documentTabsDisplayMode() string {
+	var mode string
+	if raw, ok := a.state.settings["documentTabsDisplayMode"]; ok && json.Unmarshal(raw, &mode) == nil &&
+		(mode == tabsDisplayHover || mode == tabsDisplayAlways) {
+		return mode
+	}
+	return tabsDisplayAlways
 }
 
 func (a *application) bodySettings(c *ui.Context) {

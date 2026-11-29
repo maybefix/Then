@@ -1,0 +1,164 @@
+package main
+
+import (
+	"image"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+)
+
+// Tests Then's FileSettings.tsx remaining controls: showOutlineGuides,
+// showDocumentTabs, and documentTabsDisplayMode ("always" / "hover").
+func TestFileSettingsOutlineGuidesAndDocumentTabs(t *testing.T) {
+	t.Setenv("THEN_NATIVE_NO_SYSTEM_TRASH", "1")
+	mode := portalModes[0]
+	fx := newSessionFixture(t)
+	// Add nested headings to the second manuscript so both root and nested
+	// outline guide lines are exercised in the file tree.
+	nested := "# 第一章\n本文です。\n## 第一節\n小見出しの本文です。\n### 補遺\n細部です。\n"
+	if err := os.WriteFile(fx.second, []byte(nested), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	h := startSessionWork(t, mode, fx)
+	h.open(fx.second)
+	h.open(fx.third)
+	h.open(fx.second)
+	// Open the file panel if not already open.
+	if h.app.panels.outline.status != panelOpen {
+		h.click("パネルを開く")
+		h.click("ファイル・見出し")
+	}
+	// Expand headings of 02-岬.md in the file tree if collapsed.
+	secondHeadingBtn := filepath.Base(fx.second) + "の見出しを展開"
+	if _, ok := h.view.Find(secondHeadingBtn); ok {
+		h.click(secondHeadingBtn)
+	}
+	h.find("H1 第一章、1行目")
+	h.find("H2 第一節、3行目")
+	h.find("H3 補遺、5行目")
+
+	// Guides are on by default: capture the file tree image before turning off.
+	h.view.Move(0, 0)
+	h.view.Frame()
+	beforeGuides := h.view.Image()
+	saveSettingsPNG(t, h.view, "go-outline-guides-on.png")
+
+	// Open File & Startup settings and capture the full category.
+	h.click("設定")
+	h.click("ファイルと起動")
+	saveSettingsPNG(t, h.view, "go-file-settings-all.png")
+
+	// Toggle showOutlineGuides off.
+	h.click("見出しのガイド線を表示")
+	if h.app.showOutlineGuides() || h.app.state.settingBool("showOutlineGuides", true) {
+		t.Fatal("showOutlineGuides did not turn off")
+	}
+	h.view.Key(0, ui.KeyEscape)
+	h.view.Move(0, 0)
+	h.view.Frame()
+	afterGuides := h.view.Image()
+	saveSettingsPNG(t, h.view, "go-outline-guides-off.png")
+	if imagesEqual(beforeGuides, afterGuides) {
+		t.Fatal("turning showOutlineGuides off did not change the rendered file tree")
+	}
+	if settings, _ := rawState(t, fx.statePath)["settings"].(map[string]any); settings["showOutlineGuides"] != false {
+		t.Fatalf("stored showOutlineGuides = %v", settings["showOutlineGuides"])
+	}
+
+	// Hide document tabs: tab bar disappears and display mode selector disables.
+	h.click("設定")
+	h.click("ファイルと起動")
+	h.click("タブを表示")
+	if h.app.showDocumentTabs() {
+		t.Fatal("showDocumentTabs did not turn off")
+	}
+	var modeDisabled bool
+	for _, node := range h.view.AccessAll() {
+		if node.Name == "タブバーの表示方法" && node.Disabled {
+			modeDisabled = true
+			break
+		}
+	}
+	if !modeDisabled {
+		t.Fatal("display mode select not disabled when tabs hidden")
+	}
+	h.view.Key(0, ui.KeyEscape)
+	h.view.Frame()
+	if _, ok := h.view.AccessByRole(ui.RoleTab, filepath.Base(fx.second)); ok {
+		t.Fatal("document tab still visible when showDocumentTabs is false")
+	}
+	saveSettingsPNG(t, h.view, "go-tabs-hidden.png")
+	if settings, _ := rawState(t, fx.statePath)["settings"].(map[string]any); settings["showDocumentTabs"] != false {
+		t.Fatalf("stored showDocumentTabs = %v", settings["showDocumentTabs"])
+	}
+
+	// Re-enable document tabs and switch display mode to hover.
+	h.click("設定")
+	h.click("ファイルと起動")
+	h.click("タブを表示")
+	h.click("常に表示")
+	h.click("上端にカーソルを寄せたときだけ表示")
+	if !h.app.showDocumentTabs() || h.app.documentTabsDisplayMode() != tabsDisplayHover {
+		t.Fatalf("hover mode not applied: show=%v mode=%q", h.app.showDocumentTabs(), h.app.documentTabsDisplayMode())
+	}
+	h.view.Key(0, ui.KeyEscape)
+	h.view.Frame()
+	if settings, _ := rawState(t, fx.statePath)["settings"].(map[string]any); settings["showDocumentTabs"] != true || settings["documentTabsDisplayMode"] != "hover" {
+		t.Fatalf("stored tab settings: %v", settings)
+	}
+
+	// Move pointer into the editor body: hover tab bar should stay hidden.
+	h.view.Move(500, 200)
+	h.view.Frame()
+	if _, ok := h.view.AccessByRole(ui.RoleTab, filepath.Base(fx.second)); ok {
+		t.Fatal("hover tab bar should be hidden when pointer is in editor body")
+	}
+	saveSettingsPNG(t, h.view, "go-tabs-hover-closed.png")
+
+	// Move pointer to the 6 DIP top trigger strip below the topbar: tab bar appears.
+	h.view.Move(200, topbarHeight+3)
+	h.view.Frame()
+	thirdTab, ok := h.view.AccessByRole(ui.RoleTab, filepath.Base(fx.third))
+	if !ok {
+		t.Fatal("hover tab bar did not open when hovering top trigger strip")
+	}
+	saveSettingsPNG(t, h.view, "go-tabs-hover-open.png")
+
+	// Move onto the third tab inside the 35 DIP overlay and click it to switch.
+	h.view.Move(thirdTab.Bounds.X+thirdTab.Bounds.W/2, thirdTab.Bounds.Y+thirdTab.Bounds.H/2)
+	h.view.Frame()
+	if _, ok := h.view.AccessByRole(ui.RoleTab, filepath.Base(fx.third)); !ok {
+		t.Fatal("hover tab bar closed while pointer was over the tab")
+	}
+	h.view.ClickAt(thirdTab.Bounds.X+thirdTab.Bounds.W/2, thirdTab.Bounds.Y+thirdTab.Bounds.H/2)
+	h.view.Frame()
+	if h.app.active == nil || !samePath(h.app.active.file.Path, fx.third) {
+		t.Fatalf("clicking hover tab did not switch active tab: got %v", h.app.active)
+	}
+
+	// Move pointer back into the editor body: hover tab bar closes again.
+	h.view.Move(500, 220)
+	h.view.Frame()
+	if _, ok := h.view.AccessByRole(ui.RoleTab, filepath.Base(fx.third)); ok {
+		t.Fatal("hover tab bar did not close after pointer left")
+	}
+}
+
+func imagesEqual(a, b image.Image) bool {
+	if a.Bounds() != b.Bounds() {
+		return false
+	}
+	bounds := a.Bounds()
+	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
+		for x := bounds.Min.X; x < bounds.Max.X; x++ {
+			r1, g1, b1, a1 := a.At(x, y).RGBA()
+			r2, g2, b2, a2 := b.At(x, y).RGBA()
+			if r1 != r2 || g1 != g2 || b1 != b2 || a1 != a2 {
+				return false
+			}
+		}
+	}
+	return true
+}
