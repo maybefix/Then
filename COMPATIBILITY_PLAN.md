@@ -8,7 +8,7 @@
 
 経緯として、初回は作業ツリーの HEAD `5369bea5` を基準にし、段階1〜3の大半は浮動パネルの入った `0f39abe75d3478dd9078660784038756f6ec6cba`（PR #79 を含む）で測った。`0f39abe..6b8766b` の差は、作品全体の置換でコメント行の扱いを検索設定に従わせる修正 `23c39a0` だけ。変わったファイルは `src/search/textSearch.ts`、`src/search/editorFindReplace.ts`、`src/editor/ast/projectAst.ts`、`src/editor/ast/documentAst.ts`（`findCommentLineRanges` の改行判定）、`src/projectSearchActions.ts`、`src/App.tsx`（作品検索の呼び出し1か所）と2つのテストスクリプトで、画面構成は変わっていない。
 
-Go版は縦書きの基本編集、UTF-8原稿の読み書き、外部変更時の上書き中止、ルビ・傍点・縦中横、浮動パネルの検索・置換と見出し、作品のファイルツリー、作品・ライブラリ横断検索、作品全体の置換、起動ポータルと取り込み、ファイル操作、パンくずと作品ホーム、再起動後のタブとパネル配置の復元、本文の左右分割、保存時の外部変更の確認と再読込、自動保存と復旧、チェックポイント（外部変更・復旧との連携を含む）、パンくずのドラッグによる並べ替え、段階4の補助パネル「プロパティ」「この場面」（素材の欄を除く）まで実装済み。WindowsのIME候補位置はアプリから渡す座標を検証済みで、Microsoft IMEが実際に表示する場所の確認が残っている。 [Go版の検証結果](README.md#検証結果)
+Go版は縦書きの基本編集、UTF-8原稿の読み書き、外部変更時の上書き中止、ルビ・傍点・縦中横、浮動パネルの検索・置換と見出し、作品のファイルツリー、作品・ライブラリ横断検索、作品全体の置換、起動ポータルと取り込み、ファイル操作、パンくずと作品ホーム、再起動後のタブとパネル配置の復元、本文の左右分割、保存時の外部変更の確認と再読込、自動保存と復旧、チェックポイント（外部変更・復旧との連携を含む）、パンくずのドラッグによる並べ替え、段階4の補助パネル「プロパティ」「この場面」（素材の欄を除く）まで実装済み。Windows の縦書きでは Microsoft IME と Google 日本語入力の候補位置を実機で確認した。 [Go版の検証結果](README.md#検証結果) · [候補画面と再変換時間](#windows-実機での候補画面と再変換時間)
 
 ## 画面構成（`6b8766b`）
 
@@ -909,6 +909,19 @@ Go の縦書きでは Google 日本語入力の候補一覧が入力位置に重
 固定版の `VerticalTextEditor.tsx` は選択を置き換える IME キーで装飾を外し、候補位置は WebView の入力処理から OS へ渡す。Go では MyGo v0.10.0 がキャレット矩形の右側に幅1 pxの候補除外矩形を渡し、その下端を候補位置に使う。縦書きでは、未確定範囲と変換開始前の選択範囲のうち画面内で見える各セルから右端・上端・下端を求め、候補の基準点を右下に移した。文字範囲そのものの問い合わせは、最初の行の実際の字幅で返す。Windows Tester で単一列・折り返し・ページ表示・前後方向の選択・横書き・取消時の座標を検証した。PNG は未確定文字の描画。 [変換中の描画](.tmp/ime-reconversion-20261129/go-ime-marked-across-columns.png) · [Microsoft の候補位置 API](https://learn.microsoft.com/en-us/windows/win32/api/immdev/ns-immdev-candidateform)
 
 Windows への再変換用の本文は、選択を含む文脈の要求に対し、選択箇所を含む原文行の前後それぞれ最大64 UTF-16単位を返す。サロゲートペア境界では文字を二分しない。範囲と戻り値の絶対オフセット、改行を含む選択をテストした。変換中のツリー、見出し、字数と検索は変換前の確定済みスナップショットを使い、仮入力ごとの全文再解析を省いた。確定後の索引更新をテストした。Microsoft IME と Google 日本語入力が実際に表示する候補ウィンドウの座標、IME 自体が応答するまでの時間は今回未計測。 [Microsoft の再変換 API](https://learn.microsoft.com/en-us/windows/win32/intl/imr-reconvertstring)
+
+### Windows 実機での候補画面と再変換時間
+
+表示倍率125%の同じ Windows 環境で、縦書きの「日本」2文字を選択し、変換キーで再変換した。Go では両 IME とも候補一覧が選択語のすぐ下に出た。固定版 Tauri は Microsoft IME が選択語の左に縦書きで、Google 日本語入力が右に横書きで表示した。隔離 Tauri は1回起動し、配信 JS の SHA-256 を照合して、終了時に隔離 QA の設定を復元した。 [Go・Microsoft IME](.tmp/ime-native-milestone-20261129/go-microsoft-reconvert-2.png) · [Go・Google 日本語入力](.tmp/ime-native-milestone-20261129/go-google-reconvert-2.png) · [Tauri・Microsoft IME](.tmp/ime-native-milestone-20261129/tauri-microsoft-reconvert-1.png) · [Tauri・Google 日本語入力](.tmp/ime-native-milestone-20261129/tauri-google-reconvert-2.png)
+
+変換キーを送ってから、5 ms の待機を挟んで画面を取り込み、候補が現れる位置の画素の変化を検出するまでを測った。値には IME、画面描画、画面取得と検出の時間が含まれる。各3回で、最初の試行も含む。Go の再変換では先頭候補の「日本」を確定し、同じ原稿を維持できることを確認した。通常の変換でも、両 IME の候補一覧は未確定語の下に出た。 [Go・Microsoft IME の通常変換](.tmp/ime-native-milestone-20261129/go-microsoft-compose.png) · [Go・Google 日本語入力の通常変換](.tmp/ime-native-milestone-20261129/go-google-compose.png)
+
+| IME | Go の3回（ms） | 固定版 Tauri の3回（ms） |
+| --- | --- | --- |
+| Microsoft IME | 398、366、303（中央値366） | 候補を撮影。左側に出たため、右側を見ていた計測では未取得 |
+| Google 日本語入力 | 232、133、131（中央値133） | 215、142、205（中央値205） |
+
+Tauri の Microsoft IME 試行では、候補を検出できなかった場合のキー送信後に試料本文が変わった。候補位置の比較には、同じ語句を選択できていた初回の PNG を用いた。残る計測は次の節目で候補の左側と右側を監視して行う。 [固定版の配信資産・入力イベント・設定復元の記録](.tmp/ime-native-milestone-20261129/tauri-result.json)
 
 ## 早期に検証する依存関係
 
