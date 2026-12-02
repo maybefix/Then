@@ -35,7 +35,7 @@ func TestBuildWinResSyso(t *testing.T) {
 		productName:      "Then",
 		fileDescription:  "Then",
 		companyName:      "Then",
-		originalFilename: "ThenNative.exe",
+		originalFilename: "Then.exe",
 		version:          "0.7.0",
 		identifier:       "local.then.native",
 	}

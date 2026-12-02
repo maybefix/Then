@@ -358,7 +358,7 @@ func main() {
 		productName:      "Then",
 		fileDescription:  "Then",
 		companyName:      "Then",
-		originalFilename: "ThenNative.exe",
+		originalFilename: "Then.exe",
 		version:          *version,
 		identifier:       "local.then.native",
 	}
