@@ -29,15 +29,15 @@ const (
 )
 
 type writingSettings struct {
-	family                         string
-	headingFamily                  string
-	customHeadingFont              bool
-	size, lineHeight               float64
-	verticalWidth, horizontalWidth float64
-	typewriterPosition             float64
-	horizontal, numbers            bool
-	typewriter, guide              bool
-	paged, verticalPageFlow        bool
+	family                              string
+	headingFamily                       string
+	customHeadingFont                   bool
+	size, lineHeight                    float64
+	verticalWidth, horizontalWidth      float64
+	typewriterPosition                  float64
+	horizontal, numbers                 bool
+	typewriter, smoothTypewriter, guide bool
+	paged, verticalPageFlow             bool
 	// Then's display settings (storedStateModel defaults).
 	showComments, colorizeQuotes         bool
 	highlightLine, breakMarks, lineRules bool
@@ -139,12 +139,26 @@ func (tab *manuscriptTab) apply(s writingSettings, zoom float64) {
 	tab.editor.SetFonts(family, headingFamily, float32(size/zoom))
 	tab.editor.SetViewOptions(editor.ViewOptions{
 		Horizontal: s.horizontal, LineNumbers: s.numbers, Typewriter: s.typewriter,
-		TypewriterGuide: s.guide, LineHeight: float32(s.lineHeight),
+		SmoothTypewriter: s.smoothTypewriter,
+		TypewriterGuide:  s.guide, LineHeight: float32(s.lineHeight),
 		Measure: float32(measure / 100), TypewriterPosition: float32(s.typewriterPosition / 100),
 		BlockInset: float32(48 / zoom), HideComments: !s.showComments, ColorizeQuotes: s.colorizeQuotes,
 		HighlightLine: s.highlightLine, LineBreakMarks: s.breakMarks, LineRules: s.lineRules, Manuscript: manuscript,
 		Paged: s.paged, VerticalPageFlow: s.verticalPageFlow,
 	})
+}
+
+func (a *application) isNoteTab(tab *manuscriptTab) bool {
+	return tab != nil && a.project.IsNote(tab.file.Path)
+}
+
+func (a *application) applyTabSettings(tab *manuscriptTab) {
+	s := a.settings
+	if a.isNoteTab(tab) {
+		s.horizontal, s.paged, s.manuscript = true, false, false
+		s.typewriter, s.smoothTypewriter, s.guide = false, false, false
+	}
+	tab.apply(s, a.uiScale())
 }
 
 type application struct {
@@ -535,7 +549,11 @@ func (a *application) topbar(c *ui.Context) {
 			if a.project != nil && a.checkpoints.studio == nil && a.exportStudio == nil {
 				chromeButton(c, "checkpointAdd", "今の状態を保存点にする（Ctrl+Shift+S）", 24, 24, a.busy).OnClick(a.quickCheckpoint)
 			}
-			if chromeButton(c, direction, label, 24, 24, a.busy).Clicked() {
+			isNote := a.isNoteTab(a.active)
+			if isNote {
+				direction, label = "horizontal", "ノートは横書きで表示"
+			}
+			if chromeButton(c, direction, label, 24, 24, a.busy || isNote).Clicked() {
 				a.settings.horizontal = !a.settings.horizontal
 				a.focusManuscript()
 			}

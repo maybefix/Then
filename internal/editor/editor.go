@@ -146,6 +146,7 @@ func (e *Editor) MeasureLimit(horizontal bool) (float32, bool) {
 
 type ViewOptions struct {
 	Horizontal, LineNumbers, Typewriter, TypewriterGuide bool
+	SmoothTypewriter                                     bool
 	LineHeight, Measure, TypewriterPosition              float32
 	BlockInset                                           float32
 	// Then's writing settings: comments folded (showComments off), 「」
@@ -165,6 +166,7 @@ type Manuscript struct {
 }
 
 func (e *Editor) SetViewOptions(options ViewOptions) {
+	e.scroll.follow = caretFollow{}
 	g := &e.geometry
 	preserveView := e.layout.HideComments != options.HideComments &&
 		g.Horizontal == options.Horizontal && g.Paged == options.Paged &&
@@ -222,6 +224,7 @@ func (e *Editor) SetViewOptions(options ViewOptions) {
 	e.layout.SetHideComments(options.HideComments)
 	e.colorizeQuotes, e.highlightLine, e.lineBreakMarks, e.lineRules = options.ColorizeQuotes, options.HighlightLine, options.LineBreakMarks, options.LineRules
 	e.scroll.center = options.Typewriter && !g.Paged
+	e.scroll.smooth = options.SmoothTypewriter
 	e.scroll.position = options.TypewriterPosition
 	e.typewriterGuide = options.TypewriterGuide
 	e.resize(g.Width, g.Height)
@@ -232,7 +235,7 @@ func (e *Editor) SetViewOptions(options ViewOptions) {
 		// Compensate for both reflow and any clamping done during resize.
 		e.setScroll(g.Scroll + (e.caretBlockPoint() - caretBlock))
 	default:
-		e.reveal()
+		e.revealImmediately()
 	}
 }
 
@@ -243,13 +246,14 @@ func (e *Editor) Load(text string) {
 	e.upstream, e.dragging, e.preferredRow = false, false, -1
 	e.tableColumn = 0
 	e.scroll.offset = 0
+	e.scroll.follow = caretFollow{}
 	e.pages.current = 0
 	e.stats = metrics.Sample{}
 	start := metrics.Now()
 	work := e.layout.Reset(e.Text())
 	e.showSourceLine()
 	e.recordLayout(start, work)
-	e.reveal()
+	e.revealImmediately()
 }
 
 func (e *Editor) SetFont(family string, size float32) {
@@ -285,7 +289,7 @@ func (e *Editor) SetFonts(family, headingFamily string, size float32) {
 		e.measureNarrow()
 		if e.geometry.Width > 0 {
 			e.resize(e.geometry.Width, e.geometry.Height)
-			e.reveal()
+			e.revealImmediately()
 		}
 	}
 }
@@ -344,7 +348,7 @@ func (e *Editor) resize(width, height float32) {
 		line, _ := e.layout.LocateStart(text, pageAnchor)
 		e.showPageFor(line)
 	} else if changed || previousExtent != e.geometry.BlockExtent() && (e.scroll.center || e.geometry.Paged) {
-		e.reveal()
+		e.revealImmediately()
 	} else {
 		e.setScroll(e.scroll.offset)
 	}
@@ -477,6 +481,9 @@ func (e *Editor) canvasView(c *ui.Context, disabled bool) {
 		if e.geometry.Paged {
 			e.drawPage(p, bounds, focused, theme)
 		} else {
+			if e.advanceCaretFollow(p.Now(), p.Scale()) {
+				p.AnimationFrame()
+			}
 			e.draw(p, bounds, focused, theme)
 		}
 	})

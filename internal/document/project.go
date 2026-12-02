@@ -240,26 +240,31 @@ func (p *Project) FileRole(path string) string {
 	if p == nil || path == "" {
 		return ""
 	}
-	var contains func([]ProjectEntry) bool
-	contains = func(entries []ProjectEntry) bool {
-		for _, entry := range entries {
-			if entry.Folder {
-				if contains(entry.Children) {
-					return true
-				}
-			} else if sameFilePath(entry.Path, path) {
-				return true
-			}
-		}
-		return false
-	}
-	if p.Materials != nil && contains(p.Materials.Children) {
+	if p.IsNote(path) {
 		return "note"
 	}
-	if contains(p.Entries) {
+	if projectContainsFile(p.Entries, path) {
 		return "manuscript"
 	}
 	return ""
+}
+
+// IsNote reports whether the project lists path as a text file under materials.
+func (p *Project) IsNote(path string) bool {
+	return p != nil && p.Materials != nil && path != "" && projectContainsFile(p.Materials.Children, path)
+}
+
+func projectContainsFile(entries []ProjectEntry, path string) bool {
+	for _, entry := range entries {
+		if entry.Folder {
+			if projectContainsFile(entry.Children, path) {
+				return true
+			}
+		} else if sameFilePath(entry.Path, path) {
+			return true
+		}
+	}
+	return false
 }
 
 func sameFilePath(a, b string) bool {
