@@ -200,7 +200,7 @@ func (a *application) documentPanes(c *ui.Context, tab *manuscriptTab, width flo
 	beside := a.besideTab()
 	if beside == nil || a.focusMode {
 		tab.editor.SetPassive(false)
-		tab.apply(a.settings, a.uiScale())
+		a.applyTabSettings(tab)
 		a.writingEditor(c, tab)
 		return
 	}
@@ -301,7 +301,7 @@ func (a *application) documentPane(c *ui.Context, pane *manuscriptTab, active bo
 		}
 	})
 	pane.editor.SetPassive(!active)
-	pane.apply(a.settings, a.uiScale())
+	a.applyTabSettings(pane)
 	a.writingEditor(c, pane)
 }
 

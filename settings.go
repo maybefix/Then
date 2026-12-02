@@ -487,6 +487,7 @@ func (a *application) writingSupportSettings(c *ui.Context) {
 	s, t := &a.settings, c.Theme()
 	ui.Text(c, "タイプライター").FontWeight(600)
 	ui.Checkbox(c, &s.typewriter, "タイプライタースクロール")
+	ui.Checkbox(c, &s.smoothTypewriter, "固定位置への移動を滑らかにする").Disabled(!s.typewriter)
 	ui.Text(c, fmt.Sprintf("固定位置 %.0f%%", s.typewriterPosition)).Disabled(!s.typewriter)
 	ui.Slider(c, &s.typewriterPosition, 30, 65).Step(1).FillWidth().
 		Label("固定位置").Disabled(!s.typewriter)

@@ -88,6 +88,7 @@ func (a *application) loadWritingSettings() {
 	s.paged = displayMode == "paged"
 	s.verticalPageFlow = pageFlow == "vertical"
 	s.typewriter = st.settingBool("typewriterScroll", s.typewriter)
+	s.smoothTypewriter = st.settingBool("smoothTypewriterScroll", s.smoothTypewriter)
 	s.guide = st.settingBool("showTypewriterGuide", s.guide)
 	s.numbers = st.settingBool("showLineNumbers", s.numbers)
 	s.lineRules = st.settingBool("showLineRules", s.lineRules)
@@ -183,7 +184,8 @@ func (a *application) storeWritingSettings() {
 		"fontSize": s.size, "lineHeight": s.lineHeight,
 		"editorMeasureVertical": s.verticalWidth, "editorMeasureHorizontal": s.horizontalWidth,
 		"typewriterOffset": s.typewriterPosition, "typewriterScroll": s.typewriter,
-		"showTypewriterGuide": s.guide, "showLineNumbers": s.numbers, "showLineRules": s.lineRules, "showLineBreakMarks": s.breakMarks,
+		"smoothTypewriterScroll": s.smoothTypewriter,
+		"showTypewriterGuide":    s.guide, "showLineNumbers": s.numbers, "showLineRules": s.lineRules, "showLineBreakMarks": s.breakMarks,
 		"highlightCurrentLine": s.highlightLine, "colorizeJapaneseQuotes": s.colorizeQuotes,
 		"showComments": s.showComments, "countWhitespace": s.countWhitespace, "countCode": s.countCode,
 		"showStatusFilePath": a.showPath,
