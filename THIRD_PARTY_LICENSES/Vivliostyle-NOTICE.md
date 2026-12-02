@@ -1,14 +1,14 @@
 # Vivliostyle Viewer
 
 Then bundles **Vivliostyle Viewer** for PDF layout (CSS Paged Media).
-The Viewer distribution is used unmodified and runs as a separate program in
-its own hidden webview. Then does not import or link the Vivliostyle source
-code into its React / TypeScript bundle.
+The Viewer runs in a dedicated webview for PDF preview and output. Its
+executable JavaScript is used unmodified. The embedded assets omit the source
+map, which is available in the published package below.
 
 - Component: `@vivliostyle/viewer`
 - Version: **2.43.3**
 - License: **GNU Affero General Public License v3.0 (AGPL-3.0)**
-- Bundled at: `public/vendor/vivliostyle-viewer/`
+- Bundled at: `internal/export/vivliostyle/viewer/`
 - npm package metadata `gitHead`: `74048579bd3dde59a7a814bca6e9fd11760c6059`
 - Upstream repository: https://github.com/vivliostyle/vivliostyle.js
 - Project site: https://vivliostyle.org/
@@ -19,7 +19,7 @@ The complete license text is included as [`AGPL-3.0.txt`](AGPL-3.0.txt).
 
 ## Corresponding Source
 
-The bundled, unmodified Viewer 2.43.3 was published from upstream commit:
+Viewer 2.43.3 was published from upstream commit:
 
 `74048579bd3dde59a7a814bca6e9fd11760c6059`
 
@@ -31,9 +31,11 @@ available at no charge from:
 - Browse source: https://github.com/vivliostyle/vivliostyle.js/tree/74048579bd3dde59a7a814bca6e9fd11760c6059
 - Published package: https://registry.npmjs.org/@vivliostyle/viewer/-/viewer-2.43.3.tgz
 
-Then does not modify the bundled Viewer. If a future Then release modifies it,
-the modified Corresponding Source and build information must be made available
-under AGPL-3.0 and this notice must be updated.
+If a future Then release modifies the Viewer, make the modified Corresponding
+Source and build information available under AGPL-3.0 and update this notice.
+
+The Viewer includes Font Awesome Free's Solid icon font. Its font license is
+the SIL Open Font License 1.1. [Font Awesome Free license](https://fontawesome.com/license/free)
 
 If the links above become unavailable, request a copy through the Then issue
 tracker: https://github.com/maybefix/Then/issues

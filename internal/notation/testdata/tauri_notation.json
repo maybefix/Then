@@ -1,0 +1,672 @@
+[
+ {
+  "op": "tcy",
+  "text": "本文の行です。",
+  "from": 0,
+  "to": 2,
+  "arg": "",
+  "want": {
+   "from": 0,
+   "to": 2,
+   "insert": "[本文(tcy)]",
+   "anchor": 9,
+   "caret": 9
+  }
+ },
+ {
+  "op": "tcy",
+  "text": "本文の行です。",
+  "from": 2,
+  "to": 2,
+  "arg": "",
+  "want": null
+ },
+ {
+  "op": "tcy",
+  "text": "一行目\n二行目",
+  "from": 1,
+  "to": 5,
+  "arg": "",
+  "want": null
+ },
+ {
+  "op": "tcy",
+  "text": "第[12(tcy)]話",
+  "from": 2,
+  "to": 4,
+  "arg": "",
+  "want": {
+   "from": 1,
+   "to": 10,
+   "insert": "12",
+   "anchor": 3,
+   "caret": 3
+  }
+ },
+ {
+  "op": "tcy",
+  "text": "第[12(tcy)]話",
+  "from": 1,
+  "to": 10,
+  "arg": "",
+  "want": {
+   "from": 1,
+   "to": 10,
+   "insert": "12",
+   "anchor": 3,
+   "caret": 3
+  }
+ },
+ {
+  "op": "tcy",
+  "text": "[a(tcy)][b(tcy)]",
+  "from": 0,
+  "to": 16,
+  "arg": "",
+  "want": {
+   "from": 0,
+   "to": 16,
+   "insert": "[[a(tcy)][b(tcy)](tcy)]",
+   "anchor": 23,
+   "caret": 23
+  }
+ },
+ {
+  "op": "tcy",
+  "text": "[a(tcy)][b(tcy)]",
+  "from": 1,
+  "to": 15,
+  "arg": "",
+  "want": {
+   "from": 1,
+   "to": 15,
+   "insert": "[a(tcy)][b(tcy)(tcy)]",
+   "anchor": 22,
+   "caret": 22
+  }
+ },
+ {
+  "op": "rubyFind",
+  "text": "ここで[漢字(rb,かんじ)]を",
+  "from": 4,
+  "to": 6,
+  "arg": "",
+  "want": {
+   "from": 3,
+   "to": 15,
+   "form": "then",
+   "base": "漢字",
+   "reading": "かんじ"
+  }
+ },
+ {
+  "op": "rubyApply",
+  "text": "ここで[漢字(rb,かんじ)]を",
+  "from": 4,
+  "to": 6,
+  "arg": "よ《み》 ]x",
+  "want": {
+   "from": 3,
+   "to": 15,
+   "insert": "[漢字(rb,よ《み》 x)]",
+   "anchor": 18,
+   "caret": 18
+  }
+ },
+ {
+  "op": "rubyFind",
+  "text": "ここで[漢字(rb,かんじ)]を",
+  "from": 3,
+  "to": 15,
+  "arg": "",
+  "want": {
+   "from": 3,
+   "to": 15,
+   "form": "then",
+   "base": "漢字",
+   "reading": "かんじ"
+  }
+ },
+ {
+  "op": "rubyApply",
+  "text": "ここで[漢字(rb,かんじ)]を",
+  "from": 3,
+  "to": 15,
+  "arg": "よ《み》 ]x",
+  "want": {
+   "from": 3,
+   "to": 15,
+   "insert": "[漢字(rb,よ《み》 x)]",
+   "anchor": 18,
+   "caret": 18
+  }
+ },
+ {
+  "op": "rubyFind",
+  "text": "ここで｜本文《ほんぶん》を",
+  "from": 4,
+  "to": 6,
+  "arg": "",
+  "want": {
+   "from": 3,
+   "to": 12,
+   "form": "bar",
+   "base": "本文",
+   "reading": "ほんぶん"
+  }
+ },
+ {
+  "op": "rubyApply",
+  "text": "ここで｜本文《ほんぶん》を",
+  "from": 4,
+  "to": 6,
+  "arg": "よ《み》 ]x",
+  "want": {
+   "from": 3,
+   "to": 12,
+   "insert": "｜本文《よ み x》",
+   "anchor": 13,
+   "caret": 13
+  }
+ },
+ {
+  "op": "rubyFind",
+  "text": "ここで｜本文《ほんぶん》を",
+  "from": 3,
+  "to": 12,
+  "arg": "",
+  "want": {
+   "from": 3,
+   "to": 12,
+   "form": "bar",
+   "base": "本文",
+   "reading": "ほんぶん"
+  }
+ },
+ {
+  "op": "rubyApply",
+  "text": "ここで｜本文《ほんぶん》を",
+  "from": 3,
+  "to": 12,
+  "arg": "よ《み》 ]x",
+  "want": {
+   "from": 3,
+   "to": 12,
+   "insert": "｜本文《よ み x》",
+   "anchor": 13,
+   "caret": 13
+  }
+ },
+ {
+  "op": "rubyFind",
+  "text": "ここで漢字《かんじ》を",
+  "from": 3,
+  "to": 5,
+  "arg": "",
+  "want": {
+   "from": 3,
+   "to": 10,
+   "form": "kanji",
+   "base": "漢字",
+   "reading": "かんじ"
+  }
+ },
+ {
+  "op": "rubyApply",
+  "text": "ここで漢字《かんじ》を",
+  "from": 3,
+  "to": 5,
+  "arg": "よ《み》 ]x",
+  "want": {
+   "from": 3,
+   "to": 10,
+   "insert": "漢字《よ み x》",
+   "anchor": 12,
+   "caret": 12
+  }
+ },
+ {
+  "op": "rubyFind",
+  "text": "ここで漢字《かんじ》を",
+  "from": 4,
+  "to": 5,
+  "arg": "",
+  "want": null
+ },
+ {
+  "op": "rubyApply",
+  "text": "ここで漢字《かんじ》を",
+  "from": 4,
+  "to": 5,
+  "arg": "よ《み》 ]x",
+  "want": {
+   "from": 4,
+   "to": 5,
+   "insert": "[字(rb,よ《み》 x)]",
+   "anchor": 18,
+   "caret": 18
+  }
+ },
+ {
+  "op": "rubyFind",
+  "text": "ここで漢字《かんじ》を",
+  "from": 3,
+  "to": 10,
+  "arg": "",
+  "want": {
+   "from": 3,
+   "to": 10,
+   "form": "kanji",
+   "base": "漢字",
+   "reading": "かんじ"
+  }
+ },
+ {
+  "op": "rubyApply",
+  "text": "ここで漢字《かんじ》を",
+  "from": 3,
+  "to": 10,
+  "arg": "よ《み》 ]x",
+  "want": {
+   "from": 3,
+   "to": 10,
+   "insert": "漢字《よ み x》",
+   "anchor": 12,
+   "caret": 12
+  }
+ },
+ {
+  "op": "rubyFind",
+  "text": "大漢字《かんじ》",
+  "from": 1,
+  "to": 8,
+  "arg": "",
+  "want": null
+ },
+ {
+  "op": "rubyApply",
+  "text": "大漢字《かんじ》",
+  "from": 1,
+  "to": 8,
+  "arg": "よ《み》 ]x",
+  "want": {
+   "from": 1,
+   "to": 8,
+   "insert": "[漢字《かんじ》(rb,よ《み》 x)]",
+   "anchor": 21,
+   "caret": 21
+  }
+ },
+ {
+  "op": "rubyFind",
+  "text": "ここで《《傍点》》を",
+  "from": 5,
+  "to": 7,
+  "arg": "",
+  "want": null
+ },
+ {
+  "op": "rubyApply",
+  "text": "ここで《《傍点》》を",
+  "from": 5,
+  "to": 7,
+  "arg": "よ《み》 ]x",
+  "want": {
+   "from": 5,
+   "to": 7,
+   "insert": "[傍点(rb,よ《み》 x)]",
+   "anchor": 20,
+   "caret": 20
+  }
+ },
+ {
+  "op": "rubyFind",
+  "text": "ここで本文を",
+  "from": 3,
+  "to": 5,
+  "arg": "",
+  "want": null
+ },
+ {
+  "op": "rubyApply",
+  "text": "ここで本文を",
+  "from": 3,
+  "to": 5,
+  "arg": "よ《み》 ]x",
+  "want": {
+   "from": 3,
+   "to": 5,
+   "insert": "[本文(rb,よ《み》 x)]",
+   "anchor": 18,
+   "caret": 18
+  }
+ },
+ {
+  "op": "rubyFind",
+  "text": "ab[c(rb,)]d",
+  "from": 3,
+  "to": 4,
+  "arg": "",
+  "want": {
+   "from": 2,
+   "to": 10,
+   "form": "then",
+   "base": "c",
+   "reading": ""
+  }
+ },
+ {
+  "op": "rubyApply",
+  "text": "ab[c(rb,)]d",
+  "from": 3,
+  "to": 4,
+  "arg": "よ《み》 ]x",
+  "want": {
+   "from": 2,
+   "to": 10,
+   "insert": "[c(rb,よ《み》 x)]",
+   "anchor": 16,
+   "caret": 16
+  }
+ },
+ {
+  "op": "sanitize",
+  "text": "",
+  "from": 0,
+  "to": 0,
+  "arg": "  か\nな ",
+  "want": "か な"
+ },
+ {
+  "op": "sanitize",
+  "text": "",
+  "from": 0,
+  "to": 0,
+  "arg": "a]b)c",
+  "want": "a b c"
+ },
+ {
+  "op": "sanitize",
+  "text": "",
+  "from": 0,
+  "to": 0,
+  "arg": "　読み　",
+  "want": "読み"
+ },
+ {
+  "op": "sanitize",
+  "text": "",
+  "from": 0,
+  "to": 0,
+  "arg": "",
+  "want": ""
+ },
+ {
+  "op": "clear",
+  "text": "ここに[漢字(rb,かんじ)]と[12(tcy)]、｜本文《ほんぶん》と**太字**[(al:end)]\n>> 二行目の《《傍点》》\n［＃地付き］三行目 `[x(tcy)]` と[y(tcy)]\n```\n[z(tcy)]\n```\n// [c(tcy)]\n[ 空白 (em,goma)]",
+  "from": 0,
+  "to": 0,
+  "arg": "",
+  "want": {
+   "from": 0,
+   "to": 52,
+   "insert": "ここに[漢字(rb,かんじ)]と[12(tcy)]、｜本文《ほんぶん》と**太字**",
+   "anchor": 0,
+   "caret": 0
+  }
+ },
+ {
+  "op": "clear",
+  "text": "ここに[漢字(rb,かんじ)]と[12(tcy)]、｜本文《ほんぶん》と**太字**[(al:end)]\n>> 二行目の《《傍点》》\n［＃地付き］三行目 `[x(tcy)]` と[y(tcy)]\n```\n[z(tcy)]\n```\n// [c(tcy)]\n[ 空白 (em,goma)]",
+  "from": 5,
+  "to": 5,
+  "arg": "",
+  "want": {
+   "from": 0,
+   "to": 52,
+   "insert": "ここに漢字と[12(tcy)]、｜本文《ほんぶん》と**太字**",
+   "anchor": 5,
+   "caret": 5
+  }
+ },
+ {
+  "op": "clear",
+  "text": "ここに[漢字(rb,かんじ)]と[12(tcy)]、｜本文《ほんぶん》と**太字**[(al:end)]\n>> 二行目の《《傍点》》\n［＃地付き］三行目 `[x(tcy)]` と[y(tcy)]\n```\n[z(tcy)]\n```\n// [c(tcy)]\n[ 空白 (em,goma)]",
+  "from": 17,
+  "to": 19,
+  "arg": "",
+  "want": {
+   "from": 0,
+   "to": 52,
+   "insert": "ここに[漢字(rb,かんじ)]と12、｜本文《ほんぶん》と**太字**",
+   "anchor": 17,
+   "caret": 17
+  }
+ },
+ {
+  "op": "clear",
+  "text": "ここに[漢字(rb,かんじ)]と[12(tcy)]、｜本文《ほんぶん》と**太字**[(al:end)]\n>> 二行目の《《傍点》》\n［＃地付き］三行目 `[x(tcy)]` と[y(tcy)]\n```\n[z(tcy)]\n```\n// [c(tcy)]\n[ 空白 (em,goma)]",
+  "from": 0,
+  "to": 52,
+  "arg": "",
+  "want": {
+   "from": 0,
+   "to": 52,
+   "insert": "ここに漢字と12、本文と太字",
+   "anchor": 0,
+   "caret": 0
+  }
+ },
+ {
+  "op": "clear",
+  "text": "ここに[漢字(rb,かんじ)]と[12(tcy)]、｜本文《ほんぶん》と**太字**[(al:end)]\n>> 二行目の《《傍点》》\n［＃地付き］三行目 `[x(tcy)]` と[y(tcy)]\n```\n[z(tcy)]\n```\n// [c(tcy)]\n[ 空白 (em,goma)]",
+  "from": 0,
+  "to": 53,
+  "arg": "",
+  "want": {
+   "from": 0,
+   "to": 52,
+   "insert": "ここに漢字と12、本文と太字",
+   "anchor": 0,
+   "caret": 0
+  }
+ },
+ {
+  "op": "clear",
+  "text": "ここに[漢字(rb,かんじ)]と[12(tcy)]、｜本文《ほんぶん》と**太字**[(al:end)]\n>> 二行目の《《傍点》》\n［＃地付き］三行目 `[x(tcy)]` と[y(tcy)]\n```\n[z(tcy)]\n```\n// [c(tcy)]\n[ 空白 (em,goma)]",
+  "from": 0,
+  "to": 142,
+  "arg": "",
+  "want": {
+   "from": 0,
+   "to": 142,
+   "insert": "ここに漢字と12、本文と太字\n二行目の傍点\n三行目 `[x(tcy)]` とy\n```\n[z(tcy)]\n```\n// [c(tcy)]\n 空白",
+   "anchor": 0,
+   "caret": 0
+  }
+ },
+ {
+  "op": "clear",
+  "text": "ここに[漢字(rb,かんじ)]と[12(tcy)]、｜本文《ほんぶん》と**太字**[(al:end)]\n>> 二行目の《《傍点》》\n［＃地付き］三行目 `[x(tcy)]` と[y(tcy)]\n```\n[z(tcy)]\n```\n// [c(tcy)]\n[ 空白 (em,goma)]",
+  "from": 62,
+  "to": 64,
+  "arg": "",
+  "want": {
+   "from": 53,
+   "to": 66,
+   "insert": "二行目の傍点",
+   "anchor": 59,
+   "caret": 59
+  }
+ },
+ {
+  "op": "clear",
+  "text": "ここに[漢字(rb,かんじ)]と[12(tcy)]、｜本文《ほんぶん》と**太字**[(al:end)]\n>> 二行目の《《傍点》》\n［＃地付き］三行目 `[x(tcy)]` と[y(tcy)]\n```\n[z(tcy)]\n```\n// [c(tcy)]\n[ 空白 (em,goma)]",
+  "from": 73,
+  "to": 73,
+  "arg": "",
+  "want": {
+   "from": 67,
+   "to": 97,
+   "insert": "三行目 `[x(tcy)]` と[y(tcy)]",
+   "anchor": 73,
+   "caret": 73
+  }
+ },
+ {
+  "op": "clear",
+  "text": "ここに[漢字(rb,かんじ)]と[12(tcy)]、｜本文《ほんぶん》と**太字**[(al:end)]\n>> 二行目の《《傍点》》\n［＃地付き］三行目 `[x(tcy)]` と[y(tcy)]\n```\n[z(tcy)]\n```\n// [c(tcy)]\n[ 空白 (em,goma)]",
+  "from": 78,
+  "to": 86,
+  "arg": "",
+  "want": {
+   "from": 67,
+   "to": 97,
+   "insert": "三行目 `[x(tcy)]` と[y(tcy)]",
+   "anchor": 78,
+   "caret": 78
+  }
+ },
+ {
+  "op": "clear",
+  "text": "ここに[漢字(rb,かんじ)]と[12(tcy)]、｜本文《ほんぶん》と**太字**[(al:end)]\n>> 二行目の《《傍点》》\n［＃地付き］三行目 `[x(tcy)]` と[y(tcy)]\n```\n[z(tcy)]\n```\n// [c(tcy)]\n[ 空白 (em,goma)]",
+  "from": 102,
+  "to": 110,
+  "arg": "",
+  "want": "unchanged"
+ },
+ {
+  "op": "clear",
+  "text": "ここに[漢字(rb,かんじ)]と[12(tcy)]、｜本文《ほんぶん》と**太字**[(al:end)]\n>> 二行目の《《傍点》》\n［＃地付き］三行目 `[x(tcy)]` と[y(tcy)]\n```\n[z(tcy)]\n```\n// [c(tcy)]\n[ 空白 (em,goma)]",
+  "from": 139,
+  "to": 139,
+  "arg": "",
+  "want": {
+   "from": 127,
+   "to": 142,
+   "insert": " 空白",
+   "anchor": 130,
+   "caret": 130
+  }
+ },
+ {
+  "op": "clear",
+  "text": "ただの行",
+  "from": 1,
+  "to": 1,
+  "arg": "",
+  "want": "unchanged"
+ },
+ {
+  "op": "clear",
+  "text": "大漢字《かんじ》の",
+  "from": 0,
+  "to": 9,
+  "arg": "",
+  "want": {
+   "from": 0,
+   "to": 9,
+   "insert": "大漢字の",
+   "anchor": 0,
+   "caret": 0
+  }
+ },
+ {
+  "op": "direction",
+  "text": "あ[(al:center)]\n>>  い\n［＃地付き］う\nえ",
+  "from": 0,
+  "to": 0,
+  "arg": "start",
+  "want": {
+   "from": 0,
+   "to": 14,
+   "insert": "あ[(al:start)]",
+   "anchor": 13,
+   "caret": 13
+  }
+ },
+ {
+  "op": "direction",
+  "text": "あ[(al:center)]\n>>  い\n［＃地付き］う\nえ",
+  "from": 0,
+  "to": 0,
+  "arg": "center",
+  "want": {
+   "from": 0,
+   "to": 14,
+   "insert": "あ[(al:center)]",
+   "anchor": 14,
+   "caret": 14
+  }
+ },
+ {
+  "op": "direction",
+  "text": "あ[(al:center)]\n>>  い\n［＃地付き］う\nえ",
+  "from": 0,
+  "to": 0,
+  "arg": "end",
+  "want": {
+   "from": 0,
+   "to": 14,
+   "insert": "あ[(al:end)]",
+   "anchor": 11,
+   "caret": 11
+  }
+ },
+ {
+  "op": "direction",
+  "text": "あ[(al:center)]\n>>  い\n［＃地付き］う\nえ",
+  "from": 2,
+  "to": 27,
+  "arg": "end",
+  "want": {
+   "from": 0,
+   "to": 28,
+   "insert": "あ[(al:end)]\nい[(al:end)]\nう[(al:end)]",
+   "anchor": 35,
+   "caret": 35
+  }
+ },
+ {
+  "op": "direction",
+  "text": "あ[(al:center)]\n>>  い\n［＃地付き］う\nえ",
+  "from": 0,
+  "to": 15,
+  "arg": "start",
+  "want": {
+   "from": 0,
+   "to": 14,
+   "insert": "あ[(al:start)]",
+   "anchor": 13,
+   "caret": 13
+  }
+ },
+ {
+  "op": "direction",
+  "text": "",
+  "from": 0,
+  "to": 0,
+  "arg": "center",
+  "want": {
+   "from": 0,
+   "to": 0,
+   "insert": "[(al:center)]",
+   "anchor": 13,
+   "caret": 13
+  }
+ },
+ {
+  "op": "direction",
+  "text": "［＃地付き］>>x",
+  "from": 0,
+  "to": 0,
+  "arg": "start",
+  "want": {
+   "from": 0,
+   "to": 9,
+   "insert": "x[(al:start)]",
+   "anchor": 13,
+   "caret": 13
+  }
+ }
+]

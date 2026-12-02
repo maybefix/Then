@@ -1,0 +1,501 @@
+{
+  "textChangeCases": [
+    {
+      "name": "identical",
+      "prev": "冒頭。本文。",
+      "next": "冒頭。本文。",
+      "expected": {
+        "from": 6,
+        "to": 6,
+        "insertedText": ""
+      }
+    },
+    {
+      "name": "prefix_insert",
+      "prev": "冒頭。\n本文。",
+      "next": "前書き。\n冒頭。\n本文。",
+      "expected": {
+        "from": 0,
+        "to": 0,
+        "insertedText": "前書き。\n"
+      }
+    },
+    {
+      "name": "middle_replace",
+      "prev": "海辺の記録を書く。",
+      "next": "海辺の長い物語を書く。",
+      "expected": {
+        "from": 3,
+        "to": 5,
+        "insertedText": "長い物語"
+      }
+    },
+    {
+      "name": "emoji_surrogate",
+      "prev": "🚀ロケットで月へ行く。",
+      "next": "🚀✨新型ロケットで月へ行く。",
+      "expected": {
+        "from": 2,
+        "to": 2,
+        "insertedText": "✨新型"
+      }
+    },
+    {
+      "name": "delete_all",
+      "prev": "消す本文",
+      "next": "",
+      "expected": {
+        "from": 0,
+        "to": 4,
+        "insertedText": ""
+      }
+    }
+  ],
+  "createdAnchor": {
+    "id": "a-1",
+    "pluginId": "example.selection-notes",
+    "documentPath": "chapter/one.txt",
+    "from": 10,
+    "to": 16,
+    "selectedText": "追跡する範囲",
+    "contextBefore": "冒頭。\n🚀永続的に",
+    "contextAfter": "です。\n末尾。"
+  },
+  "caretAnchor": {
+    "id": "a-caret",
+    "pluginId": "example.selection-notes",
+    "documentPath": "chapter/one.txt",
+    "from": 10,
+    "to": 10,
+    "selectedText": "",
+    "contextBefore": "冒頭。\n🚀永続的に",
+    "contextAfter": "追跡する範囲です。\n末尾。"
+  },
+  "mappedBefore": {
+    "previous": "冒頭。\n🚀永続的に追跡する範囲です。\n末尾。",
+    "next": "前書き🌟。\n冒頭。\n🚀永続的に追跡する範囲です。\n末尾。",
+    "changed": true,
+    "change": {
+      "from": 0,
+      "to": 0,
+      "insertedText": "前書き🌟。\n"
+    },
+    "anchors": [
+      {
+        "id": "a-1",
+        "pluginId": "example.selection-notes",
+        "documentPath": "chapter/one.txt",
+        "from": 17,
+        "to": 23,
+        "selectedText": "追跡する範囲",
+        "contextBefore": "前書き🌟。\n冒頭。\n🚀永続的に",
+        "contextAfter": "です。\n末尾。"
+      },
+      {
+        "id": "a-caret",
+        "pluginId": "example.selection-notes",
+        "documentPath": "chapter/one.txt",
+        "from": 17,
+        "to": 17,
+        "selectedText": "",
+        "contextBefore": "前書き🌟。\n冒頭。\n🚀永続的に",
+        "contextAfter": "追跡する範囲です。\n末尾。"
+      },
+      {
+        "id": "a-other",
+        "pluginId": "example.selection-notes",
+        "documentPath": "chapter/two.txt",
+        "from": 0,
+        "to": 2,
+        "selectedText": "別の",
+        "contextBefore": "",
+        "contextAfter": "章です。"
+      }
+    ]
+  },
+  "mappedInside": {
+    "previous": "冒頭。\n🚀永続的に追跡する範囲です。\n末尾。",
+    "next": "冒頭。\n🚀永続的に追いかけて追跡する範囲です。\n末尾。",
+    "changed": true,
+    "change": {
+      "from": 11,
+      "to": 11,
+      "insertedText": "いかけて追"
+    },
+    "anchors": [
+      {
+        "id": "a-1",
+        "pluginId": "example.selection-notes",
+        "documentPath": "chapter/one.txt",
+        "from": 10,
+        "to": 21,
+        "selectedText": "追いかけて追跡する範囲",
+        "contextBefore": "冒頭。\n🚀永続的に",
+        "contextAfter": "です。\n末尾。"
+      }
+    ]
+  },
+  "resolveCases": [
+    {
+      "name": "exact_unchanged",
+      "anchor": {
+        "id": "a-1",
+        "pluginId": "example.selection-notes",
+        "documentPath": "chapter/one.txt",
+        "from": 10,
+        "to": 16,
+        "selectedText": "追跡する範囲",
+        "contextBefore": "冒頭。\n🚀永続的に",
+        "contextAfter": "です。\n末尾。"
+      },
+      "text": "冒頭。\n🚀永続的に追跡する範囲です。\n末尾。",
+      "expected": {
+        "id": "a-1",
+        "pluginId": "example.selection-notes",
+        "documentPath": "chapter/one.txt",
+        "from": 10,
+        "to": 16,
+        "selectedText": "追跡する範囲",
+        "contextBefore": "冒頭。\n🚀永続的に",
+        "contextAfter": "です。\n末尾。"
+      }
+    },
+    {
+      "name": "external_prefix_shift",
+      "anchor": {
+        "id": "a-1",
+        "pluginId": "example.selection-notes",
+        "documentPath": "chapter/one.txt",
+        "from": 10,
+        "to": 16,
+        "selectedText": "追跡する範囲",
+        "contextBefore": "冒頭。\n🚀永続的に",
+        "contextAfter": "です。\n末尾。"
+      },
+      "text": "別の導入文。\n冒頭。\n🚀永続的に追跡する範囲です。\n末尾。",
+      "expected": {
+        "id": "a-1",
+        "pluginId": "example.selection-notes",
+        "documentPath": "chapter/one.txt",
+        "from": 17,
+        "to": 23,
+        "selectedText": "追跡する範囲",
+        "contextBefore": "別の導入文。\n冒頭。\n🚀永続的に",
+        "contextAfter": "です。\n末尾。"
+      }
+    },
+    {
+      "name": "ambiguous_identical_score_tie",
+      "anchor": {
+        "id": "amb",
+        "pluginId": "p",
+        "documentPath": "a.txt",
+        "from": 10,
+        "to": 12,
+        "selectedText": "目標",
+        "contextBefore": "0123456789",
+        "contextAfter": "abcdefghij"
+      },
+      "text": "XXXXX目標___XXXXX目標ZZZZZ",
+      "expected": null
+    },
+    {
+      "name": "disambiguated_by_context",
+      "anchor": {
+        "id": "a-1",
+        "pluginId": "example.selection-notes",
+        "documentPath": "chapter/one.txt",
+        "from": 10,
+        "to": 16,
+        "selectedText": "追跡する範囲",
+        "contextBefore": "冒頭。\n🚀永続的に",
+        "contextAfter": "です。\n末尾。"
+      },
+      "text": "無関係な追跡する範囲がある。\n冒頭。\n🚀永続的に追跡する範囲です。\n末尾。\n追跡する範囲の反復。",
+      "expected": {
+        "id": "a-1",
+        "pluginId": "example.selection-notes",
+        "documentPath": "chapter/one.txt",
+        "from": 25,
+        "to": 31,
+        "selectedText": "追跡する範囲",
+        "contextBefore": "無関係な追跡する範囲がある。\n冒頭。\n🚀永続的に",
+        "contextAfter": "です。\n末尾。\n追跡する範囲の反復。"
+      }
+    },
+    {
+      "name": "empty_selection_caret_reconnect",
+      "anchor": {
+        "id": "a-caret",
+        "pluginId": "example.selection-notes",
+        "documentPath": "chapter/one.txt",
+        "from": 10,
+        "to": 10,
+        "selectedText": "",
+        "contextBefore": "冒頭。\n🚀永続的に",
+        "contextAfter": "追跡する範囲です。\n末尾。"
+      },
+      "text": "外部追記。\n冒頭。\n🚀永続的に追跡する範囲です。\n末尾。",
+      "expected": {
+        "id": "a-caret",
+        "pluginId": "example.selection-notes",
+        "documentPath": "chapter/one.txt",
+        "from": 16,
+        "to": 16,
+        "selectedText": "",
+        "contextBefore": "外部追記。\n冒頭。\n🚀永続的に",
+        "contextAfter": "追跡する範囲です。\n末尾。"
+      }
+    },
+    {
+      "name": "missing_deleted",
+      "anchor": {
+        "id": "a-1",
+        "pluginId": "example.selection-notes",
+        "documentPath": "chapter/one.txt",
+        "from": 10,
+        "to": 16,
+        "selectedText": "追跡する範囲",
+        "contextBefore": "冒頭。\n🚀永続的に",
+        "contextAfter": "です。\n末尾。"
+      },
+      "text": "全く違う文章になりました。",
+      "expected": null
+    }
+  ],
+  "keybindingCases": [
+    {
+      "binding": "Mod+Alt+M",
+      "valid": true
+    },
+    {
+      "binding": "Mod+Shift+K",
+      "valid": true
+    },
+    {
+      "binding": "Ctrl+Alt+T",
+      "valid": true
+    },
+    {
+      "binding": "Cmd+Option+1",
+      "valid": true
+    },
+    {
+      "binding": "K",
+      "valid": false
+    },
+    {
+      "binding": "Shift+K",
+      "valid": false
+    },
+    {
+      "binding": "Alt+M",
+      "valid": false
+    },
+    {
+      "binding": "Mod+",
+      "valid": false
+    },
+    {
+      "binding": "Mod+Ctrl",
+      "valid": false
+    },
+    {
+      "binding": "Meta+K",
+      "valid": false
+    },
+    {
+      "binding": "Mod+Alt+Enter",
+      "valid": true
+    }
+  ],
+  "docPathCases": [
+    {
+      "root": "C:\\Novel",
+      "abs": "C:\\Novel\\第一章\\a.txt",
+      "expected": "第一章/a.txt"
+    },
+    {
+      "root": "C:\\Novel\\",
+      "abs": "c:/novel/第一章/a.txt",
+      "expected": "第一章/a.txt"
+    },
+    {
+      "root": "C:\\Novel",
+      "abs": "C:\\Novel",
+      "expected": null
+    },
+    {
+      "root": "C:\\Novel",
+      "abs": "C:\\Novel2\\a.txt",
+      "expected": null
+    },
+    {
+      "root": "D:\\Works\\MyBook",
+      "abs": "D:\\Works\\MyBook\\sub\\dir\\ch1.md",
+      "expected": "sub/dir/ch1.md"
+    }
+  ],
+  "methodPermCases": [
+    {
+      "method": "editor.getSelection",
+      "expected": "document:selection"
+    },
+    {
+      "method": "editor.moveCursor",
+      "expected": "document:navigate"
+    },
+    {
+      "method": "anchors.create",
+      "expected": "document:anchors"
+    },
+    {
+      "method": "anchors.resolve",
+      "expected": "document:anchors"
+    },
+    {
+      "method": "anchors.reveal",
+      "expected": "document:anchors"
+    },
+    {
+      "method": "anchors.delete",
+      "expected": "document:anchors"
+    },
+    {
+      "method": "views.register",
+      "expected": "views"
+    },
+    {
+      "method": "views.registerScreen",
+      "expected": "views"
+    },
+    {
+      "method": "views.registerModal",
+      "expected": "views"
+    },
+    {
+      "method": "views.open",
+      "expected": "views"
+    },
+    {
+      "method": "views.openModal",
+      "expected": "views"
+    },
+    {
+      "method": "views.closeModal",
+      "expected": "views"
+    },
+    {
+      "method": "statusbar.set",
+      "expected": "statusbar"
+    },
+    {
+      "method": "statusbar.remove",
+      "expected": "statusbar"
+    },
+    {
+      "method": "storage.get",
+      "expected": "storage"
+    },
+    {
+      "method": "storage.set",
+      "expected": "storage"
+    },
+    {
+      "method": "storage.delete",
+      "expected": "storage"
+    },
+    {
+      "method": "commands.register",
+      "expected": "commands"
+    },
+    {
+      "method": "commands.unregister",
+      "expected": "commands"
+    },
+    {
+      "method": "unknown.method",
+      "expected": null
+    }
+  ],
+  "iconCases": [
+    {
+      "name": "valid_single",
+      "input": {
+        "paths": [
+          "M5 4h14v16H5z"
+        ]
+      },
+      "ok": true,
+      "paths": [
+        "M5 4h14v16H5z"
+      ]
+    },
+    {
+      "name": "valid_multi",
+      "input": {
+        "paths": [
+          "M4 5h16v14H4z",
+          "M9.5 5v14M14.5 5v14"
+        ]
+      },
+      "ok": true,
+      "paths": [
+        "M4 5h16v14H4z",
+        "M9.5 5v14M14.5 5v14"
+      ]
+    },
+    {
+      "name": "empty_paths",
+      "input": {
+        "paths": []
+      },
+      "ok": false,
+      "error": "view iconは1〜8本のSVG path dataで指定してください"
+    },
+    {
+      "name": "too_many_paths",
+      "input": {
+        "paths": [
+          "M0 0",
+          "M0 0",
+          "M0 0",
+          "M0 0",
+          "M0 0",
+          "M0 0",
+          "M0 0",
+          "M0 0",
+          "M0 0"
+        ]
+      },
+      "ok": false,
+      "error": "view iconは1〜8本のSVG path dataで指定してください"
+    },
+    {
+      "name": "script_injection",
+      "input": {
+        "paths": [
+          "<script>alert(1)</script>"
+        ]
+      },
+      "ok": false,
+      "error": "view iconは1〜8本のSVG path dataで指定してください"
+    },
+    {
+      "name": "blank_path",
+      "input": {
+        "paths": [
+          "   "
+        ]
+      },
+      "ok": false,
+      "error": "view iconは1〜8本のSVG path dataで指定してください"
+    },
+    {
+      "name": "non_object",
+      "input": "M0 0",
+      "ok": false,
+      "error": "view iconは1〜8本のSVG path dataで指定してください"
+    }
+  ]
+}

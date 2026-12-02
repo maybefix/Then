@@ -1,0 +1,524 @@
+[
+ {
+  "op": "bold",
+  "text": "本文の行です。",
+  "from": 2,
+  "to": 2,
+  "level": 0,
+  "want": {
+   "from": 2,
+   "to": 2,
+   "insert": "****",
+   "anchor": 4,
+   "caret": 4
+  }
+ },
+ {
+  "op": "bold",
+  "text": "本文の行です。",
+  "from": 0,
+  "to": 2,
+  "level": 0,
+  "want": {
+   "from": 0,
+   "to": 2,
+   "insert": "**本文**",
+   "anchor": 6,
+   "caret": 6
+  }
+ },
+ {
+  "op": "bold",
+  "text": "一行目\n二行目",
+  "from": 1,
+  "to": 5,
+  "level": 0,
+  "want": null
+ },
+ {
+  "op": "emphasis",
+  "text": "本文の行です。",
+  "from": 2,
+  "to": 2,
+  "level": 0,
+  "want": null
+ },
+ {
+  "op": "emphasis",
+  "text": "本文の行です。",
+  "from": 0,
+  "to": 2,
+  "level": 0,
+  "want": {
+   "from": 0,
+   "to": 2,
+   "insert": "[本文(em,goma)]",
+   "anchor": 13,
+   "caret": 13
+  }
+ },
+ {
+  "op": "emphasis",
+  "text": "一行目\n二行目",
+  "from": 1,
+  "to": 5,
+  "level": 0,
+  "want": null
+ },
+ {
+  "op": "bold",
+  "text": "ここは**太字**です",
+  "from": 4,
+  "to": 6,
+  "level": 0,
+  "want": {
+   "from": 4,
+   "to": 6,
+   "insert": "***太**",
+   "anchor": 10,
+   "caret": 10
+  }
+ },
+ {
+  "op": "bold",
+  "text": "ここは**太字**です",
+  "from": 2,
+  "to": 8,
+  "level": 0,
+  "want": {
+   "from": 2,
+   "to": 8,
+   "insert": "**は**太字***",
+   "anchor": 12,
+   "caret": 12
+  }
+ },
+ {
+  "op": "bold",
+  "text": "**",
+  "from": 0,
+  "to": 2,
+  "level": 0,
+  "want": {
+   "from": 0,
+   "to": 2,
+   "insert": "******",
+   "anchor": 6,
+   "caret": 6
+  }
+ },
+ {
+  "op": "emphasis",
+  "text": "ここは[圏点(em,goma)]です",
+  "from": 4,
+  "to": 6,
+  "level": 0,
+  "want": {
+   "from": 3,
+   "to": 16,
+   "insert": "圏点",
+   "anchor": 5,
+   "caret": 5
+  }
+ },
+ {
+  "op": "emphasis",
+  "text": "ここは[圏点(em,goma)]です",
+  "from": 3,
+  "to": 15,
+  "level": 0,
+  "want": {
+   "from": 3,
+   "to": 15,
+   "insert": "[[圏点(em,goma)(em,goma)]",
+   "anchor": 26,
+   "caret": 26
+  }
+ },
+ {
+  "op": "emphasis",
+  "text": "ここは《《傍点》》です",
+  "from": 5,
+  "to": 7,
+  "level": 0,
+  "want": {
+   "from": 3,
+   "to": 9,
+   "insert": "傍点",
+   "anchor": 5,
+   "caret": 5
+  }
+ },
+ {
+  "op": "emphasis",
+  "text": "ここは《《傍点》》です",
+  "from": 3,
+  "to": 9,
+  "level": 0,
+  "want": {
+   "from": 3,
+   "to": 9,
+   "insert": "傍点",
+   "anchor": 5,
+   "caret": 5
+  }
+ },
+ {
+  "op": "emphasis",
+  "text": "ここは[圏点(em)]です",
+  "from": 4,
+  "to": 6,
+  "level": 0,
+  "want": {
+   "from": 3,
+   "to": 11,
+   "insert": "圏点",
+   "anchor": 5,
+   "caret": 5
+  }
+ },
+ {
+  "op": "heading",
+  "text": "# 題\n本文一\n## 小見出し\n本文二\n",
+  "from": 6,
+  "to": 6,
+  "level": 0,
+  "want": {
+   "from": 4,
+   "to": 7,
+   "insert": "本文一",
+   "anchor": 7,
+   "caret": 7
+  }
+ },
+ {
+  "op": "heading",
+  "text": "# 題\n本文一\n## 小見出し\n本文二\n",
+  "from": 6,
+  "to": 6,
+  "level": 1,
+  "want": {
+   "from": 4,
+   "to": 7,
+   "insert": "# 本文一",
+   "anchor": 9,
+   "caret": 9
+  }
+ },
+ {
+  "op": "heading",
+  "text": "# 題\n本文一\n## 小見出し\n本文二\n",
+  "from": 6,
+  "to": 6,
+  "level": 2,
+  "want": {
+   "from": 4,
+   "to": 7,
+   "insert": "## 本文一",
+   "anchor": 10,
+   "caret": 10
+  }
+ },
+ {
+  "op": "heading",
+  "text": "# 題\n本文一\n## 小見出し\n本文二\n",
+  "from": 6,
+  "to": 6,
+  "level": 6,
+  "want": {
+   "from": 4,
+   "to": 7,
+   "insert": "###### 本文一",
+   "anchor": 14,
+   "caret": 14
+  }
+ },
+ {
+  "op": "heading",
+  "text": "# 題\n本文一\n## 小見出し\n本文二\n",
+  "from": 6,
+  "to": 6,
+  "level": 7,
+  "want": {
+   "from": 4,
+   "to": 7,
+   "insert": "###### 本文一",
+   "anchor": 14,
+   "caret": 14
+  }
+ },
+ {
+  "op": "heading",
+  "text": "# 題\n本文一\n## 小見出し\n本文二\n",
+  "from": 0,
+  "to": 0,
+  "level": 3,
+  "want": {
+   "from": 0,
+   "to": 3,
+   "insert": "### 題",
+   "anchor": 5,
+   "caret": 5
+  }
+ },
+ {
+  "op": "heading",
+  "text": "# 題\n本文一\n## 小見出し\n本文二\n",
+  "from": 2,
+  "to": 10,
+  "level": 2,
+  "want": {
+   "from": 0,
+   "to": 15,
+   "insert": "## 題\n## 本文一\n## 小見出し",
+   "anchor": 19,
+   "caret": 19
+  }
+ },
+ {
+  "op": "heading",
+  "text": "# 題\n本文一\n## 小見出し\n本文二\n",
+  "from": 2,
+  "to": 8,
+  "level": 1,
+  "want": {
+   "from": 0,
+   "to": 7,
+   "insert": "# 題\n# 本文一",
+   "anchor": 9,
+   "caret": 9
+  }
+ },
+ {
+  "op": "heading",
+  "text": "#\t題",
+  "from": 1,
+  "to": 1,
+  "level": 0,
+  "want": {
+   "from": 0,
+   "to": 3,
+   "insert": "題",
+   "anchor": 1,
+   "caret": 1
+  }
+ },
+ {
+  "op": "heading",
+  "text": "####### 七",
+  "from": 1,
+  "to": 1,
+  "level": 0,
+  "want": {
+   "from": 0,
+   "to": 9,
+   "insert": "# 七",
+   "anchor": 3,
+   "caret": 3
+  }
+ },
+ {
+  "op": "heading",
+  "text": "a\nb",
+  "from": 3,
+  "to": 3,
+  "level": 2,
+  "want": {
+   "from": 2,
+   "to": 3,
+   "insert": "## b",
+   "anchor": 6,
+   "caret": 6
+  }
+ },
+ {
+  "op": "comment",
+  "text": "本文\n  字下げ\n// 既に\n\n<!--\n囲み\n-->\n```\nx // y\n```\n末尾",
+  "from": 1,
+  "to": 1,
+  "level": 0,
+  "want": {
+   "from": 0,
+   "to": 2,
+   "insert": "// 本文",
+   "anchor": 4,
+   "caret": 4
+  }
+ },
+ {
+  "op": "comment",
+  "text": "本文\n  字下げ\n// 既に\n\n<!--\n囲み\n-->\n```\nx // y\n```\n末尾",
+  "from": 5,
+  "to": 5,
+  "level": 0,
+  "want": {
+   "from": 3,
+   "to": 8,
+   "insert": "  // 字下げ",
+   "anchor": 8,
+   "caret": 8
+  }
+ },
+ {
+  "op": "comment",
+  "text": "本文\n  字下げ\n// 既に\n\n<!--\n囲み\n-->\n```\nx // y\n```\n末尾",
+  "from": 0,
+  "to": 15,
+  "level": 0,
+  "want": {
+   "from": 0,
+   "to": 14,
+   "insert": "// 本文\n  // 字下げ\n// 既に",
+   "anchor": 0,
+   "caret": 20
+  }
+ },
+ {
+  "op": "comment",
+  "text": "本文\n  字下げ\n// 既に\n\n<!--\n囲み\n-->\n```\nx // y\n```\n末尾",
+  "from": 0,
+  "to": 16,
+  "level": 0,
+  "want": {
+   "from": 0,
+   "to": 15,
+   "insert": "// 本文\n  // 字下げ\n// 既に\n",
+   "anchor": 0,
+   "caret": 21
+  }
+ },
+ {
+  "op": "comment",
+  "text": "本文\n  字下げ\n// 既に\n\n<!--\n囲み\n-->\n```\nx // y\n```\n末尾",
+  "from": 12,
+  "to": 12,
+  "level": 0,
+  "want": {
+   "from": 9,
+   "to": 14,
+   "insert": "既に",
+   "anchor": 9,
+   "caret": 9
+  }
+ },
+ {
+  "op": "comment",
+  "text": "本文\n  字下げ\n// 既に\n\n<!--\n囲み\n-->\n```\nx // y\n```\n末尾",
+  "from": 21,
+  "to": 21,
+  "level": 0,
+  "want": {
+   "from": 16,
+   "to": 27,
+   "insert": "\n囲み\n",
+   "anchor": 17,
+   "caret": 17
+  }
+ },
+ {
+  "op": "comment",
+  "text": "本文\n  字下げ\n// 既に\n\n<!--\n囲み\n-->\n```\nx // y\n```\n末尾",
+  "from": 32,
+  "to": 32,
+  "level": 0,
+  "want": "blocked"
+ },
+ {
+  "op": "comment",
+  "text": "本文\n  字下げ\n// 既に\n\n<!--\n囲み\n-->\n```\nx // y\n```\n末尾",
+  "from": 28,
+  "to": 42,
+  "level": 0,
+  "want": {
+   "from": 28,
+   "to": 42,
+   "insert": "// ```\n// x // y\n// ```",
+   "anchor": 28,
+   "caret": 51
+  }
+ },
+ {
+  "op": "comment",
+  "text": "本文\n  字下げ\n// 既に\n\n<!--\n囲み\n-->\n```\nx // y\n```\n末尾",
+  "from": 15,
+  "to": 15,
+  "level": 0,
+  "want": {
+   "from": 15,
+   "to": 15,
+   "insert": "// ",
+   "anchor": 18,
+   "caret": 18
+  }
+ },
+ {
+  "op": "comment",
+  "text": "// a\n// b",
+  "from": 0,
+  "to": 9,
+  "level": 0,
+  "want": {
+   "from": 0,
+   "to": 9,
+   "insert": "a\nb",
+   "anchor": 0,
+   "caret": 3
+  }
+ },
+ {
+  "op": "comment",
+  "text": "<!-- 一行 -->",
+  "from": 3,
+  "to": 3,
+  "level": 0,
+  "want": {
+   "from": 0,
+   "to": 11,
+   "insert": "一行",
+   "anchor": 0,
+   "caret": 0
+  }
+ },
+ {
+  "op": "comment",
+  "text": "<!-- 一\n二 -->\n<!-- 三 -->",
+  "from": 9,
+  "to": 9,
+  "level": 0,
+  "want": {
+   "from": 0,
+   "to": 12,
+   "insert": "一\n二",
+   "anchor": 2,
+   "caret": 2
+  }
+ },
+ {
+  "op": "comment",
+  "text": "　全角字下げ",
+  "from": 0,
+  "to": 0,
+  "level": 0,
+  "want": {
+   "from": 0,
+   "to": 6,
+   "insert": "　// 全角字下げ",
+   "anchor": 0,
+   "caret": 0
+  }
+ },
+ {
+  "op": "comment",
+  "text": "　全角字下げ",
+  "from": 3,
+  "to": 3,
+  "level": 0,
+  "want": {
+   "from": 0,
+   "to": 6,
+   "insert": "　// 全角字下げ",
+   "anchor": 6,
+   "caret": 6
+  }
+ }
+]

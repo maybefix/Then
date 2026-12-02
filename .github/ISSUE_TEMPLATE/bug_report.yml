@@ -1,0 +1,24 @@
+name: 不具合報告
+description: Then で発生した不具合を報告する
+body:
+  - type: input
+    id: environment
+    attributes:
+      label: Then のバージョンと OS
+      description: Tauri 版からの切替で起きた場合は、切替前のバージョンも記入してください。
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: 再現手順
+      description: 日本語入力や画面表示に関する場合は、IME・縦書き／横書き・画面倍率なども記入してください。
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: 実際の結果と期待した結果
+      description: 添付する原稿やログから、公開したくない文章やパスを取り除いてください。
+    validations:
+      required: true
