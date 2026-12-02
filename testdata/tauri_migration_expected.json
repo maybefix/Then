@@ -1,0 +1,322 @@
+{
+  "input": {
+    "lastWorkspacePath": "C:\\Users\\writer\\Documents\\わたしの作品集\\海辺の記録",
+    "lastFilePath": "C:\\Users\\writer\\Documents\\わたしの作品集\\海辺の記録\\01-序章.md",
+    "recentWorkspaces": [
+      {
+        "path": "C:\\Users\\writer\\Documents\\わたしの作品集\\海辺の記録",
+        "name": "海辺の記録",
+        "lastOpenedAt": 1796000000000,
+        "library": {
+          "name": "わたしの作品集",
+          "role": "project"
+        }
+      },
+      {
+        "path": "C:\\Users\\writer\\Documents\\わたしの作品集",
+        "name": "わたしの作品集",
+        "lastOpenedAt": 1795900000000,
+        "library": {
+          "name": "わたしの作品集",
+          "role": "root"
+        }
+      }
+    ],
+    "settings": {
+      "theme": "night-library-dark",
+      "editorFontFamily": "ヒラギノ明朝 Pro W3",
+      "uiFontFamily": "\"Yu Gothic UI\", sans-serif",
+      "uiFontScale": 1.15,
+      "startPageFontSource": "editor",
+      "headingFontSource": "custom",
+      "headingFontFamily": "Noto Sans JP",
+      "writingMode": "horizontal-tb",
+      "fontSize": 18,
+      "lineHeight": 2,
+      "editorMeasureVertical": 82,
+      "editorMeasureHorizontal": 68,
+      "editorDisplayMode": "paged",
+      "pageFlowDirection": "vertical",
+      "typewriterScroll": false,
+      "showTypewriterGuide": false,
+      "typewriterOffset": 55,
+      "showLineBreakMarks": true,
+      "showLineNumbers": true,
+      "highlightCurrentLine": true,
+      "colorizeJapaneseQuotes": true,
+      "showComments": false,
+      "countWhitespace": false,
+      "countCode": false,
+      "showOutlineGuides": false,
+      "showWorkspacePaths": false,
+      "showStatusFilePath": true,
+      "showDocumentTabs": true,
+      "documentTabsDisplayMode": "hover",
+      "skipStartupPortal": true,
+      "focusModeUsesNativeFullscreen": true,
+      "showCheckpointSection": false,
+      "showCheckpointStatus": true,
+      "canvasDefaultWritingMode": "vertical-rl",
+      "canvasDefaultFontSource": "editor",
+      "manuscript": {
+        "layoutMode": "manuscript",
+        "charactersPerLine": 25,
+        "linesPerPage": 15,
+        "showGrid": true,
+        "showPageBoundaries": false,
+        "fontSize": 24
+      },
+      "proofread": {
+        "maxSentenceLength": 85,
+        "maxCommasPerSentence": 4,
+        "excludeDialogueFromLongSentence": false,
+        "disabledRules": [
+          "colloquial"
+        ]
+      },
+      "sidebarHoverMode": "both",
+      "zoneModeOpacity": 0.5,
+      "exportOpensInWindow": true,
+      "exportFontFamily": "Noto Sans CJK JP",
+      "checkpointSectionCollapsed": true
+    },
+    "documentTabsByWorkspace": {
+      "C:/Users/writer/Documents/わたしの作品集/海辺の記録/": {
+        "tabs": [
+          {
+            "path": "C:\\Users\\writer\\Documents\\わたしの作品集\\海辺の記録\\01-序章.md",
+            "name": "01-序章.md",
+            "fileId": "1234:5678",
+            "contentHash": "abcdef0123456789",
+            "activeOutlineLine": null,
+            "viewportState": {
+              "textLength": 420,
+              "writingMode": "horizontal-tb",
+              "anchorOffset": 120,
+              "anchorRatio": 0.45
+            }
+          },
+          {
+            "path": "C:\\Users\\writer\\Documents\\わたしの作品集\\海辺の記録\\02-港.md",
+            "name": "02-港.md",
+            "fileId": null,
+            "contentHash": null,
+            "activeOutlineLine": null,
+            "viewportState": null
+          }
+        ],
+        "activeIndex": 1,
+        "updatedAt": 1796000001000
+      }
+    },
+    "cursorPositions": {
+      "C:\\Users\\writer\\Documents\\わたしの作品集\\海辺の記録\\01-序章.md": {
+        "offset": 88,
+        "length": 420
+      },
+      "C:\\Users\\writer\\Documents\\わたしの作品集\\海辺の記録\\02-港.md": {
+        "offset": 12,
+        "length": 95
+      }
+    },
+    "collapsedFolderPathsByWorkspace": {
+      "C:\\Users\\writer\\Documents\\わたしの作品集\\海辺の記録": [
+        "C:\\Users\\writer\\Documents\\わたしの作品集\\海辺の記録\\資料"
+      ]
+    },
+    "collapsedOutlinePathsByWorkspace": {
+      "C:\\Users\\writer\\Documents\\わたしの作品集\\海辺の記録": [
+        "C:\\Users\\writer\\Documents\\わたしの作品集\\海辺の記録\\01-序章.md"
+      ]
+    },
+    "proofreadTerms": [
+      {
+        "id": "term-1",
+        "surface": "汐見港",
+        "reading": "しおみこう",
+        "kind": "place",
+        "variants": [
+          "潮見港"
+        ],
+        "note": "物語の舞台",
+        "policy": "both",
+        "scope": "global",
+        "createdAt": 1795000000000,
+        "updatedAt": 1795000000000
+      }
+    ]
+  },
+  "normalized": {
+    "markdown": "# 剣士の目覚め\n\n夜明け前の静寂の中、エリアスは汗ばんだ額を拭いながら起き上がった。また同じ夢だった。蒼穹の封印の扉、その向こうから響く無数の叫び声。\n\n十七年間、一度も会ったことのない父の声も、その中に混じっているような気がした。\n\n窓の外では、ハルト村の朝が静かに始まろうとしていた。鶏の鳴き声、パン屋の煙突から立ち上る煙。いつもと変わらぬ光景のはずなのに、今日は何かが違った。\n\n壁に掛けてあった祖父の形見の剣が、微かに光を放っていた。\n\n> 「また始まったか」\n",
+    "profileSnippets": [
+      {
+        "id": "idea-inbox",
+        "kind": "inbox",
+        "title": "インボックス",
+        "starred": false,
+        "createdAt": 1796160235298,
+        "updatedAt": 1796160235298,
+        "fragments": []
+      }
+    ],
+    "settings": {
+      "theme": "night-library-dark",
+      "editorFontFamily": "\"Hiragino Mincho Pro\", \"ヒラギノ明朝 Pro\"",
+      "uiFontFamily": "\"Yu Gothic UI\", sans-serif",
+      "uiFontScale": 1.15,
+      "exportFontFamily": "Noto Sans CJK JP",
+      "fontSize": 18,
+      "lineHeight": 2,
+      "editorMeasureHorizontal": 68,
+      "editorMeasureVertical": 82,
+      "writingMode": "horizontal-tb",
+      "editorDisplayMode": "paged",
+      "pageFlowDirection": "vertical",
+      "manuscript": {
+        "layoutMode": "manuscript",
+        "charactersPerLine": 25,
+        "linesPerPage": 15,
+        "showGrid": true,
+        "showPageBoundaries": false,
+        "fontSize": 24
+      },
+      "canvasDefaultWritingMode": "vertical-rl",
+      "canvasDefaultFontSource": "editor",
+      "startPageFontSource": "editor",
+      "headingFontSource": "custom",
+      "headingFontFamily": "\"Noto Sans JP\"",
+      "typewriterScroll": false,
+      "showTypewriterGuide": false,
+      "typewriterOffset": 55,
+      "showLineBreakMarks": true,
+      "showLineNumbers": true,
+      "highlightCurrentLine": true,
+      "colorizeJapaneseQuotes": true,
+      "showComments": false,
+      "showWorkspacePaths": false,
+      "showStatusFilePath": true,
+      "showDocumentTabs": true,
+      "documentTabsDisplayMode": "hover",
+      "skipStartupPortal": true,
+      "focusModeUsesNativeFullscreen": true,
+      "sidebarHoverMode": "both",
+      "zoneModeOpacity": 0.5,
+      "countWhitespace": false,
+      "countCode": false,
+      "showOutlineGuides": false,
+      "checkpointSectionCollapsed": true,
+      "showCheckpointSection": false,
+      "showCheckpointStatus": true,
+      "exportOpensInWindow": true,
+      "proofread": {
+        "maxSentenceLength": 85,
+        "maxCommasPerSentence": 4,
+        "skipDialogue": true,
+        "disabledChecks": [],
+        "disabledRules": [
+          "colloquial"
+        ]
+      }
+    },
+    "rightSidebarTab": "idea",
+    "rightSidebarCollapsed": false,
+    "postFilter": "inbox",
+    "rightSidebarWide": false,
+    "leftSidebarView": "files",
+    "leftSidebarCollapsed": false,
+    "canvasLeftSidebarCollapsed": true,
+    "lastWorkspacePath": "C:\\Users\\writer\\Documents\\わたしの作品集\\海辺の記録",
+    "lastFilePath": "C:\\Users\\writer\\Documents\\わたしの作品集\\海辺の記録\\01-序章.md",
+    "recentWorkspaces": [
+      {
+        "path": "C:\\Users\\writer\\Documents\\わたしの作品集\\海辺の記録",
+        "name": "海辺の記録",
+        "lastOpenedAt": 1796000000000,
+        "library": {
+          "name": "わたしの作品集",
+          "role": "project"
+        }
+      },
+      {
+        "path": "C:\\Users\\writer\\Documents\\わたしの作品集",
+        "name": "わたしの作品集",
+        "lastOpenedAt": 1795900000000,
+        "library": {
+          "name": "わたしの作品集",
+          "role": "root"
+        }
+      }
+    ],
+    "collapsedFolderPathsByWorkspace": {
+      "C:\\Users\\writer\\Documents\\わたしの作品集\\海辺の記録": [
+        "C:\\Users\\writer\\Documents\\わたしの作品集\\海辺の記録\\資料"
+      ]
+    },
+    "collapsedOutlinePathsByWorkspace": {
+      "C:\\Users\\writer\\Documents\\わたしの作品集\\海辺の記録": [
+        "C:\\Users\\writer\\Documents\\わたしの作品集\\海辺の記録\\01-序章.md"
+      ]
+    },
+    "collapsedOutlineHeadingKeysByWorkspace": {},
+    "fileProgress": {},
+    "fileProgressMigrationVersions": {},
+    "checkpointMigrationVersions": {},
+    "cursorPositions": {
+      "C:\\Users\\writer\\Documents\\わたしの作品集\\海辺の記録\\01-序章.md": {
+        "offset": 88,
+        "length": 420
+      },
+      "C:\\Users\\writer\\Documents\\わたしの作品集\\海辺の記録\\02-港.md": {
+        "offset": 12,
+        "length": 95
+      }
+    },
+    "proofreadTerms": [
+      {
+        "id": "term-1",
+        "surface": "汐見港",
+        "reading": "しおみこう",
+        "kind": "place",
+        "variants": [
+          "潮見港"
+        ],
+        "note": "物語の舞台",
+        "policy": "both",
+        "scope": "global",
+        "createdAt": 1795000000000,
+        "updatedAt": 1795000000000
+      }
+    ],
+    "documentTabsByWorkspace": {
+      "c:\\users\\writer\\documents\\わたしの作品集\\海辺の記録": {
+        "tabs": [
+          {
+            "path": "C:\\Users\\writer\\Documents\\わたしの作品集\\海辺の記録\\01-序章.md",
+            "name": "01-序章.md",
+            "fileId": "1234:5678",
+            "contentHash": "abcdef0123456789",
+            "activeOutlineLine": null,
+            "viewportState": {
+              "textLength": 420,
+              "writingMode": "horizontal-tb",
+              "anchorOffset": 120,
+              "anchorRatio": 0.45
+            }
+          },
+          {
+            "path": "C:\\Users\\writer\\Documents\\わたしの作品集\\海辺の記録\\02-港.md",
+            "name": "02-港.md",
+            "fileId": null,
+            "contentHash": null,
+            "activeOutlineLine": null,
+            "viewportState": null
+          }
+        ],
+        "activeIndex": 1,
+        "updatedAt": 1796000001000
+      }
+    },
+    "snapshots": [],
+    "libraryWorkStats": {}
+  }
+}

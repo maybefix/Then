@@ -82,3 +82,39 @@ func TestCanvasPostCardPreservesOtherData(t *testing.T) {
 		}
 	}
 }
+
+func TestCanvasDuplicateKeepsFieldsAndInnerEdges(t *testing.T) {
+	root := t.TempDir()
+	const boardFile = ".then/boards/plot.canvas"
+	const boardJSON = `{"then":{"name":"構想"},"nodes":[{"id":"a","type":"text","text":"海","x":10,"y":20,"width":200,"height":120,"color":"3","future":{"k":1}},{"id":"b","type":"text","text":"岬","x":300,"y":20,"width":200,"height":120,"threadParentId":"a","threadOrder":1},{"id":"c","type":"text","text":"港","x":600,"y":20,"width":200,"height":120,"threadParentId":"z","threadOrder":2},{"id":"g","type":"group","label":"章","x":0,"y":0,"width":900,"height":300}],"edges":[{"id":"e1","fromNode":"a","toNode":"b","label":"順"},{"id":"e2","fromNode":"b","toNode":"g"}]}`
+	writeTree(t, root, map[string]string{boardFile: boardJSON})
+	path := filepath.Join(root, filepath.FromSlash(boardFile))
+	board, err := ReadCanvasBoard(root, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	board, copies, err := board.Duplicate([]string{"c", "a", "b", "g"}, 36, 36)
+	if err != nil || len(copies) != 4 || len(board.Cards) != 8 || len(board.Edges) != 4 {
+		t.Fatalf("duplicate: %+v %v %v", board, copies, err)
+	}
+	for i, prefix := range []string{"node-", "node-", "node-", "group-"} {
+		card := board.Cards[4+i]
+		if card.ID != copies[i] || !strings.HasPrefix(card.ID, prefix) || card.X != board.Cards[i].X+36 || card.Y != board.Cards[i].Y+36 || card.Text != board.Cards[i].Text {
+			t.Fatalf("copy %d: %+v of %+v", i, card, board.Cards[i])
+		}
+	}
+	edges := board.Edges[2:]
+	if edges[0].FromNode != copies[0] || edges[0].ToNode != copies[1] || edges[0].Label != "順" || edges[0].ID == "e1" ||
+		edges[1].FromNode != copies[1] || edges[1].ToNode != copies[3] {
+		t.Fatalf("copied edges: %+v (%v)", edges, copies)
+	}
+	raw, err := os.ReadFile(path)
+	text := string(raw)
+	if err != nil || strings.Count(text, `"color": "3"`) != 2 || strings.Count(text, `"future"`) != 2 ||
+		!strings.Contains(text, `"threadParentId": "`+copies[0]+`"`) || strings.Count(text, `"threadParentId": "z"`) != 1 || strings.Count(text, `"threadOrder"`) != 3 {
+		t.Fatalf("stored copies: %s (%v)", raw, err)
+	}
+	if _, _, err := board.Duplicate([]string{"missing"}, 36, 36); err == nil {
+		t.Fatal("duplicated nothing without an error")
+	}
+}

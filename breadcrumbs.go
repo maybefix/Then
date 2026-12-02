@@ -314,6 +314,13 @@ func (a *application) focusBreadcrumbFolder(path string) {
 	// Tauri reads the work's files again (handleBreadcrumbFolderSelect).
 	a.refreshProject()
 	a.focusedFolder = path
+	if a.corkboard.open {
+		if folder := a.manuscriptFolderOf(path); folder != "" {
+			a.commitCorkboardEdit()
+			a.corkboard.folder = folder
+			a.corkboard.selected = ""
+		}
+	}
 	delete(a.collapsedFolders, path)
 	a.showToast("「" + filepath.Base(path) + "」へ移動しました")
 }

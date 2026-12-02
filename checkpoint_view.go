@@ -68,6 +68,9 @@ func (a *application) dayLabel(ms int64) string {
 
 // openCheckpointStudio is openCheckpointStudio(snapshotId).
 func (a *application) openCheckpointStudio(id string) {
+	a.commitCorkboardEdit()
+	a.corkboard.open = false
+	a.closeExportStudio()
 	if a.checkpoints.studio == nil {
 		a.checkpoints.studio = &checkpointStudio{showAuto: true, compare: "current"}
 	}
@@ -905,10 +908,14 @@ func (a *application) checkpointSection(c *ui.Context, disabled bool) {
 	}
 	ui.Column(c.Key("checkpoint dock")).Shrink(0).MaxHeight(260).Padding(padding...).BorderColor(t.Border).BorderWidth(1, 0, 0, 0).
 		Role(ui.RoleGroup).Label("スナップショット").Children(func() {
-		ui.Row(c).Height(28).Gap(8).AlignItems(ui.Center).Children(func() {
-			mark := "⌄"
+		headerPad := []float32{0, 1, 5}
+		if collapsed {
+			headerPad = []float32{0, 1, 0}
+		}
+		ui.Row(c).MinHeight(28).Padding(headerPad...).Gap(8).AlignItems(ui.Center).Children(func() {
+			chevron := "chevronDown"
 			if collapsed {
-				mark = "›"
+				chevron = "chevronRight"
 			}
 			toggle := ui.ButtonBase(c).Label("チェックポイント").Expanded(!collapsed).Grow(1).MinWidth(0).Height(24).Gap(6).AlignItems(ui.Center).Justify(ui.Start)
 			ink := t.TextMuted
@@ -916,13 +923,29 @@ func (a *application) checkpointSection(c *ui.Context, disabled bool) {
 				ink = t.Text
 			}
 			toggle.Children(func() {
-				ui.Text(c, mark).FontSize(12).Width(12).TextColor(ink).Role(ui.RoleNone)
-				ui.Text(c, "チェックポイント").FontSize(12).FontWeight(700).TextColor(ink).Role(ui.RoleNone)
+				ui.Icon(c, writingIcons[chevron]).Size(11, 11).Shrink(0).TextColor(ink)
+				ui.Text(c, "チェックポイント").FontSize(12).FontWeight(700).TextColor(ink).SingleLine().Role(ui.RoleNone)
 			}).OnClick(func() {
 				a.state.setSettingBool("checkpointSectionCollapsed", !collapsed)
 				a.saveState()
 			})
-			chromeButton(c, "plus", "今の状態を保存点にする（Ctrl+Shift+S）", 22, 22, disabled).OnClick(a.quickCheckpoint)
+			plusSize := float32(13)
+			if collapsed {
+				plusSize = 12
+			}
+			addBtn := ui.ButtonBase(c).Role(ui.RoleButton).
+				Label("今の状態を保存点にする（Ctrl+Shift+S）").Tooltip("今の状態を保存点にする（Ctrl+Shift+S）").
+				Size(22, 22).Radius(5).AlignItems(ui.Center).Justify(ui.Center).FocusRingOffset(-2).Disabled(disabled)
+			addInk := t.TextMuted
+			if disabled {
+				addInk = addInk.Alpha(.45)
+			} else if addBtn.Hovered() || addBtn.Pressed() {
+				addBtn.Background(t.SurfaceHover)
+				addInk = t.Text
+			}
+			addBtn.Children(func() {
+				ui.Icon(c, writingIcons["plus"]).Size(plusSize, plusSize).Shrink(0).TextColor(addInk)
+			}).OnClick(a.quickCheckpoint)
 		})
 		if collapsed {
 			return
@@ -948,14 +971,14 @@ func (a *application) checkpointSection(c *ui.Context, disabled bool) {
 				}).OnClick(func() { a.openCheckpointStudio("") })
 				if len(shelters) > 0 {
 					s := &a.checkpoints
-					mark := "›"
+					chevron := "chevronRight"
 					if s.shelterOpen {
-						mark = "⌄"
+						chevron = "chevronDown"
 					}
 					ui.ButtonBase(c).Label(shelterLabel).Expanded(s.shelterOpen).Height(24).Gap(6).AlignItems(ui.Center).Justify(ui.Start).Children(func() {
-						ui.Text(c, mark).FontSize(12).Width(12).TextColor(t.TextMuted).Role(ui.RoleNone)
-						ui.Text(c, shelterLabel).FontSize(11).TextColor(t.TextMuted).Role(ui.RoleNone)
-						ui.Text(c, fmt.Sprintf("%d件", len(shelters))).FontSize(11).TextColor(colors.faint).Role(ui.RoleNone)
+						ui.Icon(c, writingIcons[chevron]).Size(11, 11).Shrink(0).TextColor(t.TextMuted)
+						ui.Text(c, shelterLabel).FontSize(11).TextColor(t.TextMuted).SingleLine().Role(ui.RoleNone)
+						ui.Text(c, fmt.Sprintf("%d件", len(shelters))).FontSize(11).TextColor(colors.faint).SingleLine().Role(ui.RoleNone)
 					}).OnClick(func() { s.shelterOpen = !s.shelterOpen })
 					if s.shelterOpen {
 						for _, cp := range shelters {

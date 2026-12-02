@@ -61,6 +61,59 @@ func (a *application) ideaTreeSection(c *ui.Context, disabled bool) {
 	})
 }
 
+func (a *application) migrateWorkspaceIdeas(project *document.Project) string {
+	roots := []string{project.Path}
+	if samePath(project.Path, project.LibraryRoot) {
+		works, err := document.LibraryProjectPaths(project.Path)
+		if err != nil {
+			return "旧 Idea の作品一覧を読み込めませんでした"
+		}
+		roots = append(roots, works...)
+	}
+	var failure error
+	var migrated bool
+	rootChanged := false
+	for _, root := range roots {
+		changed, err := document.MigrateWorkspaceIdeas(root, a.now())
+		if err != nil {
+			failure = err
+			continue
+		}
+		if changed && samePath(root, project.Path) {
+			rootChanged = true
+		}
+		migrated = migrated || changed
+	}
+	if profile := a.state.extra["profileSnippets"]; len(profile) != 0 && project.LibraryRoot != "" {
+		changed, err := document.MigrateProfileIdeas(project.LibraryRoot, profile, a.now())
+		if err != nil {
+			failure = err
+		} else if changed {
+			delete(a.state.extra, "profileSnippets")
+			a.saveState()
+			rootChanged = rootChanged || samePath(project.Path, project.LibraryRoot)
+			migrated = true
+		}
+	}
+	if rootChanged {
+		if updated, err := a.readWorkspace(project.Path); err == nil {
+			*project = *updated
+		} else {
+			failure = err
+		}
+	}
+	if migrated {
+		a.ideas.scope = ""
+	}
+	if failure != nil {
+		return "旧 Idea を投稿とノートに移せませんでした • " + failure.Error()
+	}
+	if migrated {
+		return "Idea を投稿とノートに移しました"
+	}
+	return ""
+}
+
 func (a *application) updateIdeas(force bool) {
 	scope := ""
 	if a.project != nil {
@@ -114,6 +167,7 @@ func (a *application) revealIdea(id string) {
 
 func (a *application) finishPost(err error) bool {
 	a.updateIdeas(true)
+	a.refreshOtherCanvasPosts()
 	if err != nil {
 		a.showToast(err.Error())
 	}
@@ -434,6 +488,7 @@ func (a *application) ideaPost(c *ui.Context, row ideaRow, disabled bool) {
 					handle := ui.Text(c, date.Local().Format("15:04")).FontSize(11).TextColor(t.TextMuted)
 					if !disabled {
 						handle.Cursor(ui.CursorGrab).Drag(editor.PostTextDrop{ID: post.ID, Body: post.Body})
+						a.dragToDetachedCanvas(handle)
 					}
 				}
 				if post.Work != nil && i.filter != ideaFilters[2] && !ideaFromWork(post, i.work) {
@@ -441,6 +496,7 @@ func (a *application) ideaPost(c *ui.Context, row ideaRow, disabled bool) {
 						SingleLine().Ellipsis("…").MinWidth(0).MaxWidth(96)
 					if !disabled {
 						work.Cursor(ui.CursorGrab).Drag(editor.PostTextDrop{ID: post.ID, Body: post.Body})
+						a.dragToDetachedCanvas(work)
 					}
 				}
 				a.ideaPostTags(c, post, disabled)

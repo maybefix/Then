@@ -1,0 +1,252 @@
+{
+ "orders": [
+  {
+   "name": "arrows",
+   "cards": [
+    {
+     "id": "c",
+     "type": "text",
+     "x": 0,
+     "y": 0,
+     "width": 200,
+     "height": 100,
+     "text": "三"
+    },
+    {
+     "id": "a",
+     "type": "text",
+     "x": 300,
+     "y": 0,
+     "width": 200,
+     "height": 100,
+     "text": "一"
+    },
+    {
+     "id": "b",
+     "type": "text",
+     "x": 0,
+     "y": 200,
+     "width": 200,
+     "height": 100,
+     "text": "二"
+    }
+   ],
+   "edges": [
+    {
+     "id": "e1",
+     "fromNode": "a",
+     "toNode": "b"
+    },
+    {
+     "id": "e2",
+     "fromNode": "b",
+     "toNode": "c",
+     "connector": "arrow"
+    }
+   ],
+   "order": [
+    "a",
+    "b",
+    "c"
+   ]
+  },
+  {
+   "name": "loop",
+   "cards": [
+    {
+     "id": "x",
+     "type": "text",
+     "x": 0,
+     "y": 100,
+     "width": 200,
+     "height": 100,
+     "text": "x"
+    },
+    {
+     "id": "y",
+     "type": "text",
+     "x": 0,
+     "y": 0,
+     "width": 200,
+     "height": 100,
+     "text": "y"
+    },
+    {
+     "id": "z",
+     "type": "text",
+     "x": 50,
+     "y": 0,
+     "width": 200,
+     "height": 100,
+     "text": "z"
+    }
+   ],
+   "edges": [
+    {
+     "id": "e1",
+     "fromNode": "x",
+     "toNode": "y"
+    },
+    {
+     "id": "e2",
+     "fromNode": "y",
+     "toNode": "x"
+    },
+    {
+     "id": "e3",
+     "fromNode": "z",
+     "toNode": "x",
+     "connector": "line"
+    }
+   ],
+   "order": [
+    "z",
+    "y",
+    "x"
+   ]
+  },
+  {
+   "name": "plain",
+   "cards": [
+    {
+     "id": "p",
+     "type": "text",
+     "x": 10,
+     "y": 10,
+     "width": 200,
+     "height": 100,
+     "text": "p"
+    },
+    {
+     "id": "q",
+     "type": "text",
+     "x": 5,
+     "y": 10,
+     "width": 200,
+     "height": 100,
+     "text": "q"
+    },
+    {
+     "id": "r",
+     "type": "text",
+     "x": 5,
+     "y": 10,
+     "width": 200,
+     "height": 100,
+     "text": "r"
+    }
+   ],
+   "edges": [],
+   "order": [
+    "q",
+    "r",
+    "p"
+   ]
+  }
+ ],
+ "bodies": [
+  {
+   "body": "",
+   "name": "",
+   "card": "",
+   "titled": "..題名"
+  },
+  {
+   "body": "  \n\n# 見出し: 港/へ*\n本文",
+   "name": "見出し 港へ",
+   "card": "見出し 港へ",
+   "titled": "..題名"
+  },
+  {
+   "body": "- リスト・項目",
+   "name": "リスト・項目",
+   "card": "リスト・項目",
+   "titled": "..題名"
+  },
+  {
+   "body": "...点で始まる",
+   "name": "点で始まる",
+   "card": "点で始まる",
+   "titled": "..題名"
+  },
+  {
+   "body": "とても長い一行目の文章で二十文字を超えて続いていきます",
+   "name": "とても長い一行目の文章で二十文字を超えて",
+   "card": "とても長い一行目の文章で二十文字を超えて",
+   "titled": "..題名"
+  },
+  {
+   "body": "  >> 引用 ",
+   "name": "引用",
+   "card": "引用",
+   "titled": "..題名"
+  },
+  {
+   "body": "a?b\"c<d>e|f",
+   "name": "abcdef",
+   "card": "abcdef",
+   "titled": "..題名"
+  }
+ ],
+ "per": [
+  {
+   "name": "港",
+   "text": "一行目\n\n  二行目\t\n三行目 ",
+   "out": "---\nsynopsis: 一行目　二行目　三行目\n---\n# 港\n"
+  },
+  {
+   "name": "空",
+   "text": "   ",
+   "out": "# 空\n"
+  },
+  {
+   "name": "記号",
+   "text": "a: b # c",
+   "out": "---\nsynopsis: \"a: b # c\"\n---\n# 記号\n"
+  },
+  {
+   "name": "引用",
+   "text": "\"quoted\" と 'single'",
+   "out": "---\nsynopsis: \"\\\"quoted\\\" と 'single'\"\n---\n# 引用\n"
+  }
+ ],
+ "joined": [
+  {
+   "name": "原稿",
+   "board": "場面 #1",
+   "cards": [
+    {
+     "id": "a",
+     "title": "題",
+     "text": "本文一\n\n二"
+    },
+    {
+     "id": "b",
+     "text": "  "
+    },
+    {
+     "id": "c",
+     "title": "  ",
+     "text": "最後"
+    },
+    {
+     "id": "d",
+     "title": "タイトルだけ",
+     "text": ""
+    }
+   ],
+   "out": "---\nsourceCards:\n  - \"場面 #1#a\"\n  - \"場面 #1#b\"\n  - \"場面 #1#c\"\n  - \"場面 #1#d\"\n---\n# 原稿\n\n## 題\n\n本文一\n\n二\n\n最後\n\n## タイトルだけ\n"
+  },
+  {
+   "name": "空",
+   "board": "b",
+   "cards": [
+    {
+     "id": "x",
+     "text": ""
+    }
+   ],
+   "out": "---\nsourceCards:\n  - b#x\n---\n# 空\n"
+  }
+ ]
+}

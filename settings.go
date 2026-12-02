@@ -31,6 +31,7 @@ func (a *application) settingsView(c *ui.Context) {
 		{"本文", "執筆", a.bodySettings},
 		{"原稿用紙", "", a.manuscriptSettings},
 		{"執筆サポート", "", a.writingSupportSettings},
+		{"キャンバス", "ツール", a.canvasSettings},
 	}
 	ui.DialogBase(c.Key("settings dialog"), &a.settingsOpen, func(backdrop, panel ui.Element) {
 		backdrop.Background(ui.Hex("#000000").Alpha(.38))
@@ -318,6 +319,25 @@ func (a *application) fileSettings(c *ui.Context) {
 	if ui.Checkbox(c, &a.state.SkipStartupPortal, "起動時に前回のワークスペースを直接開く").Changed() {
 		a.saveState()
 	}
+	ui.Box(c).Height(1).FillWidth().Background(t.Border)
+	ui.Text(c, "Tauri 版 Then からの引き継ぎ").FontWeight(600)
+	ui.Text(c, "Tauri 版の設定ファイル（app-state.json）から、最近開いた作品・フォントやテーマなどの設定・タブとカーソル位置・共通辞書を選んでコピーできます。Tauri 版のファイルは書き換えません。").
+		FontSize(11).LineHeight(1.55).TextColor(t.TextMuted)
+	ui.Row(c).AlignItems(ui.Center).Children(func() {
+		btnRadius := clampButtonRadius(a.palette.def.radiusBtn, 32)
+		btn := ui.ButtonBase(c.Key("open tauri migration")).Role(ui.RoleButton).Label("Tauri 版から引き継ぐ…").
+			Height(32).Padding(0, 12).Radius(btnRadius).Border(1, t.Border).Background(t.Surface).
+			AlignItems(ui.Center).Justify(ui.Center).Disabled(a.busy)
+		if btn.Hovered() {
+			btn.Background(t.SurfaceHover)
+		}
+		btn.Children(func() {
+			ui.Text(c, "Tauri 版から引き継ぐ…").FontSize(12).FontWeight(600).Role(ui.RoleNone)
+		})
+		if btn.Clicked() {
+			a.openTauriMigration(true)
+		}
+	})
 }
 
 // showOutlineGuides is Then's showOutlineGuides, on by default: draws vertical
@@ -345,6 +365,32 @@ func (a *application) documentTabsDisplayMode() string {
 		return mode
 	}
 	return tabsDisplayAlways
+}
+
+// canvasSettings is the fixed Then's CanvasSettings.tsx.
+func (a *application) canvasSettings(c *ui.Context) {
+	s := &a.settings
+	ui.Text(c, "新しいカードの既定値").FontWeight(600)
+	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+		direction := "横書き"
+		if s.canvasVertical {
+			direction = "縦書き"
+		}
+		ui.Text(c, "カードの既定方向").Width(140)
+		if ui.Select(c, &direction, []string{"横書き", "縦書き"}).Grow(1).MinWidth(0).Label("カードの既定方向").Changed() {
+			s.canvasVertical = direction == "縦書き"
+		}
+	})
+	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+		font := "UIフォント"
+		if s.canvasEditorFont {
+			font = "本文フォント"
+		}
+		ui.Text(c, "カードの既定フォント").Width(140)
+		if ui.Select(c, &font, []string{"UIフォント", "本文フォント"}).Grow(1).MinWidth(0).Label("カードの既定フォント").Changed() {
+			s.canvasEditorFont = font == "本文フォント"
+		}
+	})
 }
 
 func (a *application) bodySettings(c *ui.Context) {

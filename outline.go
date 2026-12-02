@@ -132,6 +132,9 @@ func (a *application) outlineView(c *ui.Context, tab *manuscriptTab, closeButton
 						ui.Text(c, count).Label(count + "字").FontSize(10).TextColor(colors.faint).Shrink(0).SingleLine()
 					}).OnClick(func() {
 						if a.active == tab && tab.editor.Text() == text {
+							a.commitCorkboardEdit()
+							a.home.canvas = false
+							a.corkboard.open = false
 							o.jumpedTab, o.jumpedTo = tab, key
 							tab.editor.JumpToLine(heading.Line)
 						}

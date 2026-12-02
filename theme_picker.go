@@ -89,6 +89,78 @@ func clampButtonRadius(r, height float32) float32 {
 	return min(r, height/2)
 }
 
+// floatingCardThemeSpec returns the outer canvas surround color and card border
+// width for themes that use Then 6b8766b's floating-card workspace layout
+// (shared-variants.css, index-card.css, night-library.css).
+func floatingCardThemeSpec(themeID string) (canvasBg string, borderWidth float32, ok bool) {
+	switch themeID {
+	case "standard":
+		return "#eeeeee", 0, true
+	case "minimal-light":
+		return "#ececf0", 0, true
+	case "minimal-dark":
+		return "#08080a", 0, true
+	case "index-light":
+		return "#eae5d8", 1, true
+	case "resonance-light":
+		return "#eee8f2", 0, true
+	case "resonance-dark":
+		return "#100a14", 0, true
+	case "night-library-dark":
+		return "#0d1017", 1, true
+	case "blue-sky-light":
+		return "#e7eaf3", 0, true
+	case "blue-sky-dark":
+		return "#040b1e", 0, true
+	case "orchestrating-light":
+		return "#e7ebf2", 0, true
+	case "orchestrating-dark":
+		return "#0d111b", 0, true
+	case "shaping-light":
+		return "#efefef", 0, true
+	case "shaping-dark":
+		return "#0d141a", 0, true
+	case "express-light":
+		return "#e4eee3", 0, true
+	case "express-dark":
+		return "#09120b", 0, true
+	case "promise-light":
+		return "#d6e8de", 0, true
+	case "promise-dark":
+		return "#05100b", 0, true
+	case "flat-light":
+		return "#e3e5e8", 0, true
+	case "flat-dark":
+		return "#0a0e12", 0, true
+	case "signal-red-light":
+		return "#eeeeee", 0, true
+	case "mono-press-light":
+		return "#f0f0f0", 2, true
+	case "bronze-light":
+		return "#f7f5f2", 0, true
+	case "bronze-dark":
+		return "#1c1a17", 0, true
+	case "moss-light":
+		return "#f4f6f4", 0, true
+	case "moss-dark":
+		return "#171b18", 0, true
+	case "violet-light":
+		return "#f5f4f8", 0, true
+	case "violet-dark":
+		return "#1a1920", 0, true
+	case "rose-light":
+		return "#f7f4f5", 0, true
+	case "rose-dark":
+		return "#1c181a", 0, true
+	case "aplil-light", "blossom-light":
+		return "#f5eeef", 0, true
+	case "aplil-dark", "blossom-dark":
+		return "#35353f", 0, true
+	default:
+		return "", 0, false
+	}
+}
+
 func writingColorsForTheme(themeID, uiFont string) writingPalette {
 	def := getThemeDefinition(themeID)
 	t := ui.LightTheme()
@@ -148,22 +220,31 @@ func writingColorsForTheme(themeID, uiFont string) writingPalette {
 		topbarTheme = &tb
 	}
 
+	canvasBgHex, cardBorderWidth, floatingCard := floatingCardThemeSpec(def.id)
+	canvasBg := t.Background
+	if floatingCard && canvasBgHex != "" {
+		canvasBg = ui.Hex(canvasBgHex)
+	}
+
 	return writingPalette{
-		def:          def,
-		theme:        t,
-		editor:       editorTheme,
-		topbar:       topbarTheme,
-		tabs:         ui.Hex(def.tabs),
-		status:       ui.Hex(def.status),
-		topbarBg:     topbarBg,
-		topbarGrad:   toLinearGradient(def.topbarGrad),
-		sidebarGrad:  toLinearGradient(def.sidebarGrad),
-		editorGrad:   toLinearGradient(def.editorGrad),
-		editorRadial: def.editorRadial,
-		actionGrad:   toLinearGradient(def.actionGrad),
-		actionText:   ui.Hex(def.actionText),
-		captionDark:  def.topbarCaptionDark,
-		editorDark:   def.editorDark,
+		def:             def,
+		theme:           t,
+		editor:          editorTheme,
+		topbar:          topbarTheme,
+		tabs:            ui.Hex(def.tabs),
+		status:          ui.Hex(def.status),
+		topbarBg:        topbarBg,
+		topbarGrad:      toLinearGradient(def.topbarGrad),
+		sidebarGrad:     toLinearGradient(def.sidebarGrad),
+		editorGrad:      toLinearGradient(def.editorGrad),
+		editorRadial:    def.editorRadial,
+		actionGrad:      toLinearGradient(def.actionGrad),
+		actionText:      ui.Hex(def.actionText),
+		captionDark:     def.topbarCaptionDark,
+		editorDark:      def.editorDark,
+		floatingCard:    floatingCard,
+		canvasBg:        canvasBg,
+		cardBorderWidth: cardBorderWidth,
 	}
 }
 

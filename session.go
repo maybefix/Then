@@ -25,6 +25,7 @@ const (
 	connectionsPanelID = "connections"
 	propertiesPanelID  = "properties"
 	ideaPanelID        = "idea"
+	proofreadPanelID   = "proof"
 )
 
 type panelID struct {
@@ -34,8 +35,14 @@ type panelID struct {
 
 func (a *application) panelIDs() []panelID {
 	p := &a.panels
-	return []panelID{{filesPanelID, &p.outline}, {searchPanelID, &p.search}, {scenePanelID, &p.scene},
-		{connectionsPanelID, &p.connections}, {propertiesPanelID, &p.properties}, {ideaPanelID, &p.ideas}}
+	ids := []panelID{{filesPanelID, &p.outline}, {searchPanelID, &p.search}, {scenePanelID, &p.scene},
+		{connectionsPanelID, &p.connections}, {propertiesPanelID, &p.properties}, {ideaPanelID, &p.ideas},
+		{proofreadPanelID, &p.proofread}}
+	for _, rv := range a.plugins.views {
+		id := pluginPanelID(rv.view.PluginID, rv.view.ID)
+		ids = append(ids, panelID{id, a.pluginPanelWindow(id)})
+	}
+	return ids
 }
 
 type sessionState struct {
@@ -69,7 +76,7 @@ func (a *application) panelLayout() *panelLayout {
 		return slices.Index(p.order, x.panel) - slices.Index(p.order, y.panel)
 	})
 	known := func(id string) bool { return slices.ContainsFunc(panels, func(x panelID) bool { return x.id == id }) }
-	// Panels Go does not have (校正, a reference card...) keep
+	// Panels Go does not have (e.g. plugin views, reference cards) keep
 	// their records, before Go's own in the order.
 	if old := a.state.Panels; old != nil {
 		for _, id := range old.Order {

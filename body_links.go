@@ -17,15 +17,35 @@ func (a *application) writingEditor(c *ui.Context, tab *manuscriptTab) {
 		a.activateBodyLink(tab, link)
 	})
 	tab.editor.SetImages(tab.file.Path, a.editorImage)
+	if cmds := a.pluginSelectionCommands(); len(cmds) > 0 {
+		items := make([]editor.PluginMenuItem, 0, len(cmds))
+		for _, cmd := range cmds {
+			c := cmd
+			items = append(items, editor.PluginMenuItem{
+				Label: c.Title,
+				Run: func() {
+					a.executePluginCommand(c.PluginID, c.ID)
+				},
+			})
+		}
+		tab.editor.SetPluginSelectionMenu(items)
+	} else {
+		tab.editor.SetPluginSelectionMenu(nil)
+	}
+	if !a.focusMode && a.palette.floatingCard && a.palette.def.radiusCard > 0 {
+		tab.editor.SetScrollbarInset(a.palette.def.radiusCard * .85)
+	} else {
+		tab.editor.SetScrollbarInset(0)
+	}
 	if a.palette.editorGrad != nil {
 		// Gradient themes (Promise, Flat, Bronze, Moss, Violet, Rose) paint a
 		// diagonal linear gradient + optional radial glow behind the manuscript.
 		tab.editor.SetTransparentBackground(true)
-		container := ui.Box(c).Grow(1).MinWidth(0).MinHeight(0).Fill().LinearGradient(*a.palette.editorGrad)
+		container := ui.Box(c.Key(tab)).Grow(1).MinWidth(0).MinHeight(0).Fill().LinearGradient(*a.palette.editorGrad)
 		container.Children(func() {
 			if rg := a.palette.editorRadial; rg != nil {
 				glow := ui.Hex(rg.color).Alpha(rg.alpha)
-				ui.Box(c).Absolute().Top(0).Right(0).Bottom(0).Left(0).RadialGradient(ui.RadialGradient{
+				ui.Box(c.Key("editor radial")).Absolute().Top(0).Right(0).Bottom(0).Left(0).ZIndex(0).RadialGradient(ui.RadialGradient{
 					Center: ui.Point{X: rg.cx, Y: rg.cy},
 					Stops: []ui.GradientStop{
 						{Color: glow, At: 0},
@@ -33,24 +53,30 @@ func (a *application) writingEditor(c *ui.Context, tab *manuscriptTab) {
 					},
 				})
 			}
-			if a.editorTheme != nil {
-				ui.Themed(c, a.editorTheme).Grow(1).MinWidth(0).MinHeight(0).Fill().Children(func() {
+			// Keep the manuscript view above the absolute radial layer so clicks,
+			// focus, keyboard navigation, and wheel scrolling always hit the editor.
+			ui.Column(c.Key("editor foreground")).Grow(1).MinWidth(0).MinHeight(0).Fill().ZIndex(1).Children(func() {
+				if a.editorTheme != nil {
+					ui.Themed(c.Key("editor theme"), a.editorTheme).Grow(1).MinWidth(0).MinHeight(0).Fill().Children(func() {
+						tab.editor.WritingView(c, a.busy)
+					})
+				} else {
 					tab.editor.WritingView(c, a.busy)
-				})
-			} else {
-				tab.editor.WritingView(c, a.busy)
-			}
+				}
+			})
 		})
 		return
 	}
 	tab.editor.SetTransparentBackground(false)
 	if a.editorTheme != nil {
-		ui.Themed(c, a.editorTheme).Grow(1).MinWidth(0).MinHeight(0).Fill().Background(a.editorTheme.Background).Children(func() {
+		ui.Themed(c.Key(tab), a.editorTheme).Grow(1).MinWidth(0).MinHeight(0).Fill().Background(a.editorTheme.Background).Children(func() {
 			tab.editor.WritingView(c, a.busy)
 		})
 		return
 	}
-	tab.editor.WritingView(c, a.busy)
+	ui.Column(c.Key(tab)).Grow(1).MinWidth(0).MinHeight(0).Fill().Children(func() {
+		tab.editor.WritingView(c, a.busy)
+	})
 }
 
 func (a *application) activateBodyLink(tab *manuscriptTab, link editor.BodyLink) {

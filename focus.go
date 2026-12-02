@@ -7,7 +7,7 @@ const focusHoverStripHeight = 7
 // inWriteMode reports whether the editor writing screen (where focus mode is
 // available) is currently shown.
 func (a *application) inWriteMode() bool {
-	return !a.portalOpen() && a.checkpoints.studio == nil && !a.home.canvas
+	return !a.portalOpen() && a.checkpoints.studio == nil && a.exportStudio == nil && !a.home.canvas && !a.corkboard.open && !a.plugins.screenOpen
 }
 
 // toggleFocusMode matches Then 6b8766b's toggleEditorFocusMode.

@@ -31,7 +31,7 @@ type panelWindow struct {
 type writingPanels struct {
 	outline, search                panelWindow
 	scene, connections, properties panelWindow
-	ideas                          panelWindow
+	ideas, proofread               panelWindow
 	// order is Tauri's layout order: the last open panel is in front.
 	order        []*panelWindow
 	launcher     bool
@@ -60,7 +60,7 @@ func (p *writingPanels) zIndex(panel *panelWindow) int {
 
 func (a *application) navigationDisabled() bool {
 	return a.busy || a.linkChoice.open || a.settingsOpen || a.helpOpen || a.templateDialog.open || a.replacement.detailsOpen || a.home.work.open || a.home.createOpen ||
-		a.ideas.quick || a.ideas.noteOpen
+		a.ideas.quick || a.ideas.noteOpen || a.plugins.managerOpen
 }
 
 func (a *application) activeComposing() bool {
@@ -70,6 +70,14 @@ func (a *application) activeComposing() bool {
 func (a *application) openPanel(panel *panelWindow) {
 	if a.navigationDisabled() {
 		return
+	}
+	// The plugin runtime presents one registered view at a time (floatingPanelState.ts).
+	if a.isPluginPanel(panel) {
+		for _, other := range a.plugins.panels {
+			if other != panel && other.status == panelOpen {
+				other.status = panelMinimized
+			}
+		}
 	}
 	panel.status, panel.restore = panelOpen, false
 	a.panels.raise(panel)
@@ -128,7 +136,13 @@ func (a *application) panelTaskbar(c *ui.Context) {
 						tile.BorderColor(t.Accent).Background(colors.strong)
 					}
 					tile.Children(func() {
-						panelIcon(c, item.icon, 18, t.Text)
+						if item.customIcon != nil {
+							ui.Icon(c, item.customIcon).Size(18, 18).Shrink(0).TextColor(t.Text)
+						} else if item.fallbackInitial != "" {
+							ui.Text(c, item.fallbackInitial).FontSize(14).FontWeight(700).TextColor(t.Text).Role(ui.RoleNone)
+						} else {
+							panelIcon(c, item.icon, 18, t.Text)
+						}
 						ui.Text(c, item.title).FontSize(11).SingleLine().Ellipsis("…").MinWidth(0).Role(ui.RoleNone)
 					}).OnClick(func() {
 						p.launcher = false
@@ -185,8 +199,14 @@ func (a *application) panelTaskbar(c *ui.Context) {
 				task.Draw(func(p *ui.Painter, r ui.Rect) {
 					p.Fill(ui.Rect{X: r.X, Y: r.Y + r.H - lineHeight, W: r.W, H: lineHeight}, line, 0)
 				}).Children(func() {
-					panelIcon(c, item.icon, 14, ink)
-					ui.Text(c, item.title).FontSize(11).TextColor(ink).SingleLine().Role(ui.RoleNone)
+					if item.customIcon != nil {
+						ui.Icon(c, item.customIcon).Size(14, 14).Shrink(0).TextColor(ink)
+					} else if item.fallbackInitial != "" {
+						ui.Text(c, item.fallbackInitial).FontSize(11).FontWeight(700).TextColor(ink).Role(ui.RoleNone)
+					} else {
+						panelIcon(c, item.icon, 14, ink)
+					}
+					ui.Text(c, item.title).FontSize(11).TextColor(ink).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0).Role(ui.RoleNone)
 				}).OnClick(func() {
 					if shown {
 						a.hidePanel(panel, panelMinimized)
@@ -229,22 +249,47 @@ func (a *application) panelTaskbar(c *ui.Context) {
 }
 
 type panelItem struct {
-	panel       *panelWindow
-	title, icon string
-	taskWidth   float32
+	panel           *panelWindow
+	title, icon     string
+	customIcon      *ui.SVG
+	fallbackInitial string
+	taskWidth       float32
 }
 
 // panelItems follows the order of the available Then panels.
 func (a *application) panelItems() []panelItem {
-	return []panelItem{{&a.panels.outline, outlinePanelTitle, "files", 121}, {&a.panels.search, searchPanelTitle, "search", 55},
-		{&a.panels.scene, scenePanelTitle, "scene", 77}, {&a.panels.connections, connectionsPanelTitle, "connections", 77},
-		{&a.panels.properties, propertiesPanelTitle, "properties", 87}, {&a.panels.ideas, ideaPanelTitle, "idea", 77}}
+	items := []panelItem{{panel: &a.panels.outline, title: outlinePanelTitle, icon: "files", taskWidth: 121}, {panel: &a.panels.search, title: searchPanelTitle, icon: "search", taskWidth: 55},
+		{panel: &a.panels.scene, title: scenePanelTitle, icon: "scene", taskWidth: 77}, {panel: &a.panels.connections, title: connectionsPanelTitle, icon: "connections", taskWidth: 77},
+		{panel: &a.panels.ideas, title: ideaPanelTitle, icon: "idea", taskWidth: 77}, {panel: &a.panels.proofread, title: proofreadPanelTitle, icon: "proof", taskWidth: 55},
+		{panel: &a.panels.properties, title: propertiesPanelTitle, icon: "properties", taskWidth: 87}}
+	for _, rv := range a.plugins.views {
+		v := rv.view
+		pw := a.pluginPanelWindow(pluginPanelID(v.PluginID, v.ID))
+		svg := a.pluginIconForManifest(v.PluginID, v.Icon)
+		initial := ""
+		if svg == nil {
+			runes := []rune(v.Title)
+			if len(runes) > 0 {
+				initial = string(runes[0])
+			} else {
+				initial = "P"
+			}
+		}
+		items = append(items, panelItem{
+			panel:           pw,
+			title:           v.Title,
+			customIcon:      svg,
+			fallbackInitial: initial,
+			taskWidth:       96,
+		})
+	}
+	return items
 }
 
 func (a *application) taskPanelItems() []panelItem {
 	items := a.panelItems()
 	if a.treeReference.panel.status != panelClosed {
-		return append(items, panelItem{&a.treeReference.panel, "資料", "file", 60})
+		return append(items, panelItem{panel: &a.treeReference.panel, title: "資料", icon: "file", taskWidth: 60})
 	}
 	return items
 }
@@ -320,6 +365,21 @@ func (a *application) panelLayer(c *ui.Context, tab *manuscriptTab, width, heigh
 		frame := ui.Rect{X: -1, Y: 68, W: 340, H: 460}
 		a.floatingPanel(c, &p.ideas, ideaPanelTitle, "アイデアパネルを閉じる", frame, width, height, disabled,
 			func(_ ui.Element, _ float32) { a.ideaPanel(c, disabled) })
+	}
+	if p.proofread.status == panelOpen {
+		frame := ui.Rect{X: -1, Y: 16 + 3*26, W: 340, H: 460}
+		a.floatingPanel(c, &p.proofread, proofreadPanelTitle, "校正パネルを閉じる", frame, width, height, disabled,
+			func(_ ui.Element, _ float32) { a.proofreadPanelView(c, disabled) })
+	}
+	for i, rv := range a.plugins.views {
+		v := rv
+		pw := a.pluginPanelWindow(pluginPanelID(v.view.PluginID, v.view.ID))
+		if pw.status != panelOpen {
+			continue
+		}
+		frame := ui.Rect{X: -1, Y: 16 + float32(5+i)*26, W: 340, H: 460}
+		a.floatingPanel(c, pw, v.view.Title, v.view.Title+"パネルを閉じる", frame, width, height, disabled,
+			func(_ ui.Element, _ float32) { a.pluginToolPanelBody(c, v) })
 	}
 	a.treeReferencePanel(c, width, height, disabled)
 	if a.quickFindOpen && tab != nil {
@@ -406,7 +466,7 @@ func (a *application) floatingPanel(c *ui.Context, panel *panelWindow, title, cl
 		}
 	})
 	if !disabled {
-		if panel == &a.panels.scene || panel == &a.panels.connections || panel == &a.panels.properties {
+		if panel == &a.panels.scene || panel == &a.panels.connections || panel == &a.panels.properties || panel == &a.panels.proofread {
 			// Tauri's auxiliary panes give the focus back to the body.
 			box.OnShortcut(0, ui.KeyEscape, a.focusManuscript)
 		} else {
@@ -428,6 +488,8 @@ func (a *application) floatingPanel(c *ui.Context, panel *panelWindow, title, cl
 			icon = "properties"
 		case &a.panels.ideas:
 			icon = "idea"
+		case &a.panels.proofread:
+			icon = "proof"
 		}
 		if panel == &a.panels.outline {
 			headerHeight, headerBackground, separator = 35, t.Background, 0
@@ -441,7 +503,20 @@ func (a *application) floatingPanel(c *ui.Context, panel *panelWindow, title, cl
 					a.filePanelScope(c, disabled)
 					return
 				}
-				panelIcon(c, icon, 14, ink)
+				if pv := a.pluginViewForPanel(panel); pv != nil {
+					if svg := a.pluginIconForManifest(pv.view.PluginID, pv.view.Icon); svg != nil {
+						ui.Icon(c, svg).Size(14, 14).Shrink(0).TextColor(ink)
+					} else {
+						runes := []rune(pv.view.Title)
+						ch := "P"
+						if len(runes) > 0 {
+							ch = string(runes[0])
+						}
+						ui.Text(c, ch).FontSize(12).FontWeight(700).TextColor(ink).Role(ui.RoleNone)
+					}
+				} else {
+					panelIcon(c, icon, 14, ink)
+				}
 				ui.Text(c, heading).FontSize(12).TextColor(ink).FontWeight(650).SingleLine().Ellipsis("…").MinWidth(0)
 			})
 			panelGesture(panel, grip, actual, width, height, false)

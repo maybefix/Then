@@ -61,7 +61,7 @@ func (a *application) closePropertyMenus() {
 
 // propertyTab is the tab the auxiliary panes show: the active pane's.
 func (a *application) propertyTab() *manuscriptTab {
-	if a.checkpoints.studio != nil || a.home.canvas {
+	if a.checkpoints.studio != nil || a.exportStudio != nil || a.home.canvas {
 		return nil
 	}
 	return a.active

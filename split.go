@@ -26,8 +26,10 @@ const (
 	maxPaneWidth     = 75.0
 )
 
-// writingMode is Tauri's appMode === "write" (not the embedded Canvas).
-func (a *application) writingMode() bool { return !a.home.canvas }
+// writingMode is Tauri's appMode === "write" (neither Canvas, Corkboard, nor Plugin screen).
+func (a *application) writingMode() bool {
+	return !a.home.canvas && !a.corkboard.open && !a.plugins.screenOpen
+}
 
 func (a *application) splitScope() string {
 	if a.project != nil {
@@ -39,7 +41,7 @@ func (a *application) splitScope() string {
 // besideTab is the tab in the other pane, or nil when there is no split.
 func (a *application) besideTab() *manuscriptTab {
 	s := a.split
-	if s == nil || a.active == nil || s.other == a.active || s.scope != a.splitScope() || a.home.canvas {
+	if s == nil || a.active == nil || s.other == a.active || s.scope != a.splitScope() || a.home.canvas || a.corkboard.open || a.plugins.screenOpen {
 		return nil
 	}
 	if !slices.Contains(a.visibleTabs(), s.other) {
@@ -87,6 +89,7 @@ func (a *application) showTabBeside(tab *manuscriptTab) {
 		a.rememberBesidePosition()
 	}
 	a.home.canvas = false
+	a.corkboard.open = false
 	right := false
 	if a.split != nil && a.split.scope == a.splitScope() {
 		right = a.split.activeRight
@@ -198,7 +201,7 @@ func (a *application) documentPanes(c *ui.Context, tab *manuscriptTab, width flo
 	if beside == nil || a.focusMode {
 		tab.editor.SetPassive(false)
 		tab.apply(a.settings, a.uiScale())
-		a.writingEditor(c.Key(tab), tab)
+		a.writingEditor(c, tab)
 		return
 	}
 	left, right := tab, beside
@@ -299,7 +302,7 @@ func (a *application) documentPane(c *ui.Context, pane *manuscriptTab, active bo
 	})
 	pane.editor.SetPassive(!active)
 	pane.apply(a.settings, a.uiScale())
-	a.writingEditor(c.Key(pane), pane)
+	a.writingEditor(c, pane)
 }
 
 // paneHeaderOffset keeps the find popover below the pane header of a split.
