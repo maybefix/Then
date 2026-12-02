@@ -22,8 +22,9 @@ func readLinkFixture(t *testing.T, path string) string {
 
 func (h *portalHarness) bodyLinkPoint(needle string) (float32, float32) {
 	h.t.Helper()
+	h.view.Frame()
 	label := "縦書き本文"
-	if h.mode.horizontal {
+	if h.app.active.settings.horizontal {
 		label = "横書き本文"
 	}
 	editor := h.app.active.editor
@@ -33,7 +34,6 @@ func (h *portalHarness) bodyLinkPoint(needle string) (float32, float32) {
 		h.t.Fatalf("missing %q in %s", needle, body.String())
 	}
 	at := len([]rune(before))
-	h.view.Frame()
 	canvas := h.box(label)
 	r, _, ok := editor.BoundsForRange(document.UTF16Range(body, at, at+1))
 	if !ok {
