@@ -1,11 +1,11 @@
 ﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
-    Then Native の配布バイナリと Windows 向け ZIP パッケージ、SHA256SUMS.txt を生成します。
+    Then の配布バイナリと Windows 向け ZIP パッケージ、SHA256SUMS.txt を生成します。
 #>
 [CmdletBinding()]
 param(
-    [string]$Version = "0.7.0",
+    [string]$Version = "",
     [string]$OutDir = "",
     [switch]$AllPlatforms,
     [switch]$SkipTests,
@@ -17,10 +17,19 @@ $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 
 $repoRoot = (Resolve-Path (Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) "..")).Path
+$sourceVersion = (Get-Content -LiteralPath (Join-Path $repoRoot "internal\release\VERSION") -Raw).Trim()
+if ($sourceVersion -notmatch '^\d+\.\d+\.\d+$') {
+    throw "Invalid version in internal/release/VERSION: $sourceVersion"
+}
+if ($Version -and $Version -ne $sourceVersion) {
+    throw "Requested $Version, but this source tree is $sourceVersion."
+}
+$Version = $sourceVersion
 if ([string]::IsNullOrWhiteSpace($OutDir)) {
     $OutDir = Join-Path $repoRoot "dist"
 }
 New-Item -ItemType Directory -Path $OutDir -Force | Out-Null
+$OutDir = (Resolve-Path -LiteralPath $OutDir).Path
 
 Push-Location $repoRoot
 try {
@@ -40,7 +49,7 @@ try {
         $env:GOOS = "windows"
         $env:GOARCH = "amd64"
         Write-Host "Building Windows amd64 -> $winExe"
-        & go build -trimpath -ldflags "-H=windowsgui -X main.appVersion=$Version" -o $winExe .
+        & go build -trimpath -ldflags "-H=windowsgui" -o $winExe .
         if ($LASTEXITCODE -ne 0) {
             throw "Windows build failed"
         }
@@ -50,7 +59,7 @@ try {
             $env:GOOS = "darwin"
             $env:GOARCH = "arm64"
             Write-Host "Building macOS arm64 -> $macBin"
-            & go build -trimpath -ldflags "-X main.appVersion=$Version" -o $macBin .
+            & go build -trimpath -o $macBin .
             if ($LASTEXITCODE -ne 0) {
                 throw "macOS build failed"
             }
@@ -60,7 +69,7 @@ try {
             $env:GOOS = "linux"
             $env:GOARCH = "amd64"
             Write-Host "Building Linux amd64 -> $linuxBin"
-            & go build -trimpath -ldflags "-X main.appVersion=$Version" -o $linuxBin .
+            & go build -trimpath -o $linuxBin .
             if ($LASTEXITCODE -ne 0) {
                 throw "Linux build failed"
             }
@@ -73,28 +82,32 @@ try {
         if ($AllPlatforms) {
             foreach ($bin in @("then-native-writing-darwin-arm64", "then-native-writing-linux-amd64")) {
                 $p = Join-Path $OutDir $bin
-                if (Test-Path -LiteralPath $p -PathType Leaf) {
-                    $artifacts += $p
+                if (-not (Test-Path -LiteralPath $p -PathType Leaf)) {
+                    throw "Binary not found: $p"
                 }
+                $artifacts += $p
             }
         }
     }
 
     Remove-Item Env:GOOS, Env:GOARCH, Env:CGO_ENABLED -ErrorAction SilentlyContinue
 
-    # Portable + installer-ready Windows ZIP
-    $stageDir = Join-Path $OutDir ("_stage-win-" + $Version)
-    if (Test-Path -LiteralPath $stageDir) {
-        Remove-Item -LiteralPath $stageDir -Recurse -Force
+    $winVersion = (Get-Item -LiteralPath $winExe).VersionInfo.ProductVersion
+    if ($winVersion -ne $Version) {
+        throw "Windows binary is version $winVersion. Run go generate . and rebuild $Version."
     }
-    New-Item -ItemType Directory -Path $stageDir -Force | Out-Null
+
+    $outFullPath = $OutDir
+    $stageDir = Join-Path $outFullPath ("_stage-win-" + [Guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Path $stageDir | Out-Null
     Copy-Item -LiteralPath $winExe -Destination (Join-Path $stageDir "ThenNative.exe") -Force
     Copy-Item -LiteralPath (Join-Path $repoRoot "scripts\install-windows.ps1") -Destination $stageDir -Force
     Copy-Item -LiteralPath (Join-Path $repoRoot "scripts\uninstall-windows.ps1") -Destination $stageDir -Force
     Copy-Item -LiteralPath (Join-Path $repoRoot "DISTRIBUTION.md") -Destination $stageDir -Force
+    Copy-Item -LiteralPath (Join-Path $repoRoot "THIRD_PARTY_LICENSES") -Destination $stageDir -Recurse
 
     $quickStart = @"
-Then Native $Version (Windows x64)
+Then $Version (Windows x64)
 ==================================
 
 1. ポータブル起動（インストール不要）
@@ -118,7 +131,7 @@ Then Native $Version (Windows x64)
 "@
     Set-Content -LiteralPath (Join-Path $stageDir "README-Windows.txt") -Value $quickStart -Encoding UTF8
 
-    $zipPath = Join-Path $OutDir "ThenNative-$Version-windows-amd64.zip"
+    $zipPath = Join-Path $OutDir "Then-$Version-windows-amd64.zip"
     if (Test-Path -LiteralPath $zipPath) {
         Remove-Item -LiteralPath $zipPath -Force
     }
@@ -129,7 +142,6 @@ Then Native $Version (Windows x64)
         [System.IO.Compression.CompressionLevel]::Optimal,
         $false
     )
-    Remove-Item -LiteralPath $stageDir -Recurse -Force
     $artifacts += $zipPath
 
     $sumLines = foreach ($file in $artifacts) {
@@ -142,6 +154,13 @@ Then Native $Version (Windows x64)
     Write-Host "Release artifacts written to $OutDir"
     $sumLines | ForEach-Object { Write-Host "  $_" }
 } finally {
+    if ((Test-Path Variable:stageDir) -and (Test-Path -LiteralPath $stageDir -PathType Container)) {
+        $resolvedStage = (Resolve-Path -LiteralPath $stageDir).Path
+        if ((Split-Path -Parent $resolvedStage) -eq $outFullPath -and
+            (Split-Path -Leaf $resolvedStage) -match '^_stage-win-[0-9a-f]{32}$') {
+            Remove-Item -LiteralPath $resolvedStage -Recurse -Force
+        }
+    }
     Remove-Item Env:GOOS, Env:GOARCH, Env:CGO_ENABLED -ErrorAction SilentlyContinue
     Pop-Location
 }

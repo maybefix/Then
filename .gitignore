@@ -1,4 +1,6 @@
 /dist/
 /.tmp/
 /*.exe
+/*.test
+/coverage.out
 
