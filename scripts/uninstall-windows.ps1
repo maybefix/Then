@@ -1,7 +1,7 @@
 ﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
-    Then Native (Go 版) を Windows のユーザー領域からアンインストールします。
+    Then を Windows のユーザー領域からアンインストールします。
 .DESCRIPTION
     既定ではアプリ本体・ショートカット・アンインストール登録のみを削除し、
     設定 (%AppData%\ThenNative) と復旧データ (%LocalAppData%\ThenNative\recovery) は保護します。
@@ -60,12 +60,20 @@ if (Test-Path -LiteralPath $licenseDir -PathType Container) {
 
 if (-not $SkipShortcuts) {
     $shortcuts = @(
-        (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Then Native.lnk"),
-        (Join-Path ([Environment]::GetFolderPath("Desktop")) "Then Native.lnk")
+        (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Then (Go).lnk"),
+        (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Then Native.lnk")
     )
+    $desktop = [Environment]::GetFolderPath("Desktop")
+    if ($desktop) {
+        $shortcuts += (Join-Path $desktop "Then (Go).lnk"), (Join-Path $desktop "Then Native.lnk")
+    }
+    $shell = New-Object -ComObject WScript.Shell
     foreach ($lnk in $shortcuts) {
         if (-not [string]::IsNullOrWhiteSpace($lnk) -and (Test-Path -LiteralPath $lnk -PathType Leaf)) {
-            Remove-Item -LiteralPath $lnk -Force
+            $shortcut = $shell.CreateShortcut($lnk)
+            if ([string]::Equals($shortcut.TargetPath, $targetExe, [System.StringComparison]::OrdinalIgnoreCase)) {
+                Remove-Item -LiteralPath $lnk -Force
+            }
         }
     }
 }
@@ -102,7 +110,7 @@ if (Test-Path -LiteralPath $InstallDir -PathType Container) {
     }
 }
 
-Write-Host "Then Native のアンインストールが完了しました。"
+Write-Host "Then のアンインストールが完了しました。"
 if (-not $RemoveUserData) {
     Write-Host "  設定 ($StateDir) および未保存復旧データ・作品ライブラリは保持しています。"
 }

@@ -1,0 +1,15 @@
+name: 機能提案
+description: Then に追加または改善してほしい機能を提案する
+body:
+  - type: textarea
+    id: situation
+    attributes:
+      label: 困っていること
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 希望する操作や動作
+    validations:
+      required: true

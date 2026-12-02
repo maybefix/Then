@@ -1,21 +1,21 @@
-# Then Native 配布・インストール・Tauri 版との共存と切替ガイド
+# Then の配布と旧版からの引き継ぎ
 
-この文書は、Go / MyGo ネイティブ版 **Then Native** の Windows 導入・更新・Tauri 版 Then との共存・設定の引き継ぎ・復旧経路、および macOS / Linux の配布方針をまとめたものです。
+この文書は、Go / MyGo ネイティブ版 **Then** の Windows 導入・更新・Tauri 版 Then との共存・設定の引き継ぎ・復旧経路、および macOS / Linux の配布方針をまとめたものです。
 
 ## 1. Tauri 版 Then との共存境界
 
-Then Native は Tauri 版 Then（識別子 `local.then`）と実行ファイル・設定・未保存復旧領域を完全に分離しているため、Tauri 版を残したまま安全に試用・並行利用できます。一方、作品ライブラリ内の `.then/` データは共通フォーマットのため、同じ作品フォルダーをそのまま往復できます。
+Then は Tauri 版 Then（識別子 `local.then`）と実行ファイル・設定・未保存復旧領域を完全に分離しているため、Tauri 版を残したまま安全に試用・並行利用できます。作品フォルダーの原稿と対応する `.then/` データは、そのフォルダーを Go 版で開いて利用できます。切替前に作品フォルダーを `.then/` ごと控えてください。旧版に戻すときに保存形式の差が問題になる場合は、そのコピーを使用します。
 
-| 項目 | Tauri 版 Then | Go 版 Then Native | 共存の扱い |
+| 項目 | Tauri 版 Then | Go 版 Then | 共存の扱い |
 | --- | --- | --- | --- |
 | 実行ファイル（Windows） | `%LocalAppData%\Then\Then.exe` | `%LocalAppData%\ThenNative\ThenNative.exe` | 完全分離 |
-| スタートメニュー | `Then` | `Then Native` | 完全分離 |
+| スタートメニュー | `Then` | `Then (Go)` | 完全分離 |
 | 端末ローカル設定・履歴 | `%AppData%\local.then\app-state.json` | `%AppData%\ThenNative\app-state.json` | 完全分離（自動共有なし） |
 | 共通テンプレート | `%AppData%\local.then\templates\` | `%AppData%\ThenNative\templates\` | 完全分離（引き継ぎ時に選択コピー可） |
 | 未保存編集の復旧記録 | `%LocalAppData%\local.then\recovery\` | `%LocalAppData%\ThenNative\recovery\` | 完全分離 |
 | 作品・ライブラリの可搬データ | `<ライブラリ>/.then/`・`<作品>/.then/` | `<ライブラリ>/.then/`・`<作品>/.then/` | **共通**（チェックポイント・進捗・校正辞書/無視リスト・キャンバス・書き出し前付け・Ticket プラグインデータ） |
 
-> **注意**：Tauri 版と Go 版で**同時に同じ原稿を開いて編集しない**でください（外部変更検知により上書きは防ぎますが、一方を閉じてから他方で開く運用を推奨します）。
+同じ作品を開くときは、一方で原稿を保存し、作品を閉じてから他方で開いてください。原稿のほか、作品内の設定や Canvas なども両版が書き込みます。
 
 ## 2. Windows でのインストール・更新・アンインストール
 
@@ -29,18 +29,18 @@ Then Native は Tauri 版 Then（識別子 `local.then`）と実行ファイル�
 powershell -ExecutionPolicy Bypass -File .\scripts\install-windows.ps1
 ```
 
-- `%LocalAppData%\ThenNative\ThenNative.exe` に配置し、スタートメニューへ `Then Native` を登録します（デスクトップにも置く場合は `-DesktopShortcut` を指定）。
+- `%LocalAppData%\ThenNative\ThenNative.exe` に配置し、スタートメニューへ `Then (Go)` を登録します（デスクトップにも置く場合は `-DesktopShortcut` を指定）。
 - Windows の「インストールされているアプリ」へユーザー単位（`HKCU`）で登録します。Tauri 版 Then の登録やファイルには一切触れません。
-- 実行ファイルと同じフォルダーに任意の `fonts\` を置いて Noto CJK OTF を配置すると、PDF 書き出しの Vivliostyle プレビュー・出力で自動配信されます（未配置時は Windows 標準和文フォントを使用します）。
+- 実行ファイルと同じフォルダーに任意の `fonts\` を置いて Noto CJK OTF を配置すると、PDF 書き出しの Vivliostyle プレビュー・出力で自動配信されます（未配置時は Windows 標準和文フォントを使用します）。PDF プレビュー・出力には Windows の WebView2 Runtime が必要です。
 
-### 上書き更新
-新しい版の `ThenNative.exe` を用意して、同じ `install-windows.ps1` を再実行します。
+### 旧版からの移行と今後の更新
+Tauri 版からは ZIP を展開し、新規インストールまたはポータブル起動を行います。Tauri 版の既存 NSIS インストールは共存できます。Go 版の更新時は新しい ZIP の `install-windows.ps1` を再実行します。Go 版 0.8.0 の更新は手動です。
 
 - 実行中の `ThenNative.exe` を検知すると安全のため停止を促します（`-Force` 指定時は自動終了して更新）。
 - 一時ファイル経由で実行ファイルのみを原子的に差し替えます。`%AppData%\ThenNative\app-state.json`、共通テンプレート、未保存復旧データ、作品ライブラリはそのまま保持されます。
 
 ### アンインストール
-Windows の「インストールされているアプリ」から「Then Native」を削除するか、次を実行します。
+Windows の「インストールされているアプリ」から「Then (Go)」を削除するか、次を実行します。
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File "%LocalAppData%\ThenNative\uninstall-windows.ps1"
@@ -51,7 +51,7 @@ powershell -ExecutionPolicy Bypass -File "%LocalAppData%\ThenNative\uninstall-wi
 
 ## 3. Tauri 版 Then からの設定・履歴の引き継ぎ
 
-Tauri 版から乗り換えるときは、Then Native 内の **「Tauri 版から引き継ぐ…」** を使って、必要な項目だけを読み取り専用でコピーできます。
+Tauri 版から乗り換えるときは、Then 内の **「Tauri 版から引き継ぐ…」** を使って、必要な項目だけを読み取り専用でコピーできます。
 
 ### 開き方
 - 初回起動の **「ライブラリを準備します」** 画面下部
@@ -70,25 +70,29 @@ Tauri 版から乗り換えるときは、Then Native 内の **「Tauri 版か�
 - **浮動パネルの位置と開閉状態**：Tauri 版は WebView2 プロファイル内の `localStorage`（LevelDB）に保存しているため自動読み取り対象外です。
 - **未保存編集の復旧記録**：両版で形式と管理を分離しているため引き継ぎません。Tauri 版で未保存の原稿は先に Tauri 版で保存してから移行してください。
 
+- **JavaScript プラグイン**：Go 版で動かすには個別移植が必要です。同梱の Ticket は既存の作品内ストレージとアンカーを利用します。
+
 ### 安全性と復旧経路
 - Tauri 版の `app-state.json` および `templates/` は**読み取り専用**で開き、一切変更しません。
 - 引き継ぎを実行する前に、既存の Go 版 `app-state.json` を同じフォルダーへ `app-state.before-tauri-import-YYYYMMDD-HHMMSS.json` として自動バックアップします。
 - 完了画面の **「取り込み前の状態に戻す」** を押すと、Go 版の `app-state.json`・適用済み設定・新規コピーしたテンプレートを1クリックで取り込み前へ復元できます。
+- 作品ごと旧版に戻す場合は Go 版を閉じ、新版で書いた原稿を別の場所に控えてから、切替前の作品コピーを旧版で開きます。設定の取り消しの対象は端末の設定とテンプレートです。
 
 ## 4. 配布パッケージの作成と OS 別対応状況
 
 ### Windows 配布パッケージ（ZIP + SHA256SUMS）の作成
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build-release.ps1 -Version 0.7.0 -AllPlatforms
+powershell -ExecutionPolicy Bypass -File .\scripts\build-release.ps1 -AllPlatforms
 ```
 
-`dist/` に `ThenNative-writing.exe`、`ThenNative-0.7.0-windows-amd64.zip`、`SHA256SUMS.txt`（および `-AllPlatforms` 時は macOS arm64 / Linux amd64 バイナリ）を生成します。
+`dist/` に `ThenNative-writing.exe`、`Then-0.8.0-windows-amd64.zip`、`SHA256SUMS.txt`（および `-AllPlatforms` 時は macOS arm64 / Linux amd64 バイナリ）を生成します。
+ZIP には配布ガイド、インストール・アンインストール用スクリプト、第三者ライセンスを同梱します。公開前の成果物はローカルまたは GitHub Actions の手動実行から取得できます。
 
 ### OS 別 QA・公開方針
 
 | OS / Arch | ビルド確認 | 実機 QA 状況 | 公開方針 |
 | --- | --- | --- | --- |
-| Windows x64 | 済み（`dist/ThenNative-writing.exe`） | 起動・描画・IME・保存・Vivliostyle PDF・プラグイン確認済み | 一次配布対象（ポータブル ZIP + ユーザー領域インストーラ） |
+| Windows x64 | 済み（`dist/ThenNative-writing.exe`） | 起動・描画・IME・保存・Vivliostyle PDF・プラグイン確認済み | 配布対象（ポータブル ZIP + ユーザー領域インストールスクリプト） |
 | macOS arm64 | クロスビルド済み（`dist/then-native-writing-darwin-arm64`） | 未確認（実機での起動・日本語 IME・保存の確認が必要） | 実機 QA 完了後に公開 |
 | Linux amd64 | クロスビルド済み（`dist/then-native-writing-linux-amd64`） | 未確認（GTK 3 実機での起動・日本語 IME・保存の確認が必要） | 実機 QA 完了後に公開 |
