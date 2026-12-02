@@ -51,6 +51,7 @@ func (e *Editor) handleInput(ev ui.InputEvent) bool {
 		}
 		e.beginLinkPress(ev)
 		e.beginLinePress(ev)
+		e.scroll.follow = caretFollow{}
 		e.links.suggest = linkSuggest{}
 		e.UnmarkText()
 		e.pending = nil
