@@ -1,20 +1,6 @@
-node_modules/
-.venv-build/
-__pycache__/
-dist/
-/.edge-ui-check*/
-ui-check*.png
-src-tauri/target/
-src-tauri/gen/
-test-artifacts/
-/tmp/
-/artifacts/
-/then_plus_fix/
-/target/qa/
+/dist/
+/.tmp/
+/*.exe
+/*.test
+/coverage.out
 
-*.log
-*.tmp
-.DS_Store
-Thumbs.db
-
-.claude/settings.local.json

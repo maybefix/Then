@@ -1,0 +1,105 @@
+{
+  "revision": "5369bea50011fc2830bf6f3a7f4923e1e3f8c494",
+  "source": "src/utils/frontmatter.ts",
+  "cases": [
+    {
+      "name": "bom-crlf-manuscript",
+      "filename": "原稿.md",
+      "original": "﻿---\r\ntitle: 海辺\r\n# 注記はそのまま\r\ncustom: [a, b]\r\n---\r\n\r\n# 第一章\r\n𠮷｜灯台《とうだい》の夜。[12(tcy)]《《光》》\r\n",
+      "body": "\n# 第一章\n𠮷｜灯台《とうだい》の夜。[12(tcy)]《《光》》\n",
+      "from": 19,
+      "to": 20,
+      "insert": "朝\n波の音",
+      "editedBody": "\n# 第一章\n𠮷｜灯台《とうだい》の朝\n波の音。[12(tcy)]《《光》》\n",
+      "saved": "﻿---\r\ntitle: 海辺\r\n# 注記はそのまま\r\ncustom: [a, b]\r\n---\r\n\r\n# 第一章\r\n𠮷｜灯台《とうだい》の朝\r\n波の音。[12(tcy)]《《光》》\r\n"
+    },
+    {
+      "name": "lf-plain-text",
+      "filename": "本文.txt",
+      "original": "𠮷😀の手紙\n｜手紙《てがみ》を開く。",
+      "body": "𠮷😀の手紙\n｜手紙《てがみ》を開く。",
+      "from": 5,
+      "to": 7,
+      "insert": "便り",
+      "editedBody": "𠮷😀の便り\n｜手紙《てがみ》を開く。",
+      "saved": "𠮷😀の便り\n｜手紙《てがみ》を開く。"
+    },
+    {
+      "name": "empty-block",
+      "filename": "本文.md",
+      "original": "---\n---\n---\n海。\n---\n",
+      "body": "---\n海。\n---\n",
+      "from": 4,
+      "to": 5,
+      "insert": "浜",
+      "editedBody": "---\n浜。\n---\n",
+      "saved": "---\n---\n---\n浜。\n---\n"
+    },
+    {
+      "name": "leading-scene-break",
+      "filename": "本文.md",
+      "original": "---\n海。\n---\n本文\n",
+      "body": "---\n海。\n---\n本文\n",
+      "from": 4,
+      "to": 5,
+      "insert": "浜",
+      "editedBody": "---\n浜。\n---\n本文\n",
+      "saved": "---\n---\n---\n浜。\n---\n本文\n"
+    },
+    {
+      "name": "comment-only",
+      "filename": "本文.md",
+      "original": "---\n  # comment\n   \n---\n\n朝日。",
+      "body": "\n朝日。",
+      "from": 1,
+      "to": 3,
+      "insert": "夕日",
+      "editedBody": "\n夕日。",
+      "saved": "---\n  # comment\n   \n---\n\n夕日。"
+    },
+    {
+      "name": "mixed-line-endings",
+      "filename": "本文.md",
+      "original": "---\r\ntitle: 夏\r\n---\r\n一行\n二行\r\n",
+      "body": "一行\n二行\n",
+      "from": 3,
+      "to": 5,
+      "insert": "三行",
+      "editedBody": "一行\n三行\n",
+      "saved": "---\r\ntitle: 夏\r\n---\r\n一行\n三行\n"
+    },
+    {
+      "name": "unclosed-delimiter",
+      "filename": "本文.md",
+      "original": "---\nlook: like YAML\n終わり",
+      "body": "---\nlook: like YAML\n終わり",
+      "from": 20,
+      "to": 23,
+      "insert": "続く",
+      "editedBody": "---\nlook: like YAML\n続く",
+      "saved": "---\n---\n---\nlook: like YAML\n続く"
+    },
+    {
+      "name": "unicode-yaml-spacing",
+      "filename": "本文.md",
+      "original": "---\nkey:　値\n---\n本文",
+      "body": "本文",
+      "from": 0,
+      "to": 2,
+      "insert": "続き",
+      "editedBody": "続き",
+      "saved": "---\nkey:　値\n---\n続き"
+    },
+    {
+      "name": "bom-only",
+      "filename": "本文.txt",
+      "original": "﻿本文\n",
+      "body": "本文\n",
+      "from": 0,
+      "to": 2,
+      "insert": "次の原稿",
+      "editedBody": "次の原稿\n",
+      "saved": "﻿次の原稿\n"
+    }
+  ]
+}

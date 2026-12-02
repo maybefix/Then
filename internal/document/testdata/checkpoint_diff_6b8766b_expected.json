@@ -1,0 +1,739 @@
+[
+ {
+  "entries": [
+   {
+    "key": "path:c:\\work\\a.md",
+    "match": "path"
+   },
+   {
+    "key": "path:c:\\work\\b.md",
+    "match": "path"
+   },
+   {
+    "key": "left:c:\\work\\c.md",
+    "match": "left-only"
+   },
+   {
+    "key": "relocated:c:\\work\\10-本文\\moved.md:c:\\work\\20-別\\moved.md",
+    "match": "relocated"
+   },
+   {
+    "key": "relocated:c:\\work\\old-name.md:c:\\work\\new-name.md",
+    "match": "relocated"
+   },
+   {
+    "key": "right:c:\\work\\d.md",
+    "match": "right-only"
+   }
+  ],
+  "files": [
+   {
+    "key": "path:c:\\work\\a.md",
+    "name": "a.md",
+    "folder": "",
+    "kind": "changed",
+    "relocationLabel": "",
+    "plus": 10,
+    "minus": 6,
+    "rows": [
+     {
+      "oldLine": 3,
+      "newLine": 3,
+      "gapBefore": 1,
+      "segments": [
+       "d二行目です。"
+      ]
+     },
+     {
+      "oldLine": 0,
+      "newLine": 4,
+      "gapBefore": 0,
+      "segments": [
+       "a二行目でした。"
+      ]
+     },
+     {
+      "oldLine": 0,
+      "newLine": 6,
+      "gapBefore": 1,
+      "segments": [
+       "a四行目"
+      ]
+     }
+    ],
+    "leading": [
+     "1:一行目",
+     "4:二行目でした。",
+     "5:三行目"
+    ]
+   },
+   {
+    "key": "left:c:\\work\\c.md",
+    "name": "c.md",
+    "folder": "",
+    "kind": "removed",
+    "relocationLabel": "",
+    "plus": 0,
+    "minus": 8,
+    "rows": [],
+    "leading": [
+     "1:消えた原稿",
+     "2:二段落"
+    ]
+   },
+   {
+    "key": "relocated:c:\\work\\10-本文\\moved.md:c:\\work\\20-別\\moved.md",
+    "name": "moved.md",
+    "folder": "20-別",
+    "kind": "relocated",
+    "relocationLabel": "移動",
+    "plus": 0,
+    "minus": 0,
+    "rows": [],
+    "leading": [
+     "1:移動した原稿の本文で、十六文字より長い。"
+    ]
+   },
+   {
+    "key": "relocated:c:\\work\\old-name.md:c:\\work\\new-name.md",
+    "name": "new-name.md",
+    "folder": "",
+    "kind": "relocated",
+    "relocationLabel": "名前変更",
+    "plus": 1,
+    "minus": 1,
+    "rows": [
+     {
+      "oldLine": 3,
+      "newLine": 3,
+      "gapBefore": 2,
+      "segments": [
+       "s改2番",
+       "d目",
+       "aめ",
+       "sの段落では、海辺の町に霧が降りてきて灯台の光がにじんだ。"
+      ]
+     }
+    ],
+    "leading": [
+     "1:改0番目の段落では、海辺の町に霧が降りてきて灯台の光がにじんだ。",
+     "2:改1番目の段落では、海辺の町に霧が降りてきて灯台の光がにじんだ。",
+     "3:改2番めの段落では、海辺の町に霧が降りてきて灯台の光がにじんだ。"
+    ]
+   },
+   {
+    "key": "right:c:\\work\\d.md",
+    "name": "d.md",
+    "folder": "",
+    "kind": "added",
+    "relocationLabel": "",
+    "plus": 5,
+    "minus": 0,
+    "rows": [],
+    "leading": [
+     "1:新しい原稿"
+    ]
+   }
+  ],
+  "unchangedCount": 1,
+  "orderChanges": [
+   {
+    "folder": "",
+    "before": [
+     "a.md",
+     "b.md"
+    ],
+    "after": [
+     "b.md",
+     "a.md"
+    ]
+   }
+  ],
+  "plus": 16,
+  "minus": 15,
+  "summary": "1ファイルが加わり、1ファイルがなくなり、1ファイルの本文と、2ファイルの名前や場所と、フォルダの並び順が変わっています",
+  "empty": false
+ },
+ {
+  "entries": [
+   {
+    "key": "path:c:\\work\\x.md",
+    "match": "path"
+   },
+   {
+    "key": "path:c:\\work\\y.md",
+    "match": "path"
+   }
+  ],
+  "files": [
+   {
+    "key": "path:c:\\work\\x.md",
+    "name": "x.md",
+    "folder": "",
+    "kind": "changed",
+    "relocationLabel": "",
+    "plus": 0,
+    "minus": 0,
+    "rows": [],
+    "leading": [
+     "1:甲",
+     "5:乙"
+    ]
+   }
+  ],
+  "unchangedCount": 1,
+  "orderChanges": [
+   {
+    "folder": "",
+    "before": [
+     "章",
+     "x.md",
+     "y.md"
+    ],
+    "after": [
+     "y.md",
+     "章",
+     "x.md"
+    ]
+   },
+   {
+    "folder": "章",
+    "before": [
+     "1.md",
+     "2.md",
+     "3.md"
+    ],
+    "after": [
+     "3.md",
+     "1.md",
+     "2.md"
+    ]
+   }
+  ],
+  "plus": 0,
+  "minus": 0,
+  "summary": "1ファイルの本文と、フォルダの並び順が変わっています",
+  "empty": false
+ },
+ {
+  "entries": [
+   {
+    "key": "path:c:\\work\\x.md",
+    "match": "path"
+   }
+  ],
+  "files": [],
+  "unchangedCount": 1,
+  "orderChanges": [],
+  "plus": 0,
+  "minus": 0,
+  "summary": "変更はありません",
+  "empty": true
+ },
+ {
+  "entries": [
+   {
+    "key": "left:c:\\work\\q.md",
+    "match": "left-only"
+   },
+   {
+    "key": "right:c:\\work\\r.md",
+    "match": "right-only"
+   }
+  ],
+  "files": [
+   {
+    "key": "left:c:\\work\\q.md",
+    "name": "q.md",
+    "folder": "",
+    "kind": "removed",
+    "relocationLabel": "",
+    "plus": 0,
+    "minus": 20,
+    "rows": [],
+    "leading": [
+     "1:移動した原稿の本文で、十六文字より長い。"
+    ]
+   },
+   {
+    "key": "right:c:\\work\\r.md",
+    "name": "r.md",
+    "folder": "",
+    "kind": "added",
+    "relocationLabel": "",
+    "plus": 20,
+    "minus": 0,
+    "rows": [],
+    "leading": [
+     "1:移動した原稿の本文で、十六文字より長い。"
+    ]
+   }
+  ],
+  "unchangedCount": 0,
+  "orderChanges": [],
+  "plus": 20,
+  "minus": 20,
+  "summary": "1ファイルが加わり、1ファイルがなくなっています",
+  "empty": false
+ },
+ {
+  "entries": [
+   {
+    "key": "path:c:\\work\\z.md",
+    "match": "path"
+   }
+  ],
+  "files": [
+   {
+    "key": "path:c:\\work\\z.md",
+    "name": "z.md",
+    "folder": "",
+    "kind": "changed",
+    "relocationLabel": "",
+    "plus": 459,
+    "minus": 459,
+    "rows": [
+     {
+      "oldLine": 1,
+      "newLine": 1,
+      "gapBefore": 0,
+      "segments": [
+       "s原",
+       "d0",
+       "a29",
+       "s番目の段落では、海辺の町に",
+       "d霧",
+       "a雨",
+       "sが降りてきて灯台の光がにじんだ。"
+      ]
+     },
+     {
+      "oldLine": 2,
+      "newLine": 2,
+      "gapBefore": 0,
+      "segments": [
+       "s原",
+       "d1",
+       "a28",
+       "s番目の段落では、海辺の町に",
+       "d霧",
+       "a雨",
+       "sが降りてきて灯台の光がにじんだ。"
+      ]
+     },
+     {
+      "oldLine": 3,
+      "newLine": 3,
+      "gapBefore": 0,
+      "segments": [
+       "s原2",
+       "a7",
+       "s番目の段落では、海辺の町に",
+       "d霧",
+       "a雨",
+       "sが降りてきて灯台の光がにじんだ。"
+      ]
+     },
+     {
+      "oldLine": 4,
+      "newLine": 4,
+      "gapBefore": 0,
+      "segments": [
+       "s原",
+       "d3",
+       "a26",
+       "s番目の段落では、海辺の町に",
+       "d霧",
+       "a雨",
+       "sが降りてきて灯台の光がにじんだ。"
+      ]
+     },
+     {
+      "oldLine": 5,
+      "newLine": 5,
+      "gapBefore": 0,
+      "segments": [
+       "s原",
+       "d4",
+       "a25",
+       "s番目の段落では、海辺の町に",
+       "d霧",
+       "a雨",
+       "sが降りてきて灯台の光がにじんだ。"
+      ]
+     },
+     {
+      "oldLine": 6,
+      "newLine": 6,
+      "gapBefore": 0,
+      "segments": [
+       "s原",
+       "d5",
+       "a24",
+       "s番目の段落では、海辺の町に",
+       "d霧",
+       "a雨",
+       "sが降りてきて灯台の光がにじんだ。"
+      ]
+     },
+     {
+      "oldLine": 7,
+      "newLine": 7,
+      "gapBefore": 0,
+      "segments": [
+       "s原",
+       "d6",
+       "a23",
+       "s番目の段落では、海辺の町に",
+       "d霧",
+       "a雨",
+       "sが降りてきて灯台の光がにじんだ。"
+      ]
+     },
+     {
+      "oldLine": 8,
+      "newLine": 8,
+      "gapBefore": 0,
+      "segments": [
+       "s原",
+       "d7",
+       "a22",
+       "s番目の段落では、海辺の町に",
+       "d霧",
+       "a雨",
+       "sが降りてきて灯台の光がにじんだ。"
+      ]
+     },
+     {
+      "oldLine": 9,
+      "newLine": 9,
+      "gapBefore": 0,
+      "segments": [
+       "s原",
+       "d8",
+       "a21",
+       "s番目の段落では、海辺の町に",
+       "d霧",
+       "a雨",
+       "sが降りてきて灯台の光がにじんだ。"
+      ]
+     },
+     {
+      "oldLine": 10,
+      "newLine": 10,
+      "gapBefore": 0,
+      "segments": [
+       "s原",
+       "d9",
+       "a20",
+       "s番目の段落では、海辺の町に",
+       "d霧",
+       "a雨",
+       "sが降りてきて灯台の光がにじんだ。"
+      ]
+     },
+     {
+      "oldLine": 11,
+      "newLine": 11,
+      "gapBefore": 0,
+      "segments": [
+       "s原1",
+       "d0",
+       "a9",
+       "s番目の段落では、海辺の町に",
+       "d霧",
+       "a雨",
+       "sが降りてきて灯台の光がにじんだ。"
+      ]
+     },
+     {
+      "oldLine": 12,
+      "newLine": 12,
+      "gapBefore": 0,
+      "segments": [
+       "s原1",
+       "d1",
+       "a8",
+       "s番目の段落では、海辺の町に",
+       "d霧",
+       "a雨",
+       "sが降りてきて灯台の光がにじんだ。"
+      ]
+     },
+     {
+      "oldLine": 13,
+      "newLine": 13,
+      "gapBefore": 0,
+      "segments": [
+       "s原1",
+       "d2",
+       "a7",
+       "s番目の段落では、海辺の町に",
+       "d霧",
+       "a雨",
+       "sが降りてきて灯台の光がにじんだ。"
+      ]
+     },
+     {
+      "oldLine": 14,
+      "newLine": 14,
+      "gapBefore": 0,
+      "segments": [
+       "s原1",
+       "d3",
+       "a6",
+       "s番目の段落では、海辺の町に",
+       "d霧",
+       "a雨",
+       "sが降りてきて灯台の光がにじんだ。"
+      ]
+     },
+     {
+      "oldLine": 15,
+      "newLine": 15,
+      "gapBefore": 0,
+      "segments": [
+       "s原1",
+       "d4",
+       "a5",
+       "s番目の段落では、海辺の町に",
+       "d霧",
+       "a雨",
+       "sが降りてきて灯台の光がにじんだ。"
+      ]
+     },
+     {
+      "oldLine": 16,
+      "newLine": 16,
+      "gapBefore": 0,
+      "segments": [
+       "s原1",
+       "d5",
+       "a4",
+       "s番目の段落では、海辺の町に",
+       "d霧",
+       "a雨",
+       "sが降りてきて灯台の光がにじんだ。"
+      ]
+     },
+     {
+      "oldLine": 17,
+      "newLine": 17,
+      "gapBefore": 0,
+      "segments": [
+       "s原1",
+       "d6",
+       "a3",
+       "s番目の段落では、海辺の町に",
+       "d霧",
+       "a雨",
+       "sが降りてきて灯台の光がにじんだ。"
+      ]
+     },
+     {
+      "oldLine": 18,
+      "newLine": 18,
+      "gapBefore": 0,
+      "segments": [
+       "s原1",
+       "d7",
+       "a2",
+       "s番目の段落では、海辺の町に",
+       "d霧",
+       "a雨",
+       "sが降りてきて灯台の光がにじんだ。"
+      ]
+     },
+     {
+      "oldLine": 19,
+      "newLine": 19,
+      "gapBefore": 0,
+      "segments": [
+       "s原1",
+       "d8",
+       "a1",
+       "s番目の段落では、海辺の町に",
+       "d霧",
+       "a雨",
+       "sが降りてきて灯台の光がにじんだ。"
+      ]
+     },
+     {
+      "oldLine": 20,
+      "newLine": 20,
+      "gapBefore": 0,
+      "segments": [
+       "s原1",
+       "d9",
+       "a0",
+       "s番目の段落では、海辺の町に",
+       "d霧",
+       "a雨",
+       "sが降りてきて灯台の光がにじんだ。"
+      ]
+     },
+     {
+      "oldLine": 21,
+      "newLine": 21,
+      "gapBefore": 0,
+      "segments": [
+       "s原",
+       "d20",
+       "a9",
+       "s番目の段落では、海辺の町に",
+       "d霧",
+       "a雨",
+       "sが降りてきて灯台の光がにじんだ。"
+      ]
+     },
+     {
+      "oldLine": 22,
+      "newLine": 22,
+      "gapBefore": 0,
+      "segments": [
+       "s原",
+       "d21",
+       "a8",
+       "s番目の段落では、海辺の町に",
+       "d霧",
+       "a雨",
+       "sが降りてきて灯台の光がにじんだ。"
+      ]
+     },
+     {
+      "oldLine": 23,
+      "newLine": 23,
+      "gapBefore": 0,
+      "segments": [
+       "s原",
+       "d22",
+       "a7",
+       "s番目の段落では、海辺の町に",
+       "d霧",
+       "a雨",
+       "sが降りてきて灯台の光がにじんだ。"
+      ]
+     },
+     {
+      "oldLine": 24,
+      "newLine": 24,
+      "gapBefore": 0,
+      "segments": [
+       "s原",
+       "d23",
+       "a6",
+       "s番目の段落では、海辺の町に",
+       "d霧",
+       "a雨",
+       "sが降りてきて灯台の光がにじんだ。"
+      ]
+     },
+     {
+      "oldLine": 25,
+      "newLine": 25,
+      "gapBefore": 0,
+      "segments": [
+       "s原",
+       "d24",
+       "a5",
+       "s番目の段落では、海辺の町に",
+       "d霧",
+       "a雨",
+       "sが降りてきて灯台の光がにじんだ。"
+      ]
+     },
+     {
+      "oldLine": 26,
+      "newLine": 26,
+      "gapBefore": 0,
+      "segments": [
+       "s原",
+       "d25",
+       "a4",
+       "s番目の段落では、海辺の町に",
+       "d霧",
+       "a雨",
+       "sが降りてきて灯台の光がにじんだ。"
+      ]
+     },
+     {
+      "oldLine": 27,
+      "newLine": 27,
+      "gapBefore": 0,
+      "segments": [
+       "s原",
+       "d26",
+       "a3",
+       "s番目の段落では、海辺の町に",
+       "d霧",
+       "a雨",
+       "sが降りてきて灯台の光がにじんだ。"
+      ]
+     },
+     {
+      "oldLine": 28,
+      "newLine": 28,
+      "gapBefore": 0,
+      "segments": [
+       "s原2",
+       "d7",
+       "s番目の段落では、海辺の町に",
+       "d霧",
+       "a雨",
+       "sが降りてきて灯台の光がにじんだ。"
+      ]
+     },
+     {
+      "oldLine": 29,
+      "newLine": 29,
+      "gapBefore": 0,
+      "segments": [
+       "s原",
+       "d28",
+       "a1",
+       "s番目の段落では、海辺の町に",
+       "d霧",
+       "a雨",
+       "sが降りてきて灯台の光がにじんだ。"
+      ]
+     },
+     {
+      "oldLine": 30,
+      "newLine": 30,
+      "gapBefore": 0,
+      "segments": [
+       "s原",
+       "d29",
+       "a0",
+       "s番目の段落では、海辺の町に",
+       "d霧",
+       "a雨",
+       "sが降りてきて灯台の光がにじんだ。"
+      ]
+     },
+     {
+      "oldLine": 31,
+      "newLine": 31,
+      "gapBefore": 0,
+      "segments": [
+       "d😀",
+       "a😃",
+       "s終わり"
+      ]
+     }
+    ],
+    "leading": [
+     "1:原29番目の段落では、海辺の町に雨が降りてきて灯台の光がにじんだ。",
+     "2:原28番目の段落では、海辺の町に雨が降りてきて灯台の光がにじんだ。",
+     "3:原27番目の段落では、海辺の町に雨が降りてきて灯台の光がにじんだ。"
+    ]
+   }
+  ],
+  "unchangedCount": 0,
+  "orderChanges": [],
+  "plus": 459,
+  "minus": 459,
+  "summary": "1ファイルの本文が変わっています",
+  "empty": false
+ }
+]

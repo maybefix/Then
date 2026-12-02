@@ -1,0 +1,128 @@
+{
+ "readCases": [
+  {
+   "name": "no_fm",
+   "md": "# 港\n本文",
+   "state": {
+    "kind": "none"
+   }
+  },
+  {
+   "name": "no_key",
+   "md": "---\ntitle: 港\n---\n本文",
+   "state": {
+    "kind": "none"
+   }
+  },
+  {
+   "name": "empty_key",
+   "md": "---\nsynopsis:\n---\n本文",
+   "state": {
+    "kind": "text",
+    "text": ""
+   }
+  },
+  {
+   "name": "plain_text",
+   "md": "---\nsynopsis: 霧の朝の出発\n---\n本文",
+   "state": {
+    "kind": "text",
+    "text": "霧の朝の出発"
+   }
+  },
+  {
+   "name": "block_readonly",
+   "md": "---\nsynopsis: |\n  一行目\n  二行目\n---\n本文",
+   "state": {
+    "kind": "readonly",
+    "text": "一行目 二行目"
+   }
+  },
+  {
+   "name": "list_readonly",
+   "md": "---\nsynopsis:\n  - 要素1\n  - 要素2\n---\n本文",
+   "state": {
+    "kind": "readonly",
+    "text": "要素1 - 要素2"
+   }
+  },
+  {
+   "name": "bool_readonly",
+   "md": "---\nsynopsis: true\n---\n本文",
+   "state": {
+    "kind": "readonly",
+    "text": "true"
+   }
+  },
+  {
+   "name": "yaml_error",
+   "md": "---\nsynopsis: [unclosed\n---\n本文",
+   "state": {
+    "kind": "error"
+   }
+  }
+ ],
+ "writeCases": [
+  {
+   "name": "none_empty",
+   "md": "# 港\n本文",
+   "text": "",
+   "out": "# 港\n本文",
+   "error": ""
+  },
+  {
+   "name": "none_add",
+   "md": "# 港\n本文",
+   "text": "新しい概要",
+   "out": "---\nsynopsis: 新しい概要\n---\n# 港\n本文",
+   "error": ""
+  },
+  {
+   "name": "clear_keeps_key",
+   "md": "---\nsynopsis: 元の概要\n---\n本文",
+   "text": "",
+   "out": "---\nsynopsis:\n---\n本文",
+   "error": ""
+  },
+  {
+   "name": "drop_newlines",
+   "md": "---\nsynopsis: 元\n---\n本文",
+   "text": "一段目\r\n二段目\n三段目",
+   "out": "---\nsynopsis: 一段目二段目三段目\n---\n本文",
+   "error": ""
+  },
+  {
+   "name": "same_unchanged",
+   "md": "---\nsynopsis: 同じ\n---\n本文",
+   "text": "同じ",
+   "out": "---\nsynopsis: 同じ\n---\n本文",
+   "error": ""
+  },
+  {
+   "name": "preserve_bom_crlf",
+   "md": "﻿---\r\nunknown: [灯台, 7]\r\nsynopsis: 旧概要\r\n---\r\n# 港\r\n本文。\r\n",
+   "text": "新概要",
+   "out": "﻿---\r\nunknown: [灯台, 7]\r\nsynopsis: 新概要\r\n---\r\n# 港\r\n本文。\r\n",
+   "error": ""
+  },
+  {
+   "name": "readonly_err",
+   "md": "---\nsynopsis: true\n---\n本文",
+   "text": "変更",
+   "out": "",
+   "error": "この概要はプロパティ欄のYAMLで編集してください"
+  },
+  {
+   "name": "yaml_err",
+   "md": "---\nsynopsis: [unclosed\n---\n本文",
+   "text": "変更",
+   "out": "",
+   "error": "YAMLにエラーがあるため、概要を書き込めません"
+  }
+ ],
+ "conflictFlow": {
+  "firstStatus": "conflict",
+  "overwrittenStatus": "saved",
+  "finalContent": "---\nunknown: keep\nsynopsis: 新しい概要\n---\n外部変更された本文"
+ }
+}

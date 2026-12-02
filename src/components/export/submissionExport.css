@@ -1,2 +1,0 @@
-.submissionText { flex: 1; width: 100%; min-height: 100px; box-sizing: border-box; padding: 20px 24px; resize: none; overflow: auto; border: 1px solid var(--border-subtle); border-radius: 12px; background: var(--bg-panel); color: var(--text-primary); font: 14px/1.9 Consolas, "Noto Sans Mono CJK JP", monospace; white-space: pre; }
-.exCard textarea { width: 100%; min-height: 90px; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg-panel); color: var(--text-primary); font-size: 13px; }

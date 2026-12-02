@@ -1,0 +1,2143 @@
+{
+  "sources": [
+    {
+      "id": "C:\\work\\01-港.md",
+      "path": "C:\\work\\01-港.md",
+      "extension": "md",
+      "displayName": "01-港.md",
+      "chars": 373,
+      "enabled": true,
+      "order": 0,
+      "startMode": "continue",
+      "markupMode": "then-markup",
+      "content": "# 第一章　夜明けの港\n[(al:center)]中央寄せの副題\n［＃地付き］右寄せの署名\n>>引用風の揃え\n// これはスラッシュコメント\n<!--\nHTMLコメント複数行\n-->\n\\// エスケープされたスラッシュ行\n漢字《かんじ》と｜山田太郎《やまだたろう》と[漢字(rb,かん じ)]のルビ。\n《《傍点テスト》》と[圏点(em,dot)]と[胡麻(em,goma)]と[自動(em)]。\n[20(tcy)]年の**太字**と`inline code`と［＃改丁］。\n連続行の1行目\n連続行の2行目\n\n![港の風景](images/harbor.png)\n行内の![アイコン](https://example.com/icon.png)画像。\n```go\nfmt.Println(\"hello\")\n// コード内コメントは残る\n```\n｜既存記号《テスト》と[入れ子**太字**(em)]の確認。"
+    },
+    {
+      "id": "C:\\work\\02-出航.txt",
+      "path": "C:\\work\\02-出航.txt",
+      "extension": "txt",
+      "displayName": "02-出航.txt",
+      "chars": 112,
+      "enabled": true,
+      "order": 1,
+      "startMode": "new-page",
+      "markupMode": "then-markup",
+      "frontMatterIssue": "unclosed",
+      "content": "---\ntitle: 未閉じフロントマター\n## 第二章　出航\n｜長すぎる親文字一二三四五六七八九十十一《ルビ》となろう制限｜親文字十文字超えテスト《読み》と｜A&B《C<D》の確認。\n絵文字傍点：[👨‍👩‍👧‍👦 と 漢(em)]。"
+    }
+  ],
+  "rawChapter1": "﻿---\ntitle: 第一章のメタ\n---\n# 第一章　夜明けの港\n[(al:center)]中央寄せの副題\n［＃地付き］右寄せの署名\n>>引用風の揃え\n// これはスラッシュコメント\n<!--\nHTMLコメント複数行\n-->\n\\// エスケープされたスラッシュ行\n漢字《かんじ》と｜山田太郎《やまだたろう》と[漢字(rb,かん じ)]のルビ。\n《《傍点テスト》》と[圏点(em,dot)]と[胡麻(em,goma)]と[自動(em)]。\n[20(tcy)]年の**太字**と`inline code`と［＃改丁］。\n連続行の1行目\n連続行の2行目\n\n![港の風景](images/harbor.png)\n行内の![アイコン](https://example.com/icon.png)画像。\n```go\nfmt.Println(\"hello\")\n// コード内コメントは残る\n```\n｜既存記号《テスト》と[入れ子**太字**(em)]の確認。",
+  "rawChapter2": "---\ntitle: 未閉じフロントマター\n## 第二章　出航\n｜長すぎる親文字一二三四五六七八九十十一《ルビ》となろう制限｜親文字十文字超えテスト《読み》と｜A&B《C<D》の確認。\n絵文字傍点：[👨‍👩‍👧‍👦 と 漢(em)]。",
+  "baseUrl": "thenexport://app/index.html",
+  "submissionResults": [
+    {
+      "name": "kakuyomu-default",
+      "options": {
+        "target": "kakuyomu",
+        "headingMode": "keep-text",
+        "sourceSeparator": "\n\n\n",
+        "lineEnding": "crlf",
+        "narouEmphasisMode": "ruby-dots"
+      },
+      "result": {
+        "target": "kakuyomu",
+        "text": "第一章　夜明けの港\r\n中央寄せの副題\r\n右寄せの署名\r\n引用風の揃え\r\n// エスケープされたスラッシュ行\r\n｜漢字《かんじ》と｜山田太郎《やまだたろう》と｜漢《かん》｜字《じ》のルビ。\r\n《《傍点テスト》》と《《圏点》》と《《胡麻》》と《《自動》》。\r\n20年の太字と`inline code`と［＃改丁］。\r\n連続行の1行目\r\n連続行の2行目\r\n\r\n![港の風景](images/harbor.png)\r\n行内の![アイコン](https://example.com/icon.png)画像。\r\n```go\r\nfmt.Println(\"hello\")\r\n// コード内コメントは残る\r\n```\r\n｜既存記号《テスト》と《《入れ子**太字**》》の確認。\r\n\r\n\r\n---\r\ntitle: 未閉じフロントマター\r\n第二章　出航\r\n｜長すぎる親文字一二三四五六七八九十十一《ルビ》となろう制限｜親文字十文字超えテスト《読み》と｜A&B《C<D》の確認。\r\n絵文字傍点：《《👨‍👩‍👧‍👦 と 漢》》。\r\n",
+        "chars": 427,
+        "sourceCount": 2,
+        "warnings": [
+          {
+            "sourceId": "C:\\work\\01-港.md",
+            "sourceName": "01-港.md",
+            "line": 12,
+            "kind": "decoration-removed",
+            "message": "tcyの装飾を解除しました"
+          },
+          {
+            "sourceId": "C:\\work\\01-港.md",
+            "sourceName": "01-港.md",
+            "line": 12,
+            "kind": "decoration-removed",
+            "message": "boldの装飾を解除しました"
+          },
+          {
+            "sourceId": "C:\\work\\01-港.md",
+            "sourceName": "01-港.md",
+            "line": 12,
+            "kind": "unsupported-markup",
+            "message": "未対応の青空文庫注記: 改丁"
+          },
+          {
+            "sourceId": "C:\\work\\01-港.md",
+            "sourceName": "01-港.md",
+            "line": 22,
+            "kind": "nested-decoration",
+            "message": "入れ子の装飾を完全には変換できません。内容を確認してください"
+          }
+        ]
+      }
+    },
+    {
+      "name": "kakuyomu-remove-first-lf",
+      "options": {
+        "target": "kakuyomu",
+        "headingMode": "remove-first",
+        "sourceSeparator": "\n\n＊　＊　＊\n\n",
+        "lineEnding": "lf",
+        "narouEmphasisMode": "ruby-dots"
+      },
+      "result": {
+        "target": "kakuyomu",
+        "text": "中央寄せの副題\n右寄せの署名\n引用風の揃え\n// エスケープされたスラッシュ行\n｜漢字《かんじ》と｜山田太郎《やまだたろう》と｜漢《かん》｜字《じ》のルビ。\n《《傍点テスト》》と《《圏点》》と《《胡麻》》と《《自動》》。\n20年の太字と`inline code`と［＃改丁］。\n連続行の1行目\n連続行の2行目\n\n![港の風景](images/harbor.png)\n行内の![アイコン](https://example.com/icon.png)画像。\n```go\nfmt.Println(\"hello\")\n// コード内コメントは残る\n```\n｜既存記号《テスト》と《《入れ子**太字**》》の確認。\n\n＊　＊　＊\n\n---\ntitle: 未閉じフロントマター\n｜長すぎる親文字一二三四五六七八九十十一《ルビ》となろう制限｜親文字十文字超えテスト《読み》と｜A&B《C<D》の確認。\n絵文字傍点：《《👨‍👩‍👧‍👦 と 漢》》。\n",
+        "chars": 416,
+        "sourceCount": 2,
+        "warnings": [
+          {
+            "sourceId": "C:\\work\\01-港.md",
+            "sourceName": "01-港.md",
+            "line": 12,
+            "kind": "decoration-removed",
+            "message": "tcyの装飾を解除しました"
+          },
+          {
+            "sourceId": "C:\\work\\01-港.md",
+            "sourceName": "01-港.md",
+            "line": 12,
+            "kind": "decoration-removed",
+            "message": "boldの装飾を解除しました"
+          },
+          {
+            "sourceId": "C:\\work\\01-港.md",
+            "sourceName": "01-港.md",
+            "line": 12,
+            "kind": "unsupported-markup",
+            "message": "未対応の青空文庫注記: 改丁"
+          },
+          {
+            "sourceId": "C:\\work\\01-港.md",
+            "sourceName": "01-港.md",
+            "line": 22,
+            "kind": "nested-decoration",
+            "message": "入れ子の装飾を完全には変換できません。内容を確認してください"
+          }
+        ]
+      }
+    },
+    {
+      "name": "narou-ruby-dots",
+      "options": {
+        "target": "narou",
+        "headingMode": "remove-all",
+        "sourceSeparator": "\n\n\n",
+        "lineEnding": "crlf",
+        "narouEmphasisMode": "ruby-dots"
+      },
+      "result": {
+        "target": "narou",
+        "text": "中央寄せの副題\r\n右寄せの署名\r\n引用風の揃え\r\n// エスケープされたスラッシュ行\r\n｜漢字《かんじ》と｜山田太郎《やまだたろう》と｜漢《かん》｜字《じ》のルビ。\r\n｜傍《・》｜点《・》｜テ《・》｜ス《・》｜ト《・》と｜圏《・》｜点《・》と｜胡《・》｜麻《・》と｜自《・》｜動《・》。\r\n20年の太字と`inline code`と［＃改丁］。\r\n連続行の1行目\r\n連続行の2行目\r\n\r\n![港の風景](images/harbor.png)\r\n行内の![アイコン](https://example.com/icon.png)画像。\r\n```go\r\nfmt.Println(\"hello\")\r\n// コード内コメントは残る\r\n```\r\n｜既存記号《テスト》と｜入《・》｜れ《・》｜子《・》｜*《・》｜*《・》｜太《・》｜字《・》｜*《・》｜*《・》の確認。\r\n\r\n\r\n---\r\ntitle: 未閉じフロントマター\r\n｜長すぎる親文字一二三四五六七八九十十一《ルビ》となろう制限｜親文字十文字超えテスト《読み》と｜A&B《C<D》の確認。\r\n絵文字傍点：｜👨‍👩‍👧‍👦《・》 ｜と《・》 ｜漢《・》。\r\n",
+        "chars": 478,
+        "sourceCount": 2,
+        "warnings": [
+          {
+            "sourceId": "C:\\work\\01-港.md",
+            "sourceName": "01-港.md",
+            "line": 12,
+            "kind": "decoration-removed",
+            "message": "tcyの装飾を解除しました"
+          },
+          {
+            "sourceId": "C:\\work\\01-港.md",
+            "sourceName": "01-港.md",
+            "line": 12,
+            "kind": "decoration-removed",
+            "message": "boldの装飾を解除しました"
+          },
+          {
+            "sourceId": "C:\\work\\01-港.md",
+            "sourceName": "01-港.md",
+            "line": 12,
+            "kind": "unsupported-markup",
+            "message": "未対応の青空文庫注記: 改丁"
+          },
+          {
+            "sourceId": "C:\\work\\01-港.md",
+            "sourceName": "01-港.md",
+            "line": 22,
+            "kind": "nested-decoration",
+            "message": "入れ子の装飾を完全には変換できません。内容を確認してください"
+          },
+          {
+            "sourceId": "C:\\work\\02-出航.txt",
+            "sourceName": "02-出航.txt",
+            "line": 4,
+            "kind": "ruby-limit",
+            "message": "なろうのルビ上限（親文字10文字、ルビ10文字）を超えています"
+          },
+          {
+            "sourceId": "C:\\work\\02-出航.txt",
+            "sourceName": "02-出航.txt",
+            "line": 4,
+            "kind": "ruby-limit",
+            "message": "なろうのルビ上限（親文字10文字、ルビ10文字）を超えています"
+          },
+          {
+            "sourceId": "C:\\work\\02-出航.txt",
+            "sourceName": "02-出航.txt",
+            "line": 4,
+            "kind": "literal-notation-conflict",
+            "message": "なろうでルビが表示されない可能性のある記号が含まれています"
+          }
+        ]
+      }
+    },
+    {
+      "name": "narou-plain-emphasis",
+      "options": {
+        "target": "narou",
+        "headingMode": "keep-text",
+        "sourceSeparator": "\n\n\n",
+        "lineEnding": "lf",
+        "narouEmphasisMode": "plain"
+      },
+      "result": {
+        "target": "narou",
+        "text": "第一章　夜明けの港\n中央寄せの副題\n右寄せの署名\n引用風の揃え\n// エスケープされたスラッシュ行\n｜漢字《かんじ》と｜山田太郎《やまだたろう》と｜漢《かん》｜字《じ》のルビ。\n傍点テストと圏点と胡麻と自動。\n20年の太字と`inline code`と［＃改丁］。\n連続行の1行目\n連続行の2行目\n\n![港の風景](images/harbor.png)\n行内の![アイコン](https://example.com/icon.png)画像。\n```go\nfmt.Println(\"hello\")\n// コード内コメントは残る\n```\n｜既存記号《テスト》と入れ子**太字**の確認。\n\n\n---\ntitle: 未閉じフロントマター\n第二章　出航\n｜長すぎる親文字一二三四五六七八九十十一《ルビ》となろう制限｜親文字十文字超えテスト《読み》と｜A&B《C<D》の確認。\n絵文字傍点：👨‍👩‍👧‍👦 と 漢。\n",
+        "chars": 403,
+        "sourceCount": 2,
+        "warnings": [
+          {
+            "sourceId": "C:\\work\\01-港.md",
+            "sourceName": "01-港.md",
+            "line": 11,
+            "kind": "decoration-removed",
+            "message": "emphasisの装飾を解除しました"
+          },
+          {
+            "sourceId": "C:\\work\\01-港.md",
+            "sourceName": "01-港.md",
+            "line": 11,
+            "kind": "decoration-removed",
+            "message": "emphasisの装飾を解除しました"
+          },
+          {
+            "sourceId": "C:\\work\\01-港.md",
+            "sourceName": "01-港.md",
+            "line": 11,
+            "kind": "decoration-removed",
+            "message": "emphasisの装飾を解除しました"
+          },
+          {
+            "sourceId": "C:\\work\\01-港.md",
+            "sourceName": "01-港.md",
+            "line": 11,
+            "kind": "decoration-removed",
+            "message": "emphasisの装飾を解除しました"
+          },
+          {
+            "sourceId": "C:\\work\\01-港.md",
+            "sourceName": "01-港.md",
+            "line": 12,
+            "kind": "decoration-removed",
+            "message": "tcyの装飾を解除しました"
+          },
+          {
+            "sourceId": "C:\\work\\01-港.md",
+            "sourceName": "01-港.md",
+            "line": 12,
+            "kind": "decoration-removed",
+            "message": "boldの装飾を解除しました"
+          },
+          {
+            "sourceId": "C:\\work\\01-港.md",
+            "sourceName": "01-港.md",
+            "line": 12,
+            "kind": "unsupported-markup",
+            "message": "未対応の青空文庫注記: 改丁"
+          },
+          {
+            "sourceId": "C:\\work\\01-港.md",
+            "sourceName": "01-港.md",
+            "line": 22,
+            "kind": "nested-decoration",
+            "message": "入れ子の装飾を完全には変換できません。内容を確認してください"
+          },
+          {
+            "sourceId": "C:\\work\\01-港.md",
+            "sourceName": "01-港.md",
+            "line": 22,
+            "kind": "decoration-removed",
+            "message": "emphasisの装飾を解除しました"
+          },
+          {
+            "sourceId": "C:\\work\\02-出航.txt",
+            "sourceName": "02-出航.txt",
+            "line": 4,
+            "kind": "ruby-limit",
+            "message": "なろうのルビ上限（親文字10文字、ルビ10文字）を超えています"
+          },
+          {
+            "sourceId": "C:\\work\\02-出航.txt",
+            "sourceName": "02-出航.txt",
+            "line": 4,
+            "kind": "ruby-limit",
+            "message": "なろうのルビ上限（親文字10文字、ルビ10文字）を超えています"
+          },
+          {
+            "sourceId": "C:\\work\\02-出航.txt",
+            "sourceName": "02-出航.txt",
+            "line": 4,
+            "kind": "literal-notation-conflict",
+            "message": "なろうでルビが表示されない可能性のある記号が含まれています"
+          },
+          {
+            "sourceId": "C:\\work\\02-出航.txt",
+            "sourceName": "02-出航.txt",
+            "line": 5,
+            "kind": "decoration-removed",
+            "message": "emphasisの装飾を解除しました"
+          }
+        ]
+      }
+    },
+    {
+      "name": "plain-default",
+      "options": {
+        "target": "plain",
+        "headingMode": "keep-text",
+        "sourceSeparator": "\n\n\n",
+        "lineEnding": "lf",
+        "narouEmphasisMode": "ruby-dots"
+      },
+      "result": {
+        "target": "plain",
+        "text": "第一章　夜明けの港\n中央寄せの副題\n右寄せの署名\n引用風の揃え\n// エスケープされたスラッシュ行\n漢字と山田太郎と漢字のルビ。\n傍点テストと圏点と胡麻と自動。\n20年の太字と`inline code`と。\n連続行の1行目\n連続行の2行目\n\n![港の風景](images/harbor.png)\n行内の![アイコン](https://example.com/icon.png)画像。\n```go\nfmt.Println(\"hello\")\n// コード内コメントは残る\n```\n既存記号と入れ子**太字**の確認。\n\n\n---\ntitle: 未閉じフロントマター\n第二章　出航\n長すぎる親文字一二三四五六七八九十十一となろう制限親文字十文字超えテストとA&Bの確認。\n絵文字傍点：👨‍👩‍👧‍👦 と 漢。\n",
+        "chars": 352,
+        "sourceCount": 2,
+        "warnings": [
+          {
+            "sourceId": "C:\\work\\01-港.md",
+            "sourceName": "01-港.md",
+            "line": 12,
+            "kind": "unsupported-markup",
+            "message": "未対応の青空文庫注記: 改丁"
+          },
+          {
+            "sourceId": "C:\\work\\01-港.md",
+            "sourceName": "01-港.md",
+            "line": 22,
+            "kind": "nested-decoration",
+            "message": "入れ子の装飾を完全には変換できません。内容を確認してください"
+          }
+        ]
+      }
+    }
+  ],
+  "linkedResults": [
+    {
+      "name": "default-vertical-b6",
+      "layout": {
+        "name": "標準・縦書き文庫",
+        "page": {
+          "size": "B6",
+          "marginTopMm": 18,
+          "marginBottomMm": 16,
+          "marginInnerMm": 20,
+          "marginOuterMm": 14,
+          "facingPages": true
+        },
+        "body": {
+          "writingMode": "vertical-rl",
+          "columns": 1,
+          "columnGapMm": 8,
+          "fontFamily": "Noto Serif CJK JP",
+          "fontSize": 13,
+          "fontSizeUnit": "Q",
+          "lineHeight": 1.75
+        },
+        "header": {
+          "enabled": true,
+          "content": "title",
+          "hideOnTitlePage": false,
+          "hideOnFirstPage": false,
+          "differentOddEven": false
+        },
+        "footer": {
+          "enabled": true,
+          "content": "page-number",
+          "pageNumber": true,
+          "pageNumberPosition": "bottom-center",
+          "startPageNumber": 1,
+          "hideOnTitlePage": false,
+          "hideOnFirstPage": false,
+          "differentOddEven": false
+        },
+        "frontMatter": {
+          "cover": {
+            "enabled": false,
+            "kind": "text",
+            "align": "center",
+            "titleScale": 2,
+            "overlayText": false,
+            "textColor": "light"
+          },
+          "toc": {
+            "enabled": false,
+            "depth": "file",
+            "title": "目次"
+          }
+        }
+      },
+      "frontMatter": null,
+      "doc": {
+        "schemaVersion": 2,
+        "title": "海辺の物語",
+        "layout": {
+          "name": "標準・縦書き文庫",
+          "page": {
+            "size": "B6",
+            "marginTopMm": 18,
+            "marginBottomMm": 16,
+            "marginInnerMm": 20,
+            "marginOuterMm": 14,
+            "facingPages": true
+          },
+          "body": {
+            "writingMode": "vertical-rl",
+            "columns": 1,
+            "columnGapMm": 8,
+            "fontFamily": "Noto Serif CJK JP",
+            "fontSize": 13,
+            "fontSizeUnit": "Q",
+            "lineHeight": 1.75
+          },
+          "header": {
+            "enabled": true,
+            "content": "title",
+            "hideOnTitlePage": false,
+            "hideOnFirstPage": false,
+            "differentOddEven": false
+          },
+          "footer": {
+            "enabled": true,
+            "content": "page-number",
+            "pageNumber": true,
+            "pageNumberPosition": "bottom-center",
+            "startPageNumber": 1,
+            "hideOnTitlePage": false,
+            "hideOnFirstPage": false,
+            "differentOddEven": false
+          },
+          "frontMatter": {
+            "cover": {
+              "enabled": false,
+              "kind": "text",
+              "align": "center",
+              "titleScale": 2,
+              "overlayText": false,
+              "textColor": "light"
+            },
+            "toc": {
+              "enabled": false,
+              "depth": "file",
+              "title": "目次"
+            }
+          }
+        },
+        "sections": [
+          {
+            "source": {
+              "id": "C:\\work\\01-港.md",
+              "path": "C:\\work\\01-港.md",
+              "extension": "md",
+              "displayName": "01-港.md",
+              "chars": 373,
+              "enabled": true,
+              "order": 0,
+              "startMode": "continue",
+              "markupMode": "then-markup"
+            },
+            "blocks": [
+              {
+                "kind": "heading",
+                "level": 1,
+                "align": "start",
+                "inlines": [
+                  {
+                    "kind": "text",
+                    "text": "第一章　夜明けの港"
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "level": 0,
+                "align": "center",
+                "inlines": [
+                  {
+                    "kind": "text",
+                    "text": "中央寄せの副題"
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "level": 0,
+                "align": "end",
+                "inlines": [
+                  {
+                    "kind": "text",
+                    "text": "右寄せの署名"
+                  },
+                  {
+                    "kind": "break",
+                    "text": ""
+                  },
+                  {
+                    "kind": "text",
+                    "text": "引用風の揃え"
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "level": 0,
+                "align": "start",
+                "inlines": [
+                  {
+                    "kind": "text",
+                    "text": "// エスケープされたスラッシュ行"
+                  },
+                  {
+                    "kind": "break",
+                    "text": ""
+                  },
+                  {
+                    "kind": "ruby",
+                    "text": "漢字",
+                    "reading": "かんじ",
+                    "mode": "group"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "と"
+                  },
+                  {
+                    "kind": "ruby",
+                    "text": "山田太郎",
+                    "reading": "やまだたろう",
+                    "mode": "group"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "と"
+                  },
+                  {
+                    "kind": "ruby",
+                    "text": "漢",
+                    "reading": "かん",
+                    "mode": "mono"
+                  },
+                  {
+                    "kind": "ruby",
+                    "text": "字",
+                    "reading": "じ",
+                    "mode": "mono"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "のルビ。"
+                  },
+                  {
+                    "kind": "break",
+                    "text": ""
+                  },
+                  {
+                    "kind": "emphasis",
+                    "text": "傍点テスト",
+                    "style": "auto"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "と"
+                  },
+                  {
+                    "kind": "emphasis",
+                    "text": "圏点",
+                    "style": "dot"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "と"
+                  },
+                  {
+                    "kind": "emphasis",
+                    "text": "胡麻",
+                    "style": "goma"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "と"
+                  },
+                  {
+                    "kind": "emphasis",
+                    "text": "自動",
+                    "style": "auto"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "。"
+                  },
+                  {
+                    "kind": "break",
+                    "text": ""
+                  },
+                  {
+                    "kind": "tcy",
+                    "text": "20"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "年の"
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "太字"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "と"
+                  },
+                  {
+                    "kind": "code",
+                    "text": "inline code"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "と"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "［＃改丁］"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "。"
+                  },
+                  {
+                    "kind": "break",
+                    "text": ""
+                  },
+                  {
+                    "kind": "text",
+                    "text": "連続行の1行目"
+                  },
+                  {
+                    "kind": "break",
+                    "text": ""
+                  },
+                  {
+                    "kind": "text",
+                    "text": "連続行の2行目"
+                  }
+                ]
+              },
+              {
+                "kind": "figure",
+                "level": 0,
+                "align": "center",
+                "inlines": [
+                  {
+                    "kind": "image",
+                    "text": "",
+                    "alt": "港の風景",
+                    "src": "images/harbor.png",
+                    "url": "thenexport://app/image?path=C%3A%5Cwork%5Cimages%5Charbor.png"
+                  }
+                ],
+                "caption": "港の風景"
+              },
+              {
+                "kind": "paragraph",
+                "level": 0,
+                "align": "start",
+                "inlines": [
+                  {
+                    "kind": "text",
+                    "text": "行内の"
+                  },
+                  {
+                    "kind": "image",
+                    "text": "",
+                    "alt": "アイコン",
+                    "src": "https://example.com/icon.png",
+                    "url": null
+                  },
+                  {
+                    "kind": "text",
+                    "text": "画像。"
+                  }
+                ]
+              },
+              {
+                "kind": "code",
+                "level": 0,
+                "align": "start",
+                "inlines": [
+                  {
+                    "kind": "text",
+                    "text": "fmt.Println(\"hello\")"
+                  },
+                  {
+                    "kind": "break",
+                    "text": ""
+                  },
+                  {
+                    "kind": "text",
+                    "text": "// コード内コメントは残る"
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "level": 0,
+                "align": "start",
+                "inlines": [
+                  {
+                    "kind": "ruby",
+                    "text": "既存記号",
+                    "reading": "テスト",
+                    "mode": "group"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "と"
+                  },
+                  {
+                    "kind": "emphasis",
+                    "text": "入れ子**太字**",
+                    "style": "auto"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "の確認。"
+                  }
+                ]
+              }
+            ],
+            "chapterTitle": "第一章　夜明けの港"
+          },
+          {
+            "source": {
+              "id": "C:\\work\\02-出航.txt",
+              "path": "C:\\work\\02-出航.txt",
+              "extension": "txt",
+              "displayName": "02-出航.txt",
+              "chars": 112,
+              "enabled": true,
+              "order": 1,
+              "startMode": "new-page",
+              "markupMode": "then-markup",
+              "frontMatterIssue": "unclosed"
+            },
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "level": 0,
+                "align": "start",
+                "inlines": [
+                  {
+                    "kind": "text",
+                    "text": "---"
+                  },
+                  {
+                    "kind": "break",
+                    "text": ""
+                  },
+                  {
+                    "kind": "text",
+                    "text": "title: 未閉じフロントマター"
+                  }
+                ]
+              },
+              {
+                "kind": "heading",
+                "level": 2,
+                "align": "start",
+                "inlines": [
+                  {
+                    "kind": "text",
+                    "text": "第二章　出航"
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "level": 0,
+                "align": "start",
+                "inlines": [
+                  {
+                    "kind": "ruby",
+                    "text": "長すぎる親文字一二三四五六七八九十十一",
+                    "reading": "ルビ",
+                    "mode": "group"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "となろう制限"
+                  },
+                  {
+                    "kind": "ruby",
+                    "text": "親文字十文字超えテスト",
+                    "reading": "読み",
+                    "mode": "group"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "と"
+                  },
+                  {
+                    "kind": "ruby",
+                    "text": "A&B",
+                    "reading": "C<D",
+                    "mode": "group"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "の確認。"
+                  },
+                  {
+                    "kind": "break",
+                    "text": ""
+                  },
+                  {
+                    "kind": "text",
+                    "text": "絵文字傍点："
+                  },
+                  {
+                    "kind": "emphasis",
+                    "text": "👨‍👩‍👧‍👦 と 漢",
+                    "style": "auto"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "。"
+                  }
+                ]
+              }
+            ],
+            "chapterTitle": "第二章　出航"
+          }
+        ]
+      },
+      "estimatedPages": 4,
+      "bodyPages": 4,
+      "frontMatterPages": 0,
+      "vivliostyleHtml": "<!doctype html>\n<html lang=\"ja\">\n<head>\n<meta charset=\"utf-8\">\n<base href=\"thenexport://app/index.html\">\n<title>海辺の物語</title>\n<style>\n@font-face {\n  font-family: \"Noto Serif CJK JP\";\n  src: url(\"thenexport://app/fonts/NotoSerifCJKjp-Regular.otf\") format(\"opentype\");\n  font-style: normal; font-weight: 400; font-display: block;\n}\n@page {\n  size: 128mm 182mm;\n  margin-top: 18mm;\n  margin-bottom: 16mm;\n}\n@page :recto { margin-left: 20mm; margin-right: 14mm; }\n@page :verso { margin-left: 14mm; margin-right: 20mm; }\n@page { @top-center { content: \"海辺の物語\"; font-size: 8pt; color: #555; writing-mode: horizontal-tb; text-orientation: mixed; } }\n@page { @bottom-center { content: counter(page); font-size: 8pt; color: #555; writing-mode: horizontal-tb; text-orientation: mixed; } }\n\n:root {\n  font-family: \"Noto Serif CJK JP\", serif;\n  font-size: 3.25mm;\n  line-height: 1.75;\n  writing-mode: vertical-rl;\n  text-orientation: mixed;\n  orphans: 2; widows: 2;\n}\nhtml, body { margin: 0; padding: 0; }\nbody {\n  color: #000; background: #fff;\n  line-break: strict; word-break: normal; overflow-wrap: break-word;\n  \n  counter-reset: page 0;\n}\n\n.then-viv-section { break-after: auto; }\n.then-viv-srcmark { display: inline; font-size: 0; line-height: 0; }\np, h1, h2, h3, h4, h5, h6 { margin-block: 0 0.9em; margin-inline: 0; padding: 0; text-align: start; }\np.then-blank { margin-block-end: 0.9em; }\nh1, h2, h3, h4, h5, h6 { break-after: avoid-page; font-weight: 700; string-set: chaptertitle content(text); }\nh1 { font-size: 1.4em; }\nh2 { font-size: 1.25em; }\nh3 { font-size: 1.15em; }\n.then-align-center { text-align: center; }\n.then-align-end { text-align: end; }\nruby { ruby-align: center; ruby-position: over; }\nrt { font-size: 0.5em; }\n.then-emphasis { text-emphasis-position: over right; }\n.then-emphasis-auto, .then-emphasis-goma { text-emphasis-style: sesame; }\n.then-emphasis-dot { text-emphasis-style: dot; }\n.then-tcy { text-combine-upright: all; }\n@font-face {\n  font-family: \"Then Code\";\n  src: url(\"thenexport://app/fonts/NotoSansCJKjp-Regular.otf\") format(\"opentype\");\n  font-style: normal; font-weight: 400; font-display: block;\n}\n.then-code, .then-code-inline { font-family: \"Then Code\", monospace; font-size: 0.92em; }\n.then-code { white-space: pre-wrap; text-align: start; }\nstrong { font-weight: 700; }\n.then-figure { display: flex; flex-direction: column; align-items: center; max-block-size: 94mm; margin: 0 0 0.9em; padding: 0; text-align: center; break-inside: avoid; }\n.then-figure.then-align-start { align-items: flex-start; text-align: start; }\n.then-figure.then-align-end { align-items: flex-end; text-align: end; }\n.then-figure img { display: block; flex: 0 1 auto; min-block-size: 0; min-inline-size: 0; max-width: 94mm; max-height: 148mm; object-fit: contain; }\n.then-figure-caption { flex: none; margin-block-start: 0.4em; font-size: 0.85em; line-height: 1.5; }\n.then-image-inline { block-size: 1em; inline-size: auto; vertical-align: middle; }\n.then-image-missing { color: #666; }\n</style>\n</head>\n<body><main class=\"then-viv-document\"><section class=\"then-viv-section\" style=\"break-before: auto;\"><span class=\"then-viv-srcmark\" style=\"string-set: sourcename \"01-港\";\"></span><h1 class=\"then-block then-heading then-align-start\">第一章　夜明けの港</h1>\n<p class=\"then-block then-paragraph then-align-center\">中央寄せの副題</p>\n<p class=\"then-block then-paragraph then-align-end\">右寄せの署名<br>引用風の揃え</p>\n<p class=\"then-block then-paragraph then-align-start\">// エスケープされたスラッシュ行<br><ruby>漢字<rp>（</rp><rt>かんじ</rt><rp>）</rp></ruby>と<ruby>山田太郎<rp>（</rp><rt>やまだたろう</rt><rp>）</rp></ruby>と<ruby>漢<rp>（</rp><rt>かん</rt><rp>）</rp></ruby><ruby>字<rp>（</rp><rt>じ</rt><rp>）</rp></ruby>のルビ。<br><span class=\"then-emphasis then-emphasis-auto\">傍点テスト</span>と<span class=\"then-emphasis then-emphasis-dot\">圏点</span>と<span class=\"then-emphasis then-emphasis-goma\">胡麻</span>と<span class=\"then-emphasis then-emphasis-auto\">自動</span>。<br><span class=\"then-tcy\">20</span>年の<strong>太字</strong>と<code class=\"then-code-inline\">inline code</code>と［＃改丁］。<br>連続行の1行目<br>連続行の2行目</p>\n<figure class=\"then-block then-figure then-align-center\"><img class=\"then-figure-image\" src=\"thenexport://app/image?path=C%3A%5Cwork%5Cimages%5Charbor.png\" alt=\"港の風景\"><figcaption class=\"then-figure-caption\">港の風景</figcaption></figure>\n<p class=\"then-block then-paragraph then-align-start\">行内の<span class=\"then-image-missing\">［アイコン］</span>画像。</p>\n<p class=\"then-block then-code then-align-start\">fmt.Println(&quot;hello&quot;)<br>// コード内コメントは残る</p>\n<p class=\"then-block then-paragraph then-align-start\"><ruby>既存記号<rp>（</rp><rt>テスト</rt><rp>）</rp></ruby>と<span class=\"then-emphasis then-emphasis-auto\">入れ子**太字**</span>の確認。</p></section>\n<section class=\"then-viv-section\" style=\"break-before: page;\"><span class=\"then-viv-srcmark\" style=\"string-set: sourcename \"02-出航\";\"></span><p class=\"then-block then-paragraph then-align-start\">---<br>title: 未閉じフロントマター</p>\n<h2 class=\"then-block then-heading then-align-start\">第二章　出航</h2>\n<p class=\"then-block then-paragraph then-align-start\"><ruby>長すぎる親文字一二三四五六七八九十十一<rp>（</rp><rt>ルビ</rt><rp>）</rp></ruby>となろう制限<ruby>親文字十文字超えテスト<rp>（</rp><rt>読み</rt><rp>）</rp></ruby>と<ruby>A&amp;B<rp>（</rp><rt>C&lt;D</rt><rp>）</rp></ruby>の確認。<br>絵文字傍点：<span class=\"then-emphasis then-emphasis-auto\">👨‍👩‍👧‍👦 と 漢</span>。</p></section></main></body>\n</html>",
+      "docxEntries": [
+        {
+          "name": "[Content_Types].xml",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/><Override PartName=\"/word/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml\"/><Override PartName=\"/word/settings.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml\"/><Override PartName=\"/word/fontTable.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.fontTable+xml\"/><Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/><Override PartName=\"/docProps/app.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.extended-properties+xml\"/><Override PartName=\"/word/header1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml\"/><Override PartName=\"/word/footer1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml\"/><Override PartName=\"/word/header2.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml\"/><Override PartName=\"/word/footer2.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml\"/></Types>",
+          "base64": false
+        },
+        {
+          "name": "_rels/.rels",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties\" Target=\"docProps/core.xml\"/><Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties\" Target=\"docProps/app.xml\"/></Relationships>",
+          "base64": false
+        },
+        {
+          "name": "word/document.xml",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><w:body><w:p><w:pPr><w:pStyle w:val=\"Heading1\"/><w:jc w:val=\"start\"/><w:keepNext/><w:keepLines/><w:widowControl/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>第一章　夜明けの港</w:t></w:r></w:p>\n<w:p><w:pPr><w:jc w:val=\"center\"/><w:widowControl/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>中央寄せの副題</w:t></w:r></w:p>\n<w:p><w:pPr><w:jc w:val=\"end\"/><w:widowControl/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>右寄せの署名</w:t></w:r><w:r><w:br/></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>引用風の揃え</w:t></w:r></w:p>\n<w:p><w:pPr><w:jc w:val=\"start\"/><w:widowControl/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>// エスケープされたスラッシュ行</w:t></w:r><w:r><w:br/></w:r><w:ruby><w:rubyPr><w:rubyAlign w:val=\"center\"/><w:hps w:val=\"10\"/><w:hpsRaise w:val=\"18\"/><w:hpsBaseText w:val=\"18\"/><w:lid w:val=\"ja-JP\"/></w:rubyPr><w:rt><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:sz w:val=\"10\"/><w:szCs w:val=\"10\"/></w:rPr><w:t>かんじ</w:t></w:r></w:rt><w:rubyBase><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>漢字</w:t></w:r></w:rubyBase></w:ruby><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>と</w:t></w:r><w:ruby><w:rubyPr><w:rubyAlign w:val=\"center\"/><w:hps w:val=\"10\"/><w:hpsRaise w:val=\"18\"/><w:hpsBaseText w:val=\"18\"/><w:lid w:val=\"ja-JP\"/></w:rubyPr><w:rt><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:sz w:val=\"10\"/><w:szCs w:val=\"10\"/></w:rPr><w:t>やまだたろう</w:t></w:r></w:rt><w:rubyBase><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>山田太郎</w:t></w:r></w:rubyBase></w:ruby><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>と</w:t></w:r><w:ruby><w:rubyPr><w:rubyAlign w:val=\"center\"/><w:hps w:val=\"10\"/><w:hpsRaise w:val=\"18\"/><w:hpsBaseText w:val=\"18\"/><w:lid w:val=\"ja-JP\"/></w:rubyPr><w:rt><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:sz w:val=\"10\"/><w:szCs w:val=\"10\"/></w:rPr><w:t>かん</w:t></w:r></w:rt><w:rubyBase><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>漢</w:t></w:r></w:rubyBase></w:ruby><w:ruby><w:rubyPr><w:rubyAlign w:val=\"center\"/><w:hps w:val=\"10\"/><w:hpsRaise w:val=\"18\"/><w:hpsBaseText w:val=\"18\"/><w:lid w:val=\"ja-JP\"/></w:rubyPr><w:rt><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:sz w:val=\"10\"/><w:szCs w:val=\"10\"/></w:rPr><w:t>じ</w:t></w:r></w:rt><w:rubyBase><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>字</w:t></w:r></w:rubyBase></w:ruby><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>のルビ。</w:t></w:r><w:r><w:br/></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:em w:val=\"comma\"/></w:rPr><w:t>傍点テスト</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>と</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:em w:val=\"dot\"/></w:rPr><w:t>圏点</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>と</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:em w:val=\"comma\"/></w:rPr><w:t>胡麻</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>と</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:em w:val=\"comma\"/></w:rPr><w:t>自動</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>。</w:t></w:r><w:r><w:br/></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:eastAsianLayout w:vert=\"1\" w:vertCompress=\"1\"/></w:rPr><w:t>20</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>年の</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:b/><w:bCs/></w:rPr><w:t>太字</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>と</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"MS Gothic\" w:hAnsi=\"MS Gothic\" w:eastAsia=\"MS Gothic\" w:cs=\"MS Gothic\"/></w:rPr><w:t xml:space=\"preserve\">inline code</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>と</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>［＃改丁］</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>。</w:t></w:r><w:r><w:br/></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>連続行の1行目</w:t></w:r><w:r><w:br/></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>連続行の2行目</w:t></w:r></w:p>\n<w:p><w:pPr><w:jc w:val=\"center\"/><w:widowControl/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>［港の風景］</w:t></w:r></w:p>\n<w:p><w:pPr><w:jc w:val=\"start\"/><w:widowControl/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>行内の</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>［アイコン］</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>画像。</w:t></w:r></w:p>\n<w:p><w:pPr><w:jc w:val=\"start\"/><w:widowControl/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"MS Gothic\" w:hAnsi=\"MS Gothic\" w:eastAsia=\"MS Gothic\" w:cs=\"MS Gothic\"/></w:rPr><w:t xml:space=\"preserve\">fmt.Println(&quot;hello&quot;)</w:t></w:r><w:r><w:br/></w:r><w:r><w:rPr><w:rFonts w:ascii=\"MS Gothic\" w:hAnsi=\"MS Gothic\" w:eastAsia=\"MS Gothic\" w:cs=\"MS Gothic\"/></w:rPr><w:t xml:space=\"preserve\">// コード内コメントは残る</w:t></w:r></w:p>\n<w:p><w:pPr><w:jc w:val=\"start\"/><w:widowControl/></w:pPr><w:ruby><w:rubyPr><w:rubyAlign w:val=\"center\"/><w:hps w:val=\"10\"/><w:hpsRaise w:val=\"18\"/><w:hpsBaseText w:val=\"18\"/><w:lid w:val=\"ja-JP\"/></w:rubyPr><w:rt><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:sz w:val=\"10\"/><w:szCs w:val=\"10\"/></w:rPr><w:t>テスト</w:t></w:r></w:rt><w:rubyBase><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>既存記号</w:t></w:r></w:rubyBase></w:ruby><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>と</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:em w:val=\"comma\"/></w:rPr><w:t>入れ子**太字**</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>の確認。</w:t></w:r></w:p><w:p><w:pPr><w:sectPr><w:headerReference w:type=\"default\" r:id=\"rId4\"/><w:footerReference w:type=\"default\" r:id=\"rId5\"/><w:type w:val=\"nextPage\"/><w:pgSz w:w=\"7257\" w:h=\"10318\"/><w:pgMar w:top=\"1020\" w:right=\"1134\" w:bottom=\"907\" w:left=\"794\" w:header=\"567\" w:footer=\"567\" w:gutter=\"0\"/><w:pgNumType w:start=\"1\"/><w:cols w:num=\"1\" w:space=\"454\"/><w:textDirection w:val=\"tbRl\"/></w:sectPr></w:pPr></w:p>\n<w:p><w:pPr><w:jc w:val=\"start\"/><w:widowControl/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>---</w:t></w:r><w:r><w:br/></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>title: 未閉じフロントマター</w:t></w:r></w:p>\n<w:p><w:pPr><w:pStyle w:val=\"Heading2\"/><w:jc w:val=\"start\"/><w:keepNext/><w:keepLines/><w:widowControl/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>第二章　出航</w:t></w:r></w:p>\n<w:p><w:pPr><w:jc w:val=\"start\"/><w:widowControl/></w:pPr><w:ruby><w:rubyPr><w:rubyAlign w:val=\"center\"/><w:hps w:val=\"10\"/><w:hpsRaise w:val=\"18\"/><w:hpsBaseText w:val=\"18\"/><w:lid w:val=\"ja-JP\"/></w:rubyPr><w:rt><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:sz w:val=\"10\"/><w:szCs w:val=\"10\"/></w:rPr><w:t>ルビ</w:t></w:r></w:rt><w:rubyBase><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>長すぎる親文字一二三四五六七八九十十一</w:t></w:r></w:rubyBase></w:ruby><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>となろう制限</w:t></w:r><w:ruby><w:rubyPr><w:rubyAlign w:val=\"center\"/><w:hps w:val=\"10\"/><w:hpsRaise w:val=\"18\"/><w:hpsBaseText w:val=\"18\"/><w:lid w:val=\"ja-JP\"/></w:rubyPr><w:rt><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:sz w:val=\"10\"/><w:szCs w:val=\"10\"/></w:rPr><w:t>読み</w:t></w:r></w:rt><w:rubyBase><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>親文字十文字超えテスト</w:t></w:r></w:rubyBase></w:ruby><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>と</w:t></w:r><w:ruby><w:rubyPr><w:rubyAlign w:val=\"center\"/><w:hps w:val=\"10\"/><w:hpsRaise w:val=\"18\"/><w:hpsBaseText w:val=\"18\"/><w:lid w:val=\"ja-JP\"/></w:rubyPr><w:rt><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:sz w:val=\"10\"/><w:szCs w:val=\"10\"/></w:rPr><w:t>C&lt;D</w:t></w:r></w:rt><w:rubyBase><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>A&amp;B</w:t></w:r></w:rubyBase></w:ruby><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>の確認。</w:t></w:r><w:r><w:br/></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>絵文字傍点：</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:em w:val=\"comma\"/></w:rPr><w:t>👨‍👩‍👧‍👦 と 漢</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>。</w:t></w:r></w:p><w:sectPr><w:headerReference w:type=\"default\" r:id=\"rId6\"/><w:footerReference w:type=\"default\" r:id=\"rId7\"/><w:type w:val=\"nextPage\"/><w:pgSz w:w=\"7257\" w:h=\"10318\"/><w:pgMar w:top=\"1020\" w:right=\"1134\" w:bottom=\"907\" w:left=\"794\" w:header=\"567\" w:footer=\"567\" w:gutter=\"0\"/><w:cols w:num=\"1\" w:space=\"454\"/><w:textDirection w:val=\"tbRl\"/></w:sectPr></w:body></w:document>",
+          "base64": false
+        },
+        {
+          "name": "word/styles.xml",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:styles xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:sz w:val=\"18\"/><w:szCs w:val=\"18\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:line=\"324\" w:lineRule=\"atLeast\"/><w:widowControl/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/><w:qFormat/></w:style><w:style w:type=\"paragraph\" w:styleId=\"Heading1\"><w:name w:val=\"heading 1\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:qFormat/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before=\"240\" w:after=\"120\"/></w:pPr><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\"/><w:b/><w:sz w:val=\"29\"/><w:szCs w:val=\"29\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Heading2\"><w:name w:val=\"heading 2\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:qFormat/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before=\"240\" w:after=\"120\"/></w:pPr><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\"/><w:b/><w:sz w:val=\"25\"/><w:szCs w:val=\"25\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Heading3\"><w:name w:val=\"heading 3\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:qFormat/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before=\"240\" w:after=\"120\"/></w:pPr><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\"/><w:b/><w:sz w:val=\"23\"/><w:szCs w:val=\"23\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Heading4\"><w:name w:val=\"heading 4\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:qFormat/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before=\"240\" w:after=\"120\"/></w:pPr><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\"/><w:b/><w:sz w:val=\"21\"/><w:szCs w:val=\"21\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Heading5\"><w:name w:val=\"heading 5\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:qFormat/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before=\"240\" w:after=\"120\"/></w:pPr><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\"/><w:b/><w:sz w:val=\"19\"/><w:szCs w:val=\"19\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Heading6\"><w:name w:val=\"heading 6\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:qFormat/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before=\"240\" w:after=\"120\"/></w:pPr><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\"/><w:b/><w:sz w:val=\"18\"/><w:szCs w:val=\"18\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr></w:style></w:styles>",
+          "base64": false
+        },
+        {
+          "name": "word/settings.xml",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:settings xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:zoom w:percent=\"100\"/><w:defaultTabStop w:val=\"720\"/><w:mirrorMargins/><w:characterSpacingControl w:val=\"doNotCompress\"/><w:compat><w:compatSetting w:name=\"compatibilityMode\" w:uri=\"http://schemas.microsoft.com/office/word\" w:val=\"15\"/></w:compat></w:settings>",
+          "base64": false
+        },
+        {
+          "name": "word/_rels/document.xml.rels",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings\" Target=\"settings.xml\"/><Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/fontTable\" Target=\"fontTable.xml\"/><Relationship Id=\"rId4\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/header\" Target=\"header1.xml\"/><Relationship Id=\"rId5\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer\" Target=\"footer1.xml\"/><Relationship Id=\"rId6\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/header\" Target=\"header2.xml\"/><Relationship Id=\"rId7\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer\" Target=\"footer2.xml\"/></Relationships>",
+          "base64": false
+        },
+        {
+          "name": "word/header1.xml",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:hdr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:p><w:pPr><w:jc w:val=\"center\"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>海辺の物語</w:t></w:r></w:p></w:hdr>",
+          "base64": false
+        },
+        {
+          "name": "word/footer1.xml",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:ftr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:p><w:pPr><w:jc w:val=\"center\"/></w:pPr><w:fldSimple w:instr=\" PAGE \"><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>1</w:t></w:r></w:fldSimple></w:p></w:ftr>",
+          "base64": false
+        },
+        {
+          "name": "word/header2.xml",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:hdr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:p><w:pPr><w:jc w:val=\"center\"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>海辺の物語</w:t></w:r></w:p></w:hdr>",
+          "base64": false
+        },
+        {
+          "name": "word/footer2.xml",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:ftr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:p><w:pPr><w:jc w:val=\"center\"/></w:pPr><w:fldSimple w:instr=\" PAGE \"><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>1</w:t></w:r></w:fldSimple></w:p></w:ftr>",
+          "base64": false
+        },
+        {
+          "name": "word/fontTable.xml",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:fonts xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:font w:name=\"Yu Mincho\"><w:family w:val=\"roman\"/><w:charset w:val=\"80\"/></w:font></w:fonts>",
+          "base64": false
+        },
+        {
+          "name": "docProps/core.xml",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:dcterms=\"http://purl.org/dc/terms/\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"><dc:title>海辺の物語</dc:title><dc:creator>Then</dc:creator><cp:lastModifiedBy>Then</cp:lastModifiedBy><dcterms:created>FIXED</dcterms:created><dcterms:modified>FIXED</dcterms:modified></cp:coreProperties>",
+          "base64": false
+        },
+        {
+          "name": "docProps/app.xml",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Properties xmlns=\"http://schemas.openxmlformats.org/officeDocument/2006/extended-properties\" xmlns:vt=\"http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes\"><Application>Then</Application><AppVersion>0.3.0</AppVersion></Properties>",
+          "base64": false
+        }
+      ]
+    },
+    {
+      "name": "vertical-text-cover-and-toc-depth2",
+      "layout": {
+        "name": "標準・縦書き文庫",
+        "page": {
+          "size": "B6",
+          "marginTopMm": 18,
+          "marginBottomMm": 16,
+          "marginInnerMm": 20,
+          "marginOuterMm": 14,
+          "facingPages": true
+        },
+        "body": {
+          "writingMode": "vertical-rl",
+          "columns": 1,
+          "columnGapMm": 8,
+          "fontFamily": "Noto Serif CJK JP",
+          "fontSize": 13,
+          "fontSizeUnit": "Q",
+          "lineHeight": 1.75
+        },
+        "header": {
+          "enabled": true,
+          "content": "chapter",
+          "hideOnTitlePage": true,
+          "hideOnFirstPage": false,
+          "differentOddEven": true
+        },
+        "footer": {
+          "enabled": true,
+          "content": "page-number",
+          "pageNumber": true,
+          "pageNumberPosition": "outer",
+          "startPageNumber": 3,
+          "hideOnTitlePage": false,
+          "hideOnFirstPage": true,
+          "differentOddEven": false
+        },
+        "frontMatter": {
+          "cover": {
+            "enabled": true,
+            "kind": "text",
+            "align": "upper",
+            "titleScale": 2.2,
+            "overlayText": false,
+            "textColor": "light"
+          },
+          "toc": {
+            "enabled": true,
+            "depth": 2,
+            "title": "もくじ"
+          }
+        }
+      },
+      "frontMatter": {
+        "subtitle": "副題テスト",
+        "author": "著者太郎",
+        "coverImage": null
+      },
+      "doc": {
+        "schemaVersion": 2,
+        "title": "海辺の物語",
+        "layout": {
+          "name": "標準・縦書き文庫",
+          "page": {
+            "size": "B6",
+            "marginTopMm": 18,
+            "marginBottomMm": 16,
+            "marginInnerMm": 20,
+            "marginOuterMm": 14,
+            "facingPages": true
+          },
+          "body": {
+            "writingMode": "vertical-rl",
+            "columns": 1,
+            "columnGapMm": 8,
+            "fontFamily": "Noto Serif CJK JP",
+            "fontSize": 13,
+            "fontSizeUnit": "Q",
+            "lineHeight": 1.75
+          },
+          "header": {
+            "enabled": true,
+            "content": "chapter",
+            "hideOnTitlePage": true,
+            "hideOnFirstPage": false,
+            "differentOddEven": true
+          },
+          "footer": {
+            "enabled": true,
+            "content": "page-number",
+            "pageNumber": true,
+            "pageNumberPosition": "outer",
+            "startPageNumber": 3,
+            "hideOnTitlePage": false,
+            "hideOnFirstPage": true,
+            "differentOddEven": false
+          },
+          "frontMatter": {
+            "cover": {
+              "enabled": true,
+              "kind": "text",
+              "align": "upper",
+              "titleScale": 2.2,
+              "overlayText": false,
+              "textColor": "light"
+            },
+            "toc": {
+              "enabled": true,
+              "depth": 2,
+              "title": "もくじ"
+            }
+          }
+        },
+        "sections": [
+          {
+            "source": {
+              "id": "C:\\work\\01-港.md",
+              "path": "C:\\work\\01-港.md",
+              "extension": "md",
+              "displayName": "01-港.md",
+              "chars": 373,
+              "enabled": true,
+              "order": 0,
+              "startMode": "continue",
+              "markupMode": "then-markup"
+            },
+            "blocks": [
+              {
+                "kind": "heading",
+                "level": 1,
+                "align": "start",
+                "inlines": [
+                  {
+                    "kind": "text",
+                    "text": "第一章　夜明けの港"
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "level": 0,
+                "align": "center",
+                "inlines": [
+                  {
+                    "kind": "text",
+                    "text": "中央寄せの副題"
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "level": 0,
+                "align": "end",
+                "inlines": [
+                  {
+                    "kind": "text",
+                    "text": "右寄せの署名"
+                  },
+                  {
+                    "kind": "break",
+                    "text": ""
+                  },
+                  {
+                    "kind": "text",
+                    "text": "引用風の揃え"
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "level": 0,
+                "align": "start",
+                "inlines": [
+                  {
+                    "kind": "text",
+                    "text": "// エスケープされたスラッシュ行"
+                  },
+                  {
+                    "kind": "break",
+                    "text": ""
+                  },
+                  {
+                    "kind": "ruby",
+                    "text": "漢字",
+                    "reading": "かんじ",
+                    "mode": "group"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "と"
+                  },
+                  {
+                    "kind": "ruby",
+                    "text": "山田太郎",
+                    "reading": "やまだたろう",
+                    "mode": "group"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "と"
+                  },
+                  {
+                    "kind": "ruby",
+                    "text": "漢",
+                    "reading": "かん",
+                    "mode": "mono"
+                  },
+                  {
+                    "kind": "ruby",
+                    "text": "字",
+                    "reading": "じ",
+                    "mode": "mono"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "のルビ。"
+                  },
+                  {
+                    "kind": "break",
+                    "text": ""
+                  },
+                  {
+                    "kind": "emphasis",
+                    "text": "傍点テスト",
+                    "style": "auto"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "と"
+                  },
+                  {
+                    "kind": "emphasis",
+                    "text": "圏点",
+                    "style": "dot"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "と"
+                  },
+                  {
+                    "kind": "emphasis",
+                    "text": "胡麻",
+                    "style": "goma"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "と"
+                  },
+                  {
+                    "kind": "emphasis",
+                    "text": "自動",
+                    "style": "auto"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "。"
+                  },
+                  {
+                    "kind": "break",
+                    "text": ""
+                  },
+                  {
+                    "kind": "tcy",
+                    "text": "20"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "年の"
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "太字"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "と"
+                  },
+                  {
+                    "kind": "code",
+                    "text": "inline code"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "と"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "［＃改丁］"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "。"
+                  },
+                  {
+                    "kind": "break",
+                    "text": ""
+                  },
+                  {
+                    "kind": "text",
+                    "text": "連続行の1行目"
+                  },
+                  {
+                    "kind": "break",
+                    "text": ""
+                  },
+                  {
+                    "kind": "text",
+                    "text": "連続行の2行目"
+                  }
+                ]
+              },
+              {
+                "kind": "figure",
+                "level": 0,
+                "align": "center",
+                "inlines": [
+                  {
+                    "kind": "image",
+                    "text": "",
+                    "alt": "港の風景",
+                    "src": "images/harbor.png",
+                    "url": "thenexport://app/image?path=C%3A%5Cwork%5Cimages%5Charbor.png"
+                  }
+                ],
+                "caption": "港の風景"
+              },
+              {
+                "kind": "paragraph",
+                "level": 0,
+                "align": "start",
+                "inlines": [
+                  {
+                    "kind": "text",
+                    "text": "行内の"
+                  },
+                  {
+                    "kind": "image",
+                    "text": "",
+                    "alt": "アイコン",
+                    "src": "https://example.com/icon.png",
+                    "url": null
+                  },
+                  {
+                    "kind": "text",
+                    "text": "画像。"
+                  }
+                ]
+              },
+              {
+                "kind": "code",
+                "level": 0,
+                "align": "start",
+                "inlines": [
+                  {
+                    "kind": "text",
+                    "text": "fmt.Println(\"hello\")"
+                  },
+                  {
+                    "kind": "break",
+                    "text": ""
+                  },
+                  {
+                    "kind": "text",
+                    "text": "// コード内コメントは残る"
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "level": 0,
+                "align": "start",
+                "inlines": [
+                  {
+                    "kind": "ruby",
+                    "text": "既存記号",
+                    "reading": "テスト",
+                    "mode": "group"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "と"
+                  },
+                  {
+                    "kind": "emphasis",
+                    "text": "入れ子**太字**",
+                    "style": "auto"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "の確認。"
+                  }
+                ]
+              }
+            ],
+            "chapterTitle": "第一章　夜明けの港",
+            "anchorId": "then-toc-s0"
+          },
+          {
+            "source": {
+              "id": "C:\\work\\02-出航.txt",
+              "path": "C:\\work\\02-出航.txt",
+              "extension": "txt",
+              "displayName": "02-出航.txt",
+              "chars": 112,
+              "enabled": true,
+              "order": 1,
+              "startMode": "new-page",
+              "markupMode": "then-markup",
+              "frontMatterIssue": "unclosed"
+            },
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "level": 0,
+                "align": "start",
+                "inlines": [
+                  {
+                    "kind": "text",
+                    "text": "---"
+                  },
+                  {
+                    "kind": "break",
+                    "text": ""
+                  },
+                  {
+                    "kind": "text",
+                    "text": "title: 未閉じフロントマター"
+                  }
+                ]
+              },
+              {
+                "kind": "heading",
+                "level": 2,
+                "align": "start",
+                "inlines": [
+                  {
+                    "kind": "text",
+                    "text": "第二章　出航"
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "level": 0,
+                "align": "start",
+                "inlines": [
+                  {
+                    "kind": "ruby",
+                    "text": "長すぎる親文字一二三四五六七八九十十一",
+                    "reading": "ルビ",
+                    "mode": "group"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "となろう制限"
+                  },
+                  {
+                    "kind": "ruby",
+                    "text": "親文字十文字超えテスト",
+                    "reading": "読み",
+                    "mode": "group"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "と"
+                  },
+                  {
+                    "kind": "ruby",
+                    "text": "A&B",
+                    "reading": "C<D",
+                    "mode": "group"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "の確認。"
+                  },
+                  {
+                    "kind": "break",
+                    "text": ""
+                  },
+                  {
+                    "kind": "text",
+                    "text": "絵文字傍点："
+                  },
+                  {
+                    "kind": "emphasis",
+                    "text": "👨‍👩‍👧‍👦 と 漢",
+                    "style": "auto"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "。"
+                  }
+                ]
+              }
+            ],
+            "chapterTitle": "第二章　出航",
+            "anchorId": "then-toc-s1"
+          }
+        ],
+        "frontMatter": {
+          "cover": {
+            "kind": "text",
+            "title": "海辺の物語",
+            "subtitle": "副題テスト",
+            "author": "著者太郎",
+            "align": "upper",
+            "titleScale": 2.2
+          },
+          "toc": {
+            "title": "もくじ",
+            "entries": [
+              {
+                "id": "then-toc-s0",
+                "label": "第一章　夜明けの港",
+                "indent": 0
+              },
+              {
+                "id": "then-toc-s1",
+                "label": "第二章　出航",
+                "indent": 0
+              }
+            ]
+          }
+        },
+        "author": "著者太郎"
+      },
+      "estimatedPages": 8,
+      "bodyPages": 4,
+      "frontMatterPages": 4,
+      "vivliostyleHtml": "<!doctype html>\n<html lang=\"ja\">\n<head>\n<meta charset=\"utf-8\">\n<base href=\"thenexport://app/index.html\">\n<title>海辺の物語</title>\n<style>\n@font-face {\n  font-family: \"Noto Serif CJK JP\";\n  src: url(\"thenexport://app/fonts/NotoSerifCJKjp-Regular.otf\") format(\"opentype\");\n  font-style: normal; font-weight: 400; font-display: block;\n}\n@page {\n  size: 128mm 182mm;\n  margin-top: 18mm;\n  margin-bottom: 16mm;\n}\n@page :recto { margin-left: 20mm; margin-right: 14mm; }\n@page :verso { margin-left: 14mm; margin-right: 20mm; }\n@page { @top-center { content: string(chaptertitle); font-size: 8pt; color: #555; writing-mode: horizontal-tb; text-orientation: mixed; } }\n@page :recto { @bottom-left { content: counter(page); font-size: 8pt; color: #555; writing-mode: horizontal-tb; text-orientation: mixed; } }\n@page :verso { @bottom-right { content: counter(page); font-size: 8pt; color: #555; writing-mode: horizontal-tb; text-orientation: mixed; } }\n@page thencover { margin: 0; counter-increment: page 0; @top-left { content: none; } @top-center { content: none; } @top-right { content: none; } @bottom-left { content: none; } @bottom-center { content: none; } @bottom-right { content: none; } }\n@page thenfront { counter-increment: page 0; @top-left { content: none; } @top-center { content: none; } @top-right { content: none; } @bottom-left { content: none; } @bottom-center { content: none; } @bottom-right { content: none; } }\n@page thencover:first, thenfront:first { counter-increment: page 2; }\n@page thenmain:nth(1 of thenmain):blank { counter-increment: page 0; @top-left { content: none; } @top-center { content: none; } @top-right { content: none; } @bottom-left { content: none; } @bottom-center { content: none; } @bottom-right { content: none; } }\n.then-fm { page: thenfront; }\n.then-cover-box { box-sizing: border-box; width: 94mm; height: 147mm; display: flex; flex-direction: column; justify-content: center; text-align: center; }\n.then-cover-upper .then-cover-box { text-align: start; padding-top: 17.76mm; }\np.then-cover-title { font-size: 2.2em; font-weight: 700; line-height: 1.4; margin-block: 0 0.6em; text-align: inherit; }\np.then-cover-subtitle { font-size: 1.25em; margin-block: 0 1.6em; text-align: inherit; }\np.then-cover-author { font-size: 1.15em; margin-block: 0; text-align: inherit; }\n\n.then-toc { break-before: recto; }\np.then-toc-title { font-size: 1.3em; font-weight: 700; margin-block: 0 1.2em; }\n.then-toc-list { list-style: none; margin: 0; padding: 0; }\n.then-toc-entry { margin: 0; padding: 0; }\n.then-toc-indent-1 { padding-inline-start: 1em; }\n.then-toc-indent-2 { padding-inline-start: 2em; }\n.then-toc-link { display: flex; color: inherit; text-decoration: none; }\n.then-toc-label { flex: 0 1 auto; }\n.then-toc-leader { flex: 1 1 auto; min-inline-size: 2em; margin-inline: 0.3em; margin-block-end: 0.8em; border-block-end: 1px dotted currentColor; }\n.then-toc-link::after { content: target-counter(attr(href url), page); flex: none; text-combine-upright: all; }\n:root {\n  font-family: \"Noto Serif CJK JP\", serif;\n  font-size: 3.25mm;\n  line-height: 1.75;\n  writing-mode: vertical-rl;\n  text-orientation: mixed;\n  orphans: 2; widows: 2;\n}\nhtml, body { margin: 0; padding: 0; }\nbody {\n  color: #000; background: #fff;\n  line-break: strict; word-break: normal; overflow-wrap: break-word;\n  \n}\n.then-main { page: thenmain;  }\n.then-viv-section { break-after: auto; }\n.then-viv-srcmark { display: inline; font-size: 0; line-height: 0; }\np, h1, h2, h3, h4, h5, h6 { margin-block: 0 0.9em; margin-inline: 0; padding: 0; text-align: start; }\np.then-blank { margin-block-end: 0.9em; }\nh1, h2, h3, h4, h5, h6 { break-after: avoid-page; font-weight: 700; string-set: chaptertitle content(text); }\nh1 { font-size: 1.4em; }\nh2 { font-size: 1.25em; }\nh3 { font-size: 1.15em; }\n.then-align-center { text-align: center; }\n.then-align-end { text-align: end; }\nruby { ruby-align: center; ruby-position: over; }\nrt { font-size: 0.5em; }\n.then-emphasis { text-emphasis-position: over right; }\n.then-emphasis-auto, .then-emphasis-goma { text-emphasis-style: sesame; }\n.then-emphasis-dot { text-emphasis-style: dot; }\n.then-tcy { text-combine-upright: all; }\n@font-face {\n  font-family: \"Then Code\";\n  src: url(\"thenexport://app/fonts/NotoSansCJKjp-Regular.otf\") format(\"opentype\");\n  font-style: normal; font-weight: 400; font-display: block;\n}\n.then-code, .then-code-inline { font-family: \"Then Code\", monospace; font-size: 0.92em; }\n.then-code { white-space: pre-wrap; text-align: start; }\nstrong { font-weight: 700; }\n.then-figure { display: flex; flex-direction: column; align-items: center; max-block-size: 94mm; margin: 0 0 0.9em; padding: 0; text-align: center; break-inside: avoid; }\n.then-figure.then-align-start { align-items: flex-start; text-align: start; }\n.then-figure.then-align-end { align-items: flex-end; text-align: end; }\n.then-figure img { display: block; flex: 0 1 auto; min-block-size: 0; min-inline-size: 0; max-width: 94mm; max-height: 148mm; object-fit: contain; }\n.then-figure-caption { flex: none; margin-block-start: 0.4em; font-size: 0.85em; line-height: 1.5; }\n.then-image-inline { block-size: 1em; inline-size: auto; vertical-align: middle; }\n.then-image-missing { color: #666; }\n</style>\n</head>\n<body><main class=\"then-viv-document\"><section class=\"then-fm then-fm-cover then-cover-upper\"><div class=\"then-cover-box\"><p class=\"then-cover-title\">海辺の物語</p><p class=\"then-cover-subtitle\">副題テスト</p><p class=\"then-cover-author\">著者太郎</p></div></section>\n<nav class=\"then-fm then-toc\"><p class=\"then-toc-title\">もくじ</p><ol class=\"then-toc-list\"><li class=\"then-toc-entry then-toc-indent-0\"><a class=\"then-toc-link\" href=\"#then-toc-s0\"><span class=\"then-toc-label\">第一章　夜明けの港</span><span class=\"then-toc-leader\"></span></a></li><li class=\"then-toc-entry then-toc-indent-0\"><a class=\"then-toc-link\" href=\"#then-toc-s1\"><span class=\"then-toc-label\">第二章　出航</span><span class=\"then-toc-leader\"></span></a></li></ol></nav><div class=\"then-main\"><section id=\"then-toc-s0\" class=\"then-viv-section\" style=\"break-before: recto;\"><span class=\"then-viv-srcmark\" style=\"string-set: sourcename \"01-港\";\"></span><h1 class=\"then-block then-heading then-align-start\">第一章　夜明けの港</h1>\n<p class=\"then-block then-paragraph then-align-center\">中央寄せの副題</p>\n<p class=\"then-block then-paragraph then-align-end\">右寄せの署名<br>引用風の揃え</p>\n<p class=\"then-block then-paragraph then-align-start\">// エスケープされたスラッシュ行<br><ruby>漢字<rp>（</rp><rt>かんじ</rt><rp>）</rp></ruby>と<ruby>山田太郎<rp>（</rp><rt>やまだたろう</rt><rp>）</rp></ruby>と<ruby>漢<rp>（</rp><rt>かん</rt><rp>）</rp></ruby><ruby>字<rp>（</rp><rt>じ</rt><rp>）</rp></ruby>のルビ。<br><span class=\"then-emphasis then-emphasis-auto\">傍点テスト</span>と<span class=\"then-emphasis then-emphasis-dot\">圏点</span>と<span class=\"then-emphasis then-emphasis-goma\">胡麻</span>と<span class=\"then-emphasis then-emphasis-auto\">自動</span>。<br><span class=\"then-tcy\">20</span>年の<strong>太字</strong>と<code class=\"then-code-inline\">inline code</code>と［＃改丁］。<br>連続行の1行目<br>連続行の2行目</p>\n<figure class=\"then-block then-figure then-align-center\"><img class=\"then-figure-image\" src=\"thenexport://app/image?path=C%3A%5Cwork%5Cimages%5Charbor.png\" alt=\"港の風景\"><figcaption class=\"then-figure-caption\">港の風景</figcaption></figure>\n<p class=\"then-block then-paragraph then-align-start\">行内の<span class=\"then-image-missing\">［アイコン］</span>画像。</p>\n<p class=\"then-block then-code then-align-start\">fmt.Println(&quot;hello&quot;)<br>// コード内コメントは残る</p>\n<p class=\"then-block then-paragraph then-align-start\"><ruby>既存記号<rp>（</rp><rt>テスト</rt><rp>）</rp></ruby>と<span class=\"then-emphasis then-emphasis-auto\">入れ子**太字**</span>の確認。</p></section>\n<section id=\"then-toc-s1\" class=\"then-viv-section\" style=\"break-before: page;\"><span class=\"then-viv-srcmark\" style=\"string-set: sourcename \"02-出航\";\"></span><p class=\"then-block then-paragraph then-align-start\">---<br>title: 未閉じフロントマター</p>\n<h2 class=\"then-block then-heading then-align-start\">第二章　出航</h2>\n<p class=\"then-block then-paragraph then-align-start\"><ruby>長すぎる親文字一二三四五六七八九十十一<rp>（</rp><rt>ルビ</rt><rp>）</rp></ruby>となろう制限<ruby>親文字十文字超えテスト<rp>（</rp><rt>読み</rt><rp>）</rp></ruby>と<ruby>A&amp;B<rp>（</rp><rt>C&lt;D</rt><rp>）</rp></ruby>の確認。<br>絵文字傍点：<span class=\"then-emphasis then-emphasis-auto\">👨‍👩‍👧‍👦 と 漢</span>。</p></section></div></main></body>\n</html>",
+      "docxEntries": [
+        {
+          "name": "[Content_Types].xml",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/><Override PartName=\"/word/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml\"/><Override PartName=\"/word/settings.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml\"/><Override PartName=\"/word/fontTable.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.fontTable+xml\"/><Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/><Override PartName=\"/docProps/app.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.extended-properties+xml\"/><Override PartName=\"/word/header1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml\"/><Override PartName=\"/word/footer1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml\"/><Override PartName=\"/word/header1Even.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml\"/><Override PartName=\"/word/footer1Even.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml\"/><Override PartName=\"/word/header2.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml\"/><Override PartName=\"/word/footer2.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml\"/><Override PartName=\"/word/header2Even.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml\"/><Override PartName=\"/word/footer2Even.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml\"/><Override PartName=\"/word/footer2First.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml\"/></Types>",
+          "base64": false
+        },
+        {
+          "name": "_rels/.rels",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties\" Target=\"docProps/core.xml\"/><Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties\" Target=\"docProps/app.xml\"/></Relationships>",
+          "base64": false
+        },
+        {
+          "name": "word/document.xml",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><w:body><w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"238\"/><w:ind w:left=\"1007\"/><w:jc w:val=\"start\"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:b/><w:bCs/><w:sz w:val=\"40\"/><w:szCs w:val=\"40\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>海辺の物語</w:t></w:r></w:p><w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"360\"/><w:ind w:left=\"1007\"/><w:jc w:val=\"start\"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:sz w:val=\"23\"/><w:szCs w:val=\"23\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>副題テスト</w:t></w:r></w:p><w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\"/><w:ind w:left=\"1007\"/><w:jc w:val=\"start\"/><w:sectPr><w:type w:val=\"nextPage\"/><w:pgSz w:w=\"7257\" w:h=\"10318\"/><w:pgMar w:top=\"1020\" w:right=\"1134\" w:bottom=\"907\" w:left=\"794\" w:header=\"567\" w:footer=\"567\" w:gutter=\"0\"/><w:cols w:space=\"0\"/><w:vAlign w:val=\"center\"/><w:textDirection w:val=\"tbRl\"/></w:sectPr></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:sz w:val=\"21\"/><w:szCs w:val=\"21\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>著者太郎</w:t></w:r></w:p>\n<w:p><w:pPr><w:sectPr><w:type w:val=\"nextPage\"/><w:pgSz w:w=\"7257\" w:h=\"10318\"/><w:pgMar w:top=\"1020\" w:right=\"1134\" w:bottom=\"907\" w:left=\"794\" w:header=\"567\" w:footer=\"567\" w:gutter=\"0\"/><w:cols w:space=\"0\"/><w:textDirection w:val=\"tbRl\"/></w:sectPr></w:pPr></w:p>\n<w:p><w:pPr><w:pStyle w:val=\"ThenTocTitle\"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:b/><w:bCs/><w:sz w:val=\"23\"/><w:szCs w:val=\"23\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>もくじ</w:t></w:r></w:p><w:p><w:pPr><w:pStyle w:val=\"TOC1\"/></w:pPr><w:r><w:fldChar w:fldCharType=\"begin\" w:dirty=\"true\"/></w:r><w:r><w:instrText xml:space=\"preserve\"> TOC \\f \\l &quot;1-3&quot; \\h \\z </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:sz w:val=\"18\"/><w:szCs w:val=\"18\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>第一章　夜明けの港</w:t></w:r></w:p><w:p><w:pPr><w:pStyle w:val=\"TOC1\"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:sz w:val=\"18\"/><w:szCs w:val=\"18\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>第二章　出航</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:p><w:p><w:pPr><w:sectPr><w:type w:val=\"nextPage\"/><w:pgSz w:w=\"7257\" w:h=\"10318\"/><w:pgMar w:top=\"1020\" w:right=\"1134\" w:bottom=\"907\" w:left=\"794\" w:header=\"567\" w:footer=\"567\" w:gutter=\"0\"/><w:cols w:space=\"0\"/><w:textDirection w:val=\"tbRl\"/></w:sectPr></w:pPr><w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\"> IF </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\"> =MOD(</w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r><w:r><w:instrText xml:space=\"preserve\">,2) </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r><w:r><w:instrText xml:space=\"preserve\"> = 1 &quot;</w:instrText></w:r><w:r><w:br w:type=\"page\"/></w:r><w:r><w:instrText xml:space=\"preserve\">&quot; &quot;&quot; </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:p><w:p><w:pPr><w:pStyle w:val=\"Heading1\"/><w:jc w:val=\"start\"/><w:keepNext/><w:keepLines/><w:widowControl/></w:pPr><w:r><w:rPr><w:vanish/></w:rPr><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:rPr><w:vanish/></w:rPr><w:instrText xml:space=\"preserve\"> TC &quot;第一章　夜明けの港&quot; \\l 1 </w:instrText></w:r><w:r><w:rPr><w:vanish/></w:rPr><w:fldChar w:fldCharType=\"end\"/></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>第一章　夜明けの港</w:t></w:r></w:p>\n<w:p><w:pPr><w:jc w:val=\"center\"/><w:widowControl/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>中央寄せの副題</w:t></w:r></w:p>\n<w:p><w:pPr><w:jc w:val=\"end\"/><w:widowControl/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>右寄せの署名</w:t></w:r><w:r><w:br/></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>引用風の揃え</w:t></w:r></w:p>\n<w:p><w:pPr><w:jc w:val=\"start\"/><w:widowControl/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>// エスケープされたスラッシュ行</w:t></w:r><w:r><w:br/></w:r><w:ruby><w:rubyPr><w:rubyAlign w:val=\"center\"/><w:hps w:val=\"10\"/><w:hpsRaise w:val=\"18\"/><w:hpsBaseText w:val=\"18\"/><w:lid w:val=\"ja-JP\"/></w:rubyPr><w:rt><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:sz w:val=\"10\"/><w:szCs w:val=\"10\"/></w:rPr><w:t>かんじ</w:t></w:r></w:rt><w:rubyBase><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>漢字</w:t></w:r></w:rubyBase></w:ruby><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>と</w:t></w:r><w:ruby><w:rubyPr><w:rubyAlign w:val=\"center\"/><w:hps w:val=\"10\"/><w:hpsRaise w:val=\"18\"/><w:hpsBaseText w:val=\"18\"/><w:lid w:val=\"ja-JP\"/></w:rubyPr><w:rt><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:sz w:val=\"10\"/><w:szCs w:val=\"10\"/></w:rPr><w:t>やまだたろう</w:t></w:r></w:rt><w:rubyBase><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>山田太郎</w:t></w:r></w:rubyBase></w:ruby><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>と</w:t></w:r><w:ruby><w:rubyPr><w:rubyAlign w:val=\"center\"/><w:hps w:val=\"10\"/><w:hpsRaise w:val=\"18\"/><w:hpsBaseText w:val=\"18\"/><w:lid w:val=\"ja-JP\"/></w:rubyPr><w:rt><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:sz w:val=\"10\"/><w:szCs w:val=\"10\"/></w:rPr><w:t>かん</w:t></w:r></w:rt><w:rubyBase><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>漢</w:t></w:r></w:rubyBase></w:ruby><w:ruby><w:rubyPr><w:rubyAlign w:val=\"center\"/><w:hps w:val=\"10\"/><w:hpsRaise w:val=\"18\"/><w:hpsBaseText w:val=\"18\"/><w:lid w:val=\"ja-JP\"/></w:rubyPr><w:rt><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:sz w:val=\"10\"/><w:szCs w:val=\"10\"/></w:rPr><w:t>じ</w:t></w:r></w:rt><w:rubyBase><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>字</w:t></w:r></w:rubyBase></w:ruby><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>のルビ。</w:t></w:r><w:r><w:br/></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:em w:val=\"comma\"/></w:rPr><w:t>傍点テスト</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>と</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:em w:val=\"dot\"/></w:rPr><w:t>圏点</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>と</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:em w:val=\"comma\"/></w:rPr><w:t>胡麻</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>と</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:em w:val=\"comma\"/></w:rPr><w:t>自動</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>。</w:t></w:r><w:r><w:br/></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:eastAsianLayout w:vert=\"1\" w:vertCompress=\"1\"/></w:rPr><w:t>20</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>年の</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:b/><w:bCs/></w:rPr><w:t>太字</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>と</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"MS Gothic\" w:hAnsi=\"MS Gothic\" w:eastAsia=\"MS Gothic\" w:cs=\"MS Gothic\"/></w:rPr><w:t xml:space=\"preserve\">inline code</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>と</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>［＃改丁］</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>。</w:t></w:r><w:r><w:br/></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>連続行の1行目</w:t></w:r><w:r><w:br/></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>連続行の2行目</w:t></w:r></w:p>\n<w:p><w:pPr><w:jc w:val=\"center\"/><w:widowControl/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>［港の風景］</w:t></w:r></w:p>\n<w:p><w:pPr><w:jc w:val=\"start\"/><w:widowControl/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>行内の</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>［アイコン］</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>画像。</w:t></w:r></w:p>\n<w:p><w:pPr><w:jc w:val=\"start\"/><w:widowControl/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"MS Gothic\" w:hAnsi=\"MS Gothic\" w:eastAsia=\"MS Gothic\" w:cs=\"MS Gothic\"/></w:rPr><w:t xml:space=\"preserve\">fmt.Println(&quot;hello&quot;)</w:t></w:r><w:r><w:br/></w:r><w:r><w:rPr><w:rFonts w:ascii=\"MS Gothic\" w:hAnsi=\"MS Gothic\" w:eastAsia=\"MS Gothic\" w:cs=\"MS Gothic\"/></w:rPr><w:t xml:space=\"preserve\">// コード内コメントは残る</w:t></w:r></w:p>\n<w:p><w:pPr><w:jc w:val=\"start\"/><w:widowControl/></w:pPr><w:ruby><w:rubyPr><w:rubyAlign w:val=\"center\"/><w:hps w:val=\"10\"/><w:hpsRaise w:val=\"18\"/><w:hpsBaseText w:val=\"18\"/><w:lid w:val=\"ja-JP\"/></w:rubyPr><w:rt><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:sz w:val=\"10\"/><w:szCs w:val=\"10\"/></w:rPr><w:t>テスト</w:t></w:r></w:rt><w:rubyBase><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>既存記号</w:t></w:r></w:rubyBase></w:ruby><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>と</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:em w:val=\"comma\"/></w:rPr><w:t>入れ子**太字**</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>の確認。</w:t></w:r></w:p><w:p><w:pPr><w:sectPr><w:headerReference w:type=\"default\" r:id=\"rId4\"/><w:footerReference w:type=\"default\" r:id=\"rId5\"/><w:headerReference w:type=\"even\" r:id=\"rId6\"/><w:footerReference w:type=\"even\" r:id=\"rId7\"/><w:type w:val=\"nextPage\"/><w:pgSz w:w=\"7257\" w:h=\"10318\"/><w:pgMar w:top=\"1020\" w:right=\"1134\" w:bottom=\"907\" w:left=\"794\" w:header=\"567\" w:footer=\"567\" w:gutter=\"0\"/><w:pgNumType w:start=\"3\"/><w:cols w:num=\"1\" w:space=\"454\"/><w:titlePg/><w:textDirection w:val=\"tbRl\"/></w:sectPr></w:pPr></w:p>\n<w:p><w:pPr><w:jc w:val=\"start\"/><w:widowControl/></w:pPr><w:r><w:rPr><w:vanish/></w:rPr><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:rPr><w:vanish/></w:rPr><w:instrText xml:space=\"preserve\"> TC &quot;第二章　出航&quot; \\l 1 </w:instrText></w:r><w:r><w:rPr><w:vanish/></w:rPr><w:fldChar w:fldCharType=\"end\"/></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>---</w:t></w:r><w:r><w:br/></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>title: 未閉じフロントマター</w:t></w:r></w:p>\n<w:p><w:pPr><w:pStyle w:val=\"Heading2\"/><w:jc w:val=\"start\"/><w:keepNext/><w:keepLines/><w:widowControl/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>第二章　出航</w:t></w:r></w:p>\n<w:p><w:pPr><w:jc w:val=\"start\"/><w:widowControl/></w:pPr><w:ruby><w:rubyPr><w:rubyAlign w:val=\"center\"/><w:hps w:val=\"10\"/><w:hpsRaise w:val=\"18\"/><w:hpsBaseText w:val=\"18\"/><w:lid w:val=\"ja-JP\"/></w:rubyPr><w:rt><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:sz w:val=\"10\"/><w:szCs w:val=\"10\"/></w:rPr><w:t>ルビ</w:t></w:r></w:rt><w:rubyBase><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>長すぎる親文字一二三四五六七八九十十一</w:t></w:r></w:rubyBase></w:ruby><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>となろう制限</w:t></w:r><w:ruby><w:rubyPr><w:rubyAlign w:val=\"center\"/><w:hps w:val=\"10\"/><w:hpsRaise w:val=\"18\"/><w:hpsBaseText w:val=\"18\"/><w:lid w:val=\"ja-JP\"/></w:rubyPr><w:rt><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:sz w:val=\"10\"/><w:szCs w:val=\"10\"/></w:rPr><w:t>読み</w:t></w:r></w:rt><w:rubyBase><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>親文字十文字超えテスト</w:t></w:r></w:rubyBase></w:ruby><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>と</w:t></w:r><w:ruby><w:rubyPr><w:rubyAlign w:val=\"center\"/><w:hps w:val=\"10\"/><w:hpsRaise w:val=\"18\"/><w:hpsBaseText w:val=\"18\"/><w:lid w:val=\"ja-JP\"/></w:rubyPr><w:rt><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:sz w:val=\"10\"/><w:szCs w:val=\"10\"/></w:rPr><w:t>C&lt;D</w:t></w:r></w:rt><w:rubyBase><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>A&amp;B</w:t></w:r></w:rubyBase></w:ruby><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>の確認。</w:t></w:r><w:r><w:br/></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>絵文字傍点：</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:em w:val=\"comma\"/></w:rPr><w:t>👨‍👩‍👧‍👦 と 漢</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>。</w:t></w:r></w:p><w:sectPr><w:headerReference w:type=\"default\" r:id=\"rId8\"/><w:footerReference w:type=\"default\" r:id=\"rId9\"/><w:headerReference w:type=\"even\" r:id=\"rId10\"/><w:footerReference w:type=\"even\" r:id=\"rId11\"/><w:footerReference w:type=\"first\" r:id=\"rId12\"/><w:type w:val=\"nextPage\"/><w:pgSz w:w=\"7257\" w:h=\"10318\"/><w:pgMar w:top=\"1020\" w:right=\"1134\" w:bottom=\"907\" w:left=\"794\" w:header=\"567\" w:footer=\"567\" w:gutter=\"0\"/><w:cols w:num=\"1\" w:space=\"454\"/><w:titlePg/><w:textDirection w:val=\"tbRl\"/></w:sectPr></w:body></w:document>",
+          "base64": false
+        },
+        {
+          "name": "word/styles.xml",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:styles xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:sz w:val=\"18\"/><w:szCs w:val=\"18\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:line=\"324\" w:lineRule=\"atLeast\"/><w:widowControl/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/><w:qFormat/></w:style><w:style w:type=\"paragraph\" w:styleId=\"Heading1\"><w:name w:val=\"heading 1\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:qFormat/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before=\"240\" w:after=\"120\"/></w:pPr><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\"/><w:b/><w:sz w:val=\"29\"/><w:szCs w:val=\"29\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Heading2\"><w:name w:val=\"heading 2\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:qFormat/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before=\"240\" w:after=\"120\"/></w:pPr><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\"/><w:b/><w:sz w:val=\"25\"/><w:szCs w:val=\"25\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Heading3\"><w:name w:val=\"heading 3\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:qFormat/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before=\"240\" w:after=\"120\"/></w:pPr><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\"/><w:b/><w:sz w:val=\"23\"/><w:szCs w:val=\"23\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Heading4\"><w:name w:val=\"heading 4\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:qFormat/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before=\"240\" w:after=\"120\"/></w:pPr><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\"/><w:b/><w:sz w:val=\"21\"/><w:szCs w:val=\"21\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Heading5\"><w:name w:val=\"heading 5\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:qFormat/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before=\"240\" w:after=\"120\"/></w:pPr><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\"/><w:b/><w:sz w:val=\"19\"/><w:szCs w:val=\"19\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Heading6\"><w:name w:val=\"heading 6\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:qFormat/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before=\"240\" w:after=\"120\"/></w:pPr><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\"/><w:b/><w:sz w:val=\"18\"/><w:szCs w:val=\"18\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"TOC1\"><w:name w:val=\"toc 1\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:uiPriority w:val=\"39\"/><w:unhideWhenUsed/><w:pPr><w:tabs><w:tab w:val=\"right\" w:leader=\"dot\" w:pos=\"8391\"/></w:tabs><w:spacing w:after=\"0\"/><w:ind w:left=\"0\"/></w:pPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"TOC2\"><w:name w:val=\"toc 2\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:uiPriority w:val=\"39\"/><w:unhideWhenUsed/><w:pPr><w:tabs><w:tab w:val=\"right\" w:leader=\"dot\" w:pos=\"8391\"/></w:tabs><w:spacing w:after=\"0\"/><w:ind w:left=\"180\"/></w:pPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"TOC3\"><w:name w:val=\"toc 3\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:uiPriority w:val=\"39\"/><w:unhideWhenUsed/><w:pPr><w:tabs><w:tab w:val=\"right\" w:leader=\"dot\" w:pos=\"8391\"/></w:tabs><w:spacing w:after=\"0\"/><w:ind w:left=\"360\"/></w:pPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"ThenTocTitle\"><w:name w:val=\"Then TOC Title\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:pPr><w:spacing w:after=\"230\"/></w:pPr><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\"/><w:b/><w:bCs/><w:sz w:val=\"23\"/><w:szCs w:val=\"23\"/></w:rPr></w:style></w:styles>",
+          "base64": false
+        },
+        {
+          "name": "word/settings.xml",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:settings xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:zoom w:percent=\"100\"/><w:defaultTabStop w:val=\"720\"/><w:mirrorMargins/><w:evenAndOddHeaders/><w:characterSpacingControl w:val=\"doNotCompress\"/><w:updateFields w:val=\"true\"/><w:compat><w:compatSetting w:name=\"compatibilityMode\" w:uri=\"http://schemas.microsoft.com/office/word\" w:val=\"15\"/></w:compat></w:settings>",
+          "base64": false
+        },
+        {
+          "name": "word/_rels/document.xml.rels",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings\" Target=\"settings.xml\"/><Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/fontTable\" Target=\"fontTable.xml\"/><Relationship Id=\"rId4\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/header\" Target=\"header1.xml\"/><Relationship Id=\"rId5\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer\" Target=\"footer1.xml\"/><Relationship Id=\"rId6\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/header\" Target=\"header1Even.xml\"/><Relationship Id=\"rId7\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer\" Target=\"footer1Even.xml\"/><Relationship Id=\"rId8\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/header\" Target=\"header2.xml\"/><Relationship Id=\"rId9\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer\" Target=\"footer2.xml\"/><Relationship Id=\"rId10\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/header\" Target=\"header2Even.xml\"/><Relationship Id=\"rId11\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer\" Target=\"footer2Even.xml\"/><Relationship Id=\"rId12\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer\" Target=\"footer2First.xml\"/></Relationships>",
+          "base64": false
+        },
+        {
+          "name": "word/header1.xml",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:hdr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:p><w:pPr><w:jc w:val=\"center\"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>第一章　夜明けの港</w:t></w:r></w:p></w:hdr>",
+          "base64": false
+        },
+        {
+          "name": "word/footer1.xml",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:ftr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:p><w:pPr><w:jc w:val=\"right\"/></w:pPr><w:fldSimple w:instr=\" PAGE \"><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>1</w:t></w:r></w:fldSimple></w:p></w:ftr>",
+          "base64": false
+        },
+        {
+          "name": "word/header1Even.xml",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:hdr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:p><w:pPr><w:jc w:val=\"center\"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>海辺の物語</w:t></w:r></w:p></w:hdr>",
+          "base64": false
+        },
+        {
+          "name": "word/footer1Even.xml",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:ftr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:p><w:pPr><w:jc w:val=\"left\"/></w:pPr><w:fldSimple w:instr=\" PAGE \"><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>1</w:t></w:r></w:fldSimple></w:p></w:ftr>",
+          "base64": false
+        },
+        {
+          "name": "word/header2.xml",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:hdr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:p><w:pPr><w:jc w:val=\"center\"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>第二章　出航</w:t></w:r></w:p></w:hdr>",
+          "base64": false
+        },
+        {
+          "name": "word/footer2.xml",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:ftr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:p><w:pPr><w:jc w:val=\"right\"/></w:pPr><w:fldSimple w:instr=\" PAGE \"><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>1</w:t></w:r></w:fldSimple></w:p></w:ftr>",
+          "base64": false
+        },
+        {
+          "name": "word/header2Even.xml",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:hdr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:p><w:pPr><w:jc w:val=\"center\"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>海辺の物語</w:t></w:r></w:p></w:hdr>",
+          "base64": false
+        },
+        {
+          "name": "word/footer2Even.xml",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:ftr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:p><w:pPr><w:jc w:val=\"left\"/></w:pPr><w:fldSimple w:instr=\" PAGE \"><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>1</w:t></w:r></w:fldSimple></w:p></w:ftr>",
+          "base64": false
+        },
+        {
+          "name": "word/footer2First.xml",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:ftr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:p><w:pPr><w:jc w:val=\"right\"/></w:pPr><w:fldSimple w:instr=\" PAGE \"><w:r><w:rPr><w:rFonts w:ascii=\"Yu Mincho\" w:hAnsi=\"Yu Mincho\" w:eastAsia=\"Yu Mincho\" w:cs=\"Yu Mincho\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>1</w:t></w:r></w:fldSimple></w:p></w:ftr>",
+          "base64": false
+        },
+        {
+          "name": "word/fontTable.xml",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:fonts xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:font w:name=\"Yu Mincho\"><w:family w:val=\"roman\"/><w:charset w:val=\"80\"/></w:font></w:fonts>",
+          "base64": false
+        },
+        {
+          "name": "docProps/core.xml",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:dcterms=\"http://purl.org/dc/terms/\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"><dc:title>海辺の物語</dc:title><dc:creator>著者太郎</dc:creator><cp:lastModifiedBy>Then</cp:lastModifiedBy><dcterms:created>FIXED</dcterms:created><dcterms:modified>FIXED</dcterms:modified></cp:coreProperties>",
+          "base64": false
+        },
+        {
+          "name": "docProps/app.xml",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Properties xmlns=\"http://schemas.openxmlformats.org/officeDocument/2006/extended-properties\" xmlns:vt=\"http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes\"><Application>Then</Application><AppVersion>0.3.0</AppVersion></Properties>",
+          "base64": false
+        }
+      ]
+    },
+    {
+      "name": "horizontal-a5-2col-image-cover-overlay",
+      "layout": {
+        "name": "標準・縦書き文庫",
+        "page": {
+          "size": "A5",
+          "marginTopMm": 18,
+          "marginBottomMm": 16,
+          "marginInnerMm": 20,
+          "marginOuterMm": 14,
+          "facingPages": false
+        },
+        "body": {
+          "writingMode": "horizontal-tb",
+          "columns": 2,
+          "columnGapMm": 8,
+          "fontFamily": "Noto Sans CJK JP",
+          "fontSize": 10.5,
+          "fontSizeUnit": "pt",
+          "lineHeight": 1.6,
+          "figureCaptions": false
+        },
+        "header": {
+          "enabled": true,
+          "content": "custom",
+          "hideOnTitlePage": false,
+          "hideOnFirstPage": false,
+          "differentOddEven": false,
+          "customText": "カスタム柱"
+        },
+        "footer": {
+          "enabled": true,
+          "content": "page-number",
+          "pageNumber": true,
+          "pageNumberPosition": "top-center",
+          "startPageNumber": 1,
+          "hideOnTitlePage": false,
+          "hideOnFirstPage": false,
+          "differentOddEven": false
+        },
+        "frontMatter": {
+          "cover": {
+            "enabled": true,
+            "kind": "image",
+            "align": "center",
+            "titleScale": 2,
+            "overlayText": true,
+            "textColor": "dark"
+          },
+          "toc": {
+            "enabled": true,
+            "depth": "file",
+            "title": "目次"
+          }
+        }
+      },
+      "frontMatter": {
+        "subtitle": "横書き副題",
+        "author": "横書き著者",
+        "coverImage": {
+          "url": "then-cover://localhost/cover.png",
+          "mime": "image/png",
+          "dataBase64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+          "widthPx": 800,
+          "heightPx": 1200
+        }
+      },
+      "doc": {
+        "schemaVersion": 2,
+        "title": "海辺の物語",
+        "layout": {
+          "name": "標準・縦書き文庫",
+          "page": {
+            "size": "A5",
+            "marginTopMm": 18,
+            "marginBottomMm": 16,
+            "marginInnerMm": 20,
+            "marginOuterMm": 14,
+            "facingPages": false
+          },
+          "body": {
+            "writingMode": "horizontal-tb",
+            "columns": 2,
+            "columnGapMm": 8,
+            "fontFamily": "Noto Sans CJK JP",
+            "fontSize": 10.5,
+            "fontSizeUnit": "pt",
+            "lineHeight": 1.6,
+            "figureCaptions": false
+          },
+          "header": {
+            "enabled": true,
+            "content": "custom",
+            "hideOnTitlePage": false,
+            "hideOnFirstPage": false,
+            "differentOddEven": false,
+            "customText": "カスタム柱"
+          },
+          "footer": {
+            "enabled": true,
+            "content": "page-number",
+            "pageNumber": true,
+            "pageNumberPosition": "top-center",
+            "startPageNumber": 1,
+            "hideOnTitlePage": false,
+            "hideOnFirstPage": false,
+            "differentOddEven": false
+          },
+          "frontMatter": {
+            "cover": {
+              "enabled": true,
+              "kind": "image",
+              "align": "center",
+              "titleScale": 2,
+              "overlayText": true,
+              "textColor": "dark"
+            },
+            "toc": {
+              "enabled": true,
+              "depth": "file",
+              "title": "目次"
+            }
+          }
+        },
+        "sections": [
+          {
+            "source": {
+              "id": "C:\\work\\01-港.md",
+              "path": "C:\\work\\01-港.md",
+              "extension": "md",
+              "displayName": "01-港.md",
+              "chars": 373,
+              "enabled": true,
+              "order": 0,
+              "startMode": "continue",
+              "markupMode": "then-markup"
+            },
+            "blocks": [
+              {
+                "kind": "heading",
+                "level": 1,
+                "align": "start",
+                "inlines": [
+                  {
+                    "kind": "text",
+                    "text": "第一章　夜明けの港"
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "level": 0,
+                "align": "center",
+                "inlines": [
+                  {
+                    "kind": "text",
+                    "text": "中央寄せの副題"
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "level": 0,
+                "align": "end",
+                "inlines": [
+                  {
+                    "kind": "text",
+                    "text": "右寄せの署名"
+                  },
+                  {
+                    "kind": "break",
+                    "text": ""
+                  },
+                  {
+                    "kind": "text",
+                    "text": "引用風の揃え"
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "level": 0,
+                "align": "start",
+                "inlines": [
+                  {
+                    "kind": "text",
+                    "text": "// エスケープされたスラッシュ行"
+                  },
+                  {
+                    "kind": "break",
+                    "text": ""
+                  },
+                  {
+                    "kind": "ruby",
+                    "text": "漢字",
+                    "reading": "かんじ",
+                    "mode": "group"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "と"
+                  },
+                  {
+                    "kind": "ruby",
+                    "text": "山田太郎",
+                    "reading": "やまだたろう",
+                    "mode": "group"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "と"
+                  },
+                  {
+                    "kind": "ruby",
+                    "text": "漢",
+                    "reading": "かん",
+                    "mode": "mono"
+                  },
+                  {
+                    "kind": "ruby",
+                    "text": "字",
+                    "reading": "じ",
+                    "mode": "mono"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "のルビ。"
+                  },
+                  {
+                    "kind": "break",
+                    "text": ""
+                  },
+                  {
+                    "kind": "emphasis",
+                    "text": "傍点テスト",
+                    "style": "auto"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "と"
+                  },
+                  {
+                    "kind": "emphasis",
+                    "text": "圏点",
+                    "style": "dot"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "と"
+                  },
+                  {
+                    "kind": "emphasis",
+                    "text": "胡麻",
+                    "style": "goma"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "と"
+                  },
+                  {
+                    "kind": "emphasis",
+                    "text": "自動",
+                    "style": "auto"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "。"
+                  },
+                  {
+                    "kind": "break",
+                    "text": ""
+                  },
+                  {
+                    "kind": "tcy",
+                    "text": "20"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "年の"
+                  },
+                  {
+                    "kind": "bold",
+                    "text": "太字"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "と"
+                  },
+                  {
+                    "kind": "code",
+                    "text": "inline code"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "と"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "［＃改丁］"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "。"
+                  },
+                  {
+                    "kind": "break",
+                    "text": ""
+                  },
+                  {
+                    "kind": "text",
+                    "text": "連続行の1行目"
+                  },
+                  {
+                    "kind": "break",
+                    "text": ""
+                  },
+                  {
+                    "kind": "text",
+                    "text": "連続行の2行目"
+                  }
+                ]
+              },
+              {
+                "kind": "figure",
+                "level": 0,
+                "align": "center",
+                "inlines": [
+                  {
+                    "kind": "image",
+                    "text": "",
+                    "alt": "港の風景",
+                    "src": "images/harbor.png",
+                    "url": "thenexport://app/image?path=C%3A%5Cwork%5Cimages%5Charbor.png"
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "level": 0,
+                "align": "start",
+                "inlines": [
+                  {
+                    "kind": "text",
+                    "text": "行内の"
+                  },
+                  {
+                    "kind": "image",
+                    "text": "",
+                    "alt": "アイコン",
+                    "src": "https://example.com/icon.png",
+                    "url": null
+                  },
+                  {
+                    "kind": "text",
+                    "text": "画像。"
+                  }
+                ]
+              },
+              {
+                "kind": "code",
+                "level": 0,
+                "align": "start",
+                "inlines": [
+                  {
+                    "kind": "text",
+                    "text": "fmt.Println(\"hello\")"
+                  },
+                  {
+                    "kind": "break",
+                    "text": ""
+                  },
+                  {
+                    "kind": "text",
+                    "text": "// コード内コメントは残る"
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "level": 0,
+                "align": "start",
+                "inlines": [
+                  {
+                    "kind": "ruby",
+                    "text": "既存記号",
+                    "reading": "テスト",
+                    "mode": "group"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "と"
+                  },
+                  {
+                    "kind": "emphasis",
+                    "text": "入れ子**太字**",
+                    "style": "auto"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "の確認。"
+                  }
+                ]
+              }
+            ],
+            "chapterTitle": "第一章　夜明けの港",
+            "anchorId": "then-toc-s0"
+          },
+          {
+            "source": {
+              "id": "C:\\work\\02-出航.txt",
+              "path": "C:\\work\\02-出航.txt",
+              "extension": "txt",
+              "displayName": "02-出航.txt",
+              "chars": 112,
+              "enabled": true,
+              "order": 1,
+              "startMode": "new-page",
+              "markupMode": "then-markup",
+              "frontMatterIssue": "unclosed"
+            },
+            "blocks": [
+              {
+                "kind": "paragraph",
+                "level": 0,
+                "align": "start",
+                "inlines": [
+                  {
+                    "kind": "text",
+                    "text": "---"
+                  },
+                  {
+                    "kind": "break",
+                    "text": ""
+                  },
+                  {
+                    "kind": "text",
+                    "text": "title: 未閉じフロントマター"
+                  }
+                ]
+              },
+              {
+                "kind": "heading",
+                "level": 2,
+                "align": "start",
+                "inlines": [
+                  {
+                    "kind": "text",
+                    "text": "第二章　出航"
+                  }
+                ]
+              },
+              {
+                "kind": "paragraph",
+                "level": 0,
+                "align": "start",
+                "inlines": [
+                  {
+                    "kind": "ruby",
+                    "text": "長すぎる親文字一二三四五六七八九十十一",
+                    "reading": "ルビ",
+                    "mode": "group"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "となろう制限"
+                  },
+                  {
+                    "kind": "ruby",
+                    "text": "親文字十文字超えテスト",
+                    "reading": "読み",
+                    "mode": "group"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "と"
+                  },
+                  {
+                    "kind": "ruby",
+                    "text": "A&B",
+                    "reading": "C<D",
+                    "mode": "group"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "の確認。"
+                  },
+                  {
+                    "kind": "break",
+                    "text": ""
+                  },
+                  {
+                    "kind": "text",
+                    "text": "絵文字傍点："
+                  },
+                  {
+                    "kind": "emphasis",
+                    "text": "👨‍👩‍👧‍👦 と 漢",
+                    "style": "auto"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "。"
+                  }
+                ]
+              }
+            ],
+            "chapterTitle": "第二章　出航",
+            "anchorId": "then-toc-s1"
+          }
+        ],
+        "frontMatter": {
+          "cover": {
+            "kind": "image",
+            "image": {
+              "url": "then-cover://localhost/cover.png",
+              "mime": "image/png",
+              "dataBase64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+              "widthPx": 800,
+              "heightPx": 1200
+            },
+            "overlay": {
+              "title": "海辺の物語",
+              "subtitle": "横書き副題",
+              "author": "横書き著者",
+              "align": "center",
+              "titleScale": 2,
+              "color": "dark"
+            }
+          },
+          "toc": {
+            "title": "目次",
+            "entries": [
+              {
+                "id": "then-toc-s0",
+                "label": "第一章　夜明けの港",
+                "indent": 0
+              },
+              {
+                "id": "then-toc-s1",
+                "label": "第二章　出航",
+                "indent": 0
+              }
+            ]
+          }
+        },
+        "author": "横書き著者"
+      },
+      "estimatedPages": 6,
+      "bodyPages": 4,
+      "frontMatterPages": 2,
+      "vivliostyleHtml": "<!doctype html>\n<html lang=\"ja\">\n<head>\n<meta charset=\"utf-8\">\n<base href=\"thenexport://app/index.html\">\n<title>海辺の物語</title>\n<style>\n@font-face {\n  font-family: \"Noto Sans CJK JP\";\n  src: url(\"thenexport://app/fonts/NotoSansCJKjp-Regular.otf\") format(\"opentype\");\n  font-style: normal; font-weight: 400; font-display: block;\n}\n@page {\n  size: 148mm 210mm;\n  margin-top: 18mm;\n  margin-bottom: 16mm;\n}\n@page :recto { margin-left: 20mm; margin-right: 14mm; }\n@page :verso { margin-left: 14mm; margin-right: 20mm; }\n@page { @top-center { content: \"カスタム柱\"; font-size: 8pt; color: #555; writing-mode: horizontal-tb; text-orientation: mixed; } }\n@page { @top-center { content: counter(page); font-size: 8pt; color: #555; writing-mode: horizontal-tb; text-orientation: mixed; } }\n@page thencover { margin: 0; counter-increment: page 0; @top-left { content: none; } @top-center { content: none; } @top-right { content: none; } @bottom-left { content: none; } @bottom-center { content: none; } @bottom-right { content: none; } }\n@page thenfront { counter-increment: page 0; @top-left { content: none; } @top-center { content: none; } @top-right { content: none; } @bottom-left { content: none; } @bottom-center { content: none; } @bottom-right { content: none; } }\n@page thencover:first, thenfront:first { counter-increment: page 0; }\n@page thenmain:nth(1 of thenmain):blank { counter-increment: page 0; @top-left { content: none; } @top-center { content: none; } @top-right { content: none; } @bottom-left { content: none; } @bottom-center { content: none; } @bottom-right { content: none; } }\n.then-fm { page: thenfront; }\n.then-cover-box { box-sizing: border-box; width: 114mm; height: 175mm; display: flex; flex-direction: column; justify-content: center; text-align: center; }\n.then-cover-upper .then-cover-box { justify-content: flex-start; padding-top: 31.68mm; }\np.then-cover-title { font-size: 2em; font-weight: 700; line-height: 1.4; margin-block: 0 0.6em; text-align: inherit; }\np.then-cover-subtitle { font-size: 1.25em; margin-block: 0 1.6em; text-align: inherit; }\np.then-cover-author { font-size: 1.15em; margin-block: 0; text-align: inherit; }\n.then-fm-cover-image { page: thencover; }\n.then-cover-image { box-sizing: border-box; width: 148mm; height: 210mm; padding: 18mm 14mm 16mm 20mm; background-position: center; background-size: cover; background-repeat: no-repeat; }\n.then-cover-light { color: #fff; text-shadow: 0 0 0.3em rgba(0, 0, 0, 0.6); }\n.then-cover-dark { color: #111; text-shadow: 0 0 0.3em rgba(255, 255, 255, 0.7); }\n.then-toc { break-before: page; }\np.then-toc-title { font-size: 1.3em; font-weight: 700; margin-block: 0 1.2em; }\n.then-toc-list { list-style: none; margin: 0; padding: 0; }\n.then-toc-entry { margin: 0; padding: 0; }\n.then-toc-indent-1 { padding-inline-start: 1em; }\n.then-toc-indent-2 { padding-inline-start: 2em; }\n.then-toc-link { display: flex; color: inherit; text-decoration: none; }\n.then-toc-label { flex: 0 1 auto; }\n.then-toc-leader { flex: 1 1 auto; min-inline-size: 2em; margin-inline: 0.3em; margin-block-end: 0.45em; border-block-end: 1px dotted currentColor; }\n.then-toc-link::after { content: target-counter(attr(href url), page); flex: none; }\n:root {\n  font-family: \"Noto Sans CJK JP\", serif;\n  font-size: 10.5pt;\n  line-height: 1.6;\n  writing-mode: horizontal-tb;\n  text-orientation: mixed;\n  orphans: 2; widows: 2;\n}\nhtml, body { margin: 0; padding: 0; }\nbody {\n  color: #000; background: #fff;\n  line-break: strict; word-break: normal; overflow-wrap: break-word;\n  \n}\n.then-main { page: thenmain; column-count: 2; column-gap: 8mm; column-fill: auto; }\n.then-viv-section { break-after: auto; }\n.then-viv-srcmark { display: inline; font-size: 0; line-height: 0; }\np, h1, h2, h3, h4, h5, h6 { margin-block: 0 0.9em; margin-inline: 0; padding: 0; text-align: start; }\np.then-blank { margin-block-end: 0.9em; }\nh1, h2, h3, h4, h5, h6 { break-after: avoid-page; font-weight: 700; string-set: chaptertitle content(text); }\nh1 { font-size: 1.4em; }\nh2 { font-size: 1.25em; }\nh3 { font-size: 1.15em; }\n.then-align-center { text-align: center; }\n.then-align-end { text-align: end; }\nruby { ruby-align: center; ruby-position: over; }\nrt { font-size: 0.5em; }\n.then-emphasis { text-emphasis-position: over; }\n.then-emphasis-auto, .then-emphasis-goma { text-emphasis-style: sesame; }\n.then-emphasis-dot { text-emphasis-style: dot; }\n.then-tcy { text-combine-upright: none; }\n@font-face {\n  font-family: \"Then Code\";\n  src: url(\"thenexport://app/fonts/NotoSansCJKjp-Regular.otf\") format(\"opentype\");\n  font-style: normal; font-weight: 400; font-display: block;\n}\n.then-code, .then-code-inline { font-family: \"Then Code\", monospace; font-size: 0.92em; }\n.then-code { white-space: pre-wrap; text-align: start; }\nstrong { font-weight: 700; }\n.then-figure { display: flex; flex-direction: column; align-items: center; max-block-size: 176mm; margin: 0 0 0.9em; padding: 0; text-align: center; break-inside: avoid; }\n.then-figure.then-align-start { align-items: flex-start; text-align: start; }\n.then-figure.then-align-end { align-items: flex-end; text-align: end; }\n.then-figure img { display: block; flex: 0 1 auto; min-block-size: 0; min-inline-size: 0; max-width: 53mm; max-height: 176mm; object-fit: contain; }\n.then-figure-caption { flex: none; margin-block-start: 0.4em; font-size: 0.85em; line-height: 1.5; }\n.then-image-inline { block-size: 1em; inline-size: auto; vertical-align: middle; }\n.then-image-missing { color: #666; }\n</style>\n</head>\n<body><main class=\"then-viv-document\"><section class=\"then-fm-cover-image then-cover-center\"><div class=\"then-cover-image then-cover-dark\" style=\"background-image: url(&quot;then-cover://localhost/cover.png&quot;);\"><div class=\"then-cover-box\"><p class=\"then-cover-title\">海辺の物語</p><p class=\"then-cover-subtitle\">横書き副題</p><p class=\"then-cover-author\">横書き著者</p></div></div></section>\n<nav class=\"then-fm then-toc\"><p class=\"then-toc-title\">目次</p><ol class=\"then-toc-list\"><li class=\"then-toc-entry then-toc-indent-0\"><a class=\"then-toc-link\" href=\"#then-toc-s0\"><span class=\"then-toc-label\">第一章　夜明けの港</span><span class=\"then-toc-leader\"></span></a></li><li class=\"then-toc-entry then-toc-indent-0\"><a class=\"then-toc-link\" href=\"#then-toc-s1\"><span class=\"then-toc-label\">第二章　出航</span><span class=\"then-toc-leader\"></span></a></li></ol></nav><div class=\"then-main\"><section id=\"then-toc-s0\" class=\"then-viv-section\" style=\"break-before: page;\"><span class=\"then-viv-srcmark\" style=\"string-set: sourcename \"01-港\";\"></span><h1 class=\"then-block then-heading then-align-start\">第一章　夜明けの港</h1>\n<p class=\"then-block then-paragraph then-align-center\">中央寄せの副題</p>\n<p class=\"then-block then-paragraph then-align-end\">右寄せの署名<br>引用風の揃え</p>\n<p class=\"then-block then-paragraph then-align-start\">// エスケープされたスラッシュ行<br><ruby>漢字<rp>（</rp><rt>かんじ</rt><rp>）</rp></ruby>と<ruby>山田太郎<rp>（</rp><rt>やまだたろう</rt><rp>）</rp></ruby>と<ruby>漢<rp>（</rp><rt>かん</rt><rp>）</rp></ruby><ruby>字<rp>（</rp><rt>じ</rt><rp>）</rp></ruby>のルビ。<br><span class=\"then-emphasis then-emphasis-auto\">傍点テスト</span>と<span class=\"then-emphasis then-emphasis-dot\">圏点</span>と<span class=\"then-emphasis then-emphasis-goma\">胡麻</span>と<span class=\"then-emphasis then-emphasis-auto\">自動</span>。<br><span class=\"then-tcy\">20</span>年の<strong>太字</strong>と<code class=\"then-code-inline\">inline code</code>と［＃改丁］。<br>連続行の1行目<br>連続行の2行目</p>\n<figure class=\"then-block then-figure then-align-center\"><img class=\"then-figure-image\" src=\"thenexport://app/image?path=C%3A%5Cwork%5Cimages%5Charbor.png\" alt=\"港の風景\"></figure>\n<p class=\"then-block then-paragraph then-align-start\">行内の<span class=\"then-image-missing\">［アイコン］</span>画像。</p>\n<p class=\"then-block then-code then-align-start\">fmt.Println(&quot;hello&quot;)<br>// コード内コメントは残る</p>\n<p class=\"then-block then-paragraph then-align-start\"><ruby>既存記号<rp>（</rp><rt>テスト</rt><rp>）</rp></ruby>と<span class=\"then-emphasis then-emphasis-auto\">入れ子**太字**</span>の確認。</p></section>\n<section id=\"then-toc-s1\" class=\"then-viv-section\" style=\"break-before: page;\"><span class=\"then-viv-srcmark\" style=\"string-set: sourcename \"02-出航\";\"></span><p class=\"then-block then-paragraph then-align-start\">---<br>title: 未閉じフロントマター</p>\n<h2 class=\"then-block then-heading then-align-start\">第二章　出航</h2>\n<p class=\"then-block then-paragraph then-align-start\"><ruby>長すぎる親文字一二三四五六七八九十十一<rp>（</rp><rt>ルビ</rt><rp>）</rp></ruby>となろう制限<ruby>親文字十文字超えテスト<rp>（</rp><rt>読み</rt><rp>）</rp></ruby>と<ruby>A&amp;B<rp>（</rp><rt>C&lt;D</rt><rp>）</rp></ruby>の確認。<br>絵文字傍点：<span class=\"then-emphasis then-emphasis-auto\">👨‍👩‍👧‍👦 と 漢</span>。</p></section></div></main></body>\n</html>",
+      "docxEntries": [
+        {
+          "name": "[Content_Types].xml",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/><Override PartName=\"/word/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml\"/><Override PartName=\"/word/settings.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml\"/><Override PartName=\"/word/fontTable.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.fontTable+xml\"/><Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/><Override PartName=\"/docProps/app.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.extended-properties+xml\"/><Override PartName=\"/word/header1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml\"/><Override PartName=\"/word/header2.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml\"/><Override PartName=\"/word/media/cover.png\" ContentType=\"image/png\"/></Types>",
+          "base64": false
+        },
+        {
+          "name": "_rels/.rels",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties\" Target=\"docProps/core.xml\"/><Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties\" Target=\"docProps/app.xml\"/></Relationships>",
+          "base64": false
+        },
+        {
+          "name": "word/document.xml",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><w:body><w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"252\"/><w:jc w:val=\"center\"/></w:pPr><w:r><w:drawing><wp:anchor distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\" simplePos=\"0\" relativeHeight=\"1\" behindDoc=\"1\" locked=\"1\" layoutInCell=\"1\" allowOverlap=\"1\"><wp:simplePos x=\"0\" y=\"0\"/><wp:positionH relativeFrom=\"page\"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom=\"page\"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx=\"5328000\" cy=\"7560000\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/><wp:wrapNone/><wp:docPr id=\"1\" name=\"Cover\"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect=\"1\"/></wp:cNvGraphicFramePr><a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic><pic:nvPicPr><pic:cNvPr id=\"1\" name=\"cover.png\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"rIdThenCover\"/><a:srcRect t=\"2703\" b=\"2703\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"5328000\" cy=\"7560000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:b/><w:bCs/><w:color w:val=\"111111\"/><w:sz w:val=\"42\"/><w:szCs w:val=\"42\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>海辺の物語</w:t></w:r></w:p><w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"420\"/><w:jc w:val=\"center\"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:color w:val=\"111111\"/><w:sz w:val=\"26\"/><w:szCs w:val=\"26\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>横書き副題</w:t></w:r></w:p><w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\"/><w:jc w:val=\"center\"/><w:sectPr><w:type w:val=\"nextPage\"/><w:pgSz w:w=\"8391\" w:h=\"11906\"/><w:pgMar w:top=\"1020\" w:right=\"1134\" w:bottom=\"907\" w:left=\"794\" w:header=\"567\" w:footer=\"567\" w:gutter=\"0\"/><w:cols w:space=\"0\"/><w:vAlign w:val=\"center\"/></w:sectPr></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:color w:val=\"111111\"/><w:sz w:val=\"24\"/><w:szCs w:val=\"24\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>横書き著者</w:t></w:r></w:p>\n<w:p><w:pPr><w:pStyle w:val=\"ThenTocTitle\"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:b/><w:bCs/><w:sz w:val=\"27\"/><w:szCs w:val=\"27\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>目次</w:t></w:r></w:p><w:p><w:pPr><w:pStyle w:val=\"TOC1\"/></w:pPr><w:r><w:fldChar w:fldCharType=\"begin\" w:dirty=\"true\"/></w:r><w:r><w:instrText xml:space=\"preserve\"> TOC \\f \\l &quot;1-3&quot; \\h \\z </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:sz w:val=\"21\"/><w:szCs w:val=\"21\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>第一章　夜明けの港</w:t></w:r></w:p><w:p><w:pPr><w:pStyle w:val=\"TOC1\"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:sz w:val=\"21\"/><w:szCs w:val=\"21\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>第二章　出航</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:p><w:p><w:pPr><w:sectPr><w:type w:val=\"nextPage\"/><w:pgSz w:w=\"8391\" w:h=\"11906\"/><w:pgMar w:top=\"1020\" w:right=\"1134\" w:bottom=\"907\" w:left=\"794\" w:header=\"567\" w:footer=\"567\" w:gutter=\"0\"/><w:cols w:space=\"0\"/></w:sectPr></w:pPr></w:p><w:p><w:pPr><w:pStyle w:val=\"Heading1\"/><w:jc w:val=\"start\"/><w:keepNext/><w:keepLines/><w:widowControl/></w:pPr><w:r><w:rPr><w:vanish/></w:rPr><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:rPr><w:vanish/></w:rPr><w:instrText xml:space=\"preserve\"> TC &quot;第一章　夜明けの港&quot; \\l 1 </w:instrText></w:r><w:r><w:rPr><w:vanish/></w:rPr><w:fldChar w:fldCharType=\"end\"/></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>第一章　夜明けの港</w:t></w:r></w:p>\n<w:p><w:pPr><w:jc w:val=\"center\"/><w:widowControl/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>中央寄せの副題</w:t></w:r></w:p>\n<w:p><w:pPr><w:jc w:val=\"end\"/><w:widowControl/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>右寄せの署名</w:t></w:r><w:r><w:br/></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>引用風の揃え</w:t></w:r></w:p>\n<w:p><w:pPr><w:jc w:val=\"start\"/><w:widowControl/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>// エスケープされたスラッシュ行</w:t></w:r><w:r><w:br/></w:r><w:ruby><w:rubyPr><w:rubyAlign w:val=\"center\"/><w:hps w:val=\"11\"/><w:hpsRaise w:val=\"21\"/><w:hpsBaseText w:val=\"21\"/><w:lid w:val=\"ja-JP\"/></w:rubyPr><w:rt><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:sz w:val=\"11\"/><w:szCs w:val=\"11\"/></w:rPr><w:t>かんじ</w:t></w:r></w:rt><w:rubyBase><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>漢字</w:t></w:r></w:rubyBase></w:ruby><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>と</w:t></w:r><w:ruby><w:rubyPr><w:rubyAlign w:val=\"center\"/><w:hps w:val=\"11\"/><w:hpsRaise w:val=\"21\"/><w:hpsBaseText w:val=\"21\"/><w:lid w:val=\"ja-JP\"/></w:rubyPr><w:rt><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:sz w:val=\"11\"/><w:szCs w:val=\"11\"/></w:rPr><w:t>やまだたろう</w:t></w:r></w:rt><w:rubyBase><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>山田太郎</w:t></w:r></w:rubyBase></w:ruby><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>と</w:t></w:r><w:ruby><w:rubyPr><w:rubyAlign w:val=\"center\"/><w:hps w:val=\"11\"/><w:hpsRaise w:val=\"21\"/><w:hpsBaseText w:val=\"21\"/><w:lid w:val=\"ja-JP\"/></w:rubyPr><w:rt><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:sz w:val=\"11\"/><w:szCs w:val=\"11\"/></w:rPr><w:t>かん</w:t></w:r></w:rt><w:rubyBase><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>漢</w:t></w:r></w:rubyBase></w:ruby><w:ruby><w:rubyPr><w:rubyAlign w:val=\"center\"/><w:hps w:val=\"11\"/><w:hpsRaise w:val=\"21\"/><w:hpsBaseText w:val=\"21\"/><w:lid w:val=\"ja-JP\"/></w:rubyPr><w:rt><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:sz w:val=\"11\"/><w:szCs w:val=\"11\"/></w:rPr><w:t>じ</w:t></w:r></w:rt><w:rubyBase><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>字</w:t></w:r></w:rubyBase></w:ruby><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>のルビ。</w:t></w:r><w:r><w:br/></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:em w:val=\"comma\"/></w:rPr><w:t>傍点テスト</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>と</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:em w:val=\"dot\"/></w:rPr><w:t>圏点</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>と</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:em w:val=\"comma\"/></w:rPr><w:t>胡麻</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>と</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:em w:val=\"comma\"/></w:rPr><w:t>自動</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>。</w:t></w:r><w:r><w:br/></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>20</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>年の</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:b/><w:bCs/></w:rPr><w:t>太字</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>と</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"MS Gothic\" w:hAnsi=\"MS Gothic\" w:eastAsia=\"MS Gothic\" w:cs=\"MS Gothic\"/></w:rPr><w:t xml:space=\"preserve\">inline code</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>と</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>［＃改丁］</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>。</w:t></w:r><w:r><w:br/></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>連続行の1行目</w:t></w:r><w:r><w:br/></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>連続行の2行目</w:t></w:r></w:p>\n<w:p><w:pPr><w:jc w:val=\"center\"/><w:widowControl/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>［港の風景］</w:t></w:r></w:p>\n<w:p><w:pPr><w:jc w:val=\"start\"/><w:widowControl/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>行内の</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>［アイコン］</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>画像。</w:t></w:r></w:p>\n<w:p><w:pPr><w:jc w:val=\"start\"/><w:widowControl/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"MS Gothic\" w:hAnsi=\"MS Gothic\" w:eastAsia=\"MS Gothic\" w:cs=\"MS Gothic\"/></w:rPr><w:t xml:space=\"preserve\">fmt.Println(&quot;hello&quot;)</w:t></w:r><w:r><w:br/></w:r><w:r><w:rPr><w:rFonts w:ascii=\"MS Gothic\" w:hAnsi=\"MS Gothic\" w:eastAsia=\"MS Gothic\" w:cs=\"MS Gothic\"/></w:rPr><w:t xml:space=\"preserve\">// コード内コメントは残る</w:t></w:r></w:p>\n<w:p><w:pPr><w:jc w:val=\"start\"/><w:widowControl/></w:pPr><w:ruby><w:rubyPr><w:rubyAlign w:val=\"center\"/><w:hps w:val=\"11\"/><w:hpsRaise w:val=\"21\"/><w:hpsBaseText w:val=\"21\"/><w:lid w:val=\"ja-JP\"/></w:rubyPr><w:rt><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:sz w:val=\"11\"/><w:szCs w:val=\"11\"/></w:rPr><w:t>テスト</w:t></w:r></w:rt><w:rubyBase><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>既存記号</w:t></w:r></w:rubyBase></w:ruby><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>と</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:em w:val=\"comma\"/></w:rPr><w:t>入れ子**太字**</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>の確認。</w:t></w:r></w:p><w:p><w:pPr><w:sectPr><w:headerReference w:type=\"default\" r:id=\"rId4\"/><w:type w:val=\"nextPage\"/><w:pgSz w:w=\"8391\" w:h=\"11906\"/><w:pgMar w:top=\"1020\" w:right=\"1134\" w:bottom=\"907\" w:left=\"794\" w:header=\"567\" w:footer=\"567\" w:gutter=\"0\"/><w:pgNumType w:start=\"1\"/><w:cols w:num=\"2\" w:space=\"454\"/></w:sectPr></w:pPr></w:p>\n<w:p><w:pPr><w:jc w:val=\"start\"/><w:widowControl/></w:pPr><w:r><w:rPr><w:vanish/></w:rPr><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:rPr><w:vanish/></w:rPr><w:instrText xml:space=\"preserve\"> TC &quot;第二章　出航&quot; \\l 1 </w:instrText></w:r><w:r><w:rPr><w:vanish/></w:rPr><w:fldChar w:fldCharType=\"end\"/></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>---</w:t></w:r><w:r><w:br/></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>title: 未閉じフロントマター</w:t></w:r></w:p>\n<w:p><w:pPr><w:pStyle w:val=\"Heading2\"/><w:jc w:val=\"start\"/><w:keepNext/><w:keepLines/><w:widowControl/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>第二章　出航</w:t></w:r></w:p>\n<w:p><w:pPr><w:jc w:val=\"start\"/><w:widowControl/></w:pPr><w:ruby><w:rubyPr><w:rubyAlign w:val=\"center\"/><w:hps w:val=\"11\"/><w:hpsRaise w:val=\"21\"/><w:hpsBaseText w:val=\"21\"/><w:lid w:val=\"ja-JP\"/></w:rubyPr><w:rt><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:sz w:val=\"11\"/><w:szCs w:val=\"11\"/></w:rPr><w:t>ルビ</w:t></w:r></w:rt><w:rubyBase><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>長すぎる親文字一二三四五六七八九十十一</w:t></w:r></w:rubyBase></w:ruby><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>となろう制限</w:t></w:r><w:ruby><w:rubyPr><w:rubyAlign w:val=\"center\"/><w:hps w:val=\"11\"/><w:hpsRaise w:val=\"21\"/><w:hpsBaseText w:val=\"21\"/><w:lid w:val=\"ja-JP\"/></w:rubyPr><w:rt><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:sz w:val=\"11\"/><w:szCs w:val=\"11\"/></w:rPr><w:t>読み</w:t></w:r></w:rt><w:rubyBase><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>親文字十文字超えテスト</w:t></w:r></w:rubyBase></w:ruby><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>と</w:t></w:r><w:ruby><w:rubyPr><w:rubyAlign w:val=\"center\"/><w:hps w:val=\"11\"/><w:hpsRaise w:val=\"21\"/><w:hpsBaseText w:val=\"21\"/><w:lid w:val=\"ja-JP\"/></w:rubyPr><w:rt><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:sz w:val=\"11\"/><w:szCs w:val=\"11\"/></w:rPr><w:t>C&lt;D</w:t></w:r></w:rt><w:rubyBase><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>A&amp;B</w:t></w:r></w:rubyBase></w:ruby><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>の確認。</w:t></w:r><w:r><w:br/></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>絵文字傍点：</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/><w:em w:val=\"comma\"/></w:rPr><w:t>👨‍👩‍👧‍👦 と 漢</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>。</w:t></w:r></w:p><w:sectPr><w:headerReference w:type=\"default\" r:id=\"rId5\"/><w:type w:val=\"nextPage\"/><w:pgSz w:w=\"8391\" w:h=\"11906\"/><w:pgMar w:top=\"1020\" w:right=\"1134\" w:bottom=\"907\" w:left=\"794\" w:header=\"567\" w:footer=\"567\" w:gutter=\"0\"/><w:cols w:num=\"2\" w:space=\"454\"/></w:sectPr></w:body></w:document>",
+          "base64": false
+        },
+        {
+          "name": "word/styles.xml",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:styles xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:sz w:val=\"21\"/><w:szCs w:val=\"21\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:line=\"336\" w:lineRule=\"atLeast\"/><w:widowControl/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/><w:qFormat/></w:style><w:style w:type=\"paragraph\" w:styleId=\"Heading1\"><w:name w:val=\"heading 1\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:qFormat/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before=\"240\" w:after=\"120\"/></w:pPr><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\"/><w:b/><w:sz w:val=\"34\"/><w:szCs w:val=\"34\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Heading2\"><w:name w:val=\"heading 2\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:qFormat/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before=\"240\" w:after=\"120\"/></w:pPr><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\"/><w:b/><w:sz w:val=\"29\"/><w:szCs w:val=\"29\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Heading3\"><w:name w:val=\"heading 3\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:qFormat/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before=\"240\" w:after=\"120\"/></w:pPr><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\"/><w:b/><w:sz w:val=\"26\"/><w:szCs w:val=\"26\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Heading4\"><w:name w:val=\"heading 4\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:qFormat/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before=\"240\" w:after=\"120\"/></w:pPr><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\"/><w:b/><w:sz w:val=\"24\"/><w:szCs w:val=\"24\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Heading5\"><w:name w:val=\"heading 5\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:qFormat/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before=\"240\" w:after=\"120\"/></w:pPr><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\"/><w:b/><w:sz w:val=\"23\"/><w:szCs w:val=\"23\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Heading6\"><w:name w:val=\"heading 6\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:qFormat/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before=\"240\" w:after=\"120\"/></w:pPr><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\"/><w:b/><w:sz w:val=\"21\"/><w:szCs w:val=\"21\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"TOC1\"><w:name w:val=\"toc 1\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:uiPriority w:val=\"39\"/><w:unhideWhenUsed/><w:pPr><w:tabs><w:tab w:val=\"right\" w:leader=\"dot\" w:pos=\"6463\"/></w:tabs><w:spacing w:after=\"0\"/><w:ind w:left=\"0\"/></w:pPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"TOC2\"><w:name w:val=\"toc 2\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:uiPriority w:val=\"39\"/><w:unhideWhenUsed/><w:pPr><w:tabs><w:tab w:val=\"right\" w:leader=\"dot\" w:pos=\"6463\"/></w:tabs><w:spacing w:after=\"0\"/><w:ind w:left=\"210\"/></w:pPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"TOC3\"><w:name w:val=\"toc 3\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:uiPriority w:val=\"39\"/><w:unhideWhenUsed/><w:pPr><w:tabs><w:tab w:val=\"right\" w:leader=\"dot\" w:pos=\"6463\"/></w:tabs><w:spacing w:after=\"0\"/><w:ind w:left=\"420\"/></w:pPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"ThenTocTitle\"><w:name w:val=\"Then TOC Title\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:pPr><w:spacing w:after=\"270\"/></w:pPr><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\"/><w:b/><w:bCs/><w:sz w:val=\"27\"/><w:szCs w:val=\"27\"/></w:rPr></w:style></w:styles>",
+          "base64": false
+        },
+        {
+          "name": "word/settings.xml",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:settings xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:zoom w:percent=\"100\"/><w:defaultTabStop w:val=\"720\"/><w:mirrorMargins/><w:characterSpacingControl w:val=\"doNotCompress\"/><w:updateFields w:val=\"true\"/><w:compat><w:compatSetting w:name=\"compatibilityMode\" w:uri=\"http://schemas.microsoft.com/office/word\" w:val=\"15\"/></w:compat></w:settings>",
+          "base64": false
+        },
+        {
+          "name": "word/_rels/document.xml.rels",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings\" Target=\"settings.xml\"/><Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/fontTable\" Target=\"fontTable.xml\"/><Relationship Id=\"rId4\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/header\" Target=\"header1.xml\"/><Relationship Id=\"rId5\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/header\" Target=\"header2.xml\"/><Relationship Id=\"rIdThenCover\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"media/cover.png\"/></Relationships>",
+          "base64": false
+        },
+        {
+          "name": "word/media/cover.png",
+          "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+          "base64": true
+        },
+        {
+          "name": "word/header1.xml",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:hdr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:p><w:pPr><w:jc w:val=\"center\"/></w:pPr><w:fldSimple w:instr=\" PAGE \"><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>1</w:t></w:r></w:fldSimple></w:p><w:p><w:pPr><w:jc w:val=\"center\"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>カスタム柱</w:t></w:r></w:p></w:hdr>",
+          "base64": false
+        },
+        {
+          "name": "word/header2.xml",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:hdr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:p><w:pPr><w:jc w:val=\"center\"/></w:pPr><w:fldSimple w:instr=\" PAGE \"><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>1</w:t></w:r></w:fldSimple></w:p><w:p><w:pPr><w:jc w:val=\"center\"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Yu Gothic\" w:hAnsi=\"Yu Gothic\" w:eastAsia=\"Yu Gothic\" w:cs=\"Yu Gothic\"/><w:lang w:val=\"ja-JP\" w:eastAsia=\"ja-JP\"/></w:rPr><w:t>カスタム柱</w:t></w:r></w:p></w:hdr>",
+          "base64": false
+        },
+        {
+          "name": "word/fontTable.xml",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:fonts xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:font w:name=\"Yu Gothic\"><w:family w:val=\"swiss\"/><w:charset w:val=\"80\"/></w:font></w:fonts>",
+          "base64": false
+        },
+        {
+          "name": "docProps/core.xml",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:dcterms=\"http://purl.org/dc/terms/\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"><dc:title>海辺の物語</dc:title><dc:creator>横書き著者</dc:creator><cp:lastModifiedBy>Then</cp:lastModifiedBy><dcterms:created>FIXED</dcterms:created><dcterms:modified>FIXED</dcterms:modified></cp:coreProperties>",
+          "base64": false
+        },
+        {
+          "name": "docProps/app.xml",
+          "data": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Properties xmlns=\"http://schemas.openxmlformats.org/officeDocument/2006/extended-properties\" xmlns:vt=\"http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes\"><Application>Then</Application><AppVersion>0.3.0</AppVersion></Properties>",
+          "base64": false
+        }
+      ]
+    }
+  ]
+}

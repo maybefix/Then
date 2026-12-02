@@ -1,0 +1,1 @@
+["# 第一章\n\n本文です。　全角空白。\n## 節\n- 項目\n  - 入れ子\n1. 番号\n\n>> 地付き\n［＃地付き］注記\n中央[(al:center)]です\n\\// 逃がし\n// コメント\n<!-- 注釈\n続き -->\n```js\n# not heading\n```\n|漢字《かんじ》と《《傍点》》\n😀絵文字\t\nend","","\n\n","#\n#見出しなし\n####### 七\n###### 六\n#　全角後","本文だけ\r\nCRLF\r\n","~~~\nopen only\n<!-- unclosed\n\t* タブ\n10) 十\n<!-- same -->\n  // indented comment\n末尾"]
