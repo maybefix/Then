@@ -1,0 +1,683 @@
+{
+ "nodes": [
+  {
+   "id": "a",
+   "type": "text",
+   "x": 0,
+   "y": 0,
+   "width": 200,
+   "height": 100,
+   "text": "a"
+  },
+  {
+   "id": "a1",
+   "type": "text",
+   "x": 28,
+   "y": 116,
+   "width": 200,
+   "height": 100,
+   "text": "a1",
+   "threadParentId": "a",
+   "threadOrder": 1
+  },
+  {
+   "id": "a2",
+   "type": "text",
+   "x": 28,
+   "y": 232,
+   "width": 200,
+   "height": 100,
+   "text": "a2",
+   "threadParentId": "a",
+   "threadOrder": 2
+  },
+  {
+   "id": "a2x",
+   "type": "text",
+   "x": 56,
+   "y": 348,
+   "width": 200,
+   "height": 100,
+   "text": "a2x",
+   "threadParentId": "a2",
+   "threadOrder": 1
+  },
+  {
+   "id": "b",
+   "type": "text",
+   "x": 400,
+   "y": 0,
+   "width": 200,
+   "height": 100,
+   "text": "b",
+   "threadCollapsed": true
+  },
+  {
+   "id": "b1",
+   "type": "text",
+   "x": 428,
+   "y": 116,
+   "width": 200,
+   "height": 100,
+   "text": "b1",
+   "threadParentId": "b",
+   "threadOrder": 1
+  },
+  {
+   "id": "c",
+   "type": "text",
+   "x": 400,
+   "y": 400,
+   "width": 200,
+   "height": 100,
+   "text": "c"
+  },
+  {
+   "id": "d",
+   "type": "text",
+   "x": 380,
+   "y": 380,
+   "width": 200,
+   "height": 100,
+   "text": "d"
+  },
+  {
+   "id": "g",
+   "type": "group",
+   "x": 0,
+   "y": 0,
+   "width": 900,
+   "height": 900,
+   "label": "g"
+  }
+ ],
+ "descendants": {
+  "a": [
+   "a1",
+   "a2",
+   "a2x"
+  ],
+  "b": [
+   "b1"
+  ]
+ },
+ "hidden": [
+  "b1"
+ ],
+ "drops": [
+  {
+   "id": "c",
+   "x": 450,
+   "y": 450,
+   "target": "d"
+  },
+  {
+   "id": "c",
+   "x": 395,
+   "y": 395,
+   "target": "d"
+  },
+  {
+   "id": "c",
+   "x": 100,
+   "y": 50,
+   "target": "a"
+  },
+  {
+   "id": "c",
+   "x": 380,
+   "y": 30,
+   "target": "b"
+  },
+  {
+   "id": "c",
+   "x": 470,
+   "y": 150,
+   "target": ""
+  },
+  {
+   "id": "a",
+   "x": 100,
+   "y": 260,
+   "target": ""
+  },
+  {
+   "id": "c",
+   "x": 800,
+   "y": 800,
+   "target": ""
+  },
+  {
+   "id": "a1",
+   "x": 100,
+   "y": 40,
+   "target": "a"
+  }
+ ],
+ "detaches": [
+  {
+   "id": "a1",
+   "x": 100,
+   "y": 300,
+   "detach": false
+  },
+  {
+   "id": "a1",
+   "x": 100,
+   "y": 560,
+   "detach": false
+  },
+  {
+   "id": "a1",
+   "x": 380,
+   "y": 100,
+   "detach": true
+  },
+  {
+   "id": "a1",
+   "x": 600,
+   "y": 100,
+   "detach": true
+  },
+  {
+   "id": "a2x",
+   "x": 60,
+   "y": 600,
+   "detach": true
+  },
+  {
+   "id": "c",
+   "x": 0,
+   "y": 0,
+   "detach": false
+  }
+ ],
+ "attaches": [
+  {
+   "id": "c",
+   "parent": "a",
+   "nodes": [
+    {
+     "id": "a",
+     "type": "text",
+     "x": 0,
+     "y": 0,
+     "width": 200,
+     "height": 100,
+     "text": "a"
+    },
+    {
+     "id": "a1",
+     "type": "text",
+     "x": 28,
+     "y": 116,
+     "width": 200,
+     "height": 100,
+     "text": "a1",
+     "threadParentId": "a",
+     "threadOrder": 1
+    },
+    {
+     "id": "a2",
+     "type": "text",
+     "x": 28,
+     "y": 232,
+     "width": 200,
+     "height": 100,
+     "text": "a2",
+     "threadParentId": "a",
+     "threadOrder": 2
+    },
+    {
+     "id": "a2x",
+     "type": "text",
+     "x": 56,
+     "y": 348,
+     "width": 200,
+     "height": 100,
+     "text": "a2x",
+     "threadParentId": "a2",
+     "threadOrder": 1
+    },
+    {
+     "id": "b",
+     "type": "text",
+     "x": 400,
+     "y": 0,
+     "width": 200,
+     "height": 100,
+     "text": "b",
+     "threadCollapsed": true
+    },
+    {
+     "id": "b1",
+     "type": "text",
+     "x": 428,
+     "y": 116,
+     "width": 200,
+     "height": 100,
+     "text": "b1",
+     "threadParentId": "b",
+     "threadOrder": 1
+    },
+    {
+     "id": "c",
+     "type": "text",
+     "x": 28,
+     "y": 464,
+     "width": 200,
+     "height": 100,
+     "text": "c",
+     "threadParentId": "a",
+     "threadOrder": 3
+    },
+    {
+     "id": "d",
+     "type": "text",
+     "x": 380,
+     "y": 380,
+     "width": 200,
+     "height": 100,
+     "text": "d"
+    },
+    {
+     "id": "g",
+     "type": "group",
+     "x": 0,
+     "y": 0,
+     "width": 900,
+     "height": 900,
+     "label": "g"
+    }
+   ]
+  },
+  {
+   "id": "c",
+   "parent": "b",
+   "nodes": [
+    {
+     "id": "a",
+     "type": "text",
+     "x": 0,
+     "y": 0,
+     "width": 200,
+     "height": 100,
+     "text": "a"
+    },
+    {
+     "id": "a1",
+     "type": "text",
+     "x": 28,
+     "y": 116,
+     "width": 200,
+     "height": 100,
+     "text": "a1",
+     "threadParentId": "a",
+     "threadOrder": 1
+    },
+    {
+     "id": "a2",
+     "type": "text",
+     "x": 28,
+     "y": 232,
+     "width": 200,
+     "height": 100,
+     "text": "a2",
+     "threadParentId": "a",
+     "threadOrder": 2
+    },
+    {
+     "id": "a2x",
+     "type": "text",
+     "x": 56,
+     "y": 348,
+     "width": 200,
+     "height": 100,
+     "text": "a2x",
+     "threadParentId": "a2",
+     "threadOrder": 1
+    },
+    {
+     "id": "b",
+     "type": "text",
+     "x": 400,
+     "y": 0,
+     "width": 200,
+     "height": 100,
+     "text": "b",
+     "threadCollapsed": false
+    },
+    {
+     "id": "b1",
+     "type": "text",
+     "x": 428,
+     "y": 116,
+     "width": 200,
+     "height": 100,
+     "text": "b1",
+     "threadParentId": "b",
+     "threadOrder": 1
+    },
+    {
+     "id": "c",
+     "type": "text",
+     "x": 428,
+     "y": 232,
+     "width": 200,
+     "height": 100,
+     "text": "c",
+     "threadParentId": "b",
+     "threadOrder": 2
+    },
+    {
+     "id": "d",
+     "type": "text",
+     "x": 380,
+     "y": 380,
+     "width": 200,
+     "height": 100,
+     "text": "d"
+    },
+    {
+     "id": "g",
+     "type": "group",
+     "x": 0,
+     "y": 0,
+     "width": 900,
+     "height": 900,
+     "label": "g"
+    }
+   ]
+  },
+  {
+   "id": "a2",
+   "parent": "a1",
+   "nodes": [
+    {
+     "id": "a",
+     "type": "text",
+     "x": 0,
+     "y": 0,
+     "width": 200,
+     "height": 100,
+     "text": "a"
+    },
+    {
+     "id": "a1",
+     "type": "text",
+     "x": 28,
+     "y": 116,
+     "width": 200,
+     "height": 100,
+     "text": "a1",
+     "threadParentId": "a",
+     "threadOrder": 1
+    },
+    {
+     "id": "a2",
+     "type": "text",
+     "x": 56,
+     "y": 232,
+     "width": 200,
+     "height": 100,
+     "text": "a2",
+     "threadParentId": "a1",
+     "threadOrder": 1
+    },
+    {
+     "id": "a2x",
+     "type": "text",
+     "x": 84,
+     "y": 348,
+     "width": 200,
+     "height": 100,
+     "text": "a2x",
+     "threadParentId": "a2",
+     "threadOrder": 1
+    },
+    {
+     "id": "b",
+     "type": "text",
+     "x": 400,
+     "y": 0,
+     "width": 200,
+     "height": 100,
+     "text": "b",
+     "threadCollapsed": true
+    },
+    {
+     "id": "b1",
+     "type": "text",
+     "x": 428,
+     "y": 116,
+     "width": 200,
+     "height": 100,
+     "text": "b1",
+     "threadParentId": "b",
+     "threadOrder": 1
+    },
+    {
+     "id": "c",
+     "type": "text",
+     "x": 400,
+     "y": 400,
+     "width": 200,
+     "height": 100,
+     "text": "c"
+    },
+    {
+     "id": "d",
+     "type": "text",
+     "x": 380,
+     "y": 380,
+     "width": 200,
+     "height": 100,
+     "text": "d"
+    },
+    {
+     "id": "g",
+     "type": "group",
+     "x": 0,
+     "y": 0,
+     "width": 900,
+     "height": 900,
+     "label": "g"
+    }
+   ]
+  },
+  {
+   "id": "a",
+   "parent": "a2x",
+   "nodes": [
+    {
+     "id": "a",
+     "type": "text",
+     "x": 0,
+     "y": 0,
+     "width": 200,
+     "height": 100,
+     "text": "a"
+    },
+    {
+     "id": "a1",
+     "type": "text",
+     "x": 28,
+     "y": 116,
+     "width": 200,
+     "height": 100,
+     "text": "a1",
+     "threadParentId": "a",
+     "threadOrder": 1
+    },
+    {
+     "id": "a2",
+     "type": "text",
+     "x": 28,
+     "y": 232,
+     "width": 200,
+     "height": 100,
+     "text": "a2",
+     "threadParentId": "a",
+     "threadOrder": 2
+    },
+    {
+     "id": "a2x",
+     "type": "text",
+     "x": 56,
+     "y": 348,
+     "width": 200,
+     "height": 100,
+     "text": "a2x",
+     "threadParentId": "a2",
+     "threadOrder": 1
+    },
+    {
+     "id": "b",
+     "type": "text",
+     "x": 400,
+     "y": 0,
+     "width": 200,
+     "height": 100,
+     "text": "b",
+     "threadCollapsed": true
+    },
+    {
+     "id": "b1",
+     "type": "text",
+     "x": 428,
+     "y": 116,
+     "width": 200,
+     "height": 100,
+     "text": "b1",
+     "threadParentId": "b",
+     "threadOrder": 1
+    },
+    {
+     "id": "c",
+     "type": "text",
+     "x": 400,
+     "y": 400,
+     "width": 200,
+     "height": 100,
+     "text": "c"
+    },
+    {
+     "id": "d",
+     "type": "text",
+     "x": 380,
+     "y": 380,
+     "width": 200,
+     "height": 100,
+     "text": "d"
+    },
+    {
+     "id": "g",
+     "type": "group",
+     "x": 0,
+     "y": 0,
+     "width": 900,
+     "height": 900,
+     "label": "g"
+    }
+   ]
+  },
+  {
+   "id": "d",
+   "parent": "c",
+   "nodes": [
+    {
+     "id": "a",
+     "type": "text",
+     "x": 0,
+     "y": 0,
+     "width": 200,
+     "height": 100,
+     "text": "a"
+    },
+    {
+     "id": "a1",
+     "type": "text",
+     "x": 28,
+     "y": 116,
+     "width": 200,
+     "height": 100,
+     "text": "a1",
+     "threadParentId": "a",
+     "threadOrder": 1
+    },
+    {
+     "id": "a2",
+     "type": "text",
+     "x": 28,
+     "y": 232,
+     "width": 200,
+     "height": 100,
+     "text": "a2",
+     "threadParentId": "a",
+     "threadOrder": 2
+    },
+    {
+     "id": "a2x",
+     "type": "text",
+     "x": 56,
+     "y": 348,
+     "width": 200,
+     "height": 100,
+     "text": "a2x",
+     "threadParentId": "a2",
+     "threadOrder": 1
+    },
+    {
+     "id": "b",
+     "type": "text",
+     "x": 400,
+     "y": 0,
+     "width": 200,
+     "height": 100,
+     "text": "b",
+     "threadCollapsed": true
+    },
+    {
+     "id": "b1",
+     "type": "text",
+     "x": 428,
+     "y": 116,
+     "width": 200,
+     "height": 100,
+     "text": "b1",
+     "threadParentId": "b",
+     "threadOrder": 1
+    },
+    {
+     "id": "c",
+     "type": "text",
+     "x": 400,
+     "y": 400,
+     "width": 200,
+     "height": 100,
+     "text": "c"
+    },
+    {
+     "id": "d",
+     "type": "text",
+     "x": 428,
+     "y": 516,
+     "width": 200,
+     "height": 100,
+     "text": "d",
+     "threadParentId": "c",
+     "threadOrder": 1
+    },
+    {
+     "id": "g",
+     "type": "group",
+     "x": 0,
+     "y": 0,
+     "width": 900,
+     "height": 900,
+     "label": "g"
+    }
+   ]
+  }
+ ]
+}

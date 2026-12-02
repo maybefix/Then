@@ -49,11 +49,20 @@ type scopeHomeState struct {
 	query, filter, order      string
 	createName, createErr     string
 	boards                    []document.CanvasBoardInfo
+	trashedBoards             []document.TrashedBoard
 	board                     *document.CanvasBoardInfo
-	boardSelected, boardEdit  string
-	boardDraft                string
-	boardEditBase             document.Post
-	boardEditFocus            bool
+	boardSelected             string
+	boardSelection            map[string]bool
+	boardUndo, boardRedo      []boardHistory
+	boardEdge                 string
+	boardFirst                string
+	boardFrom                 string
+	view                      canvasViewState
+	boardEdgeDraft            string
+	boardOwner                *application
+	boardOutline              bool
+	boardOutlineFile          string
+	detachedBoard             *detachedCanvas
 }
 
 func (a *application) scopeName() string {
@@ -437,37 +446,23 @@ func (a *application) scopeDialogs(c *ui.Context) {
 	}
 }
 
+// openCanvas opens the first board, as the fixed Then's canvas does when it
+// opens (summaries[0]); with none, the canvas shows "ボードがありません".
 func (a *application) openCanvas() {
+	if a.home.detachedBoard != nil && samePath(a.home.detachedBoard.scope, a.project.Path) {
+		a.home.detachedBoard.window.Focus()
+		return
+	}
+	a.commitCorkboardEdit()
+	a.corkboard.open = false
 	a.home.canvas = true
 	a.home.board = nil
 	a.home.boards = document.CanvasBoards(a.project.Path)
+	if len(a.home.boards) > 0 {
+		a.openIdeaBoard(a.home.boards[0], "")
+	}
 }
 
 func (a *application) canvasView(c *ui.Context) {
-	t := c.Theme()
-	ui.Column(c).Fill().Gap(12).Children(func() {
-		ui.Row(c).Height(36).Gap(8).Padding(0, 12).Background(panelTheme(c).strong).AlignItems(ui.Center).Children(func() {
-			homeButton(c, "本文へ戻る", 26, 12, false).Border(1, t.Border).OnClick(func() { a.home.canvas = false })
-			ui.Text(c, "キャンバス").FontSize(13).FontWeight(650)
-			if a.home.board != nil {
-				homeButton(c, "ボード一覧", 26, 12, false).OnClick(a.openCanvas)
-				ui.Text(c, a.home.board.Name).FontSize(13).SingleLine().Ellipsis("…").MinWidth(0)
-			}
-		})
-		if a.home.board != nil {
-			a.ideaBoardView(c)
-			return
-		}
-		ui.Scroll(c).Grow(1).MinHeight(0).Children(func() {
-			ui.Column(c).Padding(12).Gap(8).Children(func() {
-				if len(a.home.boards) == 0 {
-					ui.Text(c, "ボードがありません").TextColor(t.TextMuted).FontSize(14).AlignSelf(ui.Center)
-				}
-				for _, board := range a.home.boards {
-					ui.Button(c.Key(board.Path), board.Name).AlignSelf(ui.Center).OnClick(func() { a.openIdeaBoard(board, "") })
-				}
-				ui.Button(c, "新しい Idea Board").AlignSelf(ui.Center).OnClick(a.createIdeaBoard)
-			})
-		})
-	})
+	a.boardCanvas(c, false)
 }

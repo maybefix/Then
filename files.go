@@ -9,7 +9,6 @@ import (
 	"thennative/internal/document"
 	"thennative/internal/editor"
 	"thennative/internal/platform"
-	"thennative/internal/samples"
 )
 
 var textFilters = []mygo.FileFilter{
@@ -26,6 +25,9 @@ func (a *application) selectTab(tab *manuscriptTab) {
 	a.active, a.revealTab, a.status = tab, tab, ""
 	a.breadcrumb.open = false
 	a.home.canvas = false
+	a.corkboard.open = false
+	a.closePluginScreen()
+	a.closeExportStudio()
 	if a.libraryGate && a.project != nil {
 		if a.scopeActive == nil {
 			a.scopeActive = make(map[string]*manuscriptTab)
@@ -58,11 +60,6 @@ func (a *application) newTab(text string, file document.File) *manuscriptTab {
 func (a *application) insertTabAfter(tab, after *manuscriptTab) {
 	index := slices.Index(a.tabs, after) + 1
 	a.tabs = slices.Insert(a.tabs, index, tab)
-}
-
-func (a *application) openSample(i int) {
-	a.addTab(samples.Text(sampleLengths[i]), document.File{})
-	a.status = sampleLabels[i] + "の性能試料"
 }
 
 func (a *application) finishFileAction() {
@@ -181,12 +178,15 @@ func (a *application) setProject(project *document.Project) {
 	defer func() {
 		if changed {
 			a.openCheckpoints()
+			a.loadProofreadProject()
+			a.loadPluginProjectAnchors()
 		}
 	}()
 	if changed {
 		a.collapsedFolders, a.focusedFolder = nil, ""
 		a.breadcrumb = breadcrumbState{}
 		a.home.canvas = false
+		a.corkboard = corkboardState{}
 		a.closeTreeReference()
 		a.loadTreeCollapse(project)
 	}
@@ -397,6 +397,7 @@ func (a *application) onClose(ev *mygo.CloseEvent) {
 		a.rememberBesidePosition()
 		a.session.signature = ""
 		a.syncSession()
+		a.flushPluginAnchorsNow()
 		a.closeRecovery()
 		return
 	}

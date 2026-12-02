@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"thennative/internal/document"
+	"thennative/internal/export"
+	"thennative/internal/proofread"
 )
 
 // appState is the device-local startup state. It uses the field names and
@@ -37,6 +39,15 @@ type appState struct {
 	// floatingPanels holds what Tauri keeps in the WebView's localStorage
 	// under then:floating-panels:v1, in the same shape.
 	Panels *panelLayout
+	// proofreadTerms holds global proofreading dictionary terms.
+	ProofreadTerms []proofread.Term
+	// Export settings persisted in app-state.json (Tauri uses localStorage).
+	ExportLastLayout        *export.LayoutProfile     `json:"-"`
+	ExportPresets           []export.SavedPreset      `json:"-"`
+	ExportLastFrontMatter   *export.FrontMatterLayout `json:"-"`
+	ExportSubmissionOptions *export.SubmissionOptions `json:"-"`
+	// Disabled Go-native plugin IDs (enabled by default).
+	DisabledPlugins []string `json:"-"`
 
 	extra    map[string]json.RawMessage
 	settings map[string]json.RawMessage
@@ -152,6 +163,16 @@ func (s *appState) UnmarshalJSON(data []byte) error {
 	stateField(raw, "collapsedFolderPathsByWorkspace", &s.CollapsedFolders)
 	stateField(raw, "collapsedOutlinePathsByWorkspace", &s.CollapsedOutlines)
 	stateField(raw, "floatingPanels", &s.Panels)
+	var rawTerms []proofread.Term
+	stateField(raw, "proofreadTerms", &rawTerms)
+	if len(rawTerms) > 0 {
+		s.ProofreadTerms = proofread.NormalizeTerms(rawTerms, proofread.TermScopeGlobal)
+	}
+	stateField(raw, "exportLastLayout", &s.ExportLastLayout)
+	stateField(raw, "exportPresets", &s.ExportPresets)
+	stateField(raw, "exportLastFrontMatter", &s.ExportLastFrontMatter)
+	stateField(raw, "exportSubmissionOptions", &s.ExportSubmissionOptions)
+	stateField(raw, "disabledPlugins", &s.DisabledPlugins)
 	normalized := make(map[string]workspaceTabs, len(s.DocumentTabs))
 	for key, session := range s.DocumentTabs {
 		session.Tabs = slices.DeleteFunc(session.Tabs, func(tab persistedTab) bool { return tab.Path == "" })
@@ -192,6 +213,12 @@ func (s appState) MarshalJSON() ([]byte, error) {
 	set("collapsedFolderPathsByWorkspace", s.CollapsedFolders, len(s.CollapsedFolders) > 0)
 	set("collapsedOutlinePathsByWorkspace", s.CollapsedOutlines, len(s.CollapsedOutlines) > 0)
 	set("floatingPanels", s.Panels, s.Panels != nil)
+	set("proofreadTerms", s.ProofreadTerms, len(s.ProofreadTerms) > 0)
+	set("exportLastLayout", s.ExportLastLayout, s.ExportLastLayout != nil)
+	set("exportPresets", s.ExportPresets, len(s.ExportPresets) > 0)
+	set("disabledPlugins", s.DisabledPlugins, len(s.DisabledPlugins) > 0)
+	set("exportLastFrontMatter", s.ExportLastFrontMatter, s.ExportLastFrontMatter != nil)
+	set("exportSubmissionOptions", s.ExportSubmissionOptions, s.ExportSubmissionOptions != nil)
 	return json.Marshal(out)
 }
 

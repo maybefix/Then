@@ -1,0 +1,479 @@
+{
+ "sampleBoard": {
+  "nodes": [
+   {
+    "id": "t1",
+    "type": "text",
+    "x": 10,
+    "y": 20,
+    "width": 240,
+    "height": 140,
+    "text": "メモ"
+   },
+   {
+    "id": "f1",
+    "type": "file",
+    "x": 300,
+    "y": 20,
+    "width": 300,
+    "height": 240,
+    "file": "素材/登場人物.md",
+    "color": "4"
+   },
+   {
+    "id": "f2",
+    "type": "file",
+    "x": 300,
+    "y": 280,
+    "width": 300,
+    "height": 240,
+    "file": "10-本文/01-港.txt"
+   },
+   {
+    "id": "f3",
+    "type": "file",
+    "x": 300,
+    "y": 540,
+    "width": 300,
+    "height": 240,
+    "file": "素材/欠損ノート.md"
+   },
+   {
+    "id": "r1",
+    "type": "reference",
+    "x": 650,
+    "y": 20,
+    "width": 380,
+    "height": 260,
+    "scope": "project",
+    "sourcePath": "素材/資料/地図.png",
+    "name": "地図.png",
+    "kind": "image",
+    "size": 1200,
+    "imported": true
+   },
+   {
+    "id": "r2",
+    "type": "reference",
+    "x": 650,
+    "y": 300,
+    "width": 380,
+    "height": 260,
+    "scope": "project",
+    "sourcePath": "素材/資料/年表.pdf",
+    "name": "年表.pdf",
+    "kind": "pdf",
+    "size": 8400,
+    "imported": true
+   },
+   {
+    "id": "r3",
+    "type": "reference",
+    "x": 650,
+    "y": 580,
+    "width": 380,
+    "height": 260,
+    "scope": "project",
+    "sourcePath": "素材\\資料\\地図.PNG",
+    "name": "地図.PNG",
+    "kind": "image",
+    "size": 1200,
+    "imported": true
+   }
+  ],
+  "edges": [
+   {
+    "id": "e1",
+    "fromNode": "t1",
+    "toNode": "f1",
+    "connector": "arrow"
+   },
+   {
+    "id": "e2",
+    "fromNode": "f1",
+    "toNode": "r1",
+    "connector": "line"
+   },
+   {
+    "id": "e3",
+    "fromNode": "r1",
+    "toNode": "r2",
+    "connector": "arrow"
+   },
+   {
+    "id": "e4",
+    "fromNode": "r2",
+    "toNode": "t1",
+    "connector": "dashed"
+   }
+  ]
+ },
+ "refPaths": [
+  "素材/資料/地図.png",
+  "素材/資料/年表.pdf"
+ ],
+ "filePaths": [
+  "素材/登場人物.md",
+  "10-本文/01-港.txt",
+  "素材/欠損ノート.md"
+ ],
+ "textConverted": {
+  "nodes": [
+   {
+    "id": "t1",
+    "type": "text",
+    "x": 10,
+    "y": 20,
+    "width": 240,
+    "height": 140,
+    "text": "メモ"
+   },
+   {
+    "id": "f1",
+    "type": "text",
+    "x": 300,
+    "y": 20,
+    "width": 300,
+    "height": 240,
+    "title": "登場人物",
+    "text": "主人公は灯台守。",
+    "color": "4"
+   },
+   {
+    "id": "f2",
+    "type": "text",
+    "x": 300,
+    "y": 280,
+    "width": 300,
+    "height": 240,
+    "title": "01-港",
+    "text": "霧の朝の出発。"
+   },
+   {
+    "id": "f3",
+    "type": "text",
+    "x": 300,
+    "y": 540,
+    "width": 300,
+    "height": 240,
+    "title": "欠損ノート",
+    "text": ""
+   },
+   {
+    "id": "r1",
+    "type": "reference",
+    "x": 650,
+    "y": 20,
+    "width": 380,
+    "height": 260,
+    "scope": "project",
+    "sourcePath": "素材/資料/地図.png",
+    "name": "地図.png",
+    "kind": "image",
+    "size": 1200,
+    "imported": true
+   },
+   {
+    "id": "r2",
+    "type": "reference",
+    "x": 650,
+    "y": 300,
+    "width": 380,
+    "height": 260,
+    "scope": "project",
+    "sourcePath": "素材/資料/年表.pdf",
+    "name": "年表.pdf",
+    "kind": "pdf",
+    "size": 8400,
+    "imported": true
+   },
+   {
+    "id": "r3",
+    "type": "reference",
+    "x": 650,
+    "y": 580,
+    "width": 380,
+    "height": 260,
+    "scope": "project",
+    "sourcePath": "素材\\資料\\地図.PNG",
+    "name": "地図.PNG",
+    "kind": "image",
+    "size": 1200,
+    "imported": true
+   }
+  ],
+  "edges": [
+   {
+    "id": "e1",
+    "fromNode": "t1",
+    "toNode": "f1",
+    "connector": "arrow"
+   },
+   {
+    "id": "e2",
+    "fromNode": "f1",
+    "toNode": "r1",
+    "connector": "line"
+   },
+   {
+    "id": "e3",
+    "fromNode": "r1",
+    "toNode": "r2",
+    "connector": "arrow"
+   },
+   {
+    "id": "e4",
+    "fromNode": "r2",
+    "toNode": "t1",
+    "connector": "dashed"
+   }
+  ]
+ },
+ "rewrittenMixed": {
+  "nodes": [
+   {
+    "id": "t1",
+    "type": "text",
+    "x": 10,
+    "y": 20,
+    "width": 240,
+    "height": 140,
+    "text": "メモ"
+   },
+   {
+    "id": "f1",
+    "type": "text",
+    "x": 300,
+    "y": 20,
+    "width": 300,
+    "height": 240,
+    "title": "登場人物",
+    "text": "主人公は灯台守。",
+    "color": "4"
+   },
+   {
+    "id": "f2",
+    "type": "text",
+    "x": 300,
+    "y": 280,
+    "width": 300,
+    "height": 240,
+    "title": "01-港",
+    "text": "霧の朝の出発。"
+   },
+   {
+    "id": "f3",
+    "type": "text",
+    "x": 300,
+    "y": 540,
+    "width": 300,
+    "height": 240,
+    "title": "欠損ノート",
+    "text": ""
+   },
+   {
+    "id": "r1",
+    "type": "reference",
+    "x": 650,
+    "y": 20,
+    "width": 380,
+    "height": 260,
+    "scope": "project",
+    "sourcePath": "素材/資料/地図-2.png",
+    "name": "地図-2.png",
+    "kind": "image",
+    "size": 1200,
+    "imported": true
+   },
+   {
+    "id": "r3",
+    "type": "reference",
+    "x": 650,
+    "y": 580,
+    "width": 380,
+    "height": 260,
+    "scope": "project",
+    "sourcePath": "素材/資料/地図-2.png",
+    "name": "地図-2.png",
+    "kind": "image",
+    "size": 1200,
+    "imported": true
+   }
+  ],
+  "edges": [
+   {
+    "id": "e1",
+    "fromNode": "t1",
+    "toNode": "f1",
+    "connector": "arrow"
+   },
+   {
+    "id": "e2",
+    "fromNode": "f1",
+    "toNode": "r1",
+    "connector": "line"
+   }
+  ]
+ },
+ "rewrittenAllDropped": {
+  "nodes": [
+   {
+    "id": "t1",
+    "type": "text",
+    "x": 10,
+    "y": 20,
+    "width": 240,
+    "height": 140,
+    "text": "メモ"
+   },
+   {
+    "id": "f1",
+    "type": "text",
+    "x": 300,
+    "y": 20,
+    "width": 300,
+    "height": 240,
+    "title": "登場人物",
+    "text": "主人公は灯台守。",
+    "color": "4"
+   },
+   {
+    "id": "f2",
+    "type": "text",
+    "x": 300,
+    "y": 280,
+    "width": 300,
+    "height": 240,
+    "title": "01-港",
+    "text": "霧の朝の出発。"
+   },
+   {
+    "id": "f3",
+    "type": "text",
+    "x": 300,
+    "y": 540,
+    "width": 300,
+    "height": 240,
+    "title": "欠損ノート",
+    "text": ""
+   }
+  ],
+  "edges": [
+   {
+    "id": "e1",
+    "fromNode": "t1",
+    "toNode": "f1",
+    "connector": "arrow"
+   }
+  ]
+ },
+ "retargeted": {
+  "nodes": [
+   {
+    "id": "t1",
+    "type": "text",
+    "x": 10,
+    "y": 20,
+    "width": 240,
+    "height": 140,
+    "text": "メモ"
+   },
+   {
+    "id": "f1",
+    "type": "file",
+    "x": 300,
+    "y": 20,
+    "width": 300,
+    "height": 240,
+    "file": "素材/人物/主人公.md",
+    "color": "4"
+   },
+   {
+    "id": "f2",
+    "type": "file",
+    "x": 300,
+    "y": 280,
+    "width": 300,
+    "height": 240,
+    "file": "10-本文/01-港.txt"
+   },
+   {
+    "id": "f3",
+    "type": "file",
+    "x": 300,
+    "y": 540,
+    "width": 300,
+    "height": 240,
+    "file": "素材/欠損ノート.md"
+   },
+   {
+    "id": "r1",
+    "type": "reference",
+    "x": 650,
+    "y": 20,
+    "width": 380,
+    "height": 260,
+    "scope": "project",
+    "sourcePath": "素材/参考資料/地図.png",
+    "name": "地図.png",
+    "kind": "image",
+    "size": 1200,
+    "imported": true
+   },
+   {
+    "id": "r2",
+    "type": "reference",
+    "x": 650,
+    "y": 300,
+    "width": 380,
+    "height": 260,
+    "scope": "project",
+    "sourcePath": "素材/参考資料/年表.pdf",
+    "name": "年表.pdf",
+    "kind": "pdf",
+    "size": 8400,
+    "imported": true
+   },
+   {
+    "id": "r3",
+    "type": "reference",
+    "x": 650,
+    "y": 580,
+    "width": 380,
+    "height": 260,
+    "scope": "project",
+    "sourcePath": "素材/参考資料/地図.PNG",
+    "name": "地図.PNG",
+    "kind": "image",
+    "size": 1200,
+    "imported": true
+   }
+  ],
+  "edges": [
+   {
+    "id": "e1",
+    "fromNode": "t1",
+    "toNode": "f1",
+    "connector": "arrow"
+   },
+   {
+    "id": "e2",
+    "fromNode": "f1",
+    "toNode": "r1",
+    "connector": "line"
+   },
+   {
+    "id": "e3",
+    "fromNode": "r1",
+    "toNode": "r2",
+    "connector": "arrow"
+   },
+   {
+    "id": "e4",
+    "fromNode": "r2",
+    "toNode": "t1",
+    "connector": "dashed"
+   }
+  ]
+ }
+}

@@ -43,11 +43,11 @@ func stripTextExtension(name string) string {
 }
 
 func (a *application) canRegisterTemplate() bool {
-	return a.active != nil && !a.home.canvas && a.checkpoints.studio == nil
+	return a.active != nil && !a.home.canvas && !a.corkboard.open && a.checkpoints.studio == nil
 }
 
 func (a *application) canTidyManuscript() bool {
-	return a.active != nil && !a.home.canvas && a.checkpoints.studio == nil
+	return a.active != nil && !a.home.canvas && !a.corkboard.open && a.checkpoints.studio == nil
 }
 
 func (a *application) openTidyFromMenu() {

@@ -44,9 +44,10 @@ type fileDialog struct {
 
 // treeDrag is the value a tree row drags.
 type treeDrag struct {
-	path   string
-	folder bool
-	paths  []string // the chosen files a drag from a chosen row carries (treeSelection)
+	path      string
+	folder    bool
+	paths     []string // the chosen files a drag from a chosen row carries (treeSelection)
+	reference bool     // image/PDF row in materials: dragged onto canvas as a reference card
 }
 
 // single reports whether the drag carries one entry: the tree, the
@@ -273,9 +274,17 @@ func (a *application) retargetTabs(from, to string) {
 		a.focusedFolder = next
 	}
 	a.retargetTreePaths(from, to)
+	a.retargetProofreadIgnored(from, to)
+	a.retargetPluginAnchors(from, to)
 	if a.project != nil && to != "" {
 		if err := document.NewPostStore(a.project.Path).RetargetNotes(from, to); err != nil {
 			a.status = err.Error()
+		}
+		_ = document.RetargetCanvasBoards(a.project.Path, [][2]string{{from, to}})
+		if a.home.board != nil {
+			if latest, err := document.ReadCanvasBoard(a.home.board.Root, a.home.board.Path); err == nil {
+				a.home.board = &latest
+			}
 		}
 		if a.panels.ideas.status == panelOpen {
 			a.updateIdeas(true)
@@ -345,6 +354,7 @@ func (a *application) deleteEntry(path, name string) {
 		a.focusedFolder = filepath.Dir(path)
 	}
 	a.retargetTreePaths(path, "")
+	a.retargetProofreadIgnored(path, "")
 	a.refreshProject()
 	if err != nil {
 		a.status = err.Error()
@@ -530,7 +540,7 @@ func (a *application) isMaterialsFolder(path string) bool {
 // rowDropZone is Tauri's updateDropTargetFromPoint for one row: a folder's
 // middle 28-72% takes the entry in, otherwise it goes before or after.
 func (a *application) rowDropZone(row ui.Element, entry document.ProjectEntry, drag treeDrag) (treeDrop, bool) {
-	if samePath(drag.path, entry.Path) || drag.folder && within(entry.Path, drag.path) {
+	if drag.reference || samePath(drag.path, entry.Path) || drag.folder && within(entry.Path, drag.path) {
 		return treeDrop{}, false
 	}
 	_, y, _ := row.PointerPosition()
@@ -592,13 +602,13 @@ func (a *application) treeRowDrag(row ui.Element, entry document.ProjectEntry, m
 
 // treeFolderDrop makes a section header take entries into its folder.
 func (a *application) treeFolderDrop(header ui.Element, folder string) {
-	if drag, ok := ui.DragOver[treeDrag](header); ok && drag.single() && !samePath(filepath.Dir(drag.path), folder) && !(drag.folder && sameOrInside(folder, drag.path)) {
+	if drag, ok := ui.DragOver[treeDrag](header); ok && !drag.reference && drag.single() && !samePath(filepath.Dir(drag.path), folder) && !(drag.folder && sameOrInside(folder, drag.path)) {
 		accent := ui.Hex("#2f6feb")
 		header.Draw(func(p *ui.Painter, r ui.Rect) {
 			p.Stroke(ui.Rect{X: r.X + 1, Y: r.Y + 1, W: r.W - 2, H: r.H - 2}, accent, 1.5, 4)
 		})
 	}
-	if drag, ok := ui.Drop[treeDrag](header); ok && drag.single() {
+	if drag, ok := ui.Drop[treeDrag](header); ok && !drag.reference && drag.single() {
 		a.treeSelect.replace()
 		a.moveEntry(drag, treeDrop{target: folder, position: "into"})
 	}

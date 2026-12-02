@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"slices"
 	"strings"
+
+	"thennative/internal/proofread"
 )
 
 // The writing settings are kept in the state file's settings object under
@@ -95,6 +97,10 @@ func (a *application) loadWritingSettings() {
 	s.showComments = st.settingBool("showComments", s.showComments)
 	s.countWhitespace = st.settingBool("countWhitespace", s.countWhitespace)
 	s.countCode = st.settingBool("countCode", s.countCode)
+	var canvasMode, canvasFont string
+	_ = json.Unmarshal(st.settings["canvasDefaultWritingMode"], &canvasMode)
+	_ = json.Unmarshal(st.settings["canvasDefaultFontSource"], &canvasFont)
+	s.canvasVertical, s.canvasEditorFont = canvasMode == "vertical-rl", canvasFont == "editor"
 	a.showPath = st.settingBool("showStatusFilePath", a.showPath)
 	if raw, ok := st.settings["manuscript"]; ok {
 		m := manuscriptSettingsState{CharactersPerLine: s.msChars, LinesPerPage: s.msLines, FontSize: s.msSize,
@@ -113,6 +119,14 @@ func (a *application) loadWritingSettings() {
 			s.msGrid, s.msBoundaries = m.ShowGrid, m.ShowPageBoundaries
 		}
 	}
+	a.proofread.settings = proofread.DefaultSettings()
+	if raw, ok := st.settings["proofread"]; ok {
+		stored := proofread.DefaultSettings()
+		if json.Unmarshal(raw, &stored) == nil {
+			a.proofread.settings = proofread.NormalizeSettings(stored)
+		}
+	}
+	a.proofread.globalTerms = proofread.NormalizeTerms(st.ProofreadTerms, proofread.TermScopeGlobal)
 }
 
 // storeWritingSettings writes the settings back into the state's settings
@@ -154,6 +168,15 @@ func (a *application) storeWritingSettings() {
 	if s.verticalPageFlow {
 		pageFlow = "vertical"
 	}
+	canvasMode, canvasFont := "horizontal-tb", "ui"
+	if s.canvasVertical {
+		canvasMode = "vertical-rl"
+	}
+	if s.canvasEditorFont {
+		canvasFont = "editor"
+	}
+	st.setSetting("canvasDefaultWritingMode", canvasMode)
+	st.setSetting("canvasDefaultFontSource", canvasFont)
 	st.setSetting("editorDisplayMode", displayMode)
 	st.setSetting("pageFlowDirection", pageFlow)
 	for key, value := range map[string]any{
@@ -172,4 +195,6 @@ func (a *application) storeWritingSettings() {
 		mode = "manuscript"
 	}
 	st.setSetting("manuscript", manuscriptSettingsState{mode, s.msChars, s.msLines, s.msGrid, s.msBoundaries, s.msSize})
+	st.setSetting("proofread", proofread.NormalizeSettings(a.proofread.settings))
+	st.ProofreadTerms = proofread.NormalizeTerms(a.proofread.globalTerms, proofread.TermScopeGlobal)
 }

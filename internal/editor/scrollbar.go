@@ -36,14 +36,45 @@ func (e *Editor) scrollbar(bounds ui.Rect, style ui.ScrollbarStyle) ui.Scrollbar
 	}
 }
 
+func (e *Editor) clampedScrollbarInset(length float32) float32 {
+	if e.scrollbarInset <= 0 || length <= 0 {
+		return 0
+	}
+	return min(e.scrollbarInset, length/4)
+}
+
+func (e *Editor) scrollbarBox(bounds ui.Rect) ui.Rect {
+	if e.geometry.Horizontal && !e.geometry.Paged {
+		inset := e.clampedScrollbarInset(bounds.H)
+		bounds.Y += inset
+		bounds.H = max(0, bounds.H-2*inset)
+		return bounds
+	}
+	inset := e.clampedScrollbarInset(bounds.W)
+	bounds.X += inset
+	bounds.W = max(0, bounds.W-2*inset)
+	return bounds
+}
+
 func (e *Editor) scrollbarView(c *ui.Context, disabled bool) {
 	t := c.Theme()
+	rounded := e.scrollbarInset > 0
+	trackColor := t.Scrollbar.Alpha(.12)
+	if rounded {
+		// Inside rounded floating cards, omit the full-bleed rectangular track
+		// so the card's corner radius never clips the scrollbar; show a soft
+		// pill track inside the inset bounds only while hovering or dragging.
+		trackColor = ui.Transparent
+	}
 	style := (ui.ScrollbarStyle{
 		TrackWidth: scrollbarWidth, ThumbWidth: 6, MinLength: 40,
-		Track: t.Scrollbar.Alpha(.12), Thumb: t.Scrollbar, Hover: t.TextMuted, Active: t.TextMuted,
+		Track: trackColor, Thumb: t.Scrollbar, Hover: t.TextMuted, Active: t.TextMuted,
 	}).Resolve(t)
-	gutter := ui.Box(c).Shrink(0).Background(t.Surface).
+	gutter := ui.Box(c).Shrink(0).
 		Role(ui.RoleScroll).Label("本文スクロール").Disabled(disabled)
+	if !e.transparentBg {
+		gutter.Background(t.Surface)
+	}
 	if e.geometry.Horizontal && !e.geometry.Paged {
 		gutter.Width(scrollbarWidth).FillHeight()
 	} else {
@@ -52,8 +83,22 @@ func (e *Editor) scrollbarView(c *ui.Context, disabled bool) {
 	gutter.HandleInput(func(ev ui.InputEvent) bool {
 		return e.scrollbarInput(ev, style)
 	}).Draw(func(p *ui.Painter, bounds ui.Rect) {
-		p.Scrollbar(e.scrollbar(bounds, style), ui.ScrollbarState{
-			Hovered: gutter.Hovered(), Dragging: e.scroll.dragging,
+		box := e.scrollbarBox(bounds)
+		bar := e.scrollbar(box, style)
+		hovered := gutter.Hovered()
+		if rounded && bar.Scrolls() && (hovered || e.scroll.dragging) {
+			pill := box
+			if bar.Horizontal {
+				pill.Y += (pill.H - 6) / 2
+				pill.H = 6
+			} else {
+				pill.X += (pill.W - 6) / 2
+				pill.W = 6
+			}
+			p.Fill(pill, t.Scrollbar.Alpha(.12), 3)
+		}
+		p.Scrollbar(bar, ui.ScrollbarState{
+			Hovered: hovered, Dragging: e.scroll.dragging,
 		})
 	})
 }
@@ -62,8 +107,13 @@ func (e *Editor) scrollbarInput(ev ui.InputEvent, style ui.ScrollbarStyle) bool 
 	bounds := ui.Rect{W: e.geometry.Width, H: scrollbarWidth}
 	point := ev.X
 	if e.geometry.Horizontal && !e.geometry.Paged {
-		bounds.W, bounds.H = scrollbarWidth, e.geometry.Height
-		point = ev.Y
+		inset := e.clampedScrollbarInset(e.geometry.Height)
+		bounds.W, bounds.H = scrollbarWidth, max(0, e.geometry.Height-2*inset)
+		point = ev.Y - inset
+	} else {
+		inset := e.clampedScrollbarInset(e.geometry.Width)
+		bounds.W = max(0, e.geometry.Width-2*inset)
+		point = ev.X - inset
 	}
 	bar := e.scrollbar(bounds, style)
 	switch ev.Kind {

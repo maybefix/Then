@@ -220,6 +220,13 @@ func (a *application) refreshPortableState(focus bool) {
 	}
 	a.checkpoints.conflict = ""
 	a.progress = &progressRecord{root, progress}
+	if terms, err := document.LoadProjectProofreadTerms(root); err == nil {
+		a.proofread.projectTerms = terms
+	}
+	if ignored, err := document.LoadProjectProofreadIgnored(root); err == nil {
+		a.proofread.ignored = ignored
+	}
+	a.proofread.invalidateProofreadScan()
 	if a.treeData != nil && a.treeData.project == a.project {
 		a.treeData.status = progress.Progress
 	}

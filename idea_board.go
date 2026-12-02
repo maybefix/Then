@@ -1,14 +1,22 @@
 package main
 
 import (
+	"errors"
+	"fmt"
+	"math"
 	"path/filepath"
-	"slices"
+	"runtime"
+	"strconv"
 	"strings"
 	"time"
+	"unicode/utf16"
 
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
+	"thennative/internal/brand"
 	"thennative/internal/document"
-	"thennative/internal/editor"
+	"thennative/internal/notation"
 )
 
 type ideaBoardPlace struct {
@@ -18,6 +26,12 @@ type ideaBoardPlace struct {
 
 func (a *application) openIdeaBoard(board document.CanvasBoardInfo, card string) {
 	if a.project == nil || a.navigationDisabled() || a.activeComposing() {
+		return
+	}
+	if detached := a.home.detachedBoard; detached != nil && samePath(board.Path, detached.board.home.board.Path) {
+		detached.board.home.boardSelected = card
+		detached.window.Invalidate()
+		detached.window.Focus()
 		return
 	}
 	latest, err := document.ReadCanvasBoard(board.Root, board.Path)
@@ -34,189 +48,407 @@ func (a *application) openIdeaBoard(board document.CanvasBoardInfo, card string)
 		a.enterProject(project, "", false)
 	}
 	a.updateIdeas(true)
+	a.commitCorkboardEdit()
+	a.corkboard.open = false
 	a.home.canvas, a.home.board = true, &latest
-	a.home.boardSelected, a.home.boardEdit = card, ""
+	a.home.boardSelected = card
+	a.home.boardSelection, a.home.boardEdge = nil, ""
+	a.home.view.tool, a.home.boardFrom = "", ""
+	a.home.boardUndo, a.home.boardRedo = nil, nil
 }
 
+// createIdeaBoard asks for the new board's name, as openCreateModal, with
+// "<作品名> ボード" to start from.
 func (a *application) createIdeaBoard() {
 	if a.project == nil || a.navigationDisabled() {
 		return
 	}
-	board, err := document.CreateIdeaBoard(a.project.Path)
-	if err != nil {
-		a.showToast(err.Error())
-		return
-	}
-	a.openIdeaBoard(board, "")
+	v := &a.home.view
+	v.modal, v.modalDraft, v.focusEdit, v.boardMenu = "create", a.scopeName()+" ボード", true, false
 }
 
 func (a *application) applyBoardCard(board document.CanvasBoardInfo, current, next document.CanvasCard) bool {
-	updated, err := board.ChangePostCard(current, next)
+	return a.applyBoardChanges(board, []document.CanvasCardChange{{Before: current, After: next}}, nil, nil)
+}
+
+type boardHistory struct {
+	snapshot document.CanvasBoardInfo
+	posts    []document.Post
+	made     []madeManuscript // manuscripts the step made, trashed if it is undone
+	restore  func() error
+}
+
+func (a *application) applyBoardChanges(board document.CanvasBoardInfo, cards []document.CanvasCardChange, edge *document.CanvasEdgeChange, posts []document.Post) bool {
+	updated, err := board.Change(cards, edge)
 	if err != nil {
 		a.showToast(err.Error())
 		if latest, readErr := document.ReadCanvasBoard(board.Root, board.Path); readErr == nil {
 			a.home.board = &latest
+			a.home.boardUndo, a.home.boardRedo = nil, nil
 		}
 		return false
 	}
-	a.home.board = &updated
-	a.ideas.boards = nil
+	a.commitBoard(board, updated, posts)
 	return true
 }
 
-func (a *application) ideaBoardView(c *ui.Context) {
-	board := *a.home.board
-	posts := map[string]document.Post{}
-	for _, post := range a.ideas.posts {
-		posts[post.ID] = post
+func (a *application) commitBoard(before, updated document.CanvasBoardInfo, posts []document.Post) {
+	a.home.boardUndo = append(a.home.boardUndo, boardHistory{snapshot: before, posts: posts})
+	if len(a.home.boardUndo) > 50 {
+		a.home.boardUndo = a.home.boardUndo[1:]
 	}
-	t := c.Theme()
-	width, height := c.Size()
-	minX, minY := float32(0), float32(0)
-	for _, card := range board.Cards {
-		minX, minY = min(minX, card.X-12), min(minY, card.Y-12)
-		width = max(width, card.X-minX+max(card.Width, 140)+80)
-		height = max(height, card.Y-minY+max(card.Height, 84)+80)
-	}
-	disabled := a.navigationDisabled()
-	ui.Scroll(c.Key(board.Path)).Grow(1).MinHeight(0).FillWidth().ScrollbarAxes(true, true).Children(func() {
-		plane := ui.Box(c).Size(width, height).Shrink(0).Background(t.Surface).Label(board.Name)
-		if !disabled {
-			if _, ok := ui.DragOver[editor.PostTextDrop](plane); ok {
-				plane.Border(1, t.Accent)
-			}
-			if dropped, ok := ui.Drop[editor.PostTextDrop](plane); ok {
-				x, y, _ := plane.PointerPosition()
-				if dropped.Card != "" {
-					for _, card := range board.Cards {
-						if card.ID == dropped.Card {
-							next := card
-							next.X, next.Y = x+minX-18, y+minY-12
-							a.applyBoardCard(board, card, next)
-							break
-						}
-					}
-				} else if posts[dropped.ID].ID != "" {
-					card := document.CanvasCard{Type: "post", Post: dropped.ID, X: x + minX, Y: y + minY, Width: 280, Height: 180}
-					a.applyBoardCard(board, document.CanvasCard{}, card)
-				}
-			}
-		}
-		plane.Children(func() {
-			for _, card := range board.Cards {
-				a.ideaBoardCard(c.Key(card.ID), board, card, posts[card.Post], card.X-minX, card.Y-minY, disabled)
-			}
-		})
-	})
+	a.home.boardRedo = nil
+	a.home.board = &updated
+	a.ideas.boards = nil
 }
 
-func (a *application) ideaBoardCard(c *ui.Context, board document.CanvasBoardInfo, card document.CanvasCard, post document.Post, x, y float32, disabled bool) {
-	t := c.Theme()
-	body := cmpOr(card.Text, card.Label, card.File, card.Type)
-	if card.Type == "post" {
-		body = cmpOr(post.Body, "元の投稿が見つかりません")
+func (a *application) stepBoardHistory(redo bool) {
+	from, to := &a.home.boardUndo, &a.home.boardRedo
+	if redo {
+		from, to = to, from
 	}
-	if card.Type == "group" {
-		ui.Box(c).Absolute().Left(x).Top(y).Size(max(1, card.Width), max(1, card.Height)).Border(1, t.Border).
-			Children(func() { ui.Text(c, body).FontSize(11).Padding(4) })
+	if a.home.board == nil || len(*from) == 0 {
 		return
 	}
-	box := ui.Column(c).Absolute().Left(x).Top(y).Size(max(140, card.Width), max(84, card.Height)).
-		Background(t.Background).Border(1, t.Border).Radius(7).Clip()
-	if a.home.boardSelected == card.ID {
-		box.Border(2, t.Accent).ScrollIntoView()
-		a.home.boardSelected = ""
-	}
-	box.Children(func() {
-		ui.Row(c).Padding(0, 4).Height(26).Shrink(0).Gap(4).AlignItems(ui.Center).Background(panelTheme(c).strong).Children(func() {
-			label := "カード"
-			if card.Type == "post" {
-				label = "投稿カード"
-			}
-			handle := ui.Text(c, label).FontSize(11).Padding(0, 4).Grow(1)
-			if !disabled {
-				handle.Cursor(ui.CursorGrab).Drag(editor.PostTextDrop{ID: post.ID, Card: card.ID})
-			}
-			if card.Type == "text" || card.Type == "post" {
-				ideaAction(c.Key("card action"), "…", 24, disabled).Label("カードのその他の操作").
-					PopoverMenuButton(func(m *ui.Menu) {
-						if card.Type == "post" {
-							a.postCardMenu(m, board, card, post)
-						} else if m.Item("投稿にする").Disabled(strings.TrimSpace(card.Text) == "").Chosen() {
-							a.convertBoardPost(board, card)
-						}
-					})
-			}
-		})
-		if a.home.boardEdit == card.ID && post.ID != "" {
-			focus := a.home.boardEditFocus
-			a.home.boardEditFocus = false
-			ideaComposer(c.Key("card edit"), "変更を保存", &a.home.boardDraft, max(32, min(80, card.Height-80)), focus, disabled, func() {
-				if strings.TrimSpace(a.home.boardDraft) != "" && a.finishPost(a.ideas.store.Edit(a.home.boardEditBase, a.home.boardDraft, time.Now())) {
-					a.home.boardEdit = ""
-				}
-			})
+	entry := (*from)[len(*from)-1]
+	before := *a.home.board
+	var rollback func() error
+	var err error
+	if len(entry.posts) != 0 {
+		if redo {
+			err = entry.restore()
+			rollback = func() error { _, err := a.ideas.store.DeleteMany(entry.posts); return err }
+		} else {
+			rollback, err = a.ideas.store.DeleteMany(entry.posts)
+		}
+		if err != nil {
+			a.showToast(err.Error())
 			return
 		}
-		ui.Scroll(c).Grow(1).MinHeight(0).Padding(6).Children(func() {
-			ui.Text(c, body).FontSize(13).FillWidth().MinWidth(0).LineHeight(1.5)
-		})
-	})
+	}
+	updated, err := before.Restore(entry.snapshot)
+	if err != nil {
+		if rollback != nil {
+			err = errors.Join(err, rollback())
+		}
+		a.showToast(err.Error())
+		return
+	}
+	*from = (*from)[:len(*from)-1]
+	*to = append(*to, boardHistory{snapshot: before, posts: entry.posts, restore: rollback, made: entry.made})
+	if !redo && len(entry.made) > 0 {
+		defer a.trashUnchangedManuscripts(entry.made)
+	}
+	a.home.board = &updated
+	a.home.view.editing, a.home.boardEdge = "", ""
+	a.home.boardSelection = nil
+	a.updateIdeas(true)
+	a.refreshOtherCanvasPosts()
 }
 
-func (a *application) postCardMenu(m *ui.Menu, board document.CanvasBoardInfo, card document.CanvasCard, post document.Post) {
-	if m.Item("元の投稿を開く").Disabled(post.ID == "").Chosen() {
-		a.revealIdea(post.ID)
-	}
-	if m.Item("投稿を編集").Disabled(post.ID == "").Chosen() {
-		a.home.boardEdit, a.home.boardDraft = card.ID, post.Body
-		a.home.boardEditBase = post
-		a.home.boardEditFocus = true
-	}
-	if post.Note != nil {
-		target := a.ideas.noteTargets[*post.Note]
-		if m.Item("ノートを開く").Disabled(target[1] == "").Chosen() {
-			a.openIdeaNote(target[0], target[1])
+func (a *application) convertBoardPosts(board document.CanvasBoardInfo, cards []document.CanvasCard) {
+	var changes []document.CanvasCardChange
+	var bodies []string
+	for _, card := range cards {
+		if card.Type == "text" && strings.TrimSpace(card.Text) != "" {
+			bodies = append(bodies, card.Text)
+			changes = append(changes, document.CanvasCardChange{Before: card, After: card})
 		}
 	}
-	if m.Item("カードを削除").Chosen() {
-		a.applyBoardCard(board, card, document.CanvasCard{})
+	if len(changes) == 0 {
+		return
 	}
-}
-
-func (a *application) convertBoardPost(board document.CanvasBoardInfo, card document.CanvasCard) {
 	store := a.ideas.store
-	post, err := store.Create(card.Text, "", time.Now())
+	posts, err := store.CreateMany(bodies, time.Now())
 	if !a.finishPost(err) {
 		return
 	}
-	next := card
-	next.Type, next.Post, next.Text = "post", post.ID, ""
-	if !a.applyBoardCard(board, card, next) {
-		_, err := store.Delete(post)
-		a.finishPost(err)
+	for i, post := range posts {
+		next := &changes[i].After
+		next.Type, next.Post, next.Text = "post", post.ID, ""
+		next.ThreadParent, next.ThreadOrder, next.ThreadCollapsed = "", 0, false
+	}
+	changes = append(changes, releaseThreadChildren(board.Cards, changes)...)
+	if !a.applyBoardChanges(board, changes, nil, posts) {
+		if _, err := store.DeleteMany(posts); err != nil {
+			a.showToast(err.Error())
+		}
+		a.updateIdeas(true)
 		return
 	}
-	a.showToastAction("カードを投稿にしました", "元に戻す", func() {
-		if a.home.board == nil || !samePath(a.home.board.Path, board.Path) {
-			a.showToast("同じボードを開いてから操作してください")
-			return
-		}
-		index := slices.IndexFunc(a.home.board.Cards, func(item document.CanvasCard) bool {
-			return item.ID == card.ID && item.Type == "post" && item.Post == post.ID
-		})
-		if index < 0 {
-			return
-		}
-		current := a.home.board.Cards[index]
-		original := card
-		original.X, original.Y, original.Width, original.Height = current.X, current.Y, current.Width, current.Height
-		if a.applyBoardCard(*a.home.board, current, original) {
-			_, err := store.Delete(post)
-			a.updateIdeas(true)
-			if err != nil {
-				a.showToast("カードを元に戻しました。変更された投稿は残しました")
+	a.showToast("カードを投稿にしました")
+}
+
+func (a *application) selectBoardCard(id string, additive bool) {
+	if !additive || a.home.boardSelection == nil {
+		a.home.boardSelection = map[string]bool{id: true}
+		a.home.boardFirst = id
+	} else if a.home.boardSelection[id] {
+		delete(a.home.boardSelection, id)
+	} else {
+		a.home.boardSelection[id] = true
+	}
+	a.home.boardEdge = ""
+}
+
+func canvasHeadingID(line string, level int) string {
+	// JavaScript XOR produces a signed 32-bit value before floating-point multiplication.
+	a, b := uint32(0x811c9dc5), uint32(0xc2b2ae35)
+	multiply := func(value uint32, unit uint16, factor float64) uint32 {
+		product := float64(int32(value^uint32(unit))) * factor
+		return uint32(int64(math.Mod(product, 1<<32)))
+	}
+	for _, unit := range utf16.Encode([]rune("L|heading|" + strconv.Itoa(level) + "||" + line)) {
+		a = multiply(a, unit, 0x01000193)
+		b = multiply(b, unit, 0x85ebca77)
+	}
+	return fmt.Sprintf("%08x%08x", a, b)
+}
+
+func resolveBoardHeading(body string, location document.CanvasHeading) (notation.Heading, string, bool) {
+	headings, lines := notation.Headings(body), strings.Split(body, "\n")
+	index, byID, byTitle, ids, titles := -1, -1, -1, 0, 0
+	for i, heading := range headings {
+		if location.BlockID != "" && canvasHeadingID(lines[heading.Line], heading.Level) == location.BlockID {
+			if heading.Line+1 == location.Line {
+				index = i
+				break
 			}
+			byID, ids = i, ids+1
+		}
+		if heading.Title == location.Title {
+			byTitle, titles = i, titles+1
+		}
+	}
+	if index < 0 {
+		switch {
+		case ids == 1:
+			index = byID
+		case titles == 1:
+			index = byTitle
+		}
+	}
+	if index < 0 {
+		return notation.Heading{}, "", false
+	}
+	heading := headings[index]
+	end := len(lines)
+	for _, next := range headings[index+1:] {
+		if next.Level <= heading.Level {
+			end = next.Line
+			break
+		}
+	}
+	return heading, strings.TrimSpace(strings.Join(lines[heading.Line+1:end], "\n")), true
+}
+
+func (a *application) canvasOwner() *application {
+	if a.home.boardOwner != nil {
+		return a.home.boardOwner
+	}
+	return a
+}
+
+func (a *application) refreshOtherCanvasPosts() {
+	if a.home.boardOwner != nil {
+		a.home.boardOwner.updateIdeas(true)
+		a.home.boardOwner.window.Invalidate()
+	} else if detached := a.home.detachedBoard; detached != nil {
+		detached.board.updateIdeas(true)
+		detached.window.Invalidate()
+	}
+}
+
+func (a *application) boardSource(path string) (string, error) {
+	for _, tab := range a.canvasOwner().tabs {
+		if samePath(tab.file.Path, path) {
+			return tab.editor.Text().String(), nil
+		}
+	}
+	body, _, err := document.Read(path)
+	return body, err
+}
+
+func (a *application) dropBoardHeadings(board document.CanvasBoardInfo, dropped headingDrag, x, y float32) {
+	var changes []document.CanvasCardChange
+	for _, item := range dropped {
+		relative, err := filepath.Rel(board.Root, item.path)
+		if err != nil || !filepath.IsLocal(relative) {
+			continue
+		}
+		body, err := a.boardSource(item.path)
+		if err != nil {
+			a.showToast(err.Error())
+			return
+		}
+		section, err := sectionAt(&headingMoveFile{body: body}, item.key)
+		if err != nil {
+			a.showToast(err.Error())
+			return
+		}
+		line := section.lines[0]
+		title := item.key.title
+		card := document.CanvasCard{
+			Type: "file", File: filepath.ToSlash(relative), Subpath: "#" + title,
+			Heading: document.CanvasHeading{Line: item.key.line + 1, BlockID: canvasHeadingID(line, item.key.level), Title: title},
+			X:       max(0, x-150), Y: max(0, y-120), Width: 300, Height: 240,
+		}
+		changes = append(changes, document.CanvasCardChange{After: card})
+		x, y = x+24, y+24
+	}
+	if len(changes) != 0 && a.applyBoardChanges(board, changes, nil, nil) {
+		a.home.boardSelection = map[string]bool{}
+		for _, card := range a.home.board.Cards[len(board.Cards):] {
+			a.home.boardSelection[card.ID] = true
+		}
+	}
+}
+
+func (a *application) boardFileBody(board document.CanvasBoardInfo, card document.CanvasCard) (string, string) {
+	view := a.boardFileView(board, card)
+	if view.missing {
+		return "", "原稿が見つかりません"
+	}
+	return view.path, view.text
+}
+
+func (a *application) openBoardFile(path string, card document.CanvasCard) {
+	owner := a.canvasOwner()
+	owner.home.canvas = false
+	open := func() {
+		owner.openPath(path, func(tab *manuscriptTab) {
+			if tab == nil || card.Heading == (document.CanvasHeading{}) {
+				return
+			}
+			heading, _, ok := resolveBoardHeading(tab.editor.Text().String(), card.Heading)
+			if ok {
+				tab.editor.JumpToLine(heading.Line)
+			}
+		})
+	}
+	if a != owner {
+		owner.window.Focus()
+	}
+	root := a.home.board.Root
+	if owner.project == nil || !samePath(root, owner.project.Path) {
+		project, err := owner.readWorkspace(root)
+		if err != nil {
+			a.showToast(err.Error())
+			return
+		}
+		owner.enterProject(project, "", false)
+	}
+	open()
+}
+
+type detachedCanvas struct {
+	scope  string
+	board  *application
+	window *mygo.Window
+}
+
+func (a *application) dragToDetachedCanvas(element ui.Element) {
+	if a.home.detachedBoard != nil {
+		// MyGo transfers the typed value via its process-local session. The
+		// advertised native representation carries no manuscript or post data.
+		element.DragData(transfer.New(transfer.NewItem(transfer.Bytes("application/x-then-native-canvas", []byte{1}))))
+	}
+}
+
+func (a *application) detachBoard() {
+	if a.home.board == nil {
+		return
+	}
+	if a.home.detachedBoard != nil {
+		a.home.detachedBoard.window.Focus()
+		return
+	}
+	board := &application{project: a.project, settings: a.settings}
+	board.home.board, board.home.boardOwner = a.home.board, a
+	board.home.boardSelection = a.home.boardSelection
+	board.home.boardUndo, board.home.boardRedo = a.home.boardUndo, a.home.boardRedo
+	board.updateIdeas(true)
+	window := mygo.NewWindow(mygo.WindowOptions{Title: board.home.board.Name + " — キャンバス", Width: 960, Height: 680,
+		MinWidth: 520, MinHeight: 320, Content: ui.View(board.detachedBoardView)})
+	if runtime.GOOS != "windows" {
+		_ = window.SetIcon(brand.AppIconPNG())
+	}
+	board.window = window
+	detached := &detachedCanvas{a.project.Path, board, window}
+	a.home.detachedBoard = detached
+	a.home.canvas, a.home.board = false, nil
+	window.OnClosed(func() {
+		if a.home.detachedBoard == detached {
+			a.home.detachedBoard = nil
+		}
+		a.updateIdeas(true)
+		a.window.Invalidate()
+	})
+}
+
+func (a *application) detachedBoardView(c *ui.Context) {
+	owner := a.canvasOwner()
+	c.SetZoom(float32(owner.uiScale()))
+	c.SetTheme(writingColorsForTheme(owner.resolvedThemeID(c.Theme().Dark), owner.uiFontFamily()).theme)
+	if a.toast != "" {
+		a.home.view.status = a.toast
+	}
+	ui.Row(c).Fill().Children(func() {
+		if a.home.boardOutline {
+			a.detachedBoardOutline(c)
+		}
+		ui.Column(c).Grow(1).MinWidth(0).FillHeight().Children(func() { a.boardCanvas(c, true) })
+	})
+}
+
+// attachBoard closes the board's window and shows the board in the main
+// window again, with its selection and history.
+func (a *application) attachBoard() {
+	owner := a.canvasOwner()
+	board := *a.home.board
+	owner.home.detachedBoard = nil
+	a.window.Close()
+	owner.openIdeaBoard(board, "")
+	if owner.home.canvas {
+		owner.home.boardSelection = a.home.boardSelection
+		owner.home.boardUndo, owner.home.boardRedo = a.home.boardUndo, a.home.boardRedo
+		owner.home.view = a.home.view
+	}
+	owner.window.Focus()
+}
+
+func (a *application) detachedBoardOutline(c *ui.Context) {
+	ui.Scroll(c.Key("board outline")).Width(200).FillHeight().Shrink(0).Padding(8).Children(func() {
+		for _, file := range a.project.TextFiles() {
+			open := a.home.boardOutlineFile == file.Path
+			row := homeButton(c.Key(file.Path), file.Title(), 24, 12, false).Expanded(open).OnClick(func() {
+				a.home.boardOutlineFile = file.Path
+				if open {
+					a.home.boardOutlineFile = ""
+				}
+			})
+			row.Drag(treeDrag{path: file.Path, paths: []string{file.Path}})
+			if !open {
+				continue
+			}
+			body, err := a.boardSource(file.Path)
+			if err != nil {
+				continue
+			}
+			for _, heading := range notation.Headings(body) {
+				key := outlineHeadingKey{heading.Line, heading.Level, heading.Title}
+				location := headingLocation{file.Path, key}
+				ui.Text(c.Key(location), heading.Title).FillWidth().Padding(3, 4, 3, 10+float32(heading.Depth)*12).
+					FontSize(12).Cursor(ui.CursorGrab).Drag(headingDrag{location})
+			}
+		}
+		for _, ref := range document.ProjectReferenceFiles(a.project.Path) {
+			if ref.Kind != "image" && ref.Kind != "pdf" {
+				continue
+			}
+			absPath := filepath.Join(a.project.Path, filepath.FromSlash(ref.SourcePath))
+			ui.Text(c.Key("ref:"+ref.SourcePath), ref.Name).FillWidth().Padding(3, 4).
+				FontSize(12).Cursor(ui.CursorGrab).Drag(treeDrag{path: absPath, paths: []string{absPath}, reference: true})
 		}
 	})
 }

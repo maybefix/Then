@@ -58,6 +58,12 @@
 - `HoldModifiers` は、ポインター操作の修飾キーに反映されません。
   - 修飾キー付きのクリックは `ClickWith` / `ClickAtWith` を使います。
   - 修飾キー付きのドラッグは、単体テストか editor パッケージ内で確かめます。
+- `Press` / `Release` は修飾キーを0として送ります（`HoldModifiers` の後でも、押した時点で上書きされる）。修飾キー付きの余白ドラッグ（Canvas の範囲選択など）は、確定処理を直接呼んで確かめます。
+- `Pressed()` はポインターが要素の外へ出ると false になります。ドラッグの継続は `PressedButton()` で判定します（Canvas の `canvasHeld`）。
+- `HandleInput` は押下を祖先の要素へ渡すので、子のボタンの押下まで奪います。ホイール専用にし、押下は要素ごとの `Pressed` で扱います。
+- `c.Key(...)` は入れ子になりません。同じ親の下に並ぶ要素には、ID を含む別々のキーを付けます。
+- MyGo の `Transform` の下の文字は画像として置かれ、平行移動が端数だとぼけます。倍率1倍なら変形をかけず、位置をデバイスピクセルに揃えます。
+- 縦書きの文字表示は MyGo にはありません。縦書きが要るときは本文の組版（`internal/editor` の Editor）を使います（Canvas の縦書きカードが例）。
 - Tester の時計は止まっています。`c.After` / `c.Now` に頼る処理は `view.Advance(d)` で進めます。
 - `AccessByRole` で取る行ボタンの Description には、行の名前と改行が前に付きます。ツリーの行はパス（Tooltip）で探します（`portalHarness.treeRow`）。
 - 単体テストを1つだけ流すときは `-run` を使います。全体では約70〜90秒かかります。
@@ -95,8 +101,9 @@
   - 中身は `writingSettings`（app.go）、画面は settings.go です。
   - 保存は settings_state.go で、Tauri の `EditorSettings` と同じキー名を使います。設定を足したら、ここにも足してください。
 
-## 現在地（2026年11月29日 夜）
+## 現在地（2026年12月2日）
 
+- Go 版を Then の正式な実装にする移行計画を承認済み。この時点の Go 版実装をローカルコミットに保存し、0.8.0 統合の基点にする。
 - 済み（Go テストと PNG で確認し、README.md と COMPATIBILITY_PLAN.md に記録）
   - ルビの位置、太字、欧文・半角空白の幅と横倒し
   - 箇条書きの字下げとぶら下げ
@@ -136,17 +143,33 @@
   - アイデアの投稿本文を編集するときは3行分以上を確保し、折り返しに応じて10行分まで広がる。残りは欄内スクロール。Go Tester と PNG で確認。
   - Windows の縦書きで選択・未確定テキストの候補基準点を範囲全体の右下に変更。再変換の周辺文脈を絞り、補助パネルと検索は確定本文で索引化する。座標・文脈・索引のテストと描画 PNG で確認。
   - Windows の実機 QA（表示倍率125%）で Microsoft IME と Google 日本語入力の再変換候補を撮影。Go の候補は選択語の下に出て、固定版 Tauri は Microsoft IME が左、Google 日本語入力が右に出た。再変換キーから画面上の候補表示までは Go で各3回、固定版では Google 日本語入力で3回を記録。詳しくは COMPATIBILITY_PLAN.md。
+  - 旧 Idea の受信箱・名前付きスレッド・付箋と取り込み資料を移行。Canvas に見出しカード、接続線、複数カードの操作、Undo・Redo、別ウィンドウ表示を追加。Go テストと PNG で確認。
+  - Canvas の画面を固定版に合わせて作り直した（canvas_board.go）。方眼・パン・ホイール拡縮、見出し帯のないカードと四隅のリサイズ、固定版の接続線の形、上のバー、作成ツール、保存状態・履歴・拡大率の角、選択ツールバー、範囲選択。キャンバス中は文書タブを出さない。隔離 Edge の固定版 PNG と Go の PNG で照合。
+  - Canvas の表示設定（色・書字方向・フォント・タイトル）、設定「キャンバス」、ボードの並べ替え・ゴミ箱・名前の変更と作成のモーダルを移植。縦書きカードは本文の縦書き組版（internal/editor）で表示・編集する。
+  - Canvas の 100% で文字がぼける不具合を修正（100% は変形なし、パンはデバイスピクセルに揃える）。「この順で原稿を作る」を移植し、固定版の TS と11通り一致（`.tmp/aux/tauri-canvas-manuscript-check.mjs`）。
+  - Canvas のスレッド（カードを重ねて入れる・外す・戻す、開閉、線と表示）を移植。固定版の TS と21通り一致（`.tmp/aux/tauri-canvas-threads-check.mjs`）。
+  - Canvas の資料カード（画像・PDF・テキストのプレビュー、欠損表示、ツリーからのドロップ、別ウィンドウの「資料を追加」ポップオーバー、改名・移動時のパス追従）、ノートのファイルカードとインライン編集（素材フォルダー判定、閉じたノートの本文／原稿の概要編集と BOM・CRLF・フロントマター保持、開いているノートへのジャンプ）、他の作品・ライブラリ直下へのボードの移動・コピー（ファイルカードのテキスト化、資料コピーと欠損除外、移動時のゴミ箱移動）を移植。固定版の TS（`libraryTransfer.ts`・`retargetCanvasReferenceNodes`）と一致（`.tmp/aux/tauri-canvas-transfer-check.mjs`）、Go テストと PNG で確認。
+  - コルクボードを移植（`corkboard.go`）。トップバー画面モード切替、フォルダー直下の原稿カード一覧（素材・サブフォルダー除外、進捗マーク、概要、字数と合計）、概要のインライン編集（タブ／閉じたファイルの BOM・CRLF・フロントマター保持、外部変更競合ダイアログと上書き）、ドラッグ＆ドロップ並べ替え、バインダー・パンくずからのフォルダー切替、ダブルクリック／Enter での本文遷移。固定版の TS（`synopsis.ts`・`synopsisWriter.ts`）と一致（`.tmp/aux/tauri-corkboard-check.mjs`）、Go テストと PNG（ライト・編集中・ダーク・狭幅）で確認。
+  - グラデーション＋ラジアルグロー付きテーマ（Flat・Promise・Bronze・Moss・Violet・Rose）で `Absolute()` なラジアル層が本文の前面に重なってクリック・フォーカス・矢印キー・スクロールを奪う不具合を修正（`body_links.go`・`split.go`）。Flat・Promise・Standard・Minimal ほか32種のフローティングカード系テーマに `--canvas-bg` の 8 DIP 余白・`--radius-card` 角丸クリップ・`--card-float-shadow` を適用し、タブのアクティブ下線を 1 DIP に細く調整。角丸カード内のエディタスクロールバーは角丸半径に応じて両端を内側へインセットし、グラデーションテーマのガター背景と通常時トラックを透過にした（`internal/editor/scrollbar.go`）。行罫線とタイプライターガイドを物理 1px 幅でデバイスピクセル境界へスナップし、125% 等の高 DPI での行ごとの太さムラを解消（`internal/editor/draw.go`）。キャンバス初回表示時の画面外カード自動フィット、`boardSelected` 初フレームの 0×0 中央寄せ防止、ポインター不在時の誤パン防止を修正。Go テストと PNG で確認。
+  - 校正（`internal/proofread/`・`internal/document/proofread.go`・`proofread_panel.go`）を移植。固定版の全13ルール（異字同訓128項目1,220語・同音異義語34組を含む）、辞書の一括入力・マージ・書き出し・候補抽出、3タブ校正パネル（指摘・ルール・辞書）、ジャンプ・置換・無視、設定と共通辞書の `app-state.json` 保存、プロジェクト辞書と無視リストの `.then/project.json` 保存および改名・移動・削除時のパス追従、TSV ファイル入出力を実装。選択カードと出典ボックスの左アクセント線は角丸クリップ内の子要素として描画するよう修正。固定版の TS と13ケース112指摘・辞書・候補抽出が一致（`.tmp/aux/tauri-proofread-check.mjs`）、Go テストと PNG で確認。
+  - エクスポート（投稿用テキスト・DOCX・PDF：`internal/export/`・`internal/export/vivliostyle/`・`internal/document/export.go`・`export_pdf.go`・`export_actions.go`・`export_screen.go`）を移植。投稿用テキスト（カクヨム・なろう・プレーンテキスト、警告5種、書記素分割、コピー＆保存）、Go 標準 `archive/zip` による自前 OOXML DOCX 生成（縦横・ルビ・傍点・縦中横・表紙・画像表紙・目次・柱・ノンブル）、`embed.FS` 同梱 Vivliostyle Viewer（約 1.13 MB）＋ `mygo.Protocol` カスタムスキーム＋ MyGo `ui.WebView` プレビュー＆隠しウィンドウ `Page().PrintToPDF` による外部ブラウザ非依存 PDF 出力を実装。トップバー画面モード切替「書き出し」とファイルメニュー「エクスポート」から起動し、前付けと表紙画像を `.then/project.json`・`.then/export/cover.<ext>` に、プリセット・前回レイアウト・投稿用設定を `app-state.json` に保存。固定版 TS と投稿用5通り・連結/Vivliostyle HTML/DOCX 全XMLエントリ3通りがバイト一致（`.tmp/aux/tauri-export-check.mjs`）、Go テストと PNG 5枚に加え、Windows 実機 WebView2 での Vivliostyle PDF 生成（6ページ、表紙・目次・ルビ・傍点・縦中横）を `go-pdfium` レンダリング PNG で確認。
+  - Go ネイティブプラグイン基盤と Ticket プラグイン移植（`internal/plugin/`・`internal/plugin/ticket/`・`plugins_host.go`・`plugins_modal.go`）。WebView を使わない純 Go 設計（`plugin.Host`・`plugin.NativePlugin`・MyGo Native UI 描画）へ置き換え、全8権限・プロジェクト別保存（`.then/plugin-data/<id>/storage.json`）・UTF-16 永続アンカー（`.then/anchors.json`、180 ms デバウンス・破損ファイル保護・改名移動追従）・管理モーダル（`disabledPlugins` の `app-state.json` 保存・有効/無効切替・再読み込み）・コマンドパレット・浮動パネル（単一表示制限・レイアウト保存）・トップバー画面モード・中央配置モーダル（Esc/背景クリック閉じ）・ステータスバー中央項目・選択時右クリック「プラグイン」サブメニュー・ショートカットを実装。実運用中の `Ticket`（`example.todo-board` v2.2.4、既存 `todoBoard.v1` / `ticket.current.v1` / `ticket.next-number.v1` 形式と完全互換、既定で有効）をカンバン（検索・状態移動・ドラッグ並べ替え・ゴミ箱復旧/2段階完全削除）・サイドバー2パネル・詳細モーダル・選択範囲からの作成（`Mod+Alt+T`）まで Go で移植。固定版 TS とのコアロジック照合（`.tmp/aux/tauri-plugin-check.mjs`）、Ticket ストレージ互換・ホスト権限・E2E UI テストおよび PNG 7枚（`.tmp/native-plugins-20261201/`）で確認。
+  - 「ファイル・見出し」パネルのチェックポイント欄（`checkpoint_view.go`）の折りたたみ矢印（Unicode 文字から 11px SVG シェブロンへ置換）と「＋」ボタンのアイコン寸法（20px から展開時 13px／折りたたみ時 12px へ修正、Tauri `base.css` 準拠）を修正。また、配布準備としてファイルメニューから測定用の「性能試料を開く」「計測」（および F8 ショートカット・計測バー）を削除（`app.go`・`files.go`）。Go テストと PNG 3枚（`.tmp/checkpoint-dock-fix-20261201/`）で確認。
+  - 段階6（配布と切替）：Tauri 版 Then（`%AppData%\local.then\app-state.json`・`templates/`）から Go 版へ読み取り専用で選択コピーする引き継ぎ機能（`tauri_migration.go`・`tauri_migration_ui.go`・`version.go`：最近開いた作品・フォントやテーマなど Go 対応設定のみ・タブ/カーソル/ツリー開閉・共通校正辞書・共通テンプレート、自動バックアップと1クリックの「取り込み前の状態に戻す」、初回準備画面・起動ポータル・設定「ファイルと起動」・コマンドパレットの4入口）と、コマンドパレット狭幅での長いパスヒント行崩れ修正（`table_palette.go`）を実装。Windows の共存インストール・上書き更新・アンインストール・配布 ZIP／SHA256SUMS 生成スクリプト（`scripts/install-windows.ps1`・`scripts/uninstall-windows.ps1`・`scripts/build-release.ps1`）と配布ガイド（`DISTRIBUTION.md`）を整備。固定版 TS（`storedStateModel.ts` の `normalizeState`、`.tmp/aux/tauri-migration-check.mjs` → `testdata/tauri_migration_expected.json`）との照合、Go 単体・E2E テスト、PNG 6枚（`.tmp/stage6-migration-20261202/`）、および隔離一時フォルダーでの Windows 導入・更新・削除スクリプト実行で確認。
+  - Tauri 版ロゴ・`Then Serif`・OS アプリアイコンの統一（`internal/brand/`・`cmd/genwinres/`・`rsrc_windows_amd64.syso`・`rsrc_windows_arm64.syso`・`main.go`・`portal.go`・`idea_board.go`・`scripts/install-windows.ps1`）。固定版 `6b8766b` の `then-logo.svg`・`ThenSerif-Oblique.woff`（純 Go WOFF 1.0→SFNT 変換＋`ui.RegisterFont`、`ui.FontFamilies()` 候補からは除外）・`icon.ico`（16〜256px 全6サイズ）・`128x128@2x.png` を受け継ぎ、Windows `.syso` 埋め込み（`RT_GROUP_ICON` ID 1・PerMonitorV2 マニフェスト・バージョン情報）、非 Windows 向けのランタイム `Dock.SetIcon` / `window.SetIcon`（Windows は `.syso` 埋め込みの複数サイズ `RT_GROUP_ICON` を `LoadIconW` でそのまま使用し、256px PNG からの `CreateIconFromResourceEx` 縮小によるタスクバーアイコンの粗さを解消）、Windows インストーラのショートカット `IconLocation`、起動ポータルヘッダーの `Then Serif` ワードマーク（44 DIP ヘッダー中央へメニューアイコンと揃えて配置）と 58×58 DIP `then-logo.svg` マークを統一。アプリ画面上の利用者向け表記（ウィンドウタイトル・ポータル版表示 `Then 0.7.0`・引き継ぎダイアログ・Windows バージョン情報の ProductName/FileDescription）を「Then」へ統一（共存用の保存先・ファイル名はリポジトリ／切替方針確定まで維持）。Go テスト、ポータル PNG（`.tmp/brand-logo-fix-20261202/`）および `LoadIconW`／`LoadImageW` 描画比較で確認。
 - Tauri との既知の違い（今後埋める）
   - 表：ブラウザーとネイティブの字幅・禁則・行送りにより、セル内の折り返し箇所と余白に差が残る。
   - 縦中横：Tauri の通常表示は前後に余白が付く。Go は常に1セル。横書きでは Tauri の記法内にも字形指定が効く。
   - コメントの折り畳み：連続表示の補正は Tauri が縦横両軸、Go がスクロール可能な行送り方向。固定版との実機画面の照合は次の節目で行う。
   - 原稿用紙：記法の中の欧文も Go はマスにそろえる（Tauri はそろえないため、後続がずれる。Go の方が整う意図的な違い）。
   - 集中表示：集中表示のアニメーション（280 ms）は Go では即時切替。
-  - 固定版の設定・メニュー・ショートカットは COMPATIBILITY_PLAN.md に照合結果を記録。コマンドパレットのプラグイン、画面切り替えのコルクボード・エクスポート、ファイルメニューのエクスポートは、周辺機能と一緒に扱う。設定「ファイルと起動」「本文」「外観」「執筆サポート」は全項目に対応済み。
+  - エクスポート：Noto CJK OTF（計約 39 MB）はバイナリ肥大を避けて未同梱（実行ファイル隣の `fonts/` にあれば自動配信、なければシステム日本語フォントスタックを使用）。別ウィンドウ起動はメイン画面内スタジオに統一。
+  - プラグイン：WebView を使わない Go ネイティブプラグイン方式を採用（既存 JS/WebView プラグインの動的読み込みは対象外とし、実運用中の Ticket を Go ネイティブ移植。`.then/plugin-data/<id>/storage.json` と `.then/anchors.json` の保存形式は Tauri 版と完全互換）。パネルの最小化・復元アニメーション（190 ms）と透過フェード（140 ms）は Go では即時切替。
+  - 固定版の設定・メニュー・ショートカットは COMPATIBILITY_PLAN.md に照合結果を記録。設定「ファイルと起動」「本文」「外観」「執筆サポート」は全項目に対応済み。
   - ページ送りは Tauri が滑らかにスクロールし、Go は用紙単位で即時に切り替える。
 
 ## 次の作業
 
-1. アイデアの旧スレッド・断片を移行し、Canvas の残り（別ウィンドウ、接続線、複数カード、履歴、見出しカード）を固定版と照合して移植する。
-2. コルクボード、校正、エクスポートの順序を決めて着手する。
-3. 次の Windows の節目の QA で、固定版 Tauri の Microsoft IME 再変換時間を、選択語の左に出る候補を含む範囲で測る。
+1. GitHub の `legacy/tauri` への反映は別途承認を得る。旧版の保存を確認してから、履歴を保持して Go 版 Then 0.8.0 を統合する。
+2. 次の Windows の節目の QA で、Canvas のネイティブウィンドウ間ドラッグ、コメント折り畳み連続表示の補正、エクスポート画面の WebView2 埋め込みプレビュー、プラグインの実機操作、Windows ユーザー領域インストーラの実機導入・更新・共存確認、および固定版 Tauri の Microsoft IME 再変換時間を確認する。IME は選択語の左に出る候補を含む範囲で測る。
+3. macOS arm64 と Linux amd64 の実機環境で起動・日本語 IME・描画・保存を確認し、確認できた組み合わせから公開対象へ加える。

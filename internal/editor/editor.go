@@ -28,6 +28,7 @@ type Editor struct {
 	lineBreakMarks     bool
 	lineRules          bool
 	transparentBg      bool
+	scrollbarInset     float32
 	narrow             map[clusterFace]float32 // em widths of narrow clusters
 	rubyGlyphs         glyphCache
 	tcyGlyphs          [tcyKinds]glyphCache
@@ -53,6 +54,16 @@ type Editor struct {
 	notice             string // a toast for the app, see TakeNotice
 	notationRequest    *NotationRequest
 	tidyRequest        *TidyRequest
+	pluginMenuItems    []PluginMenuItem
+}
+
+type PluginMenuItem struct {
+	Label string
+	Run   func()
+}
+
+func (e *Editor) SetPluginSelectionMenu(items []PluginMenuItem) {
+	e.pluginMenuItems = items
 }
 
 func New(text, family string, size float32) *Editor {
@@ -406,6 +417,10 @@ func (e *Editor) View(c *ui.Context, disabled bool) {
 // SetTransparentBackground leaves the editor canvas transparent so an outer
 // container can paint a multi-layer gradient behind the text.
 func (e *Editor) SetTransparentBackground(transparent bool) { e.transparentBg = transparent }
+
+// SetScrollbarInset pulls both ends of the editor scrollbar inward so rounded
+// floating-card corners never clip the track or thumb.
+func (e *Editor) SetScrollbarInset(inset float32) { e.scrollbarInset = max(0, inset) }
 
 // PostTextDrop is the manuscript content supplied when a post is dragged in.
 type PostTextDrop struct{ ID, Body, Card string }

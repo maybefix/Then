@@ -21,7 +21,7 @@ type tablePaletteState struct {
 
 func (a *application) openTablePalette() {
 	tab := a.active
-	if tab == nil || a.checkpoints.studio != nil || a.home.canvas || tab.editor.Composing() {
+	if tab == nil || a.checkpoints.studio != nil || a.exportStudio != nil || a.home.canvas || a.corkboard.open || tab.editor.Composing() {
 		return
 	}
 	a.tablePalette = tablePaletteState{open: true, tab: tab, text: tab.editor.Text(), columns: "3列", rows: "3行"}
@@ -136,6 +136,31 @@ func (a *application) tablePaletteView(c *ui.Context) {
 				}
 				all = append(all, command{label: kind + "を開く: " + record.Name, hint: hint, app: func() { a.openWorkspace(path) }})
 			}
+			all = append(all, command{
+				label: "Tauri 版 Then から引き継ぐ…",
+				hint:  "設定・履歴",
+				app:   func() { a.openTauriMigration(false) },
+			})
+			// Then's paletteCommands.ts: plugin manager and registered plugin commands.
+			all = append(all, command{
+				label: "プラグインを管理…",
+				hint:  fmt.Sprintf("%d個を有効", a.enabledNativePluginCount()),
+				app:   a.openPluginManager,
+			})
+			for _, rc := range a.plugins.commands {
+				cmd := rc.cmd
+				cmdHint := cmd.Keybinding
+				if cmdHint == "" {
+					cmdHint = cmd.PluginID
+				}
+				all = append(all, command{
+					label: cmd.Title,
+					hint:  cmdHint,
+					app: func() {
+						a.executePluginCommand(cmd.PluginID, cmd.ID)
+					},
+				})
+			}
 			var commands []command
 			query := strings.ToLower(s.query)
 			for _, cmd := range all {
@@ -198,14 +223,14 @@ func (a *application) tablePaletteView(c *ui.Context) {
 						ink = t.TextMuted
 					}
 					item.Children(func() {
-						ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-							ui.Text(c, cmd.label).FontSize(14).TextColor(ink).Role(ui.RoleNone)
+						ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(2).Children(func() {
+							ui.Text(c, cmd.label).FontSize(14).TextColor(ink).SingleLine().Ellipsis("…").Role(ui.RoleNone)
 							if cmd.reason != "" {
 								ui.Text(c, cmd.reason).FontSize(12).TextColor(ink).Role(ui.RoleNone)
 							}
 						})
 						if cmd.hint != "" {
-							ui.Text(c, cmd.hint).FontSize(12).TextColor(t.TextMuted).Shrink(1).MaxLines(1).Role(ui.RoleNone)
+							ui.Text(c, cmd.hint).FontSize(12).TextColor(t.TextMuted).SingleLine().Ellipsis("…").MaxWidth(max(120, min(220, width*.36))).MinWidth(0).Shrink(1).Role(ui.RoleNone)
 						}
 					})
 					if item.Hovered() && !moved {

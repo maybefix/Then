@@ -2,6 +2,7 @@ package editor
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 
@@ -19,11 +20,14 @@ func (e *Editor) draw(p *ui.Painter, bounds ui.Rect, focused bool, theme *ui.The
 	clip.Y -= bounds.Y
 	g := e.geometry
 	ink, selection, accent := theme.Text, theme.Selection, theme.Accent
+	scale := max(float32(1), p.Scale())
+	hairline := 1 / scale
+	snap := func(v float32) float32 { return float32(math.Round(float64(v*scale))) / scale }
 	if e.scroll.center && e.typewriterGuide {
 		target := e.typewriterTarget()
-		guide := ui.Rect{X: bounds.X + bounds.W - target, Y: bounds.Y, W: 1, H: bounds.H}
+		guide := ui.Rect{X: snap(bounds.X + bounds.W - target), Y: bounds.Y, W: hairline, H: bounds.H}
 		if g.Horizontal {
-			guide = ui.Rect{X: bounds.X, Y: bounds.Y + target, W: bounds.W, H: 1}
+			guide = ui.Rect{X: bounds.X, Y: snap(bounds.Y + target), W: bounds.W, H: hairline}
 		}
 		p.Fill(guide, theme.Accent.Alpha(.10), 0)
 	}
@@ -85,15 +89,16 @@ func (e *Editor) draw(p *ui.Painter, bounds ui.Rect, focused bool, theme *ui.The
 		size := glyphs.font.Size
 		firstCell := g.Cell(col, 0)
 		if e.lineRules {
-			// Then's visualLineRules (commit ff2d1cf5): 1px rule along the
-			// block-end edge of each rendered row or column at 32% text-muted.
+			// Then's visualLineRules (commit ff2d1cf5): 1 physical-pixel rule
+			// snapped to device pixels along the block-end edge of each rendered
+			// row or column so every line rule has identical thickness at any DPI.
 			inlineStart, inlineLen := g.InlineStart()
 			if inlineLen > 0 {
 				ruleColor := theme.TextMuted.Alpha(.32)
 				if g.Horizontal {
-					p.Fill(ui.Rect{X: bounds.X + inlineStart, Y: bounds.Y + firstCell.Y + firstCell.H - 1, W: inlineLen, H: 1}, ruleColor, 0)
+					p.Fill(ui.Rect{X: bounds.X + inlineStart, Y: snap(bounds.Y + firstCell.Y + firstCell.H - hairline), W: inlineLen, H: hairline}, ruleColor, 0)
 				} else {
-					p.Fill(ui.Rect{X: bounds.X + firstCell.X, Y: bounds.Y + inlineStart, W: 1, H: inlineLen}, ruleColor, 0)
+					p.Fill(ui.Rect{X: snap(bounds.X + firstCell.X), Y: bounds.Y + inlineStart, W: hairline, H: inlineLen}, ruleColor, 0)
 				}
 			}
 		}

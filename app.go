@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"math"
 	"path/filepath"
@@ -12,9 +13,9 @@ import (
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
 	"thennative/internal/editor"
-	"thennative/internal/metrics"
 	"thennative/internal/notation"
 	"thennative/internal/platform"
+	"thennative/internal/plugin"
 )
 
 const defaultFontLabel = "標準の和文フォント"
@@ -25,11 +26,7 @@ const (
 	tabbarHoverStripHeight = 6
 	taskbarHeight          = 24
 	statusbarHeight        = 26
-	reportHeight           = 22
 )
-
-var sampleLabels = []string{"1,000 字", "10,000 字", "100,000 字"}
-var sampleLengths = []int{1000, 10000, 100000}
 
 type writingSettings struct {
 	family                         string
@@ -49,6 +46,8 @@ type writingSettings struct {
 	manuscript                 bool
 	msChars, msLines, msSize   float64
 	msGrid, msBoundaries       bool
+	// Then's canvas settings: new cards' writing mode and font.
+	canvasVertical, canvasEditorFont bool
 }
 
 func defaultWritingSettings() writingSettings {
@@ -68,7 +67,6 @@ type manuscriptTab struct {
 	settings          writingSettings
 	zoom              float64
 	saveError         string
-	report            *metrics.Sample
 	collapsedHeadings map[outlineHeadingKey]bool
 	tree              treeTabInfo
 	// Restart state (session.go).
@@ -153,6 +151,7 @@ type application struct {
 	window                                      *mygo.Window
 	postFileResult                              func(func())
 	showOpenDialog                              func(mygo.OpenDialogOptions) ([]string, error)
+	showSaveDialog                              func(mygo.SaveDialogOptions) (string, error)
 	tabs                                        []*manuscriptTab
 	active, saving, revealTab                   *manuscriptTab
 	scopeActive                                 map[string]*manuscriptTab
@@ -199,6 +198,7 @@ type application struct {
 	status                                      string
 	breadcrumb                                  breadcrumbState
 	home                                        scopeHomeState
+	corkboard                                   corkboardState
 	session                                     sessionState
 
 	// Split, autosave and recovery (split.go, autosave.go, recovery.go).
@@ -217,10 +217,19 @@ type application struct {
 	checkpoints checkpointState
 	toastAction *toastAction
 
-	// The auxiliary panels (properties_panel.go, scene_panel.go), and the
-	// work's progress as last read or written.
+	// Export studio (export_screen.go, export_pdf.go).
+	exportStudio    *exportStudioState
+	exportPDFRunner func(ctx context.Context, html string, widthMm, heightMm float64) ([]byte, error)
+	writeClipboard  func(text string) error
+
+	// Plugin API v1 host (plugins_host.go, plugins_runtime.go, plugins_modal.go).
+	plugins pluginHostState
+
+	// The auxiliary panels (properties_panel.go, scene_panel.go, proofread_panel.go),
+	// and the work's progress as last read or written.
 	propertiesPane propertiesState
 	scenePane      sceneState
+	proofread      proofreadState
 	links          linkPanelState
 	linkChoice     materialLinkChoice
 	progress       *progressRecord
@@ -239,6 +248,8 @@ type application struct {
 	importResult         importResult
 	helpOpen             bool
 	templateDialog       templateDialogState
+	tauriMigration       tauriMigrationState
+	tauriStatePath       func() string
 	tablePalette         tablePaletteState
 	notation             notationDialogState
 	tidy                 tidyDialogState
@@ -275,6 +286,7 @@ func (a *application) view(c *ui.Context) {
 		}
 		a.libraryDialogs(c)
 		a.helpDialog(c)
+		a.tauriMigrationDialog(c)
 		a.promptDialog(c)
 		return
 	}
@@ -299,14 +311,25 @@ func (a *application) view(c *ui.Context) {
 			return
 		}
 		a.topbar(c)
+		if a.exportStudio != nil {
+			width, _ := c.Size()
+			ui.Column(c.Key("export area")).Grow(1).MinHeight(0).FillWidth().Clip().Children(func() { a.exportStudioView(c, width) })
+			a.statusbar(c, colors.status)
+			return
+		}
 		if a.checkpoints.studio != nil {
 			width, _ := c.Size()
 			ui.Column(c.Key("checkpoint area")).Grow(1).MinHeight(0).FillWidth().Clip().Children(func() { a.checkpointStudioView(c, width) })
 			a.statusbar(c, colors.status)
 			return
 		}
+		if a.plugins.screenOpen && a.activePluginScreen() != nil {
+			ui.Column(c.Key("plugin screen area")).Grow(1).MinHeight(0).FillWidth().Clip().Children(func() { a.pluginScreenView(c) })
+			return
+		}
 		tab := a.active
-		showTabs := a.showDocumentTabs()
+		// The fixed Then shows the tabs in the write mode alone (App.tsx).
+		showTabs := a.showDocumentTabs() && !a.home.canvas && !a.corkboard.open
 		hoverTabs := showTabs && a.documentTabsDisplayMode() == tabsDisplayHover
 		tabsHeight := float32(0)
 		switch {
@@ -320,13 +343,43 @@ func (a *application) view(c *ui.Context) {
 		if tab != nil || a.project != nil {
 			width, height := c.Size()
 			height -= topbarHeight + tabsHeight + taskbarHeight + statusbarHeight
-			if tab != nil && tab.report != nil {
-				height -= reportHeight
-			}
 			ui.Column(c.Key("writing area")).Grow(1).MinHeight(0).FillWidth().Clip().Children(func() {
+				if a.corkboard.open && a.project == nil {
+					a.corkboard.open = false
+				}
 				switch {
+				case a.corkboard.open:
+					a.corkboardView(c, width)
 				case a.home.canvas:
 					a.canvasView(c)
+				case colors.floatingCard && (tab != nil || a.project != nil):
+					// Floating-card themes (Flat, Promise, Standard, Minimal, etc.):
+					// 8px surround in --canvas-bg with the editor card rounded by
+					// --radius-card and elevated by --card-float-shadow.
+					cardRadius := colors.def.radiusCard
+					cardBg := theme.Surface
+					if colors.editor != nil {
+						cardBg = colors.editor.Background
+					}
+					ui.Column(c.Key("workspace stage")).Grow(1).MinHeight(0).FillWidth().
+						Padding(8).Background(colors.canvasBg).Children(func() {
+						cardShell := ui.Column(c.Key("editor card shadow")).Grow(1).MinHeight(0).FillWidth().
+							Radius(cardRadius).Background(cardBg)
+						applyThemeShadow(cardShell, colors.def.shadowCard)
+						if colors.cardBorderWidth > 0 {
+							cardShell.Border(colors.cardBorderWidth, theme.Border)
+						}
+						cardShell.Children(func() {
+							ui.Column(c.Key("editor card")).Grow(1).MinHeight(0).FillWidth().
+								Radius(cardRadius).Clip().Children(func() {
+								if tab != nil {
+									a.documentPanes(c, tab, max(0, width-16))
+								} else if a.project != nil {
+									a.scopeHome(c, max(0, width-16), max(0, height-16))
+								}
+							})
+						})
+					})
 				case tab != nil:
 					a.documentPanes(c, tab, width)
 				case a.project != nil:
@@ -355,6 +408,9 @@ func (a *application) view(c *ui.Context) {
 	a.tablePaletteView(c)
 	a.notationDialog(c)
 	a.tidyDialog(c)
+	a.pluginModalOverlay(c)
+	a.pluginManagerModal(c)
+	a.tauriMigrationDialog(c)
 	a.promptDialog(c)
 	for _, tab := range a.tabs {
 		if notice := tab.editor.TakeNotice(); notice != "" {
@@ -364,6 +420,7 @@ func (a *application) view(c *ui.Context) {
 	a.takeNotationRequests()
 	a.takeTidyRequests()
 	a.trackEdits() // edits made by this frame's dialogs wait too
+	a.syncPluginHost()
 	a.runAutosaves()
 	a.finishOverwriteToast()
 	a.syncSession()
@@ -380,7 +437,6 @@ func (a *application) shortcuts(c *ui.Context) {
 	nextPage := c.Shortcut(ui.Ctrl, ui.KeyPageDown)
 	previousPage := c.Shortcut(ui.Ctrl, ui.KeyPageUp)
 	reopen := c.Shortcut(ui.Cmd|ui.Shift, ui.KeyT)
-	measure := c.Shortcut(0, ui.KeyF8)
 	find := c.Shortcut(ui.Cmd, ui.KeyF)
 	outline := c.Shortcut(ui.Cmd|ui.Shift, ui.KeyO)
 	comments := c.Shortcut(ui.Cmd|ui.Shift, ui.KeySlash)
@@ -391,7 +447,9 @@ func (a *application) shortcuts(c *ui.Context) {
 		return
 	}
 	if a.busy || a.prompt.open || a.linkChoice.open || a.settingsOpen || a.themePickerOpen || a.helpOpen || a.templateDialog.open || a.replacement.detailsOpen || a.choice.open || a.importResult.open || a.fileDialog.open || a.home.work.open || a.home.createOpen || a.checkpoints.edit != nil ||
-		a.checkpoints.studio != nil && a.checkpoints.studio.confirm != nil {
+		a.checkpoints.studio != nil && a.checkpoints.studio.confirm != nil ||
+		a.exportStudio != nil && a.exportStudio.busy ||
+		a.plugins.managerOpen || a.activePluginModal() != nil || a.tauriMigration.open {
 		return
 	}
 	if a.focusMode && !a.quickFindOpen && c.Shortcut(0, ui.KeyEscape) {
@@ -427,12 +485,21 @@ func (a *application) shortcuts(c *ui.Context) {
 		a.cycleTabs(-1)
 	case reopen:
 		a.reopenTab()
-	case measure:
-		a.measure()
 	case find:
 		a.openQuickFind()
 	case outline:
 		a.toggleOutline()
+	default:
+		// Built-in shortcuts take priority; unmatched shortcuts dispatch to plugin commands.
+		for _, rc := range a.plugins.commands {
+			if rc.cmd.Keybinding == "" {
+				continue
+			}
+			if mods, key, ok := plugin.ParseKeybinding(rc.cmd.Keybinding); ok && c.Shortcut(mods, key) {
+				a.executePluginCommand(rc.cmd.PluginID, rc.cmd.ID)
+				break
+			}
+		}
 	}
 }
 
@@ -465,7 +532,7 @@ func (a *application) topbar(c *ui.Context) {
 					a.toggleFocusMode()
 				}
 			}
-			if a.project != nil && a.checkpoints.studio == nil {
+			if a.project != nil && a.checkpoints.studio == nil && a.exportStudio == nil {
 				chromeButton(c, "checkpointAdd", "今の状態を保存点にする（Ctrl+Shift+S）", 24, 24, a.busy).OnClick(a.quickCheckpoint)
 			}
 			if chromeButton(c, direction, label, 24, 24, a.busy).Clicked() {
@@ -513,6 +580,9 @@ func (a *application) fileMenu(m *ui.Menu) {
 	if m.Item("原稿を整える").Disabled(!a.canTidyManuscript()).Chosen() {
 		a.openTidyFromMenu()
 	}
+	if m.Item("エクスポート").Chosen() {
+		a.openExportStudio()
+	}
 	m.Separator()
 	if m.Item("ヘルプ").Chosen() {
 		a.openHelp()
@@ -525,17 +595,6 @@ func (a *application) fileMenu(m *ui.Menu) {
 	if m.Item("チェックポイントを開く").Disabled(a.project == nil).Chosen() {
 		a.openCheckpointStudio("")
 	}
-	m.Separator()
-	m.Submenu("性能試料を開く", func(samples *ui.Menu) {
-		for i, label := range sampleLabels {
-			if samples.Item(label).Chosen() {
-				a.openSample(i)
-			}
-		}
-	})
-	if m.Item("計測").Shortcut(0, ui.KeyF8).Chosen() {
-		a.measure()
-	}
 }
 
 func (a *application) hoverTabbar(c *ui.Context, background ui.Color) {
@@ -544,7 +603,7 @@ func (a *application) hoverTabbar(c *ui.Context, background ui.Color) {
 	// focused, staying beneath modals.
 	zone := ui.Box(c.Key("tabbar hover zone")).Absolute().Top(topbarHeight).Left(0).Right(0).ZIndex(20)
 	blocked := a.navigationDisabled() || a.tablePalette.open || a.tablePalette.insert ||
-		a.notation.open || a.tidy.open || a.prompt.open || a.themePickerOpen
+		a.notation.open || a.tidy.open || a.prompt.open || a.themePickerOpen || a.tauriMigration.open
 	open := !blocked && (zone.Hovered() || zone.FocusWithin())
 	if !open {
 		zone.Height(tabbarHoverStripHeight)
@@ -617,10 +676,13 @@ func (a *application) tabbar(c *ui.Context, background ui.Color, overlay bool) {
 								closeTab = tab
 							}
 						})
-						if active {
-							ui.Box(c).Height(2).Shrink(0).FillWidth().Background(t.Accent)
-						}
 					})
+					if active {
+						accent := t.Accent
+						bar.Draw(func(p *ui.Painter, r ui.Rect) {
+							p.Fill(ui.Rect{X: r.X, Y: r.Y + r.H - 1, W: r.W, H: 1}, accent, 0)
+						})
+					}
 					bar.ContextMenu(func(m *ui.Menu) {
 						if a.canSplit(tab) {
 							label := "隣のペインで開く"
@@ -654,8 +716,17 @@ func (a *application) tabbar(c *ui.Context, background ui.Color, overlay bool) {
 
 func (a *application) screenModeLabel() string {
 	switch {
+	case a.exportStudio != nil:
+		return "書き出し"
 	case a.checkpoints.studio != nil:
 		return "チェックポイント"
+	case a.plugins.screenOpen:
+		if sc := a.activePluginScreen(); sc != nil {
+			return sc.screen.Title
+		}
+		return "本文"
+	case a.corkboard.open:
+		return "コルクボード"
 	case a.home.canvas:
 		return "キャンバス"
 	default:
@@ -665,8 +736,12 @@ func (a *application) screenModeLabel() string {
 
 func (a *application) screenModeIcon() string {
 	switch {
+	case a.exportStudio != nil:
+		return "export"
 	case a.checkpoints.studio != nil:
 		return "history"
+	case a.corkboard.open:
+		return "corkboard"
 	case a.home.canvas:
 		return "canvas"
 	default:
@@ -675,19 +750,49 @@ func (a *application) screenModeIcon() string {
 }
 
 func (a *application) modeMenu(m *ui.Menu) {
-	isWrite := a.checkpoints.studio == nil && !a.home.canvas
+	isWrite := a.checkpoints.studio == nil && a.exportStudio == nil && !a.home.canvas && !a.corkboard.open && !a.plugins.screenOpen
 	if m.Item("本文").Radio(isWrite).Chosen() {
+		a.commitCorkboardEdit()
 		a.checkpoints.studio = nil
+		a.closeExportStudio()
+		a.closePluginScreen()
 		a.home.canvas = false
+		a.corkboard.open = false
 		a.focusManuscript()
 	}
+	if a.project != nil {
+		if m.Item("コルクボード").Radio(a.corkboard.open).Chosen() {
+			a.closePluginScreen()
+			a.openCorkboard()
+		}
+	}
 	if m.Item("キャンバス").Radio(a.home.canvas).Disabled(a.project == nil).Chosen() {
+		a.commitCorkboardEdit()
 		a.checkpoints.studio = nil
+		a.closeExportStudio()
+		a.closePluginScreen()
+		a.corkboard.open = false
 		a.openCanvas()
 	}
+	if m.Item("書き出し").Radio(a.exportStudio != nil).Chosen() {
+		a.openExportStudio()
+	}
 	if m.Item("チェックポイント").Radio(a.checkpoints.studio != nil).Disabled(a.project == nil).Chosen() {
+		a.commitCorkboardEdit()
+		a.closePluginScreen()
 		a.home.canvas = false
+		a.corkboard.open = false
 		a.openCheckpointStudio("")
+	}
+	for _, rs := range a.plugins.screens {
+		screen := rs.screen
+		if a.pluginIconForManifest(screen.PluginID, screen.Icon) == nil {
+			continue
+		}
+		screenKey := screen.PluginID + ":" + screen.ID
+		if m.Item(screen.Title).Radio(a.plugins.screenOpen && a.plugins.activeScreenKey == screenKey).Chosen() {
+			a.openPluginScreen(screenKey)
+		}
 	}
 }
 
@@ -710,7 +815,16 @@ func (a *application) topbarModeSwitcher(c *ui.Context) {
 	}
 	ink := base.Text
 	btn.Children(func() {
-		if icon := writingIcons[a.screenModeIcon()]; icon != nil {
+		var icon *ui.SVG
+		if a.plugins.screenOpen {
+			if sc := a.activePluginScreen(); sc != nil {
+				icon = a.pluginIconForManifest(sc.screen.PluginID, sc.screen.Icon)
+			}
+		}
+		if icon == nil {
+			icon = writingIcons[a.screenModeIcon()]
+		}
+		if icon != nil {
 			ui.Icon(c, icon).Size(15, 15).Shrink(0).TextColor(ink)
 		}
 		ui.Text(c, modeLabel).FontSize(12).TextColor(ink).
@@ -731,6 +845,10 @@ func (a *application) statusbar(c *ui.Context, background ui.Color) {
 			ui.Text(c, a.status).FontSize(11).TextColor(t.TextMuted).Shrink(1).MinWidth(0).SingleLine().Ellipsis("…")
 			a.checkpointStatus(c)
 			ui.Box(c).Grow(1)
+			if len(a.plugins.statusItems) > 0 {
+				a.pluginStatusItemsView(c)
+				ui.Box(c).Grow(1)
+			}
 			ui.Text(c, "0文字").FontSize(11).TextColor(t.TextMuted).Shrink(0)
 			return
 		}
@@ -767,6 +885,10 @@ func (a *application) statusbar(c *ui.Context, background ui.Color) {
 		}
 		a.checkpointStatus(c)
 		ui.Box(c).Grow(1)
+		if len(a.plugins.statusItems) > 0 {
+			a.pluginStatusItemsView(c)
+			ui.Box(c).Grow(1)
+		}
 		s := a.settings
 		length := strconv.Itoa(tab.characters(s.countWhitespace, s.countCode))
 		if tab.editor.SelectedLength() > 0 {
@@ -783,19 +905,6 @@ func (a *application) statusbar(c *ui.Context, background ui.Color) {
 		}
 		ui.Text(c, length+"文字").FontSize(11).TextColor(t.TextMuted).Shrink(0)
 	})
-	if tab != nil && tab.report != nil {
-		ui.Text(c, reportText(*tab.report)).FontSize(11).TextColor(t.TextMuted).
-			Height(reportHeight).Shrink(0).Padding(2, 12, 5).SingleLine().Ellipsis("…")
-	}
-}
-
-func (a *application) measure() {
-	if a.active == nil {
-		return
-	}
-	a.status = ""
-	sample := a.active.editor.Sample()
-	a.active.report = &sample
 }
 
 func (a *application) cycleTabs(delta int) {
@@ -812,30 +921,4 @@ func formatCount(n int) string {
 		s = s[:i] + "," + s[i:]
 	}
 	return s
-}
-
-func reportText(s metrics.Sample) string {
-	duration := func(d time.Duration, ok bool) string {
-		if !ok {
-			return "未計測"
-		}
-		if d <= 0 {
-			return "分解能未満"
-		}
-		return d.String()
-	}
-	layout := duration(s.Layout, s.LayoutOK)
-	if s.LayoutOK {
-		layout += fmt.Sprintf(" (%s 段落 / %s 字)", formatCount(s.Paragraphs), formatCount(s.Runes))
-	}
-	draw := duration(s.Draw, s.DrawOK)
-	if s.DrawOK {
-		draw += fmt.Sprintf(" (%s セル)", formatCount(s.DrawCells))
-	}
-	heap := "未計測"
-	if s.HeapOK {
-		heap = fmt.Sprintf("%.2f MiB", float64(s.HeapBytes)/(1024*1024))
-	}
-	return fmt.Sprintf("編集 %s　　組版 %s　　描画CPU %s　　Go ヒープ %s",
-		duration(s.Edit, s.EditOK), layout, draw, heap)
 }

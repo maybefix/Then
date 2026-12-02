@@ -49,8 +49,10 @@ type choicePrompt struct {
 	tab                       *manuscriptTab
 	item                      recoveryItem
 	// kind "confirm": a question whose primary button runs confirm.
-	danger  bool
-	confirm func()
+	// kind "choice": primary runs confirm, secondary runs secondary.
+	danger    bool
+	confirm   func()
+	secondary func()
 }
 
 // wakeAfter asks for a frame after d, keeping a single timer.
@@ -257,10 +259,22 @@ func (a *application) answerPrompt(choice string) {
 	p := a.prompt
 	a.prompt = choicePrompt{}
 	// The caret goes back to the manuscript, as after Tauri's dialogs.
-	defer a.focusManuscript()
+	defer func() {
+		if a.inWriteMode() {
+			a.focusManuscript()
+		}
+	}()
 	switch p.kind {
 	case "confirm":
 		if choice == "primary" && p.confirm != nil {
+			p.confirm()
+		}
+	case "choice":
+		if choice == "secondary" {
+			if p.secondary != nil {
+				p.secondary()
+			}
+		} else if p.confirm != nil {
 			p.confirm()
 		}
 	case "recovery":

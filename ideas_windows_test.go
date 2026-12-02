@@ -137,7 +137,10 @@ func TestIdeasCanvasAndManuscriptDrop(t *testing.T) {
 	}
 	h.view.Key(ui.Cmd|ui.Alt, ui.KeyB)
 	h.view.Frame()
-	h.click("新しい Idea Board")
+	// The idea panel covers the canvas top bar here; open the create modal directly.
+	h.app.createIdeaBoard()
+	h.view.Frame()
+	h.click("作成")
 	if h.app.home.board == nil {
 		t.Fatal("Idea Board did not open")
 	}

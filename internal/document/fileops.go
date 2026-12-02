@@ -216,10 +216,11 @@ func (d *projectDoc) order() map[string][]string {
 	return order
 }
 
-// retargetPaths renames path keys under fileProgress and noteStars, as
-// Tauri's retarget_file_progress_path does.
+// retargetPaths renames path keys under fileProgress, noteStars, and
+// proofreadIgnored, as Tauri's retarget_file_progress_path and
+// projectEntryActions do.
 func (d *projectDoc) retargetPaths(from, to string, remove bool) {
-	for _, key := range []string{"fileProgress", "noteStars"} {
+	for _, key := range []string{"fileProgress", "noteStars", "proofreadIgnored"} {
 		var values map[string]json.RawMessage
 		if err := d.get(key, &values); err != nil || values == nil {
 			continue

@@ -102,6 +102,7 @@ func (a *application) fileTreeHeading(c *ui.Context, path string, heading notati
 			FocusRingOffset(-2).Disabled(disabled).AccessSelected(selected || chosen)
 		if !disabled {
 			row.Drag(a.headingDragFor(location))
+			a.dragToDetachedCanvas(row)
 			a.headingDropZone(row, location)
 		}
 		ink := t.TextMuted

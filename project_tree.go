@@ -122,7 +122,12 @@ func (a *application) projectTreeSection(c *ui.Context, path, title, icon string
 		header = ui.Row(c.Key(title))
 	} else {
 		header = ui.ButtonBase(c.Key(title)).Role(ui.RoleTreeItem).Level(1).Label(title).Expanded(expanded).
-			Disabled(disabled).FocusRingOffset(-2).OnClick(func() { a.toggleFolder(path) })
+			Disabled(disabled).FocusRingOffset(-2).OnClick(func() {
+			if a.handleCorkboardFolderClick(path) {
+				return
+			}
+			a.toggleFolder(path)
+		})
 	}
 	header.FillWidth().Height(26).Shrink(0).Margin(10, 0, 4).Padding(0, 12, 0, 12).
 		Gap(5).AlignItems(ui.Center).Justify(ui.Start).Children(func() {
@@ -287,11 +292,17 @@ func (a *application) projectTreeRows(c *ui.Context, entries []treeRow, depth in
 			menu.Children(func() { panelIcon(c, "menu", 13, t.TextMuted) }).
 				PopoverMenuButton(func(m *ui.Menu) { a.entryMenu(m, entry) })
 		})
-		if !disabled && !data.reference {
-			row.ContextMenu(func(m *ui.Menu) { a.entryMenu(m, entry) })
-			a.treeRowDrag(row, entry, c.Modifiers(), false)
-			if !entry.Folder {
-				a.headingDropZone(line, headingLocation{path: entry.Path})
+		if !disabled {
+			if data.reference {
+				row.Drag(treeDrag{path: entry.Path, paths: []string{entry.Path}, reference: true})
+				a.dragToDetachedCanvas(row)
+			} else {
+				row.ContextMenu(func(m *ui.Menu) { a.entryMenu(m, entry) })
+				a.treeRowDrag(row, entry, c.Modifiers(), false)
+				if !entry.Folder {
+					a.dragToDetachedCanvas(row)
+					a.headingDropZone(line, headingLocation{path: entry.Path})
+				}
 			}
 		}
 		if entry.Folder && !a.collapsedFolders[entry.Path] {
@@ -343,6 +354,9 @@ func (a *application) treeRowBody(c *ui.Context, row ui.Element, data treeRow, i
 		switch {
 		case entry.Folder:
 			a.treeSelect.replace()
+			if a.handleCorkboardFolderClick(entry.Path) {
+				return
+			}
 			a.focusedFolder = entry.Path
 			if len(data.children) > 0 {
 				a.toggleFolder(entry.Path)

@@ -233,3 +233,35 @@ func (p *Project) TreeEntries() []ProjectEntry {
 	}
 	return slices.Insert(slices.Clone(p.Entries), p.materialIndex, *p.Materials)
 }
+
+// FileRole reports whether path is a "note" (inside the materials folder), a
+// "manuscript" (outside materials), or "" (not a text file in the project).
+func (p *Project) FileRole(path string) string {
+	if p == nil || path == "" {
+		return ""
+	}
+	var contains func([]ProjectEntry) bool
+	contains = func(entries []ProjectEntry) bool {
+		for _, entry := range entries {
+			if entry.Folder {
+				if contains(entry.Children) {
+					return true
+				}
+			} else if sameFilePath(entry.Path, path) {
+				return true
+			}
+		}
+		return false
+	}
+	if p.Materials != nil && contains(p.Materials.Children) {
+		return "note"
+	}
+	if contains(p.Entries) {
+		return "manuscript"
+	}
+	return ""
+}
+
+func sameFilePath(a, b string) bool {
+	return strings.EqualFold(filepath.Clean(a), filepath.Clean(b))
+}

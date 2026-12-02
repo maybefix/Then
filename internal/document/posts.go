@@ -205,12 +205,27 @@ func (s PostStore) Add(body, reply string, now time.Time) error {
 }
 
 func (s PostStore) Create(body, reply string, now time.Time) (Post, error) {
-	body = strings.TrimSpace(body)
-	if body == "" {
-		return Post{}, errors.New("投稿が空です")
+	posts, err := s.createPosts([]string{body}, reply, now)
+	if err != nil {
+		return Post{}, err
 	}
-	post := Post{Version: 1, ID: "p-" + strconv.FormatInt(now.UnixMilli(), 36) + "-" + postRandom(3),
-		At: now.Format(time.RFC3339), ReplyTo: reply, Body: body}
+	return posts[0], nil
+}
+
+func (s PostStore) CreateMany(bodies []string, now time.Time) ([]Post, error) {
+	return s.createPosts(bodies, "", now)
+}
+
+func (s PostStore) createPosts(bodies []string, reply string, now time.Time) ([]Post, error) {
+	created := make([]Post, 0, len(bodies))
+	for _, body := range bodies {
+		body = strings.TrimSpace(body)
+		if body == "" {
+			return nil, errors.New("投稿が空です")
+		}
+		created = append(created, Post{Version: 1, ID: "p-" + strconv.FormatInt(now.UnixMilli(), 36) + "-" + postRandom(3),
+			At: now.Format(time.RFC3339), ReplyTo: reply, Body: body})
+	}
 	err := s.change(func(lines []string, posts map[string]Post) ([]string, error) {
 		if reply != "" && posts[reply].ID == "" {
 			return nil, ErrPostChanged
@@ -219,14 +234,21 @@ func (s PostStore) Create(body, reply string, now time.Time) (Post, error) {
 		if err != nil {
 			return nil, err
 		}
-		if work.Name != "" {
-			post.Work = &work
+		for i := range created {
+			post := &created[i]
+			if work.Name != "" {
+				post.Work = &work
+			}
+			raw, err := json.Marshal(post)
+			if err != nil {
+				return nil, err
+			}
+			post.Hash = HashText(string(raw))
+			lines = append(lines, string(raw))
 		}
-		raw, err := json.Marshal(post)
-		post.Hash = HashText(string(raw))
-		return append(lines, string(raw)), err
+		return lines, nil
 	})
-	return post, err
+	return created, err
 }
 
 func patchPost(line string, fields map[string]any) (string, error) {
@@ -301,6 +323,54 @@ func (s PostStore) Delete(post Post) (func() error, error) {
 			return lines, nil
 		})
 	}, err
+}
+
+// DeleteMany removes a batch of untouched posts together and returns a
+// matching restoration operation for Canvas redo.
+func (s PostStore) DeleteMany(batch []Post) (func() error, error) {
+	type lineAt struct {
+		index int
+		line  string
+	}
+	var removed []lineAt
+	err := s.change(func(lines []string, posts map[string]Post) ([]string, error) {
+		ids := make(map[string]bool, len(batch))
+		for _, expected := range batch {
+			found := posts[expected.ID]
+			if found.ID == "" || found.Hash != expected.Hash || ids[found.ID] {
+				return nil, ErrPostChanged
+			}
+			ids[found.ID] = true
+			removed = append(removed, lineAt{found.index, lines[found.index]})
+		}
+		for _, post := range posts {
+			if ids[post.ReplyTo] && !ids[post.ID] {
+				return nil, ErrPostChanged
+			}
+		}
+		slices.SortFunc(removed, func(a, b lineAt) int { return cmp.Compare(a.index, b.index) })
+		for i := len(removed) - 1; i >= 0; i-- {
+			index := removed[i].index
+			lines = slices.Delete(lines, index, index+1)
+		}
+		return lines, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return func() error {
+		return s.change(func(lines []string, posts map[string]Post) ([]string, error) {
+			for _, post := range batch {
+				if posts[post.ID].ID != "" {
+					return nil, ErrPostChanged
+				}
+			}
+			for _, entry := range removed {
+				lines = slices.Insert(lines, min(entry.index, len(lines)), entry.line)
+			}
+			return lines, nil
+		})
+	}, nil
 }
 
 func (s PostStore) ResolveNote(note PostNote) (string, string) {

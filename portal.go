@@ -10,6 +10,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"thennative/internal/brand"
 	"thennative/internal/document"
 )
 
@@ -28,7 +29,7 @@ const (
 	importFailedTitle       = "取り込めませんでした"
 	importUntouchedDetail   = "元のフォルダは変更していません。作成途中のコピーは片付けました。"
 	notLibraryToast         = "選んだフォルダはライブラリではありません"
-	portalVersion           = "Then Native"
+	portalVersion           = "Then"
 	setupFailedRowsTemplate = "%d件を取り込めませんでした。元のフォルダは変更していません。ライブラリを開いたあと、「フォルダを開く」から取り込みをやり直せます。"
 )
 
@@ -133,6 +134,7 @@ func (a *application) leavePortal() {
 
 // enterProject opens the scope and reuses its in-session tabs or an explicitly requested manuscript.
 func (a *application) enterProject(project *document.Project, lastFile string, startup bool) {
+	ideaNotice := a.migrateWorkspaceIdeas(project)
 	switched := a.project == nil || !samePath(a.project.Path, project.Path)
 	if switched {
 		if a.project == nil && a.pristineTab() != nil {
@@ -168,6 +170,9 @@ func (a *application) enterProject(project *document.Project, lastFile string, s
 		a.refreshScopeHome()
 	}
 	a.leavePortal()
+	if ideaNotice != "" {
+		a.showToast(ideaNotice)
+	}
 	if notice != "" {
 		a.showToast(notice)
 	}
@@ -601,8 +606,10 @@ func (a *application) portalView(c *ui.Context) {
 	root.Children(func() {
 		ui.Row(c).Height(portalHeaderHeight).Shrink(0).Padding(0, title.Right+16, 0, title.Left+16).Gap(12).
 			Background(p.band).BorderColor(p.border).BorderWidth(0, 0, 1, 0).AlignItems(ui.Center).DragWindow().Children(func() {
-			ui.Box(c).Size(24, 24).Role(ui.RoleNone).Children(func() { panelIcon(c, "menu", 17, t.TextMuted) })
-			ui.Text(c, "Then").FontSize(24).Italic().Role(ui.RoleNone)
+			ui.Box(c).Size(24, 24).AlignItems(ui.Center).Justify(ui.Center).Role(ui.RoleNone).Children(func() { panelIcon(c, "menu", 17, t.TextMuted) })
+			// Then Serif has tall ascent (1100/1000) and "Then" has no descenders;
+			// nudge the wordmark down so its ink sits vertically centered in the 44 DIP header bar.
+			ui.Text(c, "Then").Font(brand.WordmarkFont).FontSize(24).FontWeight(400).Italic().LineHeight(1).Margin(6, 0, 0, 0).Role(ui.RoleNone)
 		})
 		main := ui.Scroll(c.Key("portal main")).Grow(1).MinHeight(0).FillWidth()
 		main.Children(func() {
@@ -634,9 +641,7 @@ func (a *application) portalIntro(c *ui.Context, p portalPalette, width float32)
 		intro.FillWidth()
 	}
 	intro.Children(func() {
-		ui.Box(c).Size(58, 58).Radius(6).Background(ui.Hex("#172b44")).Center().Role(ui.RoleNone).Children(func() {
-			ui.Text(c, "Then").FontSize(22).Italic().TextColor(ui.Hex("#ffffff"))
-		})
+		ui.Image(c, brand.LogoSVG()).Size(58, 58).Role(ui.RoleNone)
 		ui.Text(c, "執筆するライブラリか作品を選んでください。").FontSize(23).FontWeight(600).LineHeight(1.55).MaxWidth(330).Role(ui.RoleHeading)
 		if alert := a.portal.alert; alert != nil {
 			ui.Column(c).Gap(4).Padding(10, 12).Background(p.soft).BorderColor(t.Warning).BorderWidth(0, 0, 0, 3).Role(ui.RoleAlert).
@@ -686,6 +691,14 @@ func (a *application) portalIntro(c *ui.Context, p portalPalette, width float32)
 						a.newDocumentFromPortal()
 					}
 				}
+			}
+			migrate := portalAction(c, p, "swap", "Tauri 版から引き継ぐ…", a.busy, false)
+			migrate.Children(func() {
+				panelIcon(c, "swap", 17, t.TextMuted)
+				ui.Text(c, "Tauri 版から引き継ぐ…").FontSize(13).TextColor(t.TextMuted)
+			})
+			if migrate.Clicked() {
+				a.openTauriMigration(false)
 			}
 		})
 	})
@@ -828,7 +841,7 @@ func (a *application) portalFooter(c *ui.Context, p portalPalette, narrow bool) 
 				skip()
 				ui.Box(c).Grow(1)
 			}
-			ui.Text(c, portalVersion).FontSize(11).TextColor(t.TextMuted)
+			ui.Text(c, appDisplayVersion()).FontSize(11).TextColor(t.TextMuted)
 		})
 		if narrow {
 			skip()
@@ -911,6 +924,11 @@ func (a *application) setupView(c *ui.Context) {
 								Radius(6).Disabled(a.busy).Children(func() { ui.Text(c, "作成済みのライブラリを開く…").FontSize(13).TextColor(t.TextMuted) })
 							if link.Clicked() {
 								a.openExistingLibraryFromSetup()
+							}
+							migLink := ui.ButtonBase(c).Role(ui.RoleButton).Label("Tauri 版から引き継ぐ…").MinHeight(32).Padding(0, 12).
+								Radius(6).Disabled(a.busy).Children(func() { ui.Text(c, "Tauri 版から引き継ぐ…").FontSize(13).TextColor(t.TextMuted) })
+							if migLink.Clicked() {
+								a.openTauriMigration(false)
 							}
 							ui.Box(c).Grow(1)
 							if setupButton(c, p, "あとで", a.busy, false).Clicked() {

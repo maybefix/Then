@@ -900,7 +900,158 @@ Go の縦書きでは Google 日本語入力の候補一覧が入力位置に重
 
 標準幅 960×680 で固定版フロントエンドを隔離 Edge の試料で表示し、Go の PNG と照合した。パネル 340×460、空の入力欄 36 DIP、入力中 102 DIP、受信箱件数、幅による検索欄の回り込み、返信カードの字下げ 16 DIP、ホバーまたはフォーカス中のアイコン表示を合わせた。本文はカード内で直接編集し、フォーカスを外すと保存する。ネイティブとブラウザーの字形・行送りに小さな差が残る。 [固定版の通常表示](.tmp/heading-idea-20261129/tauri-reference-standard-vertical-idea-idle.png) · [Go の通常表示](.tmp/heading-idea-20261129/idea-thread-v2.png) · [固定版の投稿中](.tmp/heading-idea-20261129/tauri-reference-standard-vertical-idea-composing.png) · [Go の投稿中](.tmp/heading-idea-20261129/idea-composing-v2.png)
 
-残る差は、旧 Idea スレッド・断片と資料の一括移行、別ウィンドウとのドラッグ、Canvas の接続線の表示・編集、複数カードの一括変換と Canvas の履歴統合、見出しドラッグから Canvas へのカード作成。
+### 旧 Idea の移行と Canvas
+
+固定版の `ideaMigration.ts`、`ideaReferenceModel.ts`、`idea_migration.rs`、`CanvasWindowApp.tsx` と `canvasHeadingReference.ts` を照合した。作品とライブラリ直下の `ideaThreads` と旧 `snippets` を開くと、受信箱の断片を共有 JSONL に、名前付きスレッドを素材ノートに移す。本文、時刻、使用済みの印、表示順、スター、投稿の由来を引き継ぐ。取り込み資料を移し、ノート・資料レイアウト・ボードが指すパスを更新する。移行元の設定と資料をバックアップし、失敗時はその回の変更を戻す。プロファイルの断片は Then Native の起動状態に `profileSnippets` がある場合に移す。Tauri 本体のアプリ状態ファイルと旧レイアウトの Idea 欄は保存する。
+
+Canvas は見出しを参照する JSON Canvas の file カード、接続線の表示・種類・ラベル・削除、複数カードの移動・削除・投稿化、ボードごとの Undo・Redo を追加した。複数カードの投稿化は共有 JSONL とボードを更新し、Undo では変更されていない投稿をまとめて取り消す。別ウィンドウへ移すとメイン画面は本文へ戻り、別ウィンドウからボードを戻せる。Go はカードの見出しで複数選択する。
+
+### Canvas の画面（固定版に合わせて作り直し）
+
+利用者の指摘で、Canvas の画面全体を固定版の `CanvasWindowApp.tsx`・`components/canvas/canvas.css`・`canvasResize.ts` に合わせて作り直した。基準は、隔離 Edge で固定版フロントエンドを同じ試料ボード（テキスト3枚・グループ1・ラベル付き接続線1）で描画した PNG と計測値（`.tmp/canvas-rebuild-20261129/probe-canvas.mjs`、配信 JS SHA-256 `9c0b44db…` を確認）。
+
+- 表示領域：28 DIP と 112 DIP の方眼（色は `--canvas-grid-minor/major`）、初期位置 (180, 120)・100%。余白ドラッグでパン、ホイールでポインター位置を中心に拡縮（`exp(-Δ×0.0015)`、Δは ±240 まで、35%〜180%）。カードの上のホイールはカード内の文字を送る（Ctrl 付きは拡縮）。
+- カード：見出し帯をやめ、カード面そのものを押して選択・ドラッグする。テキストは 12 DIP の余白・14 px・行送り 1.55、角丸 2、影 0 12 30。選択中は `--accent-strong` の枠と 3 DIP のリング。四隅の L 字（18 DIP の当たり、外側 5 DIP、不透明度 0.46／選択・ホバー中 0.86）で大きさを変え、最小はカード 150×90、グループ 260×160。グループは破線枠・警告色の地・14 px 太字の名前欄。ファイル・投稿カードは 10 px の種別と「開く」、本文 13 px。
+- 接続線：幅 3（選択中 4）、端から 6 DIP 離し、制御点は距離の 0.42 倍を 56〜180 DIP に収める。矢じりは長さ 14・半幅 5.5。ラベルは弦の中点の 8 DIP 上に 13 px。新しい線は辺を保存せず、カードの移動に合わせて辺を選び直す。線を押して選ぶ。
+- 上のバー（58 DIP）：最大 410 DIP の枠にボード名のボタン（ボードの切り替え）・名前の変更・作成。右にファイル・見出し、投稿を追加、全体を表示（余白 70、最大 100%）、別ウィンドウ、操作ヘルプ。
+- 下：作成ツール（選択・カード・グループ・接続線、58×40、全体 248×50、下から 18 DIP、幅 720 以下は 58 DIP）。ツールのキーは V・C/T・G・E。左下に保存の状態、右下に元に戻す・やり直す・縮小・拡大率（押すと 100%）・拡大。
+- 余白のダブルクリックとカードツールで 260×150 のカードを作り、そのまま本文を編集する。グループツールは 640×360 の「グループ」。接続線ツールは元のカード、先のカードの順に押す。
+- キャンバス表示中は文書タブを出さない（固定版は `appMode === "write"` のときだけ出す）。ボード一覧の画面と「本文へ戻る」をやめ、開いたときは最初のボードを表示する。本文へは画面モードの切り替えで戻る。
+- 範囲選択（Shift・Ctrl/⌘＋余白ドラッグ、4 DIP 未満は元の選択）と選択ツールバーは前の項目の実装を新しい座標系に移した。カードのドラッグとリサイズは離したときに1回だけ保存し、履歴も1段になる。
+
+固定版と違う点：他の作品へのボードの移動、「この順で原稿を作る」、スレッド化、資料カードは Go に機能がないため出していない。線のラベルは Enter とフォーカスを外したときに保存する。Space・中ボタンでのパン、パンと拡縮のアニメーションはない。方眼は固定版と同じく表示領域に固定。MyGo Tester の押下は修飾キーを0に戻すため、範囲選択の確定は `finishCanvasMarquee` を直接呼んで確かめた。
+
+Go テスト（`canvas_board_windows_test.go`）で、配置（カード位置・作成ツールの大きさと中央寄せ）、ホイールの拡縮中心、パン、全体表示、カードのクリック選択・ドラッグ保存と Undo、四隅のリサイズと最小寸法、余白クリックでの解除、線のクリック選択と種類の変更、ダブルクリックでのカード作成と本文保存、グループツール、接続線ツール、Shift 選択と投稿化・Undo、範囲選択、複製と Delete、ボード名の変更、見出しのドロップ、別ウィンドウ表示を確かめた。 [固定版](.tmp/canvas-rebuild-20261129/tauri-reference-standard-horizontal-canvas-idle.png) · [Go](.tmp/canvas-rebuild-20261129/go/canvas-idle.png) · [固定版の選択](.tmp/canvas-rebuild-20261129/tauri-reference-standard-horizontal-canvas-selected.png) · [Go の選択](.tmp/canvas-rebuild-20261129/go/canvas-selected.png) · [線の選択](.tmp/canvas-rebuild-20261129/go/canvas-edge-selected.png) · [別ウィンドウ](.tmp/canvas-rebuild-20261129/go/canvas-detached-view.png)
+
+### Canvas の表示設定とボードの管理
+
+- 表示設定：固定版の `canvasStylePopover`（幅 260、選択ツールバーの 10 DIP 下）に合わせ、タイトル（1枚のとき）・カード色（標準と6色、`--canvas-card-color` の #e06c75〜#9a72c7）・書字方向・フォントを、選択したテキストカードと選択したグループ内のテキストカードに適用する。色は枠を色 54%、地を色 16%（選択中 20%）で混ぜる。カードの JSON には固定版と同じ `title`・`color`・`writingMode`・`fontSource` で保存する。タイトルは 15 px・太さ 750 で本文の上に出し、編集中はタイトル欄（「タイトル…」）と本文欄（「アイデアを書く…」）を出す。空の本文は「アイデアを書く…」を淡く出す。
+- 縦書きのカード：MyGo の文字部品には縦書きがないため、本文エディタの縦書き組版（`internal/vertical` と `internal/editor`）をカードごとに持って表示・編集する（`canvas_vertical.go`）。表示中は透明な覆いでカードの選択・ドラッグを優先し、編集中だけ入力を受ける。14 px・行送り 1.55。
+- 設定「キャンバス」（グループ「ツール」）：固定版の `CanvasSettings.tsx` の「カードの既定方向」「カードの既定フォント」。保存キーは `canvasDefaultWritingMode`・`canvasDefaultFontSource`。新しいカードはこの値を `writingMode`・`fontSource` に入れ、値のないカードはこの既定で表示する。
+- ボードの管理：`lib.rs` と同じく、ボードは `.then/boards/<ID>.canvas`（ID は名前から `sanitize_canvas_board_id` で作り、重複は -2, -3…）、並び順は `.board-order.json`（ない分は更新の新しい順）、ゴミ箱は `.trash/<削除時刻ms>--<ID>.canvas`。ボード名のボタンのメニュー（幅 360、行 32 DIP）に、つまみ（ドラッグで並べ替え）・ボード名・上へ・下へ・ゴミ箱へ移動を出す。名前の変更と作成は固定版と同じモーダル（作成の初期値は「<作品名> ボード」、空の名前は Idea Board）。ゴミ箱のモーダルで復元（同じ ID があれば名前から新しい ID）、完全に削除・ゴミ箱を空にする（OS のごみ箱、なければアプリのゴミ箱へ移す）。表示中のボードを捨てると、同じ位置のボードを開く。
+
+固定版と違う点：縦書きカードは本文の組版なので、Then の記法（ルビ・縦中横など）も本文と同じく組む（固定版は記法を解釈しないプレーンテキスト）。縦書きの字送りは本文と同じ 1.05 em。タイトル欄と表示設定のタイトルは1文字ごとではなく、フォーカスを外したとき・Enter で保存する。
+
+Go テスト（`TestCanvasCardStyle`・`TestCanvasBoardMenuAndTrash`・`TestCanvasBoardOrderTrashAndRestore`）で、表示設定の保存と Undo、既定値の適用、縦書きカードの入力、ボードの作成・並べ替え・ゴミ箱・復元・名前の変更・完全な削除を確かめた。 [表示設定](.tmp/canvas-rebuild-20261129/go/canvas-style.png) · [縦書きカード](.tmp/canvas-rebuild-20261129/go/canvas-vertical-cards.png) · [ボードの一覧](.tmp/canvas-rebuild-20261129/go/canvas-board-menu.png) · [ゴミ箱](.tmp/canvas-rebuild-20261129/go/canvas-board-trash.png)
+
+### Canvas の文字のぼけ
+
+利用者の実機画面（100%）で、カードの文字がぼけていた。原因は、Canvas の全体に 100% のときも「拡大1倍＋平行移動」の変形をかけていたこと。MyGo は変形の下の文字を変形行列を通した画像として置くため、パンが端数のときにデバイスピクセルからずれ、補間でにじむ。100% のときは変形をかけずに普通の要素として置き（本文と同じ描画経路）、パンはデバイスピクセルに揃えて描く。拡大率は 100% の前後 0.5% 以内なら 100% にする。表示倍率 125%・パン (180.37, 120.61) で修正前後を撮って確かめ、90%・120% でもにじまないことを見た。カードの位置がデバイスピクセルに乗ることを Go テストで確かめる。 [修正前](.tmp/canvas-rebuild-20261129/go/blur-before-zoom.png) · [修正後](.tmp/canvas-rebuild-20261129/go/blur-after-zoom.png) · [90%](.tmp/canvas-rebuild-20261129/go/blur-z09-zoom.png) · [120%](.tmp/canvas-rebuild-20261129/go/blur-z12-zoom.png)
+
+### この順で原稿を作る
+
+固定版の `canvasToManuscript.ts`・`canvasManuscriptContent.ts`・`canvasManuscriptActions.ts`・`CanvasToManuscriptDialog.tsx`・`ManuscriptOrderList.tsx` を移植した。選択ツールバーのボタンから、選んだテキストカード（選んだグループ内も）を、矢印の線の順（輪は上・左の早いカードで切る）で一覧にする。名前のないカードは最初から除外。一覧はつまみのドラッグ・上下・除外で並べ替え、作る先は作品とそのフォルダ（資料を除く。初期値は開いている原稿のフォルダ）。「カードごとに原稿を作る」は、カードの名前（タイトル、なければ書き出し20文字）で原稿を作り（`create_text_file` と同じく拡張子なしは .txt、同名は -2）、見出しとカードの文章の概要（改行は全角空白）を書き、作る先の並びの最後に足し、カードを原稿のファイルカード（ID・位置・大きさ・色だけを残す）に置き換える。この1段を「元に戻す」と、作ったときのままの原稿（未保存の変更もない）をゴミ箱へ移し、書き足した原稿は残す。「1本の原稿につなげる」は名前（初期値はボード名）を聞き、カードのあいだを空行、タイトルを `## タイトル` にした原稿を作り、フロントマターに `sourceCards`（`ボード名#カードID`）を書いて開く。原稿のファイルカードは、固定版の `fileCardView` と同じく本文ではなく概要を表示するようにした。
+
+固定版の TS を esbuild で実行し（`.tmp/aux/tauri-canvas-manuscript-check.mjs` → `testdata/tauri_canvas_manuscript.json`）、並び順3通り、名前7通り（タイトルあり・なし）、カードごとの原稿4通り（YAML の引用を含む）、1本につなげた原稿2通りが Go と一致した。画面の操作（並べ替え、カードごとの作成と置き換え、Undo でのゴミ箱移動、1本の原稿の作成と表示）は Go テストで確かめた。
+
+固定版と違う点：作ったあとの通知の「元に戻す」ボタンはなく、Canvas の「元に戻す」から戻す。抜粋は固定版の正規表現の誤り（`/s+/g` が英字の s を消す）をまねず、空白をまとめる。スレッドは Go にないので、置き換えたカードの子を外す処理はない。 [一覧](.tmp/canvas-rebuild-20261129/go/canvas-manuscript-dialog.png) · [置き換え後](.tmp/canvas-rebuild-20261129/go/canvas-manuscript-cards.png)
+
+### Canvas のスレッド
+
+固定版の `canvasThreads.ts` と、`CanvasWindowApp.tsx` のスレッドの扱い（ドラッグの終わり、`threadPath`、`canvasThreadToggle`、`isThreadChild`・`isThreadDropTarget`）を移植した（`canvas_threads.go`）。カードの JSON には固定版と同じ `threadParentId`・`threadOrder`・`threadCollapsed` を保存する。
+
+- テキストカード1枚をドラッグして、別のテキストカードの本体（外側 20 DIP まで）で離すと、そのスレッドの最後に入る（親の左 +28、スレッドの下 +16 に移り、子の部分木も一緒に動く。閉じていた親は開く）。ドラッグ中は入る先のカードを成功色の枠と「ここにまとめる」で示す。
+- スレッドの子を動かすと、スレッドの範囲（外側 72 DIP、下はカードの高さ＋16 まで）を出たら外れ、出なければ元の位置へ戻る。どちらも1段の履歴で、状態欄に固定版と同じ文言を出す。
+- 親を動かすとスレッド全体が動く。親の下の「▾ 件数」「▸ 件数」で開閉し（件数は孫も含む）、閉じたスレッドのカードと、その線・接続線は出さず、範囲選択にも入らない。
+- 子の左に 3 DIP の線と淡い影、親の左から子へ折れ線（幅 2.5）を描く。子を持つカードは下の余白を 20 にする。
+- カードを消すと子はスレッドから外れ、「投稿にする」「カードごとに原稿を作る」で置き換えたカードの子も外れる（固定版の `convertCards`）。複製は親子をまとめて写す。
+
+固定版の TS を実行した結果（`.tmp/aux/tauri-canvas-threads-check.mjs` → `testdata/tauri_canvas_threads.json`）と、子孫・閉じて隠れるカード・ドロップ先8通り・外れる判定6通り・入れたあとの配置5通りが一致した。画面の操作は Go テスト（`TestCanvasThreads`）で確かめた。 [ドロップ先の表示](.tmp/canvas-rebuild-20261129/go/canvas-thread-drop.png) · [スレッド](.tmp/canvas-rebuild-20261129/go/canvas-thread.png)
+
+### Canvas の資料カード・ノートのファイルカード・他作品へのボード移動（2026年11月30日）
+
+固定版の `canvasTypes.ts`・`CanvasWindowApp.tsx`・`canvas.css`・`canvasFileWriter.ts`・`utils/libraryTransfer.ts`・`ReferenceLayer.tsx`・`src-tauri/src/library.rs`・`src-tauri/src/lib.rs` に合わせて、Canvas の残り3機能を移植した（`canvas_references.go`・`internal/document/canvas_references.go`・`internal/document/board_transfer.go`）。
+
+- 資料カード：画像・PDF（go-pdfium）・テキスト／Markdown のプレビュー、種別ラベル（`TXT`・`MD`・`IMAGE`・`PDF`・`FILE`）と `import` 表示、フッターの相対パスとサイズ表記、欠損ファイルの薄色表示と空プレビュー（K7）、廃止された `scope: "global"` の非表示に対応。ファイルツリーの画像・PDF 行のドラッグ＆ドロップと、別ウィンドウのトップバー「資料を追加」ポップオーバー（検索付き、資料→ノート→原稿→投稿の順）から追加できる。ファイル・フォルダーの改名・移動時にボード内の `file`・`reference` パスを自動追従する（`RetargetCanvasBoards`）。
+- ノートのファイルカードとインライン編集：作品の素材フォルダー配下を `Project.FileRole` で正確に「ノート」と判定し、閉じたノートは本文（フロントマター除去）を表示・ダブルクリックまたは Enter でインライン編集（BOM・CRLF・フロントマターを保持して保存、外部変更時は書き込み中止）、タブで開いているノートは薄色で表示専用としダブルクリックでそのタブへ移動する。原稿カードの概要も同様にインライン編集でき、タブが開いている原稿はタブのフロントマターへ反映する。ファイルツリーからノート・原稿（複数選択含む）をキャンバスへドロップして配置できる。
+- 他の作品・ライブラリ直下へのボード移動・コピー：ボード一覧メニューに「移動・コピー」ボタンを追加し、同一ライブラリ内の送り先（作品からはライブラリ直下→他作品、ライブラリ直下からは各作品）、方法（コピー／移動）、ボード上の資料（コピー／外す）を選ぶモーダルを実装。ファイルカードは表示していた本文・概要を持つテキストカードへ変換し、資料コピー時は送り先の `<素材>/資料/`（またはライブラリ直下の資料フォルダー）へ重複しない名前でコピーしてパスを書き換え、送り元にない資料カードと接続線は外す（K8）。移動時は元のボードをゴミ箱へ移す。
+
+固定版の TS（`libraryTransfer.ts`・`retargetCanvasReferenceNodes`）を Node で実行した結果（`.tmp/aux/tauri-canvas-transfer-check.mjs` → `testdata/tauri_canvas_transfer.json`）と、参照パス抽出・ファイルカード変換・資料書き換えと欠損除外・パス付け替えが一致した（`TestCanvasTransferMatchesTauri`）。実ライブラリの往復・重複付番・別ライブラリ拒否は `TestCanvasTransferBetweenWorksAndLibrary`、画面操作と描画（画像・PDF・テキスト・欠損資料カード、ノート・原稿インライン編集とバイト列保持、タブ移動、ツリーからのドロップ、別ウィンドウの「資料を追加」ポップオーバー、移動・コピーモーダル）は `TestCanvasReferenceCardsAndNoteFileCards`・`TestCanvasBoardTransferModal` と PNG で確かめた。残る違い：ファイルカードの書き戻しは 500 ms 遅延ではなくフォーカス離脱／Esc 時に実行し、外部変更衝突時はモーダルではなく状態欄に通知して書き込みを止める。資料カードの PDF プレビューは1ページ目の静止画表示。 [資料・ノートカード](.tmp/canvas-extras-20261130/canvas-refs-and-notes.png) · [別ウィンドウの資料追加](.tmp/canvas-extras-20261130/canvas-detached-insert.png) · [移動・コピーモーダル](.tmp/canvas-extras-20261130/canvas-transfer-modal.png)
+
+### コルクボード（2026年11月30日）
+
+固定版の `Corkboard.tsx`・`corkboard.css`・`corkboard/synopsis.ts`・`corkboard/synopsisWriter.ts`・`App.tsx` に合わせて、コルクボードを移植した（`corkboard.go`）。
+
+- トップバーの画面モード切替に「コルクボード」（4枚グリッドの `corkboard` アイコン）を追加。コルクボード表示中は文書タブ・集中表示・左右分割を閉じ、対象フォルダー（選択中フォルダー → 開いている原稿の親フォルダー → 作品直下）直下の原稿だけをバインダー順で `repeat(auto-fill, minmax(200px, 1fr))`・gap 16 DIP のカードに並べる（サブフォルダーと素材は除外）。
+- 各カードにファイル名（`.txt` のみ拡張子非表示）、進捗マーク（`未`/`執`/`推`/`完`/`ア` と色・ツールチップ）、概要、文字数（設定の空白・コード集計に従う）を表示し、ヘッダーにフォルダー名と「N ファイル · X字」を出す。
+- 概要はクリックまたは Enter でインライン編集（改行除去、Enter／フォーカス離脱で保存、Esc で取消）。タブで開いている原稿はタブのフロントマターを直接更新し（本文 Undo 履歴は不変）、閉じた原稿は BOM・CRLF・本文・未知プロパティを保持して保存する。外部変更時は固定版と同じ確認ダイアログ（「ファイルの内容を読み込む」／「この概要で上書きする」）を出し、上書き時は最新の本文を保って概要だけ書き戻す。読み取り専用（複数行ブロック・リスト・真偽値）と壊れた YAML は編集不可。
+- カードのドラッグ＆ドロップ（左半分＝前／右半分＝後、外側に 2 DIP のアクセント線）で `.then/project.json` の並び順を保存。コルクボード中にバインダーやパンくずで別の原稿フォルダーを選ぶと対象フォルダーを切り替え（閉じていれば展開）、表示中のフォルダーや素材フォルダーは通常の開閉に落とす。カード見出しのダブルクリックや Enter、ツリーのファイル選択・検索・見出しジャンプで本文へ戻る。
+
+固定版の TS（`corkboard/synopsis.ts`・`corkboard/synopsisWriter.ts`）を esbuild 経由で実行した結果（`.tmp/aux/tauri-corkboard-check.mjs` → `testdata/tauri_corkboard.json`）と、読み取り8通り・書き込み8通り・外部変更競合の上書きフローが一致した（`TestCorkboardMatchesTauri`）。画面の操作と描画（ライト・編集中・ダーク・狭幅125%の4状態、BOM+CRLF 保存、Esc 取消、タブ更新、読み取り専用拒否、外部変更ダイアログ、ドラッグ並べ替え、フォルダー切替、ダブルクリック遷移）は `TestCorkboardViewEditReorderAndNavigation` と PNG で確認した。コードだけで確認した経路：上書き時の再競合トースト、パンくずからのフォルダー切替、見出しクリックでの本文復帰。残る違い：カード全体の空白ではなくヘッダー／フッターのダブルクリックまたは Enter で本文を開く点、編集中の概要欄は 3〜10 行の範囲で自動伸縮する点。 [ライト](.tmp/corkboard-20261130/go-corkboard-light.png) · [編集中](.tmp/corkboard-20261130/go-corkboard-editing.png) · [ダーク](.tmp/corkboard-20261130/go-corkboard-dark.png) · [狭幅](.tmp/corkboard-20261130/go-corkboard-narrow.png)
+
+### エディタ入力・フローティングカードテーマ・タブ下線・キャンバス初期位置の修正（2026年11月30日）
+
+- グラデーション＋ラジアルグロー付きテーマ（Flat・Promise・Bronze・Moss・Violet・Rose）で、`body_links.go` の `Absolute()` なラジアル背景ボックスが本文エディタの前面に重なってクリック・フォーカス・矢印キー・ホイールスクロールをすべて奪っていた不具合を修正。ラジアル層を別キー＋`ZIndex(0)`、本文コンテナを `ZIndex(1)` に分離し、`split.go` から渡していた `c.Key(tab)` の重複伝播も解消した。
+- 固定版 `shared-variants.css`・`index-card.css`・`night-library.css` に合わせ、Flat・Promise・Standard・Minimal・Bronze・Moss・Violet・Rose・Aplil・Blossom ほか32種のフローティングカード系テーマで、本文エリア外周に `--canvas-bg` と 8 DIP 余白、本文カードに `--radius-card` 角丸クリップ・`--card-float-shadow`・枠幅（`index-light`/`night-library-dark` 1 DIP、`mono-press-light` 2 DIP）を適用した（`theme_picker.go`・`app.go`）。
+- アクティブタブのアンダーラインを独立 2 DIP ボックスから `bar.Draw` の下端 1 DIP ラインへ変更し、125% 表示等での太すぎを解消した（`app.go`）。
+- キャンバス初回表示で `pendingFit` を有効化し、既定パン `(180, 120)` でカードが左上や画面外に見切れるボードは自動で `fitCanvas()` するように修正。さらに `boardSelected` の初フレーム `v.width == 0` による左上 `(0, 0)` 飛び、`port.PointerPosition()` の `ok == false` 時の `(0, 0)` 上書き・誤パン、`fitCanvas` への非表示カード混入を修正した（`canvas_board.go`）。
+- `TestGradientThemesEditorInputScrollAndFloatingCard`・`TestCanvasInitialPositionFitsOffscreenAndSelectedCards` と PNG で確認。 [Flat ライト 100%](.tmp/ui-fixes-20261130/go-flat-light-100.png) · [Flat ライト 125%](.tmp/ui-fixes-20261130/go-flat-light-125.png) · [Flat ダーク](.tmp/ui-fixes-20261130/go-flat-dark.png) · [Promise ライト](.tmp/ui-fixes-20261130/go-promise-light.png) · [負座標自動フィット](.tmp/ui-fixes-20261130/go-canvas-negative-autofit.png)
+- 角丸カードのスクロールバークリップ対策として、カードの角丸半径に応じてスクロールバーの描画・操作領域の両端を内側へインセット（`radiusCard * 0.85`）し、グラデーションテーマではガター背景を透過、角丸時はホバー・ドラッグ時のみインセット内に丸端トラックを表示するようにした（`internal/editor/scrollbar.go`・`body_links.go`）。
+- 行罫線（`showLineRules`）とタイプライターガイドが非整数行ピッチや 125% 等の表示倍率でサブピクセル境界をまたいで太さにムラが出る問題を、幅 `1 / scale`（物理 1px）かつデバイスピクセル丸め（`math.Round(v*scale)/scale`）で解消した（`internal/editor/draw.go`）。`TestLineRulesUniformAndRoundedScrollbar` で 125% 縦書きの描画画素を走査し全行 1px 均一とインセットスクロールバーのクリック動作を確認、縦書き 100%・125% と横書き 125% を PNG で目視確認した。 [行罫線・角丸スクロールバー 125%](.tmp/ui-fixes-20261130/go-line-rules-flat-125.png) · [横書き 125%](.tmp/ui-fixes-20261130/go-line-rules-flat-horizontal-125.png) · [縦書き 100%](.tmp/ui-fixes-20261130/go-line-rules-flat-100.png)
+
+### 校正（2026年11月30日）
+
+固定版の `src/proofread/` 全ファイル（`engine.ts`・`context.ts`・`rules.ts`・`terms.ts`・`candidates.ts`・`ruby.ts`・`sources.ts`・`misuseData.ts`・`ijidokun.ts`・`ijidokunData.ts`・`ijidokunExtra.ts`・`homophones.ts`・`homophoneData.ts`・`topicPredicate.ts`）、`ProofreadPane.tsx`・`ProofreadDictionary.tsx`・`focusProofread.css`・`storedStateModel.ts`・`src-tauri/src/lib.rs` に合わせて、校正エンジンと校正パネルを移植した（`internal/proofread/`・`internal/document/proofread.go`・`proofread_panel.go`）。
+
+- 校正エンジンと辞書：全13ルール（話し言葉の混入、漢字を開く、一文の長さと読点、重複表現・冗長表現、約物の使い方、表記のゆれ、語句の誤用、敬語の誤り、文体の混在、辞書の表記ゆれ、異字同訓の使い分け 128項目 1,220語、同音異義語の使い分け 34組、主述の対応）と、コードブロック・コメント行・見出し記号・URL・ルビ・Then記法・会話文のマスク、辞書の一括入力／マージ／書き出し／候補抽出（ルビ・敬称・片仮名語）を実装。指摘キー（`${ruleId}:${utf16From}:${match}`）と列番号は Tauri と互換な UTF-16 基準を保ちつつ、エディタの選択・置換にはルーンオフセットを使う。
+- 校正パネルと永続化：下部ランチャー・タスクバー・`floatingPanels`（ID `"proof"`）に「校正」パネルを追加。320 ms デバウンス後の自動検査、「指摘」タブ（ルール絞り込みチップ、ジャンプ＆選択、ワンクリック置換、無視・戻し、カード内からの辞書登録）、「ルール」タブ（一文の目安・読点数・会話文除外・ルール単位およびサブチェック単位の切替・12件超サブチェックの折りたたみ・出典展開）、「辞書」タブ（プロジェクト／共通切替、一括入力、原稿から候補を出す、一覧の検索・種別絞り込み・並び順・インライン編集・範囲移動、TSV ファイルの保存・読み込み）を実装。設定（`settings.proofread`）と共通辞書（`proofreadTerms`）は `app-state.json`、プロジェクト辞書（`proofreadTerms`）とファイル別無視リスト（`proofreadIgnored`）は `.then/project.json` に他の未知項目を保ったまま保存し、ファイルの改名・移動・削除時は `proofreadIgnored` のパスキーを追従・削除する。
+
+比較と確認：固定版の TS を Node で直接実行した結果（`.tmp/aux/tauri-proofread-check.mjs` → `.tmp/aux/tauri-proofread-expected.json`）と、全13ケース（指摘112件のキー・オフセット・行・列・文言・置換候補・補足・抜粋）、辞書一括入力・マージ・書き出し・検証、候補抽出が完全一致した（`TestProofreadMatchesTauri6b8766b`・`TestNormalizeSettingsAndSurrogateOffsets`）。パネル操作・永続化・ファイル改名／削除追従・レイアウト復元は `TestProofreadPanelIssuesRulesAndDictionary`・`TestProofreadIgnoredRetargetOnRenameAndDelete`・`TestAuxPanelLayoutRestore` と PNG 5枚（ライト指摘・ライトルール・ライト辞書一括＆候補・ダーク辞書一覧編集・狭幅ダーク指摘）で確認した。
+
+コードだけで確認した経路：OS のファイル保存／選択ダイアログの実機表示、ウィンドウ復帰時の他デバイス同期によるプロジェクト辞書・無視リスト再読込、指摘600件超過時の打ち切り注記表示。残る違い：表記順ソートは JS の `localeCompare("ja")` ではなく清音かな五十音＋コードポイント比較（`compareJa`）、一括入力欄は等幅フォント指定なし、一文の目安・読点数の入力欄はスピナーボタンなしの直接数値入力。 [指摘（ライト）](.tmp/proofread-20261130/proofread-issues-light.png) · [ルール（ライト）](.tmp/proofread-20261130/proofread-rules-light.png) · [辞書・候補（ライト）](.tmp/proofread-20261130/proofread-dict-bulk-light.png) · [辞書・編集（ダーク）](.tmp/proofread-20261130/proofread-dict-list-dark.png) · [指摘（狭幅ダーク）](.tmp/proofread-20261130/proofread-issues-narrow-dark.png)
+
+### エクスポート（投稿用テキスト・DOCX・PDF）（2026年12月1日）
+
+固定版の `src/export/` 全ファイル（`types.ts`・`exportSource.ts`・`documentExport.ts`・`linkedDocument.ts`・`vivliostyleHtml.ts`・`wordprocessingMl.ts`・`frontMatterStore.ts`・`exportHostActions.ts`・`submission/`）、`src-tauri/src/export_front_matter.rs`・`src-tauri/src/lib.rs`（`export_pdf_vivliostyle`）、`src/components/export/`（`LinkedExportScreen.tsx`・`ExportTopbar.tsx`・`ExportSourceSelector.tsx`・`SubmissionExportPanel.tsx`・`exportStudio.css`）に合わせて移植した（`internal/export/`・`internal/export/vivliostyle/`・`internal/document/export.go`・`export_pdf.go`・`export_actions.go`・`export_screen.go`）。
+
+- 投稿用テキスト：カクヨム・小説家になろう（傍点1文字ずつルビ化／解除）・プレーンテキストの3方式、見出し扱い3種、ファイル間区切り（空行2行・`＊　＊　＊`・任意文字列）、CRLF／LF、警告5種（未対応青空注記・ルビ上限・入れ子装飾・記号衝突・装飾解除）、書記素分割（`uniseg`）、クリップボードコピーとファイル保存、設定の `app-state.json` 保存を実装。
+- DOCX：Go 標準 `archive/zip` による自前 OOXML 生成で、縦書き（`tbRl`）／横書き、ルビ（`w:ruby`・`hpsRaise`）、傍点（`w:em`）、縦中横（`w:eastAsianLayout`）、見出し・揃え・段組・柱・ノンブル、文字表紙・画像表紙（`word/media/cover.{png,jpeg}`＋重ね文字）、目次（`TC`/`TOC` フィールド・`updateFields`・見開き偶数ページ調整）を実装。
+- PDF とプレビュー：`.map` を除いた Vivliostyle Viewer（13ファイル、約 1.13 MB）を `embed.FS` に同梱し、`mygo.Protocol.Handle("thenexport", ...)` 経由で配信（WebView2 の `http://app.thenexport.localhost` マッピングに合わせ、ページ内 URL はすべてルート相対パス `/doc/...`・`/cover/...`・`/image?...`・`/done?...` で統一）。印刷プレビューは `ui.WebView` に同梱 Vivliostyle Viewer を直接表示し、PDF 書き出しは隠し MyGo ウィンドウ＋ `Page().PrintToPDF` で外部ブラウザ非依存に出力する。
+- 前付けと設定：作品ごとのタイトル上書き・副題・著者名・表紙／目次設定を `.then/project.json` の `exportFrontMatter` に、表紙画像を `.then/export/cover.<ext>` に他の未知項目を保ったまま保存（`toc.depth` も Tauri 互換の `"file"`／数値 `1`・`2` 形式で往復）。前回レイアウト・保存済みプリセット・直前の前付け・投稿用設定は `app-state.json` に保存。入口はトップバー画面モード切替「書き出し」とファイルメニュー「エクスポート」。
+
+比較と確認：固定版の TS を Node で直接実行した結果（`.tmp/aux/tauri-export-check.mjs` → `testdata/tauri_export_expected.json`）と、ソース読み込み（BOM・フロントマター・未閉じ判定・字数）、投稿用テキスト5通り（本文・字数・全警告）、連結ドキュメント3通り（推定ページ数・Vivliostyle HTML・DOCX ZIP 内の全 XML および画像エントリ）がバイト単位で完全一致した（`TestExportMatchesTauri6b8766b`）。画面操作・未保存タブ反映・素材除外・欠損画像警告・DOCX/PDF/投稿保存・プリセットと `.then/project.json` 永続化・再起動復元は `TestExportStudioPrintDocxPdfAndSubmission`・`TestExportFrontMatterPersistence` と PNG 5枚で確認した。さらに Windows 実機の WebView2 で `TestLiveVivliostylePrintToPDF`（`THEN_VERIFY_LIVE_PDF=1`）を実行し、同梱 Vivliostyle Viewer と `Page().PrintToPDF` により B6 縦書き・表紙・目次（自動ページ番号）・ルビ・ごま傍点・縦中横・太字を含む6ページの PDF（105,173 bytes）が生成されることを `go-pdfium` レンダリング PNG で目視確認した。
+
+コードだけで確認した経路：OS の保存／ファイル選択ダイアログの実機表示、WebView2 埋め込みプレビューの実画面操作、外部 HTTP/HTTPS 画像の読み込み。残る違い：大容量の Noto CJK OTF（計約 39 MB）はバイナリ肥大を避けるため未同梱とし、実行ファイル隣の `fonts/` に配置されていれば自動配信し、未配置時はシステム日本語フォントスタック（游明朝／游ゴシック・ヒラギノ等）へフォールバックする点、別ウィンドウ起動（`exportOpensInWindow`）はメイン画面内スタジオ表示に統一している点。ファイル一覧の並び替えは `⋮⋮` ハンドル付き行のドラッグ＆ドロップ（上／下挿入線表示）と `▲`/`▼` ボタンの両方に対応し、上下方向のドラッグ並べ替えを `TestExportStudioPrintDocxPdfAndSubmission` と PNG で確認した。 [印刷初期（ライト）](.tmp/export-20261201/go-export-print-initial-light.png) · [プレビューと表紙・目次](.tmp/export-20261201/go-export-print-preview-frontmatter.png) · [ドラッグ並べ替え](.tmp/export-20261201/go-export-drag-reorder.png) · [投稿用テキスト（ライト）](.tmp/export-20261201/go-export-submission-light.png) · [書き出し完了（ダーク）](.tmp/export-20261201/go-export-complete-dark.png) · [狭幅ファイル一覧](.tmp/export-20261201/go-export-narrow-files.png) · [実機PDF 表紙](.tmp/export-20261201/live-pdf-page-1.png) · [実機PDF 目次](.tmp/export-20261201/live-pdf-page-3.png) · [実機PDF 本文1](.tmp/export-20261201/live-pdf-page-5.png) · [実機PDF 本文2](.tmp/export-20261201/live-pdf-page-6.png)
+
+### Go ネイティブプラグイン基盤と Ticket プラグイン移植（2026年12月1日）
+
+利用方針に合わせ、WebView／iframe を前提とする JS プラグイン実行系を廃し、MyGo Native UI で直接描画する **Go ネイティブプラグイン基盤**（`internal/plugin/`・`plugins_host.go`・`plugins_modal.go`）と、実運用中の `Ticket` プラグイン（`../then/docs/ticket`、ID `example.todo-board` v2.2.4）の完全 Go 移植版（`internal/plugin/ticket/`）を実装した。
+
+- アーキテクチャ（WebView 不使用）：各プラグインは `plugin.NativePlugin` を実装し、ホストから権限付き `plugin.Host` を受け取る。ビュー・全画面・モーダルは HTML/CSS/JS ではなく MyGo の `func(c *ui.Context)` でネイティブ描画し、テーマ（ライト／ダーク66種）とフォント設定を自動で引き継ぐ。有効・無効は `app-state.json` の `disabledPlugins` に保存し、管理モーダル（`Ctrl/⌘+P` →「プラグインを管理…」）から切り替え・再読み込みできる。
+- データ・権限・アンカー互換：Tauri 固定版 `6b8766b` の `src/plugins/` と同じ8権限（`document:read`・`document:selection`・`document:navigate`・`document:anchors`・`views`・`statusbar`・`storage`・`commands`）をホスト側で強制する。プロジェクトデータは `<project>/.then/plugin-data/<id>/storage.json`（プラグイン単位の直列化書き込み）、永続アンカーは `<project>/.then/anchors.json`（UTF-16 オフセット・180 ms デバウンス保存・作品切替/終了時フラッシュ・読めない/未知バージョンファイルの上書き抑止・ファイル/フォルダー改名移動時のパス追従）に Tauri 版と同一形式で保存するため、Tauri 版との往復互換を保ち、無効化しても作品側データは残る。
+- Ticket プラグイン移植（`internal/plugin/ticket/`）：`../then/docs/ticket/main.js`（v2.2.4）の全機能を Go で再実装した。既存の `todoBoard.v1`・`ticket.current.v1`・`ticket.next-number.v1` スキーマをそのまま読み書きし、連番採番（削除後も再利用しない）、3列カンバンボード（検索・状態移動ボタン・ポインタードラッグによる列内/列間並べ替え・`＋ カードを追加`・再読込・赤バッジ付きゴミ箱モーダルでの復旧および2段階完全削除）、サイドバー浮動パネル（「未着手チケット」「進行中チケット」とインライン状態ドロップダウン）、中央配置の「チケット詳細」モーダル（タイトル・種別・状態・対象・詳細・現在のチケット指定・2段階削除・Esc/背景クリック閉じ）、本文選択からのチケット作成（右クリック「プラグイン」サブメニューおよび `Mod+Alt+T`）、ステータスバー中央の現在のチケット表示（クリックで詳細モーダルを開く）、作品切替時の自動再読込を実装した。既定で有効化される。
+
+比較と確認：固定版の TS（`anchors.ts`・`keybindings.ts`・`pluginHostModel.ts`）を esbuild 経由で実行した結果（`.tmp/aux/tauri-plugin-check.mjs` → `testdata/tauri_plugin_expected.json`）と、UTF-16 サロゲートペアを含む差分計算5通り・アンカー作成/追従/再接続6通り（同点タイの `null` 返却含む）・キーバインド判定11通り・相対パス変換5通り・権限対応20通り・ビューアイコン検証7通りが完全一致した（`TestPluginCoreMatchesTauri6b8766b`）。Ticket の Tauri 互換 `storage.json` 読み込み・採番・CRUD・並び替え・ソフト削除/復旧/完全削除・現在のチケット同期・作品切替は `TestTicketLifecycleAndTauriStorageCompat` で確認した。ホストの8権限強制・永続アンカー追跡/破損保護・リネーム追従、管理モーダル（ライト/ダーク・無効化/再有効化とデータ保持）、選択範囲からの詳細モーダル・サイドバー浮動パネル・ステータスバー・カンバン画面（ライト/ダーク）・ゴミ箱モーダルは `TestNativePluginHostPermissionsAndAnchors`・`TestNativeTicketPluginEndToEndWithPNGs` と PNG 7枚で確認した。
+
+コードだけで確認した経路：ポインタードラッグによるカンバンカードの列間移動の実機操作（ロジックは `ReorderTask` 単体テストで確認済み）。残る違い：サードパーティの WebView/JS プラグインの動的読み込みは行わず Go ネイティブプラグイン方式としている点、およびプラグインパネルの最小化・復元アニメーション（190 ms）と浮動パネルの透過フェード（140 ms）が Go では即時切替である点。 [管理モーダル（ライト）](.tmp/native-plugins-20261201/native-plugin-manager-light.png) · [管理モーダル（ダーク）](.tmp/native-plugins-20261201/native-plugin-manager-dark.png) · [チケット詳細モーダル](.tmp/native-plugins-20261201/native-ticket-detail-modal-over-editor.png) · [サイドバーパネルとステータスバー](.tmp/native-plugins-20261201/native-ticket-sidebar-panel-light.png) · [カンバン画面（ライト）](.tmp/native-plugins-20261201/native-ticket-board-light.png) · [カンバン画面（ダーク）](.tmp/native-plugins-20261201/native-ticket-board-dark.png) · [ゴミ箱モーダル](.tmp/native-plugins-20261201/native-ticket-trash-modal.png)
+
+### 段階6：Tauri 版からの設定・履歴引き継ぎと Windows 配布・共存手順（2026年12月2日）
+
+Tauri 版 Then（識別子 `local.then`、`%AppData%\local.then\app-state.json`）から Go 版 Then Native（`%AppData%\ThenNative\app-state.json`）へ乗り換えるための読み取り専用・選択式引き継ぎ機能（`tauri_migration.go`・`tauri_migration_ui.go`・`version.go`）と、Windows のインストール・更新・共存・アンインストール・配布パッケージ生成手順（`scripts/install-windows.ps1`・`scripts/uninstall-windows.ps1`・`scripts/build-release.ps1`・`DISTRIBUTION.md`）を整備した。
+
+- 読み取り専用の選択式引き継ぎ：Tauri 側の `app-state.json` と `templates/` を読み取り専用で検査し、5カテゴリ（最近開いた作品・ライブラリ、フォント・テーマ・エディタ設定、前回開いていたタブ・カーソル位置・ツリー開閉、共通の校正辞書、共通テンプレート）からチェックボックスで選んだ項目だけを Go 版へコピー・統合する。設定は Go 版が使用する既知キーのみをホワイトリストで正規化（ヒラギノ系フォント別名解決・未インストールフォント警告・66テーマ正規化を含む）し、`sidebarHoverMode` や `zoneModeOpacity` 等の Tauri 固有キーは Go 版へ持ち込まない。テンプレートは既存同名ファイル（Windows 大文字小文字非区別）を上書きせずスキップする。
+- 入口と復旧経路：初回起動の「ライブラリを準備します」、起動ポータル、設定「ファイルと起動」、コマンドパレット（`Ctrl/⌘+P`）の4か所から開ける。実行前に既存の Go 版 `app-state.json` を同フォルダーへ `app-state.before-tauri-import-YYYYMMDD-HHMMSS.json` として自動バックアップし、完了画面に項目別の取り込み件数・注意事項・バックアップパスを表示する。完了画面の「取り込み前の状態に戻す」で、Go 版の `app-state.json`・適用済み設定・新規コピーしたテンプレートを1クリックで取り込み前へ戻せる。初回準備画面からライブラリを含む履歴を引き継いだ場合は、閉じた後に起動ポータルへ遷移して引き継いだ作品をすぐ開ける。あわせてコマンドパレットで長いファイルパスをヒントに表示した際に狭幅で行高が縦に伸びる不具合も修正した（`table_palette.go`）。
+- Windows インストール・更新・共存・配布：`scripts/install-windows.ps1` は管理者権限不要で `%LocalAppData%\ThenNative\ThenNative.exe` へ配置し、Tauri 版（`%LocalAppData%\Then`・`%AppData%\local.then`）と完全に分離して共存する。既存配置がある場合は実行中プロセスを検知したうえで一時ファイル経由の原子的置換による上書き更新を行い、設定と復旧データを保持する。`scripts/uninstall-windows.ps1` は既定で設定と復旧データを保護し、`-RemoveUserData` 指定時のみ削除する。`scripts/build-release.ps1` はバージョン埋め込み付きビルド・ポータブル Windows ZIP・`SHA256SUMS.txt` を生成する。
+
+比較と確認：固定版 `6b8766b` の `storedStateModel.ts`（`normalizeState`）を esbuild 経由で実行した結果（`.tmp/aux/tauri-migration-check.mjs` → `testdata/tauri_migration_expected.json`）と、設定・履歴・タブ・カーソル・校正辞書の読み込みと適用結果が一致し、Tauri 固有キーが持ち込まれないこと、Tauri 側ファイルの SHA-256 が不変であること、自動バックアップとロールバックが元のバイト列を復元することを単体テスト（`TestTauriMigrationMatchesTauri6b8766b`・`TestTauriMigrationReadOnlySelectiveAndTemplates`・`TestTauriMigrationInvalidAndMissingSource`・`TestTauriMigrationBackupAndRollback`）で確認した。MyGo Tester（`TestTauriMigrationSetupToPortalAndSessionRestore`・`TestTauriMigrationSettingsEntryRollbackAndNarrowPalette`）と PNG 6枚で、初回準備画面からの引き継ぎ→ライブテーマ切替→ポータル遷移→タブとカーソル位置復元、設定からの起動とロールバック、狭幅 540×520 のコマンドパレット起動を確認した。`install-windows.ps1` / `uninstall-windows.ps1` は隔離一時フォルダーで新規導入→上書き更新→設定保持アンインストールを実行して確認した。
+
+コードだけで確認した経路：OS ファイル選択ダイアログで任意の `app-state.json` を選ぶ経路、実 Windows 環境でのスタートメニューショートカット作成と `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\ThenNative` 登録。残る違い・対象外：Tauri 版が WebView2 プロファイル（LevelDB）に持つ浮動パネル配置、および未保存編集の復旧記録は引き継ぎ対象外として画面と `DISTRIBUTION.md` に明記した。 [選択画面（ライト）](.tmp/stage6-migration-20261202/go-migration-configure-light.png) · [完了画面（ダーク即時反映）](.tmp/stage6-migration-20261202/go-migration-result-dark-theme.png) · [引き継ぎ後のポータル](.tmp/stage6-migration-20261202/go-migration-portal-after.png) · [設定「ファイルと起動」入口](.tmp/stage6-migration-20261202/go-settings-file-migration-entry.png) · [ロールバック完了](.tmp/stage6-migration-20261202/go-migration-rolled-back.png) · [狭幅 540×520](.tmp/stage6-migration-20261202/go-migration-narrow.png)
+
+### Tauri 版ロゴ・Then Serif・OS アプリアイコンの統一（2026年12月2日）
+
+Tauri 固定版 `6b8766b` のブランド資産（`src/assets/brand/then-logo.svg`・`src/assets/brand/ThenSerif-Oblique.woff`・`src-tauri/icons/icon.ico`・`128x128@2x.png`）を Go 版へ受け継ぎ、OS 側の実行ファイル／タスクバー／ウィンドウアイコンとポータル画面のロゴ・ワードマークを統一した（`internal/brand/`・`cmd/genwinres/`・`rsrc_windows_amd64.syso`・`rsrc_windows_arm64.syso`・`main.go`・`portal.go`・`idea_board.go`・`scripts/install-windows.ps1`）。
+
+- `Then Serif` の埋め込みと登録：`ThenSerif-Oblique.woff`（6,920 バイト）を `//go:embed` で同梱し、純 Go の WOFF 1.0 → SFNT デコーダ（`internal/brand/woff.go`）で TrueType フォントへ展開して `ui.RegisterFont(ttf, "Then Serif")` で登録する。本文・UI フォント選択候補（`main.go` の `ui.FontFamilies()` 列挙）からは `brand.IsInternalFont` で除外し、Tauri 版と同じくロゴ専用書体として扱う。
+- 起動ポータルのロゴ統一：`portal.go` のヘッダーワードマーク `"Then"` に `Font("Then Serif").FontSize(24).FontWeight(400).Italic().LineHeight(1)` を適用し（「作品一覧・スタート画面のフォント：本文フォント」選択時も `Then Serif` を維持）、左イントロの 58×58 DIP マークを従来の仮箱＋テキストから `ui.Image(c, brand.LogoSVG()).Size(58, 58)` に置き換えた。
+- OS 側のアプリアイコン統一：`cmd/genwinres` で Tauri 版 `icon.ico` の全6サイズ（16・24・32・48・64・256 px PNG）を `RT_ICON`／`RT_GROUP_ICON`（ID 1）として PerMonitorV2 マニフェスト・バージョン情報とともに COFF `.syso` へ生成し、Windows ビルドへ自動リンクする。さらにランタイムでは `main.go` の `mygo.App.Dock.SetIcon(brand.AppIconPNG())` と、メインウィンドウおよび別ウィンドウキャンバス（`idea_board.go`）の `window.SetIcon(brand.AppIconPNG())` を呼び出し、Windows の DPI 対応大小タスクバーアイコン・macOS の Dock アイコン・Linux の GTK ウィンドウアイコンを統一した。`scripts/install-windows.ps1` のショートカット作成にも `IconLocation = "$TargetPath,0"` を明示した。
+
+比較と確認：`internal/brand` 単体テスト（`TestLogoSVGAndAppIcon`・`TestWordmarkTTFAndRegisterFont`）で SVG パース・`Unsupported()` ゼロ・WOFF 1.0→SFNT 展開・`ui.RegisterFont` 登録を確認し、`cmd/genwinres` 単体テスト（`TestBuildWinResSyso`）で amd64／arm64 の `.syso` 生成を検証した。MyGo Tester（`TestBrandPortalLogoAndThenSerif`）と PNG 4枚で、ライト標準幅・開始画面本文フォント設定時・ダーク標準幅・ダーク狭幅 125% のヘッダー `Then Serif` ワードマーク（非登録フォントとの差異と設定不変性）および `then-logo.svg`（`#10233e`／`#fffbee` 画素）を確認した。またビルド済み `dist/ThenNative-writing.exe` から Windows API（`Icon.ExtractAssociatedIcon`・`FileVersionInfo`）で埋め込みアイコンとバージョン情報を実抽出し、PNG 目視確認および macOS arm64／Linux amd64 クロスビルド成功を確認した。
+
+コードだけで確認した経路：macOS の Dock アイコン表示・Linux の GTK ウィンドウアイコン表示。 [ポータル（ライト標準幅）](.tmp/brand-logo-20261202/portal-light-standard.png) · [ポータル（開始画面本文フォント）](.tmp/brand-logo-20261202/portal-light-editor-font.png) · [ポータル（ダーク標準幅）](.tmp/brand-logo-20261202/portal-dark-standard.png) · [ポータル（ダーク狭幅 125%）](.tmp/brand-logo-20261202/portal-dark-narrow-125.png) · [EXE 抽出アイコン 32px](.tmp/brand-logo-20261202/exe-extracted-icon-32.png)
+
+同日追加修正（ポータルロゴ位置・Windows タスクバーアイコン解像度・ソフト表記の「Then」統一）：起動ポータル 44 DIP ヘッダーでメニューアイコンの 24×24 ボックスに中央揃え（`AlignItems(ui.Center).Justify(ui.Center)`）を足し、`Then Serif`（アセント 1100/1000・ディセンダなし）の視覚中央が 43px 内側領域の中央（21.0px）へ来るよう `Margin(6, 0, 0, 0)` で補正した（補正前：メニュー y=13..23 中央 18.0・ロゴ y=7..30 中央 18.5 → 補正後：メニュー y=16..26 中央 21.0・ロゴ y=10..33 中央 21.5、`TestBrandPortalLogoAndThenSerif` で回帰検証）。Windows 実機のタスクバーでアイコンが粗く見えた原因は、実行時に `Dock.SetIcon` / `window.SetIcon` へ 256px PNG を渡していたため MyGo が `CreateIconFromResourceEx` で 32px/40px へ GDI 縮小し、`.syso` の複数サイズ `RT_GROUP_ICON`（16〜256px）を上書きしていたことだった。Windows ではランタイムの `SetIcon` を呼ばず `.syso` 由来の `LoadIconW(instance(), 1)` をそのまま使うよう修正し（macOS/Linux は継続）、`LoadIconW`/`LoadImageW` との描画比較で滑らかなアンチエイリアスを確認した。利用者向け表記はウィンドウタイトル・ポータル版表示（`Then 0.7.0`）・Tauri 引き継ぎ画面・Windows バージョン情報の `ProductName`/`FileDescription` を「Then」へ統一した。残る違い：Tauri 版との共存境界を保つため、実行ファイル名・インストール先・`%AppData%\ThenNative` はリポジトリ名と完全切替の方針確定まで維持している。 [補正後ポータル（ライト標準幅）](.tmp/brand-logo-fix-20261202/portal-light-standard.png) · [補正後ポータル（ダーク狭幅 125%）](.tmp/brand-logo-fix-20261202/portal-dark-narrow-125.png)
+
+Go テストで、旧データの移行・資料パス・重複防止・失敗後の再試行、見出しのドロップ、線の編集、投稿化と Undo・Redo を確認した。別ウィンドウの画面は Tester で描画した。ネイティブウィンドウ間のドラッグは MyGo のプロセス内転送を使用し、実機の操作確認は次の節目に残した。 [見出しカードと接続線](.tmp/canvas-idea-migration-20261129/canvas-headings-connections.png) · [別ウィンドウの表示](.tmp/canvas-idea-migration-20261129/canvas-detached-view.png)
 
 投稿本文の編集欄は、固定版の `contentEditable` と同様に表示幅で折り返した行数に追従する。Go では短い投稿でも3行分を確保し、10行を超えた分は欄内でスクロールする。改行を含まない長文の入力中に高さが広がることと、フォーカスを外したときの保存を Go Tester で確認した。 [投稿本文の編集中](.tmp/idea-inline-edit-20261129/go-idea-edit-wrapped.png)
 

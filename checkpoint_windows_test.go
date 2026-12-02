@@ -519,3 +519,52 @@ func TestQACheckpointRoundTrip(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckpointDockHeaderAndNoMeasurementMenus(t *testing.T) {
+	fx := newSessionFixture(t)
+	h := startSessionWork(t, portalModes[0], fx)
+	h.app.quickCheckpoint()
+	h.app.state.setSettingBool("showCheckpointSection", true)
+	h.app.state.setSettingBool("checkpointSectionCollapsed", false)
+	h.app.panels.showHeadings = false
+	h.app.openPanel(&h.app.panels.outline)
+	h.view.Frame()
+	h.view.Frame()
+
+	pngDir := filepath.Join(".tmp", "checkpoint-dock-fix-20261201")
+	_ = os.MkdirAll(pngDir, 0o755)
+	savePNG := func(name string) {
+		h.view.Move(0, 0)
+		h.view.Frame()
+		f, err := os.Create(filepath.Join(pngDir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := png.Encode(f, h.view.Image()); err != nil {
+			_ = f.Close()
+			t.Fatal(err)
+		}
+		if err := f.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Capture expanded checkpoint dock.
+	savePNG("checkpoint-dock-expanded.png")
+
+	// Collapse checkpoint dock and capture.
+	h.click("チェックポイント")
+	h.view.Frame()
+	savePNG("checkpoint-dock-collapsed.png")
+
+	// Open file menu and verify measurement-only items are removed.
+	h.click("ファイルメニュー")
+	h.view.Frame()
+	if _, ok := h.view.Find("性能試料を開く"); ok {
+		t.Fatal("性能試料を開く should be removed from file menu")
+	}
+	if _, ok := h.view.Find("計測"); ok {
+		t.Fatal("計測 should be removed from file menu")
+	}
+	savePNG("file-menu-no-measure.png")
+}
