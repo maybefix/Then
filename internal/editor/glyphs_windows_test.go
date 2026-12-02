@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"image"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -37,6 +38,11 @@ func TestVerticalJapanesePunctuation(t *testing.T) {
 		"default": platform.DefaultFont(), "Mincho": "MS Mincho", "Gothic": "Yu Gothic",
 	} {
 		t.Run(name, func(t *testing.T) {
+			if name != "default" && !slices.ContainsFunc(ui.FontFamilies(), func(font ui.FontFamily) bool {
+				return strings.EqualFold(font.Name, family)
+			}) {
+				t.Skipf("optional Windows font %q is not installed", family)
+			}
 			const size = 40
 			e := New("窓、。「」ーっ", family, size)
 			pixels := newTester(e).Image()

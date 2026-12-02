@@ -16,7 +16,7 @@ import (
 // with that face, so wrapping follows the face that is drawn.
 func TestHeadingAndBoldFont(t *testing.T) {
 	const sample = "# iiii見出し\n本文iiii**iiii**の行\n末尾"
-	const heading = "BIZ UDGothic" // fixed-width Latin, unlike Yu Mincho
+	const heading = "Courier New" // fixed-width Latin without the optional Japanese font pack
 	for _, mode := range []struct {
 		name       string
 		horizontal bool
