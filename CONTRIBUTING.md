@@ -4,7 +4,7 @@ Go のバージョンは [go.mod](go.mod) で指定しています。Windows で
 
 ```powershell
 go test -count=1 ./...
-go build -trimpath -ldflags '-H=windowsgui' -o dist/ThenNative-writing.exe .
+go build -trimpath -ldflags '-H=windowsgui' -o dist/Then.exe .
 ```
 
 エディタの描画・入力を変更した場合は、対象の書字方向と Windows の表示倍率で確認してください。作品データに触れるテストでは試料フォルダーを使います。

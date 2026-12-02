@@ -27,18 +27,22 @@ if ([string]::IsNullOrWhiteSpace($StateDir)) {
     $StateDir = Join-Path $env:APPDATA "ThenNative"
 }
 
-$targetExe = Join-Path $InstallDir "ThenNative.exe"
+$InstallDir = [IO.Path]::GetFullPath($InstallDir).TrimEnd('\')
+if ($InstallDir -eq (Join-Path $env:LOCALAPPDATA "Then")) {
+    throw "この場所は旧版 Then のインストール先です。"
+}
+$ownedExePaths = @((Join-Path $InstallDir "Then.exe"), (Join-Path $InstallDir "ThenNative.exe"))
 
-$running = @(Get-Process -Name "ThenNative" -ErrorAction SilentlyContinue | Where-Object {
+$running = @(Get-Process -Name "Then","ThenNative" -ErrorAction SilentlyContinue | Where-Object {
     try {
-        $_.Path -and ([string]::Equals($_.Path, $targetExe, [System.StringComparison]::OrdinalIgnoreCase))
+        $_.Path -and $ownedExePaths -contains $_.Path
     } catch {
         $false
     }
 })
 if ($running.Count -gt 0) {
     if (-not $Force) {
-        throw "ThenNative.exe が実行中です。アプリを閉じてから再実行するか、-Force を指定してください。"
+        throw "Then が実行中です。アプリを閉じてから再実行するか、-Force を指定してください。"
     }
     foreach ($proc in $running) {
         Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
@@ -46,7 +50,7 @@ if ($running.Count -gt 0) {
     Start-Sleep -Milliseconds 400
 }
 
-foreach ($rel in @("ThenNative.exe", "install-manifest.json")) {
+foreach ($rel in @("Then.exe", "ThenNative.exe", "install-manifest.json")) {
     $p = Join-Path $InstallDir $rel
     if (Test-Path -LiteralPath $p -PathType Leaf) {
         Remove-Item -LiteralPath $p -Force
@@ -60,18 +64,19 @@ if (Test-Path -LiteralPath $licenseDir -PathType Container) {
 
 if (-not $SkipShortcuts) {
     $shortcuts = @(
+        (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Then\Then.lnk"),
         (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Then (Go).lnk"),
         (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Then Native.lnk")
     )
     $desktop = [Environment]::GetFolderPath("Desktop")
     if ($desktop) {
-        $shortcuts += (Join-Path $desktop "Then (Go).lnk"), (Join-Path $desktop "Then Native.lnk")
+        $shortcuts += (Join-Path $desktop "Then.lnk"), (Join-Path $desktop "Then (Go).lnk"), (Join-Path $desktop "Then Native.lnk")
     }
     $shell = New-Object -ComObject WScript.Shell
     foreach ($lnk in $shortcuts) {
         if (-not [string]::IsNullOrWhiteSpace($lnk) -and (Test-Path -LiteralPath $lnk -PathType Leaf)) {
             $shortcut = $shell.CreateShortcut($lnk)
-            if ([string]::Equals($shortcut.TargetPath, $targetExe, [System.StringComparison]::OrdinalIgnoreCase)) {
+            if ($ownedExePaths -contains $shortcut.TargetPath) {
                 Remove-Item -LiteralPath $lnk -Force
             }
         }
