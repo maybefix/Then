@@ -41,7 +41,7 @@ try {
         }
     }
 
-    $winExe = Join-Path $OutDir "ThenNative-writing.exe"
+    $winExe = Join-Path $OutDir "Then.exe"
     $artifacts = @($winExe)
 
     if (-not $PackageOnly) {
@@ -100,7 +100,7 @@ try {
     $outFullPath = $OutDir
     $stageDir = Join-Path $outFullPath ("_stage-win-" + [Guid]::NewGuid().ToString("N"))
     New-Item -ItemType Directory -Path $stageDir | Out-Null
-    Copy-Item -LiteralPath $winExe -Destination (Join-Path $stageDir "ThenNative.exe") -Force
+    Copy-Item -LiteralPath $winExe -Destination $stageDir -Force
     Copy-Item -LiteralPath (Join-Path $repoRoot "scripts\install-windows.ps1") -Destination $stageDir -Force
     Copy-Item -LiteralPath (Join-Path $repoRoot "scripts\uninstall-windows.ps1") -Destination $stageDir -Force
     Copy-Item -LiteralPath (Join-Path $repoRoot "DISTRIBUTION.md") -Destination $stageDir -Force
@@ -111,13 +111,13 @@ Then $Version (Windows x64)
 ==================================
 
 1. ポータブル起動（インストール不要）
-   ThenNative.exe をそのまま実行できます。
+   Then.exe をそのまま実行できます。
 
 2. ユーザー領域へのインストール・上書き更新（Tauri 版と共存可能）
    PowerShell で次を実行してください:
      powershell -ExecutionPolicy Bypass -File .\install-windows.ps1 -Version $Version
 
-   配置先: %LocalAppData%\ThenNative\ThenNative.exe
+   配置先: %LocalAppData%\ThenNative\Then.exe
    設定先: %AppData%\ThenNative\app-state.json
    ※ Tauri 版 Then (%LocalAppData%\Then / %AppData%\local.then) は一切変更しません。
 
@@ -126,7 +126,7 @@ Then $Version (Windows x64)
    引き継ぎたい項目だけを選んでコピーできます（Tauri 版のファイルは読み取り専用）。
 
 4. PDF 書き出し用の任意フォント
-   ThenNative.exe と同じ場所に fonts\ フォルダを置き Noto CJK OTF を配置すると、
+   Then.exe と同じ場所に fonts\ フォルダを置き Noto CJK OTF を配置すると、
    Vivliostyle PDF 出力で自動使用されます（未配置時は Windows 標準和文フォントを使用）。
 "@
     Set-Content -LiteralPath (Join-Path $stageDir "README-Windows.txt") -Value $quickStart -Encoding UTF8

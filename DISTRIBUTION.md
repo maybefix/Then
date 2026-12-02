@@ -8,8 +8,8 @@ Then は Tauri 版 Then（識別子 `local.then`）と実行ファイル・設�
 
 | 項目 | Tauri 版 Then | Go 版 Then | 共存の扱い |
 | --- | --- | --- | --- |
-| 実行ファイル（Windows） | `%LocalAppData%\Then\Then.exe` | `%LocalAppData%\ThenNative\ThenNative.exe` | 完全分離 |
-| スタートメニュー | `Then` | `Then (Go)` | 完全分離 |
+| 実行ファイル（Windows） | `%LocalAppData%\Then\Then.exe` | `%LocalAppData%\ThenNative\Then.exe` | 完全分離 |
+| スタートメニュー | `Then` | `Then` フォルダー内の `Then` | 別のショートカット |
 | 端末ローカル設定・履歴 | `%AppData%\local.then\app-state.json` | `%AppData%\ThenNative\app-state.json` | 完全分離（自動共有なし） |
 | 共通テンプレート | `%AppData%\local.then\templates\` | `%AppData%\ThenNative\templates\` | 完全分離（引き継ぎ時に選択コピー可） |
 | 未保存編集の復旧記録 | `%LocalAppData%\local.then\recovery\` | `%LocalAppData%\ThenNative\recovery\` | 完全分離 |
@@ -20,27 +20,31 @@ Then は Tauri 版 Then（識別子 `local.then`）と実行ファイル・設�
 ## 2. Windows でのインストール・更新・アンインストール
 
 ### ポータブル実行（インストール不要）
-`ThenNative.exe`（開発リポジトリでは `dist/ThenNative-writing.exe`）を任意のフォルダーから直接起動できます。
+`Then.exe`（開発リポジトリでは `dist/Then.exe`）を任意のフォルダーから直接起動できます。
 
 ### ユーザー領域への新規インストール（管理者権限不要）
+
+`Then-0.8.0-windows-amd64-setup.exe` がある場合は、ダブルクリックして案内に従います。セットアップ EXE は ZIP 同梱のインストール処理を呼び出します。
+
+ZIP を使う場合は、次の手順でインストールできます。
 配布 ZIP を展開したフォルダー、またはリポジトリのルートから次を実行します。
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\install-windows.ps1
 ```
 
-- `%LocalAppData%\ThenNative\ThenNative.exe` に配置し、スタートメニューへ `Then (Go)` を登録します（デスクトップにも置く場合は `-DesktopShortcut` を指定）。
+- `%LocalAppData%\ThenNative\Then.exe` に配置し、スタートメニューへ `Then` を登録します（デスクトップにも置く場合は `-DesktopShortcut` を指定）。
 - Windows の「インストールされているアプリ」へユーザー単位（`HKCU`）で登録します。Tauri 版 Then の登録やファイルには一切触れません。
 - 実行ファイルと同じフォルダーに任意の `fonts\` を置いて Noto CJK OTF を配置すると、PDF 書き出しの Vivliostyle プレビュー・出力で自動配信されます（未配置時は Windows 標準和文フォントを使用します）。PDF プレビュー・出力には Windows の WebView2 Runtime が必要です。
 
 ### 旧版からの移行と今後の更新
 Tauri 版からは ZIP を展開し、新規インストールまたはポータブル起動を行います。Tauri 版の既存 NSIS インストールは共存できます。Go 版の更新時は新しい ZIP の `install-windows.ps1` を再実行します。Go 版 0.8.0 の更新は手動です。
 
-- 実行中の `ThenNative.exe` を検知すると安全のため停止を促します（`-Force` 指定時は自動終了して更新）。
+- 実行中の `Then.exe` を検知すると安全のため停止を促します（`-Force` 指定時は自動終了して更新）。
 - 一時ファイル経由で実行ファイルのみを原子的に差し替えます。`%AppData%\ThenNative\app-state.json`、共通テンプレート、未保存復旧データ、作品ライブラリはそのまま保持されます。
 
 ### アンインストール
-Windows の「インストールされているアプリ」から「Then (Go)」を削除するか、次を実行します。
+Windows の「インストールされているアプリ」から「Then」を削除するか、次を実行します。
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File "%LocalAppData%\ThenNative\uninstall-windows.ps1"
@@ -86,13 +90,21 @@ Tauri 版から乗り換えるときは、Then 内の **「Tauri 版から引き
 powershell -ExecutionPolicy Bypass -File .\scripts\build-release.ps1 -AllPlatforms
 ```
 
-`dist/` に `ThenNative-writing.exe`、`Then-0.8.0-windows-amd64.zip`、`SHA256SUMS.txt`（および `-AllPlatforms` 時は macOS arm64 / Linux amd64 バイナリ）を生成します。
+`dist/` に `Then.exe`、`Then-0.8.0-windows-amd64.zip`、`SHA256SUMS.txt`（および `-AllPlatforms` 時は macOS arm64 / Linux amd64 バイナリ）を生成します。
 ZIP には配布ガイド、インストール・アンインストール用スクリプト、第三者ライセンスを同梱します。公開前の成果物はローカルまたは GitHub Actions の手動実行から取得できます。
+
+セットアップ EXE を作るには、Windows x64 の ZIP と NSIS の `makensis.exe` を用意します。
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-windows-installer.ps1 -PackagePath .\dist\Then-0.8.0-windows-amd64.zip
+```
+
+`makensis.exe` が PATH にないときは `-Makensis` でフルパスを指定できます。セットアップ EXE は既定で ZIP と同じフォルダーに生成されます。
 
 ### OS 別 QA・公開方針
 
 | OS / Arch | ビルド確認 | 実機 QA 状況 | 公開方針 |
 | --- | --- | --- | --- |
-| Windows x64 | 済み（`dist/ThenNative-writing.exe`） | 起動・描画・IME・保存・Vivliostyle PDF・プラグイン確認済み | 配布対象（ポータブル ZIP + ユーザー領域インストールスクリプト） |
+| Windows x64 | 済み（`dist/Then.exe`） | 起動・描画・IME・保存・Vivliostyle PDF・プラグイン確認済み | 配布対象（ポータブル ZIP + ユーザー領域インストールスクリプト） |
 | macOS arm64 | クロスビルド済み（`dist/then-native-writing-darwin-arm64`） | 未確認（実機での起動・日本語 IME・保存の確認が必要） | 実機 QA 完了後に公開 |
 | Linux amd64 | クロスビルド済み（`dist/then-native-writing-linux-amd64`） | 未確認（GTK 3 実機での起動・日本語 IME・保存の確認が必要） | 実機 QA 完了後に公開 |
