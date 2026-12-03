@@ -356,7 +356,6 @@ func (a *application) view(c *ui.Context) {
 			ui.Column(c.Key("plugin screen area")).Grow(1).MinHeight(0).FillWidth().Clip().Children(func() { a.pluginScreenView(c) })
 			return
 		}
-		tab := a.active
 		// The fixed Then shows the tabs in the write mode alone (App.tsx).
 		showTabs := a.showDocumentTabs() && !a.home.canvas && !a.corkboard.open
 		hoverTabs := showTabs && a.documentTabsDisplayMode() == tabsDisplayHover
@@ -365,10 +364,12 @@ func (a *application) view(c *ui.Context) {
 		case showTabs && !hoverTabs:
 			tabsHeight = tabbarHeight
 			a.tabbar(c, colors.tabs, false)
+			a.dropStaleSplit()
 		case hoverTabs:
 			tabsHeight = tabbarHoverStripHeight
 			ui.Box(c.Key("tabbar hover spacer")).Height(tabbarHoverStripHeight).Shrink(0).FillWidth()
 		}
+		tab := a.active
 		if tab != nil || a.project != nil {
 			width, height := c.Size()
 			height -= topbarHeight + tabsHeight + taskbarHeight + statusbarHeight
