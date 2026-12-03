@@ -104,6 +104,7 @@
 
 ## 現在地（2026年12月3日）
 
+- 縦書きの矢印記号（`← ↑ → ↓ ↔ ⇒ ⇐ ⇔` など UAX #50 `Vertical_Orientation = R` の矢印ブロック `U+2190..U+21FF` ほか）を、Tauri 固定版の `text-orientation: mixed` に合わせて時計回りに90度回転して描画するようにした（`internal/editor/glyphs.go`、横書き・縦中横・異体字セレクタ `\uFE0F` 付き絵文字矢印は正立を維持）。3書体の画素方向テスト（`TestVerticalArrows`）と縦横 PNG（`.tmp/vertical-arrows-20261203/`）で確認。
 - 起動ポータルの標準幅レイアウトを変更し、左半分のロゴ・操作ボタン列を固定、右半分の「最近のライブラリ・プロジェクト」一覧を独立して縦スクロールできるようにした（狭幅は従来どおり縦積み全体スクロール）。Go Tester と PNG（`.tmp/portal-same-file-split-20261203/`）で確認。
 - 同じファイルの離れた箇所を一時的に並べて編集できる同一ファイル分割表示を実装した（`internal/editor/mirror.go`・`split.go`・`body_links.go`・`app.go`・`panels.go`・`table_palette.go`）。タブの右クリックメニューおよびコマンドパレットの「同じファイルを並べて表示」から開き、単一の `*document.Document`（本文・Undo/Redo・未保存状態）を共有しつつ左右ペインごとに独立したカーソル・選択・スクロール位置を保持する。ペインのクリック切替・入れ替え・Ctrl/⌘+F・解除・自動保存（BOM/CRLF/フロントマター保持）を単体テスト・E2E テスト・縦書き／横書き PNG で確認。あわせて左右分割中にタブバーから別ファイルへ切り替えると古い `tab` と `besideTab()` が重複キーでクラッシュしていた不具合を修正（`app.go`・`split.go`、`TestSplitTabSwitchDoesNotCrash`）。
 - アプリバージョンを `0.8.0` に更新し（`version.go`・`cmd/genwinres`・`rsrc_windows_*.syso`）、リポジトリ内の `scripts/build-windows-installer.ps1`・`scripts/windows-installer.nsi`・`scripts/install-windows.ps1`・`scripts/uninstall-windows.ps1`・`THIRD_PARTY_LICENSES/` から Windows x64 向け exe 形式インストーラー（`dist/Then-0.8.0-windows-amd64-setup.exe`）をビルドできるよう整備した。
