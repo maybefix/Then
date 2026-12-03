@@ -42,14 +42,18 @@ func (c *glyphCache) get(text string) glyph {
 	r, _ := utf8.DecodeRuneInString(text)
 	g := glyph{shaped: ui.Shape(text, c.font)}
 	if !c.horizontal {
-		g.placement = fallbackFor(r)
-	}
-	if !c.horizontal && (g.placement != upright || strings.ContainsRune(verticalForms, r)) {
-		font := c.font
-		font.Features = "vert"
-		form := ui.Shape(text, font)
-		if len(form) != 0 && !slices.Equal(g.shaped, form) {
-			g.shaped, g.placement = form, upright
+		if !strings.ContainsRune(text, '\uFE0F') && isRotatedVertical(r) {
+			g.placement = sideways
+		} else {
+			g.placement = fallbackFor(r)
+			if g.placement != upright || strings.ContainsRune(verticalForms, r) {
+				font := c.font
+				font.Features = "vert"
+				form := ui.Shape(text, font)
+				if len(form) != 0 && !slices.Equal(g.shaped, form) {
+					g.shaped, g.placement = form, upright
+				}
+			}
 		}
 	}
 	for _, item := range g.shaped {
@@ -60,6 +64,18 @@ func (c *glyphCache) get(text string) glyph {
 	}
 	c.items[text] = g
 	return g
+}
+
+// isRotatedVertical reports non-narrow characters whose UAX #50
+// Vertical_Orientation property is R (rotated 90 degrees clockwise under
+// CSS text-orientation: mixed, without applying OpenType vert).
+func isRotatedVertical(r rune) bool {
+	return (0x2190 <= r && r <= 0x21FF) || // Arrows (← ↑ → ↓ ↔ ⇒ ⇔ ...)
+		r == 0x2794 || (0x2798 <= r && r <= 0x27AF) || (0x27B1 <= r && r <= 0x27BE) || // Dingbats arrows
+		(0x27F0 <= r && r <= 0x27FF) || // Supplemental Arrows-A
+		(0x2900 <= r && r <= 0x297F) || // Supplemental Arrows-B
+		(0x2B00 <= r && r <= 0x2B11) || (0x2B30 <= r && r <= 0x2B4F) || // Misc Symbols and Arrows
+		(0xFFE9 <= r && r <= 0xFFEC) // Halfwidth arrows
 }
 
 func fallbackFor(r rune) glyphPlacement {
