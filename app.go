@@ -41,6 +41,7 @@ type writingSettings struct {
 	// Then's display settings (storedStateModel defaults).
 	showComments, colorizeQuotes         bool
 	highlightLine, breakMarks, lineRules bool
+	adjacentLinks                        bool
 	// Then's manuscript paper (ManuscriptSettings, same defaults).
 	countWhitespace, countCode bool // 文字数の集計 (both on in Then)
 	manuscript                 bool
@@ -54,7 +55,7 @@ func defaultWritingSettings() writingSettings {
 	return writingSettings{
 		family: defaultFontLabel, headingFamily: "Noto Sans JP", size: 15, lineHeight: 1.82,
 		verticalWidth: 75, horizontalWidth: 75, typewriterPosition: 46,
-		typewriter: true, guide: true, showComments: true,
+		typewriter: true, guide: true, showComments: true, adjacentLinks: true,
 		msChars: 20, msLines: 20, msSize: 21, msGrid: true, msBoundaries: true,
 		countWhitespace: true, countCode: true,
 	}
@@ -161,6 +162,7 @@ func (a *application) effectiveTabSettings(tab *manuscriptTab) writingSettings {
 	if a.isNoteTab(tab) {
 		s.horizontal, s.paged, s.manuscript = true, false, false
 		s.typewriter, s.smoothTypewriter, s.guide = false, false, false
+		s.adjacentLinks = false
 	}
 	return s
 }
@@ -222,6 +224,7 @@ type application struct {
 	breadcrumb                                  breadcrumbState
 	home                                        scopeHomeState
 	corkboard                                   corkboardState
+	continuous                                  continuousState
 	session                                     sessionState
 
 	// Split, autosave and recovery (split.go, autosave.go, recovery.go).
@@ -330,6 +333,8 @@ func (a *application) view(c *ui.Context) {
 			width, height := c.Size()
 			ui.Column(c.Key("writing area")).Grow(1).MinHeight(0).FillWidth().Clip().Children(func() {
 				switch {
+				case a.continuous.open:
+					a.continuousView(c, width)
 				case tab != nil:
 					a.documentPanes(c, tab, width)
 				case a.project != nil:
@@ -357,7 +362,7 @@ func (a *application) view(c *ui.Context) {
 			return
 		}
 		// The fixed Then shows the tabs in the write mode alone (App.tsx).
-		showTabs := a.showDocumentTabs() && !a.home.canvas && !a.corkboard.open
+		showTabs := a.showDocumentTabs() && !a.home.canvas && !a.corkboard.open && !a.continuous.open
 		hoverTabs := showTabs && a.documentTabsDisplayMode() == tabsDisplayHover
 		tabsHeight := float32(0)
 		switch {
@@ -377,9 +382,14 @@ func (a *application) view(c *ui.Context) {
 				if a.corkboard.open && a.project == nil {
 					a.corkboard.open = false
 				}
+				if a.continuous.open && a.project == nil {
+					a.closeContinuousMode()
+				}
 				switch {
 				case a.corkboard.open:
 					a.corkboardView(c, width)
+				case a.continuous.open:
+					a.continuousView(c, width)
 				case a.home.canvas:
 					a.canvasView(c)
 				case colors.floatingCard && (tab != nil || a.project != nil):
@@ -415,7 +425,7 @@ func (a *application) view(c *ui.Context) {
 				case a.project != nil:
 					a.scopeHome(c, width, max(0, height))
 				}
-				a.panelLayer(c, tab, width, max(0, height))
+				a.panelLayer(c, a.currentEditingTab(), width, max(0, height))
 			})
 		}
 		a.panelTaskbar(c)
@@ -442,7 +452,7 @@ func (a *application) view(c *ui.Context) {
 	a.pluginManagerModal(c)
 	a.tauriMigrationDialog(c)
 	a.promptDialog(c)
-	for _, tab := range a.tabs {
+	for _, tab := range a.allTrackedTabs() {
 		if notice := tab.editor.TakeNotice(); notice != "" {
 			a.showToast(notice)
 		}
@@ -466,6 +476,8 @@ func (a *application) shortcuts(c *ui.Context) {
 	previous := c.Shortcut(ui.Ctrl|ui.Shift, ui.KeyTab)
 	nextPage := c.Shortcut(ui.Ctrl, ui.KeyPageDown)
 	previousPage := c.Shortcut(ui.Ctrl, ui.KeyPageUp)
+	nextManuscript := c.Shortcut(ui.Alt, ui.KeyPageDown)
+	previousManuscript := c.Shortcut(ui.Alt, ui.KeyPageUp)
 	reopen := c.Shortcut(ui.Cmd|ui.Shift, ui.KeyT)
 	find := c.Shortcut(ui.Cmd, ui.KeyF)
 	outline := c.Shortcut(ui.Cmd|ui.Shift, ui.KeyO)
@@ -513,6 +525,10 @@ func (a *application) shortcuts(c *ui.Context) {
 		a.cycleTabs(1)
 	case previous || previousPage:
 		a.cycleTabs(-1)
+	case nextManuscript:
+		a.openAdjacentManuscriptStep(1)
+	case previousManuscript:
+		a.openAdjacentManuscriptStep(-1)
 	case reopen:
 		a.reopenTab()
 	case find:
@@ -565,7 +581,7 @@ func (a *application) topbar(c *ui.Context) {
 			if a.project != nil && a.checkpoints.studio == nil && a.exportStudio == nil {
 				chromeButton(c, "checkpointAdd", "今の状態を保存点にする（Ctrl+Shift+S）", 24, 24, a.busy).OnClick(a.quickCheckpoint)
 			}
-			isNote := a.isNoteTab(a.active)
+			isNote := a.isNoteTab(a.currentEditingTab())
 			if isNote {
 				direction, label = "horizontal", "ノートは横書きで表示"
 			}
@@ -790,6 +806,8 @@ func (a *application) screenModeLabel() string {
 			return sc.screen.Title
 		}
 		return "本文"
+	case a.continuous.open:
+		return "連続編集"
 	case a.corkboard.open:
 		return "コルクボード"
 	case a.home.canvas:
@@ -805,6 +823,8 @@ func (a *application) screenModeIcon() string {
 		return "export"
 	case a.checkpoints.studio != nil:
 		return "history"
+	case a.continuous.open:
+		return "continuous"
 	case a.corkboard.open:
 		return "corkboard"
 	case a.home.canvas:
@@ -815,9 +835,10 @@ func (a *application) screenModeIcon() string {
 }
 
 func (a *application) modeMenu(m *ui.Menu) {
-	isWrite := a.checkpoints.studio == nil && a.exportStudio == nil && !a.home.canvas && !a.corkboard.open && !a.plugins.screenOpen
+	isWrite := a.checkpoints.studio == nil && a.exportStudio == nil && !a.home.canvas && !a.corkboard.open && !a.continuous.open && !a.plugins.screenOpen
 	if m.Item("本文").Radio(isWrite).Chosen() {
 		a.commitCorkboardEdit()
+		a.closeContinuousMode()
 		a.checkpoints.studio = nil
 		a.closeExportStudio()
 		a.closePluginScreen()
@@ -826,13 +847,18 @@ func (a *application) modeMenu(m *ui.Menu) {
 		a.focusManuscript()
 	}
 	if a.project != nil {
+		if m.Item("連続編集").Radio(a.continuous.open).Chosen() {
+			a.openContinuousMode("")
+		}
 		if m.Item("コルクボード").Radio(a.corkboard.open).Chosen() {
+			a.closeContinuousMode()
 			a.closePluginScreen()
 			a.openCorkboard()
 		}
 	}
 	if m.Item("キャンバス").Radio(a.home.canvas).Disabled(a.project == nil).Chosen() {
 		a.commitCorkboardEdit()
+		a.closeContinuousMode()
 		a.checkpoints.studio = nil
 		a.closeExportStudio()
 		a.closePluginScreen()
@@ -840,10 +866,12 @@ func (a *application) modeMenu(m *ui.Menu) {
 		a.openCanvas()
 	}
 	if m.Item("書き出し").Radio(a.exportStudio != nil).Chosen() {
+		a.closeContinuousMode()
 		a.openExportStudio()
 	}
 	if m.Item("チェックポイント").Radio(a.checkpoints.studio != nil).Disabled(a.project == nil).Chosen() {
 		a.commitCorkboardEdit()
+		a.closeContinuousMode()
 		a.closePluginScreen()
 		a.home.canvas = false
 		a.corkboard.open = false
@@ -856,6 +884,7 @@ func (a *application) modeMenu(m *ui.Menu) {
 		}
 		screenKey := screen.PluginID + ":" + screen.ID
 		if m.Item(screen.Title).Radio(a.plugins.screenOpen && a.plugins.activeScreenKey == screenKey).Chosen() {
+			a.closeContinuousMode()
 			a.openPluginScreen(screenKey)
 		}
 	}
@@ -902,7 +931,7 @@ func (a *application) topbarModeSwitcher(c *ui.Context) {
 }
 
 func (a *application) statusbar(c *ui.Context, background ui.Color) {
-	tab := a.active
+	tab := a.currentEditingTab()
 	t := c.Theme()
 	ui.Row(c).Height(statusbarHeight).Shrink(0).Padding(0, 14).Gap(8).Background(background).
 		BorderColor(t.Border).BorderWidth(1, 0, 0, 0).AlignItems(ui.Center).Children(func() {
@@ -955,9 +984,18 @@ func (a *application) statusbar(c *ui.Context, background ui.Color) {
 			ui.Box(c).Grow(1)
 		}
 		s := a.settings
-		length := strconv.Itoa(tab.characters(s.countWhitespace, s.countCode))
+		curCount := tab.characters(s.countWhitespace, s.countCode)
+		length := strconv.Itoa(curCount)
+		if a.continuous.open {
+			totalCount := a.continuousTotalCharacters()
+			length = formatCount(curCount) + " / " + formatCount(totalCount)
+		}
 		if tab.editor.SelectedLength() > 0 {
 			length = strconv.Itoa(notation.CountSelection(tab.editor.SelectedText(), s.countWhitespace)) + " / " + length
+		}
+		if a.continuous.open && a.settings.paged && a.continuous.view != nil {
+			curPage, totalPages := a.continuous.view.PageSummary()
+			ui.Text(c, fmt.Sprintf("%d / %dページ", curPage, totalPages)).FontSize(11).TextColor(t.TextMuted).Shrink(0)
 		}
 		if s := tab.settings; s.manuscript && s.msLines > 0 {
 			// Then's ManuscriptStatus: sheets from the laid-out lines, one

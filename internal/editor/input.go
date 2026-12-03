@@ -39,7 +39,11 @@ func (e *Editor) move(to vertical.Position, extend, reveal bool) {
 		e.showSourceLine()
 	}
 	if reveal {
-		e.reveal()
+		if e.onAfterChange != nil {
+			e.onAfterChange()
+		} else {
+			e.reveal()
+		}
 	}
 }
 
@@ -172,7 +176,12 @@ func (e *Editor) key(ev ui.InputEvent) bool {
 				index = a
 			}
 		} else {
-			index = e.layout.Boundary(e.Text(), index, direction)
+			nextIdx := e.layout.Boundary(e.Text(), index, direction)
+			if !extend && nextIdx == index && e.onBoundaryMove != nil {
+				e.onBoundaryMove(direction, -1)
+				return true
+			}
+			index = nextIdx
 		}
 		e.move(vertical.Position{Index: index}, extend, true)
 	case lineBack, lineForward, ui.KeyPageUp, ui.KeyPageDown:
@@ -184,11 +193,32 @@ func (e *Editor) key(ev ui.InputEvent) bool {
 		if ev.Key == lineBack || ev.Key == ui.KeyPageUp {
 			delta = -delta
 		}
+		cols := e.layout.Columns()
+		if !extend && e.onBoundaryMove != nil {
+			if delta < 0 && column <= 0 {
+				e.onBoundaryMove(-1, e.preferredRow)
+				return true
+			}
+			if delta > 0 && column >= cols-1 {
+				e.onBoundaryMove(1, e.preferredRow)
+				return true
+			}
+		}
 		next := column + delta
 		if ev.Key == ui.KeyPageUp || ev.Key == ui.KeyPageDown {
 			if e.geometry.Paged {
 				e.updatePages()
 				page := e.pages.pageOf(column)
+				if !extend && e.onBoundaryMove != nil {
+					if delta < 0 && page <= 0 {
+						e.onBoundaryMove(-1, e.preferredRow)
+						return true
+					}
+					if delta > 0 && page >= len(e.pages.starts)-2 {
+						e.onBoundaryMove(1, e.preferredRow)
+						return true
+					}
+				}
 				target := max(0, min(page+delta, len(e.pages.starts)-2))
 				next = min(e.pages.starts[target+1]-1, e.pages.starts[target]+column-e.pages.starts[page])
 				next = max(0, next)
@@ -203,12 +233,12 @@ func (e *Editor) key(ev ui.InputEvent) bool {
 				// At a boundary, use the preceding line when paging backward.
 				target = math.Nextafter32(g.LineStart(column+1)-distance, float32(math.Inf(-1)))
 			}
-			next = g.LineAt(target, e.layout.Columns())
+			next = g.LineAt(target, cols)
 			if next == column {
 				next += delta
 			}
 		}
-		next = max(0, min(next, e.layout.Columns()-1))
+		next = max(0, min(next, cols-1))
 		e.move(e.layout.Column(e.Text(), next).Position(e.preferredRow), extend, true)
 	case ui.KeyHome, ui.KeyEnd:
 		e.preferredRow = -1

@@ -20,7 +20,7 @@ type tablePaletteState struct {
 }
 
 func (a *application) openTablePalette() {
-	tab := a.active
+	tab := a.currentEditingTab()
 	if tab == nil || a.checkpoints.studio != nil || a.exportStudio != nil || a.home.canvas || a.corkboard.open || tab.editor.Composing() {
 		return
 	}
@@ -40,7 +40,7 @@ func (a *application) tablePaletteView(c *ui.Context) {
 			Background(t.Surface).Border(1, t.Border).Radius(10)
 	}
 	valid := func() bool {
-		if s.tab == a.active && s.tab.editor.Text() == s.text {
+		if s.tab == a.currentEditingTab() && s.tab.editor.Text() == s.text {
 			return true
 		}
 		a.showToast("本文が変わったため、位置を選び直してください")
@@ -112,12 +112,28 @@ func (a *application) tablePaletteView(c *ui.Context) {
 				all = append(all, command{label: fmt.Sprintf("見出し%d", level), hint: fmt.Sprintf("Ctrl+%d", level),
 					run: func(e *editor.Editor) { e.SetHeading(level) }})
 			}
+			prevEntry, nextEntry, hasPrev, hasNext := a.adjacentManuscripts(s.tab.file.Path)
+			prevReason, prevHint := "", "Alt+PageUp"
+			if !hasPrev {
+				prevReason = "前の原稿はありません"
+			} else {
+				prevHint = prevEntry.Name + " · Alt+PageUp"
+			}
+			nextReason, nextHint := "", "Alt+PageDown"
+			if !hasNext {
+				nextReason = "次の原稿はありません"
+			} else {
+				nextHint = nextEntry.Name + " · Alt+PageDown"
+			}
 			all = append(all,
 				command{label: "見出しを解除", hint: "Ctrl+0", run: func(e *editor.Editor) { e.SetHeading(0) }},
 				command{label: "文章方向…", hint: "[(al:start|center|end)]", run: (*editor.Editor).RequestDirection},
 				command{label: "記法をクリア", run: (*editor.Editor).ClearNotation},
 				command{label: "原稿を整える…", hint: "字下げ・！？の後の空き", run: (*editor.Editor).RequestTidy},
+				command{label: "前の原稿を開く", hint: prevHint, app: func() { a.openAdjacentManuscript(a.active, prevEntry.Path) }, reason: prevReason},
+				command{label: "次の原稿を開く", hint: nextHint, app: func() { a.openAdjacentManuscript(a.active, nextEntry.Path) }, reason: nextReason},
 				command{label: "同じファイルを並べて表示", hint: "同一ファイル分割", app: func() { a.openSameFileSplit(a.active) }, stay: true},
+				command{label: "連続編集を開く", hint: "フォルダー内の原稿を連続表示", app: func() { a.openContinuousMode("") }, reason: project},
 				command{label: "アイデアに投稿…", hint: "Ctrl+Alt+I", app: a.openQuickIdea, reason: project},
 				command{label: "Idea Board を開く", hint: "Ctrl+Alt+B", app: a.openCanvas, reason: project},
 				command{label: "別のプロジェクトを開く...", hint: "プロジェクト", app: a.openProject})

@@ -23,7 +23,7 @@ func (e *Editor) draw(p *ui.Painter, bounds ui.Rect, focused bool, theme *ui.The
 	scale := max(float32(1), p.Scale())
 	hairline := 1 / scale
 	snap := func(v float32) float32 { return float32(math.Round(float64(v*scale))) / scale }
-	if e.scroll.center && e.typewriterGuide {
+	if e.scroll.center && e.typewriterGuide && !e.continuousMode {
 		target := e.typewriterTarget()
 		guide := ui.Rect{X: snap(bounds.X + bounds.W - target), Y: bounds.Y, W: hairline, H: bounds.H}
 		if g.Horizontal {
@@ -48,10 +48,11 @@ func (e *Editor) draw(p *ui.Painter, bounds ui.Rect, focused bool, theme *ui.The
 	var quotes [][2]int
 	var images []notation.ImageSpan
 	caretColumn := -1
-	if focused || e.highlightLine {
+	highlight := e.highlightLine && (!e.continuousMode || focused)
+	if focused || highlight {
 		caretColumn, _ = e.caret()
 	}
-	if e.highlightLine && caretColumn >= first && caretColumn < end {
+	if highlight && caretColumn >= first && caretColumn < end {
 		// Then's highlightCurrentLine: a band behind the caret's display line.
 		band := g.Cell(caretColumn, 0)
 		if g.Horizontal {
