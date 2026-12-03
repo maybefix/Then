@@ -168,3 +168,60 @@ func scopeShot(t *testing.T, h *portalHarness, label string) {
 		t.Fatalf("capture: %v, close: %v", err, closeErr)
 	}
 }
+
+func TestLibraryHomeSplitColorThemes(t *testing.T) {
+	luma := func(c interface {
+		RGBA() (uint32, uint32, uint32, uint32)
+	}) float64 {
+		r, g, b, _ := c.RGBA()
+		return (0.299*float64(r) + 0.587*float64(g) + 0.114*float64(b)) / 65535.0
+	}
+	for _, themeID := range []string{"night-library-dark", "blossom-dark", "blossom-light"} {
+		t.Run(themeID, func(t *testing.T) {
+			fx := newSessionFixture(t)
+			mode := portalModes[0]
+			mode.theme = themeID
+			h := startSessionWork(t, mode, fx)
+			h.app.panels.outline.status = panelClosed
+			h.app.openWorkspace(fx.library)
+			h.settle()
+			h.view.Move(0, 0)
+			h.view.Frame()
+
+			heading, ok := h.view.AccessByRole(ui.RoleHeading, "試料ライブラリ")
+			if !ok {
+				t.Fatalf("%s: missing library heading", themeID)
+			}
+			img := h.view.Image()
+			bgLuma := luma(img.At(int(heading.Bounds.X)+int(heading.Bounds.W)+40, int(heading.Bounds.Y)+4))
+			maxContrast := 0.0
+			for y := int(heading.Bounds.Y); y < int(heading.Bounds.Y+heading.Bounds.H); y++ {
+				for x := int(heading.Bounds.X); x < int(heading.Bounds.X+heading.Bounds.W); x++ {
+					diff := luma(img.At(x, y)) - bgLuma
+					if diff < 0 {
+						diff = -diff
+					}
+					if diff > maxContrast {
+						maxContrast = diff
+					}
+				}
+			}
+			if maxContrast < 0.35 {
+				t.Fatalf("%s: library heading text contrast too low against background (maxDiff=%.3f, bgLuma=%.3f)", themeID, maxContrast, bgLuma)
+			}
+			if dir := os.Getenv("THEN_SPLIT_THEME_SHOTS"); dir != "" {
+				if err := os.MkdirAll(dir, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				f, err := os.Create(filepath.Join(dir, "go-library-home-"+themeID+".png"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				encodeErr := png.Encode(f, img)
+				if closeErr := f.Close(); encodeErr != nil || closeErr != nil {
+					t.Fatalf("save png: %v %v", encodeErr, closeErr)
+				}
+			}
+		})
+	}
+}
