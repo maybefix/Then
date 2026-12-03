@@ -287,10 +287,18 @@ type splitPaneView struct {
 	sameFile bool
 }
 
+type splitPaneKey struct{ ed *editor.Editor }
+
 // documentPanes draws the active editor, or both panes of a split.
 func (a *application) documentPanes(c *ui.Context, tab *manuscriptTab, width float32) {
 	a.activePaneInset, a.activePaneWidth = 0, width
+	if a.active != nil {
+		tab = a.active
+	}
 	beside := a.besideTab()
+	if beside == tab {
+		beside = nil
+	}
 	sameFile := a.sameFileSplit()
 	if (beside == nil && !sameFile) || a.focusMode {
 		tab.editor.SetPassive(false)
@@ -318,7 +326,7 @@ func (a *application) documentPanes(c *ui.Context, tab *manuscriptTab, width flo
 	t := c.Theme()
 	ui.Row(c.Key("document panes")).Fill().Children(func() {
 		for i, pane := range []splitPaneView{left, right} {
-			column := ui.Column(c.Key(pane.ed)).FillHeight().MinWidth(0).Clip()
+			column := ui.Column(c.Key(splitPaneKey{pane.ed})).FillHeight().MinWidth(0).Clip()
 			if i == 0 {
 				column.Width(leftWidth).Shrink(0)
 			} else {
