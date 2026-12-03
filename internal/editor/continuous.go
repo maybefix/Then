@@ -27,22 +27,26 @@ type ContinuousSection struct {
 // on a new page). Edits, selections, and Undo/Redo stay per-file, while
 // scrolling and caret movement cross file boundaries seamlessly.
 type ContinuousView struct {
-	sections       []ContinuousSection
-	active         int
-	scroll         scrollState
-	width, height  float32
-	transparentBg  bool
-	scrollbarInset float32
-	focus          ui.Handle
-	focusRequested bool
-	hadFocus       bool
-	pageIndex      int
-	lastWheel      time.Time
-	dragging       bool
-	dragSection    int
-	revealPending  bool
-	smoothReveal   bool
-	wasPaged       bool
+	sections         []ContinuousSection
+	active           int
+	scroll           scrollState
+	width, height    float32
+	transparentBg    bool
+	scrollbarInset   float32
+	focus            ui.Handle
+	focusRequested   bool
+	hadFocus         bool
+	pageIndex        int
+	lastWheel        time.Time
+	dragging         bool
+	dragSection      int
+	revealPending    bool
+	smoothReveal     bool
+	wasPaged         bool
+	wasHorizontal    bool
+	wasTypewriter    bool
+	wasTypewriterPos float32
+	layoutReady      bool
 
 	starts      []float32
 	extents     []float32
@@ -64,10 +68,11 @@ func (cv *ContinuousView) SetSections(sections []ContinuousSection, active int) 
 		if s.Editor != nil {
 			s.Editor.continuousMode = false
 			s.Editor.onBoundaryMove = nil
-			s.Editor.onAfterChange = nil
+			s.Editor.onReveal = nil
 		}
 	}
 	cv.sections = sections
+	cv.layoutReady = false
 	if len(sections) == 0 {
 		cv.active = 0
 		return
@@ -85,9 +90,9 @@ func (cv *ContinuousView) SetSections(sections []ContinuousSection, active int) 
 		ed.onBoundaryMove = func(delta, preferredRow int) {
 			cv.stepSection(delta, preferredRow)
 		}
-		ed.onAfterChange = func() {
+		ed.onReveal = func(smooth bool) {
 			if idx == cv.active {
-				cv.requestReveal(cv.scroll.smooth && !ed.Composing())
+				cv.requestReveal(smooth)
 			}
 		}
 	}
@@ -102,11 +107,12 @@ func (cv *ContinuousView) Detach() {
 		if s.Editor != nil {
 			s.Editor.continuousMode = false
 			s.Editor.onBoundaryMove = nil
-			s.Editor.onAfterChange = nil
+			s.Editor.onReveal = nil
 		}
 	}
 	cv.sections = nil
 	cv.active = 0
+	cv.layoutReady = false
 }
 
 func (cv *ContinuousView) ActiveIndex() int { return cv.active }
@@ -225,6 +231,7 @@ func (cv *ContinuousView) syncOptionsFromActive() {
 }
 
 func (cv *ContinuousView) layoutSections(width, height float32) {
+	prevW, prevH := cv.width, cv.height
 	cv.width, cv.height = width, height
 	n := len(cv.sections)
 	if cap(cv.starts) < n {
@@ -274,8 +281,16 @@ func (cv *ContinuousView) layoutSections(width, height float32) {
 	}
 	cv.totalExtent = max(0, cursor-padding)
 	cv.syncOptionsFromActive()
-	if cv.wasPaged != g.Paged {
+	resized := prevW != width || prevH != height
+	if !cv.layoutReady || cv.wasPaged != g.Paged || cv.wasHorizontal != g.Horizontal ||
+		cv.wasTypewriter != cv.scroll.center || cv.wasTypewriterPos != cv.scroll.position ||
+		(resized && (cv.scroll.center || g.Paged)) {
+		cv.layoutReady = true
 		cv.wasPaged = g.Paged
+		cv.wasHorizontal = g.Horizontal
+		cv.wasTypewriter = cv.scroll.center
+		cv.wasTypewriterPos = cv.scroll.position
+		cv.scroll.follow = caretFollow{}
 		cv.requestReveal(false)
 	}
 }
@@ -787,6 +802,9 @@ func (cv *ContinuousView) canvasView(c *ui.Context, disabled bool) {
 	}
 	theme := c.Theme()
 	canvas.Draw(func(p *ui.Painter, bounds ui.Rect) {
+		if bounds.W <= 0 || bounds.H <= 0 {
+			return
+		}
 		cv.layoutSections(bounds.W, bounds.H)
 		if cv.revealPending {
 			smooth := cv.smoothReveal
@@ -884,13 +902,19 @@ func (cv *ContinuousView) drawContinuous(p *ui.Painter, bounds ui.Rect, focused 
 			p.Glyphs(glyphs, bounds.X+inlineStart, y, labelColor)
 			return
 		}
-		// Vertical writing: place the subtle file name just above the inline
-		// writing measure (or at top margin if measure fills height), aligned
-		// with the start edge of the section.
+		// Vertical writing: place the subtle file name above the inline measure
+		// (and well above line numbers when shown, or in the bottom margin when
+		// the top margin is too tight), aligned with the section's start edge.
 		x := bounds.X + bounds.W - blockPos - tw
-		y := bounds.Y + max(float32(16), inlineStart-12)
-		if isFirst {
-			x = bounds.X + bounds.W - blockPos - tw
+		var y float32
+		if g.LineNumbers {
+			if inlineStart >= 44 {
+				y = bounds.Y + inlineStart - 34
+			} else {
+				y = bounds.Y + min(bounds.H-10, inlineStart+inlineLen+18)
+			}
+		} else {
+			y = bounds.Y + max(float32(16), inlineStart-14)
 		}
 		p.Glyphs(glyphs, x, y, labelColor)
 	}

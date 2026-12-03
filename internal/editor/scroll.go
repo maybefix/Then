@@ -126,10 +126,18 @@ func (e *Editor) SetScrollUnit(unit float64) {
 }
 
 func (e *Editor) reveal() {
+	if e.onReveal != nil {
+		e.onReveal(e.scroll.smooth && !e.Composing())
+		return
+	}
 	e.revealCaret(e.scroll.smooth && !e.Composing())
 }
 
 func (e *Editor) revealImmediately() {
+	if e.onReveal != nil {
+		e.onReveal(false)
+		return
+	}
 	e.revealCaret(false)
 }
 
