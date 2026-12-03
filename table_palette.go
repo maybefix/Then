@@ -117,9 +117,15 @@ func (a *application) tablePaletteView(c *ui.Context) {
 				command{label: "文章方向…", hint: "[(al:start|center|end)]", run: (*editor.Editor).RequestDirection},
 				command{label: "記法をクリア", run: (*editor.Editor).ClearNotation},
 				command{label: "原稿を整える…", hint: "字下げ・！？の後の空き", run: (*editor.Editor).RequestTidy},
+				command{label: "同じファイルを並べて表示", hint: "同一ファイル分割", app: func() { a.openSameFileSplit(a.active) }, stay: true},
 				command{label: "アイデアに投稿…", hint: "Ctrl+Alt+I", app: a.openQuickIdea, reason: project},
 				command{label: "Idea Board を開く", hint: "Ctrl+Alt+B", app: a.openCanvas, reason: project},
 				command{label: "別のプロジェクトを開く...", hint: "プロジェクト", app: a.openProject})
+			if a.splitActive() {
+				all = append(all,
+					command{label: "左右のペインを入れ替える", hint: "分割表示", app: a.swapDocumentPanes, stay: true},
+					command{label: "分割表示を解除", hint: "分割表示", app: a.closeDocumentSplit, stay: true})
+			}
 			// The works opened lately, without the one open now; a library
 			// itself is opened as one.
 			for _, record := range a.state.RecentWorkspaces {

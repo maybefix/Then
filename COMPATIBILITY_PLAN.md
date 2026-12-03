@@ -1,5 +1,11 @@
 # Then Go版の全面互換計画
 
+## 資料ノートとタイプライター追従（2026年12月3日）
+
+- 固定版の `editor/noteMode.ts`、`App.tsx`、`TopbarActions.tsx` に合わせ、作品の資料ノートを横書きの連続表示にする。原稿用紙・タイプライター・ガイドを解除し、トップバーの縦横切替を無効にする。分割ペインも文書ごとに判定し、保存済みの原稿設定はそのまま適用する。
+- 固定版の `editor/typewriterScroller.ts` と同じ時定数 30 ms の指数補間と上限 250 ms を、縦書き・横書きの連続表示に適用した。Go 版の「固定位置への移動を滑らかにする」は既定オフで、`smoothTypewriterScroll` として保存する。手動スクロールで追従を中断し、日本語 IME の未確定文字列の表示中は即時追従する。
+- MyGo Tester で描画し、`.tmp/note-typewriter-20261203/` の PNG で縦書き原稿用紙と横書きノートの分割表示、チェックボックス、補間中と停止後の違いを確認した。Tauri との照合は固定版のソースで行った。
+
 現行の原稿と作品ライブラリを開き、Tauri版と同じ場所から同じ操作をして、データを保ったまま作業を続けられるGo版を作る。最初にWindows x64で執筆画面を揃え、作品管理、周辺機能、書き出しまで広げる。macOS arm64とLinux amd64は各段階でビルドし、実機での入力・描画・保存を確認してから対応範囲に加える。
 
 ## 比較基準と現在地
@@ -1095,3 +1101,19 @@ Tauri版のPlugin API v1はJavaScriptエントリを隔離したiframeで実行�
 - ライブラリの可搬データと端末ごとの設定を分ける。原稿と `.then` の書き込みは個別に有効にし、既存データの移行はまず複製で照合する。端末設定は取り込みで対応し、試作中のTauri版とGo版は別のアプリデータ領域を使う。 [現行版の保存境界](../then/docs/PROJECT_PORTABILITY_IMPLEMENTATION_PLAN.md)
 
 段階0で画面・機能の件数とPDF・プラグインの検証結果を揃え、工程ごとの見積もりを出す。実装済みの表示、テストでの互換確認、実機での互換確認を進捗上で区別する。
+
+## 縦書きの行番号とタブの中クリック（2026年12月3日）
+
+固定版の `VerticalTextEditor.tsx` と `base.css` では、縦書きの行番号の中心は段落やページ内の表示列の上端から18 CSS px 上にある。Go は番号のベースラインを9 DIP 上げ、番号の中心が列の約18 DIP 上に来るようにした。番号の書体や大きさは各版の設定に従う。
+
+固定版の `DocumentTabs.tsx` は中ボタンの `auxclick` で対象タブを閉じる。Go も同じタブの上で押して離したときに、既存のタブを閉じる処理を呼ぶ。未保存の変更がある場合は既存の確認を表示する。
+
+MyGo Tester で、別タブで離す・操作を取り消す・背景タブを閉じる・ホバー表示中に選択中のタブを閉じる操作を確認した。描画テストで縦書きの行番号の位置を計測し、PNG でも確認した。 [縦書きの描画](.tmp/tab-middle-line-numbers-20261203/go-vertical-line-numbers.png)
+
+執筆画面の今後の候補は、複数の原稿を連続して編集する表示。
+
+## 起動ポータルの右ペインスクロールと同一ファイル分割表示（2026年12月3日）
+
+- 起動ポータルの左右独立スクロール（`portal.go`）：標準幅（760 DIP 以上）で左側のロゴ・見出し・操作ボタン列を中央固定とし、右側の「最近のライブラリ・プロジェクト」の見出しを上部固定のまま一覧部分だけを縦スクロールするように変更した（スクロールバーは右 12 DIP の余白に配置し、カード右端の矢印と重ならないようにした）。狭幅（760 DIP 未満）は従来どおり縦積みの全体スクロールを維持する。`TestStartupPortalFixedLeftAndScrollableRecentList` で 12 件の履歴に対するホイールスクロール中も左側の座標が変わらないこと、12 件目が画面内へ移動してクリックで開けること、既存の `TestStartupPortalComparison`・`TestBrandPortalLogoAndThenSerif` が通ることを検証し、ライト（先頭・スクロール後）・ダーク PNG を目視確認した。 [先頭](.tmp/portal-same-file-split-20261203/go-portal-many-top.png) · [スクロール後](.tmp/portal-same-file-split-20261203/go-portal-many-scrolled.png) · [ダーク](.tmp/portal-same-file-split-20261203/go-portal-many-dark.png)
+- 同一ファイルの一時分割表示（`internal/editor/mirror.go`・`split.go`・`body_links.go`・`app.go`・`panels.go`・`table_palette.go`）：タブの右クリックメニューとコマンドパレット（`Ctrl/⌘+P`）に「同じファイルを並べて表示」を追加した。単一の `*document.Document`（本文・Undo/Redo 履歴・未保存状態）を左右の `*editor.Editor` で共有しつつ、各ペインが独立したカーソル・選択範囲・スクロール位置を保持する。非アクティブ側ペインは他方の編集時に共通前後一致のスプライス写像（`mapSpliceOffset`）でカーソル位置を補正しつつ自身のスクロール位置を維持し、クリックまたは見出し押下でアクティブ側を入れ替える（`tab.editor` が常に操作中のペインを指すため、Ctrl/⌘+F・アウトライン・書式操作・IME・自動保存・復旧がそのまま機能する）。ペイン見出しに「同一ファイル」バッジを添え、入れ替えと「分割表示を解除」（×）を既存分割と共通化した（状態ファイルには保存しない）。あわせて、連続表示の本文描画が MyGo の `.Clip()` では要素自身の `Draw` コールバックをクリップせず横書き分割時に上部のはみ出し行がペイン見出しへ透けて重なっていた不具合を、`internal/editor/editor.go` の `p.Clip(bounds, 0, ...)` で修正した。`TestMirrorSharedDocumentEditsSelectionsUndoAndLoad`（単体：独立カーソル・編集反映・オフセット追従・IME 未確定の確定切替・Undo・Load・解除）および `TestSameFileSplitEditing`（縦書きライト・横書きダーク：タブメニュー・離れた行への移動と双方編集・クリック切替・ペイン見出しへのはみ出し非発生の画素検証・Ctrl+F・入れ替え・Undo/Redo・解除・BOM/CRLF/フロントマター保持の自動保存・コマンドパレット）と PNG 2枚で確認した。コードだけで確認した経路：ページ表示中の同一ファイル分割と外部変更競合の再読込。Tauri との違い：Go 版独自の先行機能（Tauri 固定版は同じ原稿の左右同時表示を持たない）。 [縦書きライト](.tmp/portal-same-file-split-20261203/go-same-file-split-vertical.png) · [横書きダーク](.tmp/portal-same-file-split-20261203/go-same-file-split-horizontal-dark.png)
+- バージョン `0.8.0` と exe 形式インストーラー（`version.go`・`cmd/genwinres/main.go`・`rsrc_windows_*.syso`・`scripts/build-windows-installer.ps1`・`scripts/windows-installer.nsi`・`scripts/install-windows.ps1`・`scripts/uninstall-windows.ps1`・`THIRD_PARTY_LICENSES/`）：製品バージョンを `0.8.0` へ更新し、作業終了時のコミット後に Windows x64 向け NSIS セットアップ EXE（`dist/Then-0.8.0-windows-amd64-setup.exe`）をリポジトリ内のスクリプト単体で生成・検証できる手順を `AGENTS.md` と `README.md` へ組み込んだ。

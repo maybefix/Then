@@ -28,7 +28,7 @@
 
 ## 作業の約束
 
-- C: の空きを最初に確認します。1 GB を切りそうなら止めて相談します。
+- C: の空きを最初に確認します。作業前や容量不足時は `go clean -cache -testcache` や再生成可能な一時ビルド出力を整理して容量を確保し、1 GB を切りそうなら止めて相談します。
 - 変更した Go ファイルは gofmt をかけ、LF で保存します。
 - テスト文字列の BOM は `\uFEFF` のエスケープで書きます。
   - 書き込みツールがエスケープを BOM の文字そのものに変えることがあります。書いた後にバイトを確かめ、混入していたら node でエスケープに戻します。
@@ -38,9 +38,10 @@
   - node スクリプトの文字列に書いた `\\n` が、実際の改行になって書き込まれたことがあります。エスケープを含む文字列は、既存の定数から切り出すか、`String.fromCharCode(92)` などで組み立てます。
   - JS の `replace` の置換文字列では、`$'` や `$&` が特別な意味を持ちます（`$'` は一致した箇所より後ろの全文に置き換わります）。`$` を含む文字列を入れるときは、`s.replace(a, () => b)` のように関数で渡します。
 - 変更したファイルの改行（LF）や BOM は、node でバイトを数えて確かめます（Git Bash の grep は CR を正しく数えないことがあります）。
-- 仕上げの手順
+- 仕上げの手順（現在のバージョンは `0.8.0`）
   - `go test -count=1 ./...` を通す
-  - `dist/ThenNative-writing.exe` を更新する
+  - 更新した内容（`AGENTS.md`・`README.md`・`COMPATIBILITY_PLAN.md` の更新を含む）をコミットする
+  - `dist/ThenNative-writing.exe` を更新し、Windows 向けの exe 形式インストーラー（`dist/Then-0.8.0-windows-amd64-setup.exe`）をビルドする（`powershell -ExecutionPolicy Bypass -File .\scripts\build-windows-installer.ps1 -Version 0.8.0`。バージョンを変更したときは先に `go generate .` で `.syso` を更新する）
   - macOS arm64 と Linux amd64 もクロスビルドする（コマンドは README.md の「ビルドとテスト」）
 - 記録の書き方
   - README.md には、利用者向けの説明を短く書きます。
@@ -101,9 +102,15 @@
   - 中身は `writingSettings`（app.go）、画面は settings.go です。
   - 保存は settings_state.go で、Tauri の `EditorSettings` と同じキー名を使います。設定を足したら、ここにも足してください。
 
-## 現在地（2026年12月2日）
+## 現在地（2026年12月3日）
 
-- Go 版を Then の正式な実装にする移行計画を承認済み。この時点の Go 版実装をローカルコミットに保存し、0.8.0 統合の基点にする。
+- 起動ポータルの標準幅レイアウトを変更し、左半分のロゴ・操作ボタン列を固定、右半分の「最近のライブラリ・プロジェクト」一覧を独立して縦スクロールできるようにした（狭幅は従来どおり縦積み全体スクロール）。Go Tester と PNG（`.tmp/portal-same-file-split-20261203/`）で確認。
+- 同じファイルの離れた箇所を一時的に並べて編集できる同一ファイル分割表示を実装した（`internal/editor/mirror.go`・`split.go`・`body_links.go`・`app.go`・`panels.go`・`table_palette.go`）。タブの右クリックメニューおよびコマンドパレットの「同じファイルを並べて表示」から開き、単一の `*document.Document`（本文・Undo/Redo・未保存状態）を共有しつつ左右ペインごとに独立したカーソル・選択・スクロール位置を保持する。ペインのクリック切替・入れ替え・Ctrl/⌘+F・解除・自動保存（BOM/CRLF/フロントマター保持）を単体テスト・E2E テスト・縦書き／横書き PNG で確認。
+- アプリバージョンを `0.8.0` に更新し（`version.go`・`cmd/genwinres`・`rsrc_windows_*.syso`）、リポジトリ内の `scripts/build-windows-installer.ps1`・`scripts/windows-installer.nsi`・`scripts/install-windows.ps1`・`scripts/uninstall-windows.ps1`・`THIRD_PARTY_LICENSES/` から Windows x64 向け exe 形式インストーラー（`dist/Then-0.8.0-windows-amd64-setup.exe`）をビルドできるよう整備した。
+- 縦書きの行番号を9 DIP 上げ、タブの中クリックで対象タブを閉じる操作を追加した。固定版のソースと照合し、Go の描画 PNG と操作テストで確認した。
+- `maybefix/Then` の `main` は Go 版に切り替わり、旧 Tauri 版は `legacy/tauri` に保存済み。ここでの移行前の Go 実装はローカルコミット `d4004a9` に記録している。
+- 固定版に合わせ、資料ノートは分割ペインでも横書き・連続表示とし、原稿用紙とタイプライター追従を解除した。設定「執筆サポート」に、原稿のタイプライター追従の補間を切り替える「固定位置への移動を滑らかにする」（既定オフ）を追加した。
+- 資料ノートとタイプライター追従の変更は `maybefix/Then` の PR #82 で CI 通過後に `main` へマージ済み（`eaa295d`）。`dist/then-note-typewriter-0.8.0/` に Windows x64 の NSIS セットアップ EXE を作り、隔離フォルダーで導入と実行ファイルの SHA-256 一致を確認した。
 - 済み（Go テストと PNG で確認し、README.md と COMPATIBILITY_PLAN.md に記録）
   - ルビの位置、太字、欧文・半角空白の幅と横倒し
   - 箇条書きの字下げとぶら下げ
@@ -157,7 +164,7 @@
   - 「ファイル・見出し」パネルのチェックポイント欄（`checkpoint_view.go`）の折りたたみ矢印（Unicode 文字から 11px SVG シェブロンへ置換）と「＋」ボタンのアイコン寸法（20px から展開時 13px／折りたたみ時 12px へ修正、Tauri `base.css` 準拠）を修正。また、配布準備としてファイルメニューから測定用の「性能試料を開く」「計測」（および F8 ショートカット・計測バー）を削除（`app.go`・`files.go`）。Go テストと PNG 3枚（`.tmp/checkpoint-dock-fix-20261201/`）で確認。
   - 段階6（配布と切替）：Tauri 版 Then（`%AppData%\local.then\app-state.json`・`templates/`）から Go 版へ読み取り専用で選択コピーする引き継ぎ機能（`tauri_migration.go`・`tauri_migration_ui.go`・`version.go`：最近開いた作品・フォントやテーマなど Go 対応設定のみ・タブ/カーソル/ツリー開閉・共通校正辞書・共通テンプレート、自動バックアップと1クリックの「取り込み前の状態に戻す」、初回準備画面・起動ポータル・設定「ファイルと起動」・コマンドパレットの4入口）と、コマンドパレット狭幅での長いパスヒント行崩れ修正（`table_palette.go`）を実装。Windows の共存インストール・上書き更新・アンインストール・配布 ZIP／SHA256SUMS 生成スクリプト（`scripts/install-windows.ps1`・`scripts/uninstall-windows.ps1`・`scripts/build-release.ps1`）と配布ガイド（`DISTRIBUTION.md`）を整備。固定版 TS（`storedStateModel.ts` の `normalizeState`、`.tmp/aux/tauri-migration-check.mjs` → `testdata/tauri_migration_expected.json`）との照合、Go 単体・E2E テスト、PNG 6枚（`.tmp/stage6-migration-20261202/`）、および隔離一時フォルダーでの Windows 導入・更新・削除スクリプト実行で確認。
   - Tauri 版ロゴ・`Then Serif`・OS アプリアイコンの統一（`internal/brand/`・`cmd/genwinres/`・`rsrc_windows_amd64.syso`・`rsrc_windows_arm64.syso`・`main.go`・`portal.go`・`idea_board.go`・`scripts/install-windows.ps1`）。固定版 `6b8766b` の `then-logo.svg`・`ThenSerif-Oblique.woff`（純 Go WOFF 1.0→SFNT 変換＋`ui.RegisterFont`、`ui.FontFamilies()` 候補からは除外）・`icon.ico`（16〜256px 全6サイズ）・`128x128@2x.png` を受け継ぎ、Windows `.syso` 埋め込み（`RT_GROUP_ICON` ID 1・PerMonitorV2 マニフェスト・バージョン情報）、非 Windows 向けのランタイム `Dock.SetIcon` / `window.SetIcon`（Windows は `.syso` 埋め込みの複数サイズ `RT_GROUP_ICON` を `LoadIconW` でそのまま使用し、256px PNG からの `CreateIconFromResourceEx` 縮小によるタスクバーアイコンの粗さを解消）、Windows インストーラのショートカット `IconLocation`、起動ポータルヘッダーの `Then Serif` ワードマーク（44 DIP ヘッダー中央へメニューアイコンと揃えて配置）と 58×58 DIP `then-logo.svg` マークを統一。アプリ画面上の利用者向け表記（ウィンドウタイトル・ポータル版表示 `Then 0.7.0`・引き継ぎダイアログ・Windows バージョン情報の ProductName/FileDescription）を「Then」へ統一（共存用の保存先・ファイル名はリポジトリ／切替方針確定まで維持）。Go テスト、ポータル PNG（`.tmp/brand-logo-fix-20261202/`）および `LoadIconW`／`LoadImageW` 描画比較で確認。
-- Tauri との既知の違い（今後埋める）
+- Tauri との既知の違い（★は今後埋める）
   - 表：ブラウザーとネイティブの字幅・禁則・行送りにより、セル内の折り返し箇所と余白に差が残る。
   - 縦中横：Tauri の通常表示は前後に余白が付く。Go は常に1セル。横書きでは Tauri の記法内にも字形指定が効く。
   - コメントの折り畳み：連続表示の補正は Tauri が縦横両軸、Go がスクロール可能な行送り方向。固定版との実機画面の照合は次の節目で行う。
@@ -170,6 +177,8 @@
 
 ## 次の作業
 
-1. GitHub の `legacy/tauri` への反映は別途承認を得る。旧版の保存を確認してから、履歴を保持して Go 版 Then 0.8.0 を統合する。
+執筆画面の機能候補として、複数の原稿を連続して編集できる表示を検討する（同じファイルの離れた箇所を一時的に並べて編集できる分割表示は実装済み）。
+
+1. 0.8.0 の配布準備を進めるときは、対象の実機で動作を確認する。配布物の公開とタグ作成は別作業。
 2. 次の Windows の節目の QA で、Canvas のネイティブウィンドウ間ドラッグ、コメント折り畳み連続表示の補正、エクスポート画面の WebView2 埋め込みプレビュー、プラグインの実機操作、Windows ユーザー領域インストーラの実機導入・更新・共存確認、および固定版 Tauri の Microsoft IME 再変換時間を確認する。IME は選択語の左に出る候補を含む範囲で測る。
-3. macOS arm64 と Linux amd64 の実機環境で起動・日本語 IME・描画・保存を確認し、確認できた組み合わせから公開対象へ加える。
+3. macOS arm64 と Linux amd64 の実機環境で起動・日本語 IME・描画・保存を確認する。タイプライター追従では、補間と IME 候補の位置も確認する。確認できた組み合わせから公開対象へ加える。

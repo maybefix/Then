@@ -1,7 +1,7 @@
 ﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
-    Then Native (Go 版) を Windows のユーザー領域へインストールまたは上書き更新します。
+    Then を Windows のユーザー領域へインストールまたは上書き更新します。
 .DESCRIPTION
     Tauri 版 Then (%LocalAppData%\Then / %AppData%\local.then) とは別の場所
     (%LocalAppData%\ThenNative / %AppData%\ThenNative) に配置するため、
@@ -11,7 +11,7 @@
 param(
     [string]$SourceExe = "",
     [string]$InstallDir = "",
-    [string]$Version = "0.7.0",
+    [string]$Version = "",
     [switch]$DesktopShortcut,
     [switch]$SkipShortcuts,
     [switch]$SkipRegistry,
@@ -25,8 +25,8 @@ $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 
 if ([string]::IsNullOrWhiteSpace($SourceExe)) {
     $candidates = @(
-        (Join-Path $scriptDir "ThenNative.exe"),
-        (Join-Path $scriptDir "..\dist\ThenNative-writing.exe")
+        (Join-Path $scriptDir "Then.exe"),
+        (Join-Path $scriptDir "..\dist\Then.exe")
     )
     foreach ($cand in $candidates) {
         if (Test-Path -LiteralPath $cand -PathType Leaf) {
@@ -37,28 +37,39 @@ if ([string]::IsNullOrWhiteSpace($SourceExe)) {
 }
 
 if ([string]::IsNullOrWhiteSpace($SourceExe) -or -not (Test-Path -LiteralPath $SourceExe -PathType Leaf)) {
-    throw "実行ファイルが見つかりません。-SourceExe で ThenNative.exe のパスを指定してください。"
+    throw "実行ファイルが見つかりません。-SourceExe で Then.exe のパスを指定してください。"
 }
+$exeVersion = (Get-Item -LiteralPath $SourceExe).VersionInfo.ProductVersion
+if ($exeVersion -notmatch '^\d+\.\d+\.\d+$' -or ($Version -and $Version -ne $exeVersion)) {
+    throw "実行ファイルの製品バージョンを確認してください。実行ファイル: $exeVersion / 指定値: $Version"
+}
+$Version = $exeVersion
 
 if ([string]::IsNullOrWhiteSpace($InstallDir)) {
     $InstallDir = Join-Path $env:LOCALAPPDATA "ThenNative"
 }
 
-$targetExe = Join-Path $InstallDir "ThenNative.exe"
-$isUpdate = Test-Path -LiteralPath $targetExe -PathType Leaf
+$InstallDir = [IO.Path]::GetFullPath($InstallDir).TrimEnd('\')
+if ($InstallDir -eq (Join-Path $env:LOCALAPPDATA "Then")) {
+    throw "この場所には旧版の Then がインストールされます。別のインストール先を指定してください。"
+}
+$targetExe = Join-Path $InstallDir "Then.exe"
+$previousExe = Join-Path $InstallDir "ThenNative.exe"
+$ownedExePaths = @($targetExe, $previousExe)
+$isUpdate = (Test-Path -LiteralPath $targetExe -PathType Leaf) -or (Test-Path -LiteralPath $previousExe -PathType Leaf)
 $mode = if ($isUpdate) { "update" } else { "fresh" }
 
-# 実行中の ThenNative.exe を確認（Tauri 版の Then.exe には触れない）
-$running = @(Get-Process -Name "ThenNative" -ErrorAction SilentlyContinue | Where-Object {
+# 同名の旧版もあり得るので、実行ファイルのフルパスで照合する。
+$running = @(Get-Process -Name "Then","ThenNative" -ErrorAction SilentlyContinue | Where-Object {
     try {
-        $_.Path -and ([string]::Equals($_.Path, $targetExe, [System.StringComparison]::OrdinalIgnoreCase))
+        $_.Path -and $ownedExePaths -contains $_.Path
     } catch {
         $false
     }
 })
 if ($running.Count -gt 0) {
     if (-not $Force) {
-        throw "インストール先の ThenNative.exe が実行中です。アプリを閉じてから再実行するか、-Force を指定してください。"
+        throw "Then が実行中です。アプリを閉じてから再実行するか、-Force を指定してください。"
     }
     foreach ($proc in $running) {
         $proc.CloseMainWindow() | Out-Null
@@ -96,12 +107,15 @@ if ((Test-Path -LiteralPath $uninstallSrc -PathType Leaf) -and -not [string]::Eq
 $licenseSrc = Join-Path $scriptDir "THIRD_PARTY_LICENSES"
 $licenseDst = Join-Path $InstallDir "THIRD_PARTY_LICENSES"
 if ((Test-Path -LiteralPath $licenseSrc -PathType Container) -and -not [string]::Equals($licenseSrc, $licenseDst, [System.StringComparison]::OrdinalIgnoreCase)) {
-    Copy-Item -LiteralPath $licenseSrc -Destination $licenseDst -Recurse -Force
+    New-Item -ItemType Directory -Path $licenseDst -Force | Out-Null
+    Get-ChildItem -LiteralPath $licenseSrc -File | ForEach-Object {
+        Copy-Item -LiteralPath $_.FullName -Destination $licenseDst -Force
+    }
 }
 
 $hash = (Get-FileHash -LiteralPath $targetExe -Algorithm SHA256).Hash.ToLowerInvariant()
 $manifest = [ordered]@{
-    product      = "Then Native"
+    product      = "Then"
     version      = $Version
     mode         = $mode
     installedAt  = (Get-Date).ToString("o")
@@ -113,35 +127,44 @@ $manifest = [ordered]@{
 $manifestPath = Join-Path $InstallDir "install-manifest.json"
 $manifest | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $manifestPath -Encoding UTF8
 
-function New-AppShortcut {
-    param(
-        [string]$ShortcutPath,
-        [string]$TargetPath,
-        [string]$WorkingDirectory,
-        [string]$Description
-    )
-    $shell = New-Object -ComObject WScript.Shell
+function New-AppShortcut([string]$ShortcutPath) {
     $shortcut = $shell.CreateShortcut($ShortcutPath)
-    $shortcut.TargetPath = $TargetPath
-    $shortcut.WorkingDirectory = $WorkingDirectory
-    $shortcut.Description = $Description
-    $shortcut.IconLocation = "$TargetPath,0"
+    if ((Test-Path -LiteralPath $ShortcutPath -PathType Leaf) -and $ownedExePaths -notcontains $shortcut.TargetPath) {
+        return
+    }
+    $shortcut.TargetPath = $targetExe
+    $shortcut.WorkingDirectory = $InstallDir
+    $shortcut.Description = "Then"
+    $shortcut.IconLocation = "$targetExe,0"
     $shortcut.Save()
 }
 
+function Remove-PreviousShortcuts([string]$Directory) {
+    $removed = $false
+    foreach ($name in "Then Native.lnk", "Then (Go).lnk") {
+        $path = Join-Path $Directory $name
+        if ((Test-Path -LiteralPath $path -PathType Leaf) -and $ownedExePaths -contains $shell.CreateShortcut($path).TargetPath) {
+            Remove-Item -LiteralPath $path -Force
+            $removed = $true
+        }
+    }
+    return $removed
+}
+
 if (-not $SkipShortcuts) {
+    $shell = New-Object -ComObject WScript.Shell
     $startMenuDir = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs"
     if (Test-Path -LiteralPath $startMenuDir -PathType Container) {
-        New-AppShortcut -ShortcutPath (Join-Path $startMenuDir "Then Native.lnk") `
-            -TargetPath $targetExe -WorkingDirectory $InstallDir `
-            -Description "Then Native (Go 版 執筆アプリ)"
+        $group = Join-Path $startMenuDir "Then"
+        New-Item -ItemType Directory -Path $group -Force | Out-Null
+        New-AppShortcut (Join-Path $group "Then.lnk")
+        [void](Remove-PreviousShortcuts $startMenuDir)
     }
-    if ($DesktopShortcut) {
-        $desktopDir = [Environment]::GetFolderPath("Desktop")
-        if (-not [string]::IsNullOrWhiteSpace($desktopDir) -and (Test-Path -LiteralPath $desktopDir -PathType Container)) {
-            New-AppShortcut -ShortcutPath (Join-Path $desktopDir "Then Native.lnk") `
-                -TargetPath $targetExe -WorkingDirectory $InstallDir `
-                -Description "Then Native (Go 版 執筆アプリ)"
+    $desktopDir = [Environment]::GetFolderPath("Desktop")
+    if ($desktopDir -and (Test-Path -LiteralPath $desktopDir -PathType Container)) {
+        $previousDesktopShortcut = Remove-PreviousShortcuts $desktopDir
+        if ($DesktopShortcut -or $previousDesktopShortcut) {
+            New-AppShortcut (Join-Path $desktopDir "Then.lnk")
         }
     }
 }
@@ -151,7 +174,7 @@ if (-not $SkipRegistry) {
     New-Item -Path $regPath -Force | Out-Null
     $sizeKB = [int][Math]::Ceiling((Get-Item -LiteralPath $targetExe).Length / 1KB)
     $uninstallCmd = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$uninstallDst`""
-    Set-ItemProperty -Path $regPath -Name "DisplayName" -Value "Then Native"
+    Set-ItemProperty -Path $regPath -Name "DisplayName" -Value "Then"
     Set-ItemProperty -Path $regPath -Name "DisplayVersion" -Value $Version
     Set-ItemProperty -Path $regPath -Name "Publisher" -Value "Then"
     Set-ItemProperty -Path $regPath -Name "InstallLocation" -Value $InstallDir
@@ -162,13 +185,17 @@ if (-not $SkipRegistry) {
     Set-ItemProperty -Path $regPath -Name "NoRepair" -Type DWord -Value 1
 }
 
+if (Test-Path -LiteralPath $previousExe -PathType Leaf) {
+    Remove-Item -LiteralPath $previousExe -Force
+}
+
 $actionLabel = if ($isUpdate) { "更新" } else { "インストール" }
-Write-Host "Then Native $Version の${actionLabel}が完了しました。"
+Write-Host "Then $Version の${actionLabel}が完了しました。"
 Write-Host "  配置先: $targetExe"
 Write-Host "  SHA-256: $hash"
 
 $tauriState = Join-Path $env:APPDATA "local.then\app-state.json"
 if (Test-Path -LiteralPath $tauriState -PathType Leaf -ErrorAction SilentlyContinue) {
     Write-Host "  共存確認: Tauri 版 Then の設定 ($tauriState) は変更していません。"
-    Write-Host "  設定や履歴を引き継ぐには、Then Native の起動ポータルまたは「設定 → ファイルと起動」から「Tauri 版から引き継ぐ…」を実行してください。"
+    Write-Host "  設定や履歴を引き継ぐには、Then の起動ポータルまたは「設定 → ファイルと起動」から「Tauri 版から引き継ぐ…」を実行してください。"
 }

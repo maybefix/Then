@@ -611,32 +611,41 @@ func (a *application) portalView(c *ui.Context) {
 			// nudge the wordmark down so its ink sits vertically centered in the 44 DIP header bar.
 			ui.Text(c, "Then").Font(brand.WordmarkFont).FontSize(24).FontWeight(400).Italic().LineHeight(1).Margin(6, 0, 0, 0).Role(ui.RoleNone)
 		})
-		main := ui.Scroll(c.Key("portal main")).Grow(1).MinHeight(0).FillWidth()
-		main.Children(func() {
-			if narrow {
+		if narrow {
+			main := ui.Scroll(c.Key("portal main")).Grow(1).MinHeight(0).FillWidth()
+			main.Children(func() {
 				ui.Column(c).FillWidth().Padding(30, 24).Gap(34).Children(func() {
-					a.portalIntro(c, p, 0)
+					a.portalIntro(c, p, 0, 0)
 					a.portalRecent(c, p, false)
 				})
-				return
-			}
-			// Tauri centres the intro in the area between the bands and starts the list at the top.
-			ui.Row(c).FillWidth().MaxWidth(1040).AlignSelf(ui.Center).Padding(48, 52, 42).Gap(48).AlignItems(ui.Stretch).
-				MinHeight(max(0, height-portalHeaderHeight-portalFooterHeight)).Children(func() {
-				inner := min(width, 1040) - 104 - 48
-				a.portalIntro(c, p, max(250, inner*.85/2.1))
-				a.portalRecent(c, p, true)
 			})
-		})
+		} else {
+			// Keep the left brand/action column fixed while the right recent list scrolls independently.
+			bodyHeight := max(0, height-portalHeaderHeight-portalFooterHeight)
+			ui.Column(c.Key("portal main")).Grow(1).MinHeight(0).FillWidth().AlignItems(ui.Center).Clip().Children(func() {
+				ui.Row(c).Fill().MaxWidth(1040).Padding(0, 52).Gap(48).AlignItems(ui.Stretch).Children(func() {
+					inner := min(width, 1040) - 104 - 48
+					a.portalIntro(c, p, max(250, inner*.85/2.1), bodyHeight)
+					a.portalRecent(c, p, true)
+				})
+			})
+		}
 		a.portalFooter(c, p, narrow)
 	})
 }
 
-func (a *application) portalIntro(c *ui.Context, p portalPalette, width float32) {
+func (a *application) portalIntro(c *ui.Context, p portalPalette, width, bodyHeight float32) {
 	t := c.Theme()
 	intro := ui.Column(c).Gap(20).Shrink(0)
 	if width > 0 {
-		intro.Width(width).Justify(ui.Center)
+		topPad := float32(48)
+		bottomPad := float32(42)
+		if bodyHeight > 0 && bodyHeight < 520 {
+			pad := max(float32(16), (bodyHeight-380)/2)
+			topPad = min(topPad, pad)
+			bottomPad = min(bottomPad, pad)
+		}
+		intro.Width(width).FillHeight().Padding(topPad, 0, bottomPad).Justify(ui.Center)
 	} else {
 		intro.FillWidth()
 	}
@@ -725,28 +734,11 @@ func (a *application) portalRecent(c *ui.Context, p portalPalette, fill bool) {
 	recent := a.sortedRecent()
 	column := ui.Column(c).Gap(16).MinWidth(0).Justify(ui.Start)
 	if fill {
-		column.Grow(1).AlignSelf(ui.Start)
+		column.Grow(1).FillHeight().MinHeight(0).Padding(48, 0, 0)
 	} else {
 		column.FillWidth()
 	}
-	column.Children(func() {
-		ui.Row(c).Gap(16).AlignItems(ui.End).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-				ui.Text(c, "最近のライブラリ・プロジェクト").FontSize(17).FontWeight(600).Role(ui.RoleHeading)
-				ui.Text(c, "選択すると、そのまま執筆画面へ移動します").FontSize(12).TextColor(t.TextMuted).Margin(5, 0, 0)
-			})
-			if len(recent) > 0 {
-				clear := ui.ButtonBase(c).Role(ui.RoleButton).Label("履歴を消去").Padding(6, 9).Radius(6).Border(1, p.border).
-					Background(p.card).Disabled(a.busy).Children(func() { ui.Text(c, "履歴を消去").FontSize(12).TextColor(t.TextMuted) })
-				if clear.Clicked() {
-					a.clearHistory()
-				}
-			}
-		})
-		if len(recent) == 0 {
-			ui.Text(c, "最近開いたライブラリや作品はありません。").FontSize(12).TextColor(t.TextMuted).Padding(18, 0)
-			return
-		}
+	renderItems := func() {
 		now := a.now()
 		for _, r := range recent {
 			kind := "取り込みが必要"
@@ -792,6 +784,32 @@ func (a *application) portalRecent(c *ui.Context, p portalPalette, fill bool) {
 				a.openFromPortal(r.Path)
 			}
 		}
+	}
+	column.Children(func() {
+		ui.Row(c).Gap(16).AlignItems(ui.End).Shrink(0).Children(func() {
+			ui.Column(c).Grow(1).MinWidth(0).Children(func() {
+				ui.Text(c, "最近のライブラリ・プロジェクト").FontSize(17).FontWeight(600).Role(ui.RoleHeading)
+				ui.Text(c, "選択すると、そのまま執筆画面へ移動します").FontSize(12).TextColor(t.TextMuted).Margin(5, 0, 0)
+			})
+			if len(recent) > 0 {
+				clear := ui.ButtonBase(c).Role(ui.RoleButton).Label("履歴を消去").Padding(6, 9).Radius(6).Border(1, p.border).
+					Background(p.card).Disabled(a.busy).Children(func() { ui.Text(c, "履歴を消去").FontSize(12).TextColor(t.TextMuted) })
+				if clear.Clicked() {
+					a.clearHistory()
+				}
+			}
+		})
+		if len(recent) == 0 {
+			ui.Text(c, "最近開いたライブラリや作品はありません。").FontSize(12).TextColor(t.TextMuted).Padding(18, 0)
+			return
+		}
+		if fill {
+			ui.Scroll(c.Key("portal recent scroll")).Grow(1).MinHeight(0).FillWidth().Margin(0, -12, 0, 0).ScrollbarAxes(false, true).Children(func() {
+				ui.Column(c).FillWidth().Gap(16).Padding(0, 12, 42, 0).Children(renderItems)
+			})
+			return
+		}
+		renderItems()
 	})
 }
 
