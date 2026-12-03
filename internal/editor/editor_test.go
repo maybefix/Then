@@ -3,6 +3,7 @@ package editor
 import (
 	"fmt"
 	"math"
+	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -120,6 +121,60 @@ func TestScrollAndTypewriter(t *testing.T) {
 	view.Key(0, ui.KeyHome)
 	if e.geometry.Scroll != 0 {
 		t.Fatalf("typewriter disabled: %f", e.geometry.Scroll)
+	}
+}
+
+func TestSmoothTypewriterFollow(t *testing.T) {
+	for _, horizontal := range []bool{false, true} {
+		t.Run(fmt.Sprintf("horizontal-%t", horizontal), func(t *testing.T) {
+			e := New(strings.Repeat("原稿の行\n", 80), platform.DefaultFont(), 22)
+			opts := ViewOptions{Horizontal: horizontal, Typewriter: true, SmoothTypewriter: true}
+			e.SetViewOptions(opts)
+			view := newTester(e)
+			view.Frame()
+			before := e.scroll.offset
+			e.JumpToLine(10)
+			view.Frame()
+			if follow := e.scroll.follow; !follow.active || !(before < e.scroll.offset && e.scroll.offset < follow.target) {
+				t.Fatalf("first step: before=%g offset=%g follow=%+v", before, e.scroll.offset, follow)
+			}
+			e.JumpToLine(20)
+			view.Advance(followFrame)
+			view.Advance(followDuration)
+			assertCentered := func() {
+				t.Helper()
+				column, _ := e.caret()
+				center := e.geometry.LineStart(column) + e.geometry.LinePitch(column)/2
+				if e.scroll.follow.active || math.Abs(float64(center-e.typewriterTarget())) > .01 {
+					t.Fatalf("caret did not settle at fixed position: %g != %g", center, e.typewriterTarget())
+				}
+			}
+			assertCentered()
+
+			e.JumpToLine(30)
+			view.Frame()
+			e.wheel(ui.InputEvent{DY: 100})
+			manual := e.scroll.offset
+			view.Advance(followDuration)
+			if e.scroll.offset != manual || e.scroll.follow.active {
+				t.Fatal("animation overrode manual scrolling")
+			}
+
+			e.JumpToLine(40)
+			view.Frame()
+			e.SetTypewriter(false)
+			if e.scroll.follow.active {
+				t.Fatal("disabling typewriter left an active animation")
+			}
+			e.SetTypewriter(true)
+			e.JumpToLine(45)
+			view.Frame()
+			opts.SmoothTypewriter = false
+			e.SetViewOptions(opts)
+			assertCentered()
+			e.JumpToLine(50)
+			assertCentered()
+		})
 	}
 }
 

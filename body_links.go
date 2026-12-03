@@ -10,13 +10,17 @@ import (
 )
 
 func (a *application) writingEditor(c *ui.Context, tab *manuscriptTab) {
+	a.writingEditorInstance(c, tab, tab.editor)
+}
+
+func (a *application) writingEditorInstance(c *ui.Context, tab *manuscriptTab, ed *editor.Editor) {
 	index := a.links.index
 	file, indexed := index.File(tab.file.Path)
 	enabled := a.project != nil && tab.file.Path != "" && within(tab.file.Path, a.project.Path) && (index == nil || indexed)
-	tab.editor.SetLinks(enabled, file.Note, index, func(link editor.BodyLink) {
+	ed.SetLinks(enabled, file.Note, index, func(link editor.BodyLink) {
 		a.activateBodyLink(tab, link)
 	})
-	tab.editor.SetImages(tab.file.Path, a.editorImage)
+	ed.SetImages(tab.file.Path, a.editorImage)
 	if cmds := a.pluginSelectionCommands(); len(cmds) > 0 {
 		items := make([]editor.PluginMenuItem, 0, len(cmds))
 		for _, cmd := range cmds {
@@ -28,20 +32,20 @@ func (a *application) writingEditor(c *ui.Context, tab *manuscriptTab) {
 				},
 			})
 		}
-		tab.editor.SetPluginSelectionMenu(items)
+		ed.SetPluginSelectionMenu(items)
 	} else {
-		tab.editor.SetPluginSelectionMenu(nil)
+		ed.SetPluginSelectionMenu(nil)
 	}
 	if !a.focusMode && a.palette.floatingCard && a.palette.def.radiusCard > 0 {
-		tab.editor.SetScrollbarInset(a.palette.def.radiusCard * .85)
+		ed.SetScrollbarInset(a.palette.def.radiusCard * .85)
 	} else {
-		tab.editor.SetScrollbarInset(0)
+		ed.SetScrollbarInset(0)
 	}
 	if a.palette.editorGrad != nil {
 		// Gradient themes (Promise, Flat, Bronze, Moss, Violet, Rose) paint a
 		// diagonal linear gradient + optional radial glow behind the manuscript.
-		tab.editor.SetTransparentBackground(true)
-		container := ui.Box(c.Key(tab)).Grow(1).MinWidth(0).MinHeight(0).Fill().LinearGradient(*a.palette.editorGrad)
+		ed.SetTransparentBackground(true)
+		container := ui.Box(c.Key(ed)).Grow(1).MinWidth(0).MinHeight(0).Fill().LinearGradient(*a.palette.editorGrad)
 		container.Children(func() {
 			if rg := a.palette.editorRadial; rg != nil {
 				glow := ui.Hex(rg.color).Alpha(rg.alpha)
@@ -58,24 +62,24 @@ func (a *application) writingEditor(c *ui.Context, tab *manuscriptTab) {
 			ui.Column(c.Key("editor foreground")).Grow(1).MinWidth(0).MinHeight(0).Fill().ZIndex(1).Children(func() {
 				if a.editorTheme != nil {
 					ui.Themed(c.Key("editor theme"), a.editorTheme).Grow(1).MinWidth(0).MinHeight(0).Fill().Children(func() {
-						tab.editor.WritingView(c, a.busy)
+						ed.WritingView(c, a.busy)
 					})
 				} else {
-					tab.editor.WritingView(c, a.busy)
+					ed.WritingView(c, a.busy)
 				}
 			})
 		})
 		return
 	}
-	tab.editor.SetTransparentBackground(false)
+	ed.SetTransparentBackground(false)
 	if a.editorTheme != nil {
-		ui.Themed(c.Key(tab), a.editorTheme).Grow(1).MinWidth(0).MinHeight(0).Fill().Background(a.editorTheme.Background).Children(func() {
-			tab.editor.WritingView(c, a.busy)
+		ui.Themed(c.Key(ed), a.editorTheme).Grow(1).MinWidth(0).MinHeight(0).Fill().Background(a.editorTheme.Background).Children(func() {
+			ed.WritingView(c, a.busy)
 		})
 		return
 	}
-	ui.Column(c.Key(tab)).Grow(1).MinWidth(0).MinHeight(0).Fill().Children(func() {
-		tab.editor.WritingView(c, a.busy)
+	ui.Column(c.Key(ed)).Grow(1).MinWidth(0).MinHeight(0).Fill().Children(func() {
+		ed.WritingView(c, a.busy)
 	})
 }
 

@@ -36,7 +36,7 @@ func (e *Editor) draw(p *ui.Painter, bounds ui.Rect, focused bool, theme *ui.The
 		pageFirst, pageEnd := e.pages.lineRange()
 		first, end = max(first, pageFirst), min(end, pageEnd)
 	}
-	a, b := e.doc.Range()
+	a, b := e.selectionRange()
 	snapshot := e.Text()
 	count := 0
 	sourceStart := -1
@@ -486,7 +486,8 @@ func (e *Editor) drawLineNumber(p *ui.Painter, bounds, r ui.Rect, line int, colo
 		last := glyphs[len(glyphs)-1]
 		width = last.X + last.Advance
 	}
-	x, y := r.X+(r.W-width)/2, r.Y-5
+	// Place the numeral's center about 18 DIP above the column, as in Tauri.
+	x, y := r.X+(r.W-width)/2, r.Y-14
 	if e.geometry.Horizontal {
 		x, y = r.X-width-10, r.Y+r.H/2+3
 	}

@@ -388,7 +388,7 @@ func (a *application) panelLayer(c *ui.Context, tab *manuscriptTab, width, heigh
 		}
 		t := c.Theme()
 		popoverWidth, right := min(452, max(0, width-28)), float32(14)
-		if a.besideTab() != nil {
+		if a.splitActive() {
 			// Inside the active pane, as Tauri's .editorFrame[data-split] .editorFindPopover.
 			popoverWidth, right = min(452, max(0, a.activePaneWidth-16)), a.activePaneInset+8
 		}

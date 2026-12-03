@@ -123,6 +123,7 @@ func (e *Editor) scrollbarInput(ev ui.InputEvent, style ui.ScrollbarStyle) bool 
 		if ev.Button != 0 || !bar.Scrolls() {
 			return false
 		}
+		e.scroll.follow = caretFollow{}
 		start, length := bar.Thumb()
 		if point < start || point > start+length {
 			if e.geometry.Paged {

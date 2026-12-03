@@ -1,6 +1,7 @@
 package editor
 
 import (
+	"image"
 	"image/png"
 	"math"
 	"os"
@@ -11,6 +12,35 @@ import (
 
 	"thennative/internal/platform"
 )
+
+func TestVerticalLineNumberPosition(t *testing.T) {
+	e := New("一行目の本文です。\n二行目の本文です。\n三行目の本文です。", platform.DefaultFont(), 22)
+	e.SetViewOptions(ViewOptions{Measure: .75})
+	view := newTester(e)
+	without := view.Image()
+	e.SetViewOptions(ViewOptions{Measure: .75, LineNumbers: true})
+	view.Frame()
+	with := view.Image()
+	cell := e.geometry.Cell(0, 0)
+	minY, maxY := int(cell.Y), -1
+	area := image.Rect(int(cell.X), int(cell.Y)-28, int(cell.X+cell.W), int(cell.Y)).Intersect(with.Bounds())
+	for y := area.Min.Y; y < area.Max.Y; y++ {
+		for x := area.Min.X; x < area.Max.X; x++ {
+			if with.RGBAAt(x, y) != without.RGBAAt(x, y) {
+				minY, maxY = min(minY, y), max(maxY, y)
+			}
+		}
+	}
+	if maxY < minY {
+		t.Fatal("no line number drawn above the first column")
+	}
+	if gap := cell.Y - float32(minY+maxY+1)/2; gap < 16 || gap > 20 {
+		t.Fatalf("line number center is %.1f DIP above the column, want about 18", gap)
+	}
+	if dir := os.Getenv("THEN_TYPESETTING_SCREENSHOTS"); dir != "" {
+		writePagePNG(t, filepath.Join(dir, "go-vertical-line-numbers.png"), with)
+	}
+}
 
 func TestQuoteRanges(t *testing.T) {
 	got := quoteRanges("前「外「内」外」後「次」", nil)

@@ -14,7 +14,7 @@ func (e *Editor) positionAt(x, y float32) vertical.Position {
 	return e.layout.Column(e.Text(), col).Position(row)
 }
 
-func (e *Editor) CaretLine() int { return e.Text().LineAt(e.doc.Caret) }
+func (e *Editor) CaretLine() int { return e.Text().LineAt(e.selection().Caret) }
 
 // JumpToLine moves to the start of a source line without editing the buffer.
 func (e *Editor) JumpToLine(line int) {
@@ -49,8 +49,10 @@ func (e *Editor) handleInput(ev ui.InputEvent) bool {
 		if ev.Button != 0 {
 			return false
 		}
+		e.claimSelection()
 		e.beginLinkPress(ev)
 		e.beginLinePress(ev)
+		e.scroll.follow = caretFollow{}
 		e.links.suggest = linkSuggest{}
 		e.UnmarkText()
 		e.pending = nil
@@ -92,10 +94,13 @@ func (e *Editor) handleInput(ev ui.InputEvent) bool {
 	case ui.InputScroll:
 		return e.wheel(ev)
 	case ui.InputKeyDown:
+		e.claimSelection()
 		return e.key(ev)
 	case ui.InputCommand:
+		e.claimSelection()
 		return e.command(ev.Text)
 	case ui.InputSelect:
+		e.claimSelection()
 		e.UnmarkText()
 		e.pending = nil
 		n := e.Text().Len()

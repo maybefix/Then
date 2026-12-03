@@ -29,15 +29,15 @@ const (
 )
 
 type writingSettings struct {
-	family                         string
-	headingFamily                  string
-	customHeadingFont              bool
-	size, lineHeight               float64
-	verticalWidth, horizontalWidth float64
-	typewriterPosition             float64
-	horizontal, numbers            bool
-	typewriter, guide              bool
-	paged, verticalPageFlow        bool
+	family                              string
+	headingFamily                       string
+	customHeadingFont                   bool
+	size, lineHeight                    float64
+	verticalWidth, horizontalWidth      float64
+	typewriterPosition                  float64
+	horizontal, numbers                 bool
+	typewriter, smoothTypewriter, guide bool
+	paged, verticalPageFlow             bool
 	// Then's display settings (storedStateModel defaults).
 	showComments, colorizeQuotes         bool
 	highlightLine, breakMarks, lineRules bool
@@ -106,14 +106,18 @@ func (tab *manuscriptTab) name() string {
 }
 
 func (tab *manuscriptTab) apply(s writingSettings, zoom float64) {
+	applyEditorSettings(tab.editor, &tab.settings, &tab.zoom, s, zoom)
+}
+
+func applyEditorSettings(ed *editor.Editor, applied *writingSettings, appliedZoom *float64, s writingSettings, zoom float64) {
 	if zoom <= 0 {
 		zoom = 1
 	}
-	if tab.settings == s && tab.zoom == zoom {
+	if *applied == s && *appliedZoom == zoom {
 		return
 	}
-	tab.settings = s
-	tab.zoom = zoom
+	*applied = s
+	*appliedZoom = zoom
 	family := s.family
 	if family == defaultFontLabel {
 		family = platform.DefaultFont()
@@ -136,15 +140,33 @@ func (tab *manuscriptTab) apply(s writingSettings, zoom float64) {
 	// UI zoom scales chrome via Context.SetZoom; divide editor font size and
 	// block inset by zoom so the manuscript stays at its configured px size,
 	// matching Then's --ui-font-scale which zooms only non-editor UI.
-	tab.editor.SetFonts(family, headingFamily, float32(size/zoom))
-	tab.editor.SetViewOptions(editor.ViewOptions{
+	ed.SetFonts(family, headingFamily, float32(size/zoom))
+	ed.SetViewOptions(editor.ViewOptions{
 		Horizontal: s.horizontal, LineNumbers: s.numbers, Typewriter: s.typewriter,
-		TypewriterGuide: s.guide, LineHeight: float32(s.lineHeight),
+		SmoothTypewriter: s.smoothTypewriter,
+		TypewriterGuide:  s.guide, LineHeight: float32(s.lineHeight),
 		Measure: float32(measure / 100), TypewriterPosition: float32(s.typewriterPosition / 100),
 		BlockInset: float32(48 / zoom), HideComments: !s.showComments, ColorizeQuotes: s.colorizeQuotes,
 		HighlightLine: s.highlightLine, LineBreakMarks: s.breakMarks, LineRules: s.lineRules, Manuscript: manuscript,
 		Paged: s.paged, VerticalPageFlow: s.verticalPageFlow,
 	})
+}
+
+func (a *application) isNoteTab(tab *manuscriptTab) bool {
+	return tab != nil && a.project.IsNote(tab.file.Path)
+}
+
+func (a *application) effectiveTabSettings(tab *manuscriptTab) writingSettings {
+	s := a.settings
+	if a.isNoteTab(tab) {
+		s.horizontal, s.paged, s.manuscript = true, false, false
+		s.typewriter, s.smoothTypewriter, s.guide = false, false, false
+	}
+	return s
+}
+
+func (a *application) applyTabSettings(tab *manuscriptTab) {
+	tab.apply(a.effectiveTabSettings(tab), a.uiScale())
 }
 
 type application struct {
@@ -154,6 +176,7 @@ type application struct {
 	showSaveDialog                              func(mygo.SaveDialogOptions) (string, error)
 	tabs                                        []*manuscriptTab
 	active, saving, revealTab                   *manuscriptTab
+	middlePressedTab                            *manuscriptTab
 	scopeActive                                 map[string]*manuscriptTab
 	closed                                      []document.File
 	settings                                    writingSettings
@@ -295,7 +318,13 @@ func (a *application) view(c *ui.Context) {
 	a.updateLinkIndex()
 	a.dropStaleSplit()
 	a.shortcuts(c)
-	ui.Column(c).Fill().Background(theme.Background).Children(func() {
+	root := ui.Column(c).Fill().Background(theme.Background)
+	root.ObserveInput(func(ev ui.InputEvent) {
+		if ev.Kind == ui.InputPointerDown && ev.Button == 2 {
+			a.middlePressedTab = nil
+		}
+	})
+	root.Children(func() {
 		if a.focusMode && a.checkpoints.studio == nil {
 			tab := a.active
 			width, height := c.Size()
@@ -535,7 +564,11 @@ func (a *application) topbar(c *ui.Context) {
 			if a.project != nil && a.checkpoints.studio == nil && a.exportStudio == nil {
 				chromeButton(c, "checkpointAdd", "今の状態を保存点にする（Ctrl+Shift+S）", 24, 24, a.busy).OnClick(a.quickCheckpoint)
 			}
-			if chromeButton(c, direction, label, 24, 24, a.busy).Clicked() {
+			isNote := a.isNoteTab(a.active)
+			if isNote {
+				direction, label = "horizontal", "ノートは横書きで表示"
+			}
+			if chromeButton(c, direction, label, 24, 24, a.busy || isNote).Clicked() {
 				a.settings.horizontal = !a.settings.horizontal
 				a.focusManuscript()
 			}
@@ -646,6 +679,23 @@ func (a *application) tabbar(c *ui.Context, background ui.Color, overlay bool) {
 					if tab == reveal {
 						bar.ScrollIntoView()
 					}
+					bar.ObserveInput(func(ev ui.InputEvent) {
+						if ev.Button != 2 {
+							return
+						}
+						switch ev.Kind {
+						case ui.InputPointerDown:
+							if !a.busy {
+								a.middlePressedTab = tab
+							}
+						case ui.InputPointerUp:
+							pressed := a.middlePressedTab
+							a.middlePressedTab = nil
+							if pressed == tab && !ev.Canceled {
+								a.closeTab(tab)
+							}
+						}
+					})
 					bar.Children(func() {
 						ui.Row(c).Grow(1).MinHeight(0).Padding(0, 3, 0, 0).AlignItems(ui.Center).Children(func() {
 							name := tab.name()
@@ -684,7 +734,9 @@ func (a *application) tabbar(c *ui.Context, background ui.Color, overlay bool) {
 						})
 					}
 					bar.ContextMenu(func(m *ui.Menu) {
+						hasSplitMenu := false
 						if a.canSplit(tab) {
+							hasSplitMenu = true
 							label := "隣のペインで開く"
 							if tab == a.active {
 								label = "左右に分割"
@@ -692,6 +744,18 @@ func (a *application) tabbar(c *ui.Context, background ui.Color, overlay bool) {
 							if m.Item(label).Disabled(a.busy).Chosen() {
 								a.openTabBeside(tab)
 							}
+						}
+						if !a.blankUntitled(tab) {
+							hasSplitMenu = true
+							if tab == a.active && a.sameFileSplit() {
+								if m.Item("分割表示を解除").Disabled(a.busy).Chosen() {
+									a.closeDocumentSplit()
+								}
+							} else if m.Item("同じファイルを並べて表示").Disabled(a.busy).Chosen() {
+								a.openSameFileSplit(tab)
+							}
+						}
+						if hasSplitMenu {
 							m.Separator()
 						}
 						if m.Item("閉じる").Shortcut(ui.Cmd, ui.KeyW).Disabled(a.busy).Chosen() {

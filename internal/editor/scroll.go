@@ -2,6 +2,7 @@ package editor
 
 import (
 	"math"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -12,7 +13,22 @@ type scrollState struct {
 	position float32 // Fraction of the viewport from the left or top.
 	grab     float32
 	dragging bool
+	smooth   bool
+	follow   caretFollow
 }
+
+type caretFollow struct {
+	active   bool
+	target   float32
+	last     time.Time
+	deadline time.Time
+}
+
+const (
+	followFrame        = time.Second / 60
+	followTimeConstant = 30 * time.Millisecond
+	followDuration     = 250 * time.Millisecond
+)
 
 func (e *Editor) scrollLimits() (float32, float32) {
 	g := e.geometry
@@ -56,7 +72,7 @@ func (e *Editor) SetTypewriter(on bool) {
 	on = on && !e.geometry.Paged
 	if on != e.scroll.center {
 		e.scroll.center = on
-		e.reveal()
+		e.revealImmediately()
 	}
 }
 
@@ -90,6 +106,7 @@ func (e *Editor) ScrollUnit() float64 {
 }
 
 func (e *Editor) SetScrollUnit(unit float64) {
+	e.scroll.follow = caretFollow{}
 	if e.geometry.Paged {
 		if !e.pages.vertical {
 			unit = 1 - unit
@@ -106,6 +123,17 @@ func (e *Editor) SetScrollUnit(unit float64) {
 }
 
 func (e *Editor) reveal() {
+	e.revealCaret(e.scroll.smooth && !e.Composing())
+}
+
+func (e *Editor) revealImmediately() {
+	e.revealCaret(false)
+}
+
+func (e *Editor) revealCaret(smooth bool) {
+	if !smooth {
+		e.scroll.follow = caretFollow{}
+	}
 	column, _ := e.caret()
 	if e.geometry.Paged {
 		e.showPageFor(column)
@@ -117,7 +145,18 @@ func (e *Editor) reveal() {
 	pitch := g.LinePitch(column)
 	padding := g.BlockPadding()
 	if e.scroll.center {
-		e.setScroll(g.Scroll + start + pitch/2 - e.typewriterTarget())
+		target := g.Scroll + start + pitch/2 - e.typewriterTarget()
+		if smooth {
+			lo, hi := e.scrollLimits()
+			target = max(lo, min(hi, target))
+			follow := &e.scroll.follow
+			// Repeated reveals on the same line should leave the current deadline alone.
+			if !follow.active || math.Abs(float64(target-follow.target)) > .001 {
+				follow.active, follow.target, follow.deadline = true, target, time.Time{}
+			}
+		} else {
+			e.setScroll(target)
+		}
 		return
 	}
 	if start < padding {
@@ -129,6 +168,35 @@ func (e *Editor) reveal() {
 	}
 }
 
+func (e *Editor) advanceCaretFollow(now time.Time, scale float32) bool {
+	follow := &e.scroll.follow
+	if !follow.active {
+		return false
+	}
+	if follow.deadline.IsZero() {
+		follow.deadline = now.Add(followDuration)
+	}
+	delta := follow.target - e.scroll.offset
+	distance := math.Abs(float64(delta))
+	pixel := 1 / float64(max(1, scale))
+	if distance <= pixel || !now.Before(follow.deadline) {
+		e.setScroll(follow.target)
+		*follow = caretFollow{}
+		return false
+	}
+	elapsed := followFrame
+	if !follow.last.IsZero() {
+		elapsed = now.Sub(follow.last)
+	}
+	if elapsed > 0 {
+		follow.last = now
+		fraction := -math.Expm1(-float64(min(elapsed, 64*time.Millisecond)) / float64(followTimeConstant))
+		step := min(distance, max(pixel, distance*fraction))
+		e.setScroll(e.scroll.offset + float32(math.Copysign(step, float64(delta))))
+	}
+	return true
+}
+
 func (e *Editor) wheel(ev ui.InputEvent) bool {
 	if e.geometry.Paged {
 		return e.pageWheel(ev)
@@ -136,6 +204,9 @@ func (e *Editor) wheel(ev ui.InputEvent) bool {
 	delta := ev.DY
 	if !e.geometry.Horizontal && math.Abs(float64(ev.DX)) >= math.Abs(float64(ev.DY)) {
 		delta = -ev.DX
+	}
+	if delta != 0 {
+		e.scroll.follow = caretFollow{}
 	}
 	e.setScroll(e.scroll.offset + delta)
 	return delta != 0

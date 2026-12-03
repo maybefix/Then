@@ -344,7 +344,7 @@ func main() {
 	icoPath := flag.String("ico", "internal/brand/assets/icon.ico", "path to Windows .ico file")
 	outAMD64 := flag.String("out-amd64", "rsrc_windows_amd64.syso", "output .syso path for windows/amd64")
 	outARM64 := flag.String("out-arm64", "rsrc_windows_arm64.syso", "output .syso path for windows/arm64 (optional)")
-	version := flag.String("version", "0.7.0", "product and file version")
+	version := flag.String("version", "0.8.0", "product and file version")
 	flag.Parse()
 
 	ico, err := os.ReadFile(*icoPath)
@@ -356,7 +356,7 @@ func main() {
 		productName:      "Then",
 		fileDescription:  "Then",
 		companyName:      "Then",
-		originalFilename: "ThenNative.exe",
+		originalFilename: "Then.exe",
 		version:          *version,
 		identifier:       "local.then.native",
 	}
