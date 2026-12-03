@@ -62,7 +62,7 @@ type Editor struct {
 	peerTableCol       int
 	continuousMode     bool
 	onBoundaryMove     func(delta, preferredRow int)
-	onAfterChange      func()
+	onReveal           func(smooth bool)
 }
 
 type PluginMenuItem struct {
@@ -417,11 +417,7 @@ func (e *Editor) changed(start metrics.Instant, change document.Change, changed 
 	if e.shared != nil {
 		e.syncedText = e.doc.Text()
 	}
-	if e.onAfterChange != nil {
-		e.onAfterChange()
-	} else {
-		e.reveal()
-	}
+	e.reveal()
 }
 
 func (e *Editor) showSourceLine() {

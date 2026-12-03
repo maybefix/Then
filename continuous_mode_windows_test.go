@@ -226,3 +226,156 @@ func TestContinuousEditingMode(t *testing.T) {
 		runCase(t, mode, "go-continuous-horizontal-dark-find.png", "")
 	})
 }
+
+func TestContinuousTypewriterAndLineNumbers(t *testing.T) {
+	saveShot := func(h *portalHarness, name string) {
+		dir := os.Getenv("THEN_CONTINUOUS_SHOTS")
+		if dir == "" {
+			return
+		}
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		h.view.Move(0, 0)
+		h.view.Frame()
+		f, err := os.Create(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		encodeErr := png.Encode(f, h.view.Image())
+		if closeErr := f.Close(); encodeErr != nil || closeErr != nil {
+			t.Fatalf("save %s: %v %v", name, encodeErr, closeErr)
+		}
+	}
+
+	checkCentered := func(t *testing.T, h *portalHarness, horizontal bool, pos float64, label string) {
+		t.Helper()
+		cv := h.app.continuous.view
+		// Query a 1-unit range so BoundsForRange returns the actual cell rect
+		// (collapsed caret ranges return the Windows IME anchor point).
+		sel := cv.Selection().Range
+		start := sel.Start
+		end := start + 1
+		if start > 0 {
+			if _, _, ok := cv.BoundsForRange(ui.TextInputRange{Start: start, End: end}); !ok {
+				start--
+				end--
+			}
+		}
+		r, _, ok := cv.BoundsForRange(ui.TextInputRange{Start: start, End: end})
+		if !ok {
+			t.Fatalf("%s: caret bounds not visible", label)
+		}
+		fieldLabel := "縦書き連続本文"
+		if horizontal {
+			fieldLabel = "横書き連続本文"
+		}
+		box, ok := h.view.AccessByRole(ui.RoleTextField, fieldLabel)
+		if !ok {
+			t.Fatalf("%s: missing %s", label, fieldLabel)
+		}
+		var caretCenter, expected float32
+		if horizontal {
+			caretCenter = r.Y + r.H/2
+			expected = box.Bounds.H * float32(pos/100)
+		} else {
+			caretCenter = r.X + r.W/2
+			expected = box.Bounds.W * float32(pos/100)
+		}
+		diff := caretCenter - expected
+		if diff < 0 {
+			diff = -diff
+		}
+		if diff > 4 {
+			t.Fatalf("%s: typewriter caret center = %.1f, expected %.1f (diff %.1f, rect=%+v, box=%+v)",
+				label, caretCenter, expected, diff, r, box.Bounds)
+		}
+	}
+
+	for _, tc := range []struct {
+		name       string
+		horizontal bool
+		shot       string
+	}{
+		{"vertical", false, "go-continuous-tw-linenum-vertical.png"},
+		{"horizontal", true, "go-continuous-tw-linenum-horizontal.png"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fx := newSessionFixture(t)
+			if err := os.WriteFile(filepath.Join(fx.work, ".then", "project.json"),
+				[]byte(`{"schemaVersion":1,"materialsFolder":"資料","order":{".":["海辺の記録.md","10-本文","20-空き"]}}`), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(fx.first, []byte("# 海辺の記録\n第一行の本文です。\n第二行の本文です。\n第三行の本文です。\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(fx.second, []byte("# 岬の風景\n次のファイルの第一行です。\n次のファイルの第二行です。\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			mode := portalModes[0]
+			if tc.horizontal {
+				mode = portalModes[1]
+			}
+			h := startSessionWork(t, mode, fx)
+			h.app.panels.outline.status = panelClosed
+			h.app.settings.typewriter = true
+			h.app.settings.guide = true
+			h.app.settings.numbers = true
+			h.app.settings.typewriterPosition = 46
+			h.view.Frame()
+
+			h.app.openContinuousMode("")
+			h.view.Frame()
+			h.view.Frame()
+
+			// 1) Initial open centers caret at 46%.
+			checkCentered(t, h, tc.horizontal, 46, "initial open")
+
+			// 2) Arrow navigation into second file keeps caret centered.
+			h.view.Key(ui.Cmd, ui.KeyEnd)
+			h.view.Frame()
+			fwd := ui.KeyDown
+			if tc.horizontal {
+				fwd = ui.KeyRight
+			}
+			h.view.Key(0, fwd)
+			h.view.Frame()
+			h.view.Frame()
+			if sec := h.app.continuousActiveSection(); sec == nil || !samePath(sec.path, fx.second) {
+				t.Fatalf("did not move to second file: %+v", sec)
+			}
+			checkCentered(t, h, tc.horizontal, 46, "after crossing into second file")
+			saveShot(h, tc.shot)
+
+			// 3) Clicking another line/section scrolls it back to typewriter center.
+			fieldLabel := "縦書き連続本文"
+			if tc.horizontal {
+				fieldLabel = "横書き連続本文"
+			}
+			box, _ := h.view.AccessByRole(ui.RoleTextField, fieldLabel)
+			if tc.horizontal {
+				h.view.ClickAt(box.Bounds.X+box.Bounds.W/2, box.Bounds.Y+box.Bounds.H*0.25)
+			} else {
+				h.view.ClickAt(box.Bounds.X+box.Bounds.W*0.75, box.Bounds.Y+box.Bounds.H/2)
+			}
+			h.view.Frame()
+			h.view.Frame()
+			checkCentered(t, h, tc.horizontal, 46, "after clicking another line")
+
+			// 4) Changing typewriter position immediately re-centers.
+			h.app.settings.typewriterPosition = 35
+			h.view.Frame()
+			h.view.Frame()
+			checkCentered(t, h, tc.horizontal, 35, "after changing typewriter position to 35%")
+
+			// 5) Smooth typewriter follow converges to target over time.
+			h.app.settings.smoothTypewriter = true
+			h.view.Frame()
+			h.view.Key(ui.Cmd, ui.KeyEnd)
+			h.view.Frame()
+			h.view.Advance(350 * time.Millisecond)
+			h.view.Frame()
+			checkCentered(t, h, tc.horizontal, 35, "after smooth typewriter follow")
+		})
+	}
+}

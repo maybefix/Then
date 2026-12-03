@@ -39,11 +39,7 @@ func (e *Editor) move(to vertical.Position, extend, reveal bool) {
 		e.showSourceLine()
 	}
 	if reveal {
-		if e.onAfterChange != nil {
-			e.onAfterChange()
-		} else {
-			e.reveal()
-		}
+		e.reveal()
 	}
 }
 
