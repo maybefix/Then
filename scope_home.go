@@ -454,6 +454,7 @@ func (a *application) openCanvas() {
 		return
 	}
 	a.commitCorkboardEdit()
+	a.closeContinuousMode()
 	a.corkboard.open = false
 	a.home.canvas = true
 	a.home.board = nil

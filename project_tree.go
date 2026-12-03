@@ -357,6 +357,9 @@ func (a *application) treeRowBody(c *ui.Context, row ui.Element, data treeRow, i
 			if a.handleCorkboardFolderClick(entry.Path) {
 				return
 			}
+			if a.handleContinuousFolderClick(entry.Path) {
+				return
+			}
 			a.focusedFolder = entry.Path
 			if len(data.children) > 0 {
 				a.toggleFolder(entry.Path)
@@ -368,6 +371,9 @@ func (a *application) treeRowBody(c *ui.Context, row ui.Element, data treeRow, i
 			a.openTreeReference(entry.Path)
 		default:
 			a.treeSelect.replace(entry.Path)
+			if a.handleContinuousFileClick(entry.Path) {
+				return
+			}
 			a.openPath(entry.Path, nil)
 		}
 	})

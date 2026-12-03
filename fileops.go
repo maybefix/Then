@@ -505,6 +505,9 @@ func (a *application) entryMenu(m *ui.Menu, entry document.ProjectEntry) {
 			a.openPath(entry.Path, nil)
 		}
 	}
+	if entry.Folder && a.manuscriptFolderOf(entry.Path) != "" && m.Item("連続編集で開く").Disabled(disabled).Chosen() {
+		a.openContinuousMode(entry.Path)
+	}
 	if !entry.Folder && a.writingMode() && m.Item("隣のペインで開く").Disabled(disabled).Chosen() {
 		a.openFileBeside(entry.Path)
 	}

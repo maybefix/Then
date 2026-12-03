@@ -60,6 +60,9 @@ type Editor struct {
 	peerSel            document.Selection
 	peerUpstream       bool
 	peerTableCol       int
+	continuousMode     bool
+	onBoundaryMove     func(delta, preferredRow int)
+	onAfterChange      func()
 }
 
 type PluginMenuItem struct {
@@ -376,6 +379,12 @@ func (e *Editor) resize(width, height float32) {
 		e.showSourceLine()
 		e.recordLayout(start, work)
 	}
+	if e.continuousMode {
+		if e.geometry.Paged {
+			e.updatePages()
+		}
+		return
+	}
 	if pageAnchor >= 0 {
 		line, _ := e.layout.LocateStart(text, pageAnchor)
 		e.showPageFor(line)
@@ -408,10 +417,18 @@ func (e *Editor) changed(start metrics.Instant, change document.Change, changed 
 	if e.shared != nil {
 		e.syncedText = e.doc.Text()
 	}
-	e.reveal()
+	if e.onAfterChange != nil {
+		e.onAfterChange()
+	} else {
+		e.reveal()
+	}
 }
 
 func (e *Editor) showSourceLine() {
+	if e.continuousMode && e.passive {
+		e.layout.SetSourceLines(-1, -1, -1)
+		return
+	}
 	text := e.Text()
 	sel := e.selection()
 	line := text.LineAt(sel.Caret)

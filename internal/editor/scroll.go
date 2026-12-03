@@ -59,6 +59,9 @@ func (e *Editor) typewriterTarget() float32 {
 }
 
 func (e *Editor) setScroll(offset float32) {
+	if e.continuousMode {
+		return
+	}
 	if e.geometry.Paged {
 		e.updatePages()
 		return
@@ -210,4 +213,24 @@ func (e *Editor) wheel(ev ui.InputEvent) bool {
 	}
 	e.setScroll(e.scroll.offset + delta)
 	return delta != 0
+}
+
+// EdgeVisibility reports whether the first and last display lines of the
+// manuscript are currently visible in the editor (or whether the editor is on
+// the first/last page in paged mode).
+func (e *Editor) EdgeVisibility() (atStart, atEnd bool) {
+	if e.geometry.Paged {
+		last := max(0, len(e.pages.starts)-2)
+		return e.pages.current <= 0, e.pages.current >= last
+	}
+	cols := e.layout.Columns()
+	if cols <= 0 {
+		return true, true
+	}
+	g := e.geometry
+	if g.Width <= 0 || g.Height <= 0 {
+		return true, true
+	}
+	first, end := g.Visible(ui.Rect{W: g.Width, H: g.Height}, cols)
+	return first <= 0, end >= cols
 }

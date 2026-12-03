@@ -41,6 +41,14 @@ func (a *application) writingEditorInstance(c *ui.Context, tab *manuscriptTab, e
 	} else {
 		ed.SetScrollbarInset(0)
 	}
+	drawEditor := func() {
+		ui.Box(c.Key("editor surface")).Grow(1).MinWidth(0).MinHeight(0).Fill().Children(func() {
+			ui.Column(c.Key("editor main")).Grow(1).MinWidth(0).MinHeight(0).Fill().Children(func() {
+				ed.WritingView(c, a.busy)
+			})
+			a.adjacentLinksOverlay(c, tab, ed)
+		})
+	}
 	if a.palette.editorGrad != nil {
 		// Gradient themes (Promise, Flat, Bronze, Moss, Violet, Rose) paint a
 		// diagonal linear gradient + optional radial glow behind the manuscript.
@@ -61,11 +69,9 @@ func (a *application) writingEditorInstance(c *ui.Context, tab *manuscriptTab, e
 			// focus, keyboard navigation, and wheel scrolling always hit the editor.
 			ui.Column(c.Key("editor foreground")).Grow(1).MinWidth(0).MinHeight(0).Fill().ZIndex(1).Children(func() {
 				if a.editorTheme != nil {
-					ui.Themed(c.Key("editor theme"), a.editorTheme).Grow(1).MinWidth(0).MinHeight(0).Fill().Children(func() {
-						ed.WritingView(c, a.busy)
-					})
+					ui.Themed(c.Key("editor theme"), a.editorTheme).Grow(1).MinWidth(0).MinHeight(0).Fill().Children(drawEditor)
 				} else {
-					ed.WritingView(c, a.busy)
+					drawEditor()
 				}
 			})
 		})
@@ -73,14 +79,10 @@ func (a *application) writingEditorInstance(c *ui.Context, tab *manuscriptTab, e
 	}
 	ed.SetTransparentBackground(false)
 	if a.editorTheme != nil {
-		ui.Themed(c.Key(ed), a.editorTheme).Grow(1).MinWidth(0).MinHeight(0).Fill().Background(a.editorTheme.Background).Children(func() {
-			ed.WritingView(c, a.busy)
-		})
+		ui.Themed(c.Key(ed), a.editorTheme).Grow(1).MinWidth(0).MinHeight(0).Fill().Background(a.editorTheme.Background).Children(drawEditor)
 		return
 	}
-	ui.Column(c.Key(ed)).Grow(1).MinWidth(0).MinHeight(0).Fill().Children(func() {
-		ed.WritingView(c, a.busy)
-	})
+	ui.Column(c.Key(ed)).Grow(1).MinWidth(0).MinHeight(0).Fill().Children(drawEditor)
 }
 
 func (a *application) activateBodyLink(tab *manuscriptTab, link editor.BodyLink) {

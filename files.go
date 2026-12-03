@@ -26,6 +26,7 @@ func (a *application) selectTab(tab *manuscriptTab) {
 	a.breadcrumb.open = false
 	a.home.canvas = false
 	a.corkboard.open = false
+	a.closeContinuousMode()
 	a.closePluginScreen()
 	a.closeExportStudio()
 	if a.libraryGate && a.project != nil {
@@ -68,6 +69,10 @@ func (a *application) finishFileAction() {
 }
 
 func (a *application) focusManuscript() {
+	if a.continuous.open && a.continuous.view != nil {
+		a.continuous.view.Focus()
+		return
+	}
 	if a.active != nil {
 		a.active.editor.Focus()
 	}
@@ -187,6 +192,7 @@ func (a *application) setProject(project *document.Project) {
 		a.breadcrumb = breadcrumbState{}
 		a.home.canvas = false
 		a.corkboard = corkboardState{}
+		a.closeContinuousMode()
 		a.closeTreeReference()
 		a.loadTreeCollapse(project)
 	}
@@ -252,7 +258,7 @@ func (a *application) readTab(path string, open []document.File, afterOpen func(
 }
 
 func (a *application) save(saveAs bool) {
-	tab := a.active
+	tab := a.currentEditingTab()
 	if a.busy || tab == nil {
 		return
 	}

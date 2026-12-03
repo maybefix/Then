@@ -32,9 +32,9 @@ const (
 	maxPaneWidth     = 75.0
 )
 
-// writingMode is Tauri's appMode === "write" (neither Canvas, Corkboard, nor Plugin screen).
+// writingMode is Tauri's appMode === "write" (neither Canvas, Corkboard, Continuous, nor Plugin screen).
 func (a *application) writingMode() bool {
-	return !a.home.canvas && !a.corkboard.open && !a.plugins.screenOpen
+	return !a.home.canvas && !a.corkboard.open && !a.continuous.open && !a.plugins.screenOpen
 }
 
 func (a *application) splitScope() string {
@@ -427,8 +427,11 @@ func (a *application) documentPane(c *ui.Context, pane splitPaneView) {
 	a.writingEditorInstance(c, pane.tab, pane.ed)
 }
 
-// paneHeaderOffset keeps the find popover below the pane header of a split.
+// paneHeaderOffset keeps the find popover below the pane header of a split or continuous mode.
 func paneHeaderOffset(a *application) float32 {
+	if a.continuous.open && !a.focusMode {
+		return 32
+	}
 	if a.splitActive() && !a.focusMode {
 		return paneHeaderHeight
 	}
