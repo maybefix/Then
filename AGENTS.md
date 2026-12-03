@@ -102,8 +102,9 @@
   - 中身は `writingSettings`（app.go）、画面は settings.go です。
   - 保存は settings_state.go で、Tauri の `EditorSettings` と同じキー名を使います。設定を足したら、ここにも足してください。
 
-## 現在地（2026年12月3日）
+## 現在地（2026年12月4日）
 
+- 分離配色テーマ（`night-library-dark`・`blossom-dark`・`blossom-light`）でライブラリ画面・作品ホーム画面が操作部側の文字色と原稿面側の背景色で食い違い文字が見えなくなる不具合を修正した（`scope_home.go`・`theme_picker.go`）。Tauri 固定版の `.editorColumn` 配色に合わせ、`scopeHome` 全体を `a.editorTheme` で描画し、3テーマの `editorTheme` に原稿面用の `TextMuted`・`Border`・`SurfaceHover`・`Scrollbar` を設定。`TestLibraryHomeSplitColorThemes` と PNG 3枚（`.tmp/library-home-split-themes-20261204/`）で確認。
 - 複数ファイルの連続編集として、案D（前後原稿リンク表示）と案C（フォルダー単位の連続編集モード）の両方を実装した。
   - 前後原稿リンク（`adjacent_links.go`・`internal/editor/scroll.go`・`body_links.go`・`settings.go`・`settings_state.go`・`table_palette.go`・`app.go`）：設定「執筆サポート」の「前後の原稿へのリンクを表示」（`showAdjacentManuscriptLinks`、既定オン、資料ノートでは非表示）により、本文の先頭／末尾が可視範囲にあるとき（ページ表示では最初／最終ページ）にバインダー順の前後原稿への移動ピルを表示する。`Alt+PageUp` / `Alt+PageDown`・コマンドパレットからも移動可能。Go テスト（`TestAdjacentManuscriptLinks`・`TestWritingSettingsRoundTrip`）と縦横 PNG 4枚（`.tmp/adjacent-links-20261203/`）で確認。
   - フォルダー連続編集モード（`internal/editor/continuous.go`・`continuous.go`・`app.go`・`autosave.go`・`panels.go`・`search.go`・`properties_panel.go`・`outline.go`・`breadcrumbs.go`・`project_tree.go`・`fileops.go`・`split.go`・`table_palette.go`・`notation_dialog.go`・`tidy_dialog.go`）：トップバー画面モード切替「連続編集」、フォルダー右クリック「連続編集で開く」、コマンドパレット「連続編集を開く」から開くコルクボード同列のタブバー非表示モード。フォルダー配下の原稿（素材除外・バインダー順）を境界罫線＋ファイル名付きで1本の連続キャンバスに描画し、境界をまたぐ操作はカーソル移動のみ（選択・削除・Undo/Redo はファイル単位）、原稿用紙・ページ表示ではファイルごとに新しいページから開始。既開タブとは同一 `*manuscriptTab` を共有し、未開ファイルも含め 700ms 自動保存（BOM/CRLF/フロントマター保持・外部変更競合・復旧）と周辺パネル（プロパティ・見出し・この場面・つながり・校正）・パンくず・ステータスバー（`現在ファイル字数 / 合計字数`）・`Ctrl/⌘+F` 横断検索／置換を連動させた。縦書き行番号表示時のファイル名ラベル位置回避（上余白確保・狭幅時下余白退避）と、クリック・設定変更・リサイズを含むタイプライタースクロール追従も修正し、Go テスト（`TestContinuousEditingMode`・`TestContinuousTypewriterAndLineNumbers`）と PNG 5枚（`.tmp/continuous-mode-20261203/`・`.tmp/continuous-mode-20261204/`）で確認。
