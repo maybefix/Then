@@ -24,6 +24,7 @@ var writingIcons = map[string]*ui.SVG{
 	"fullscreenExit": writingIcon("1.7", `<path d="M3 9h6V3M21 9h-6V3M15 21v-6h6M9 21v-6H3"/>`),
 	"checkpointAdd":  writingIcon("1.65", `<path d="M6.5 3.5h11v17l-5.5-4-5.5 4z"/><path d="M12 7.5v5M9.5 10h5"/>`),
 	"write":          writingIcon("1.8", `<path d="M6 3h9l4 4v14H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M15 3v5h4"/><path d="M8 12h8M8 16h6"/>`),
+	"continuous":     writingIcon("1.8", `<rect x="4" y="3" width="16" height="7.5" rx="1.5"/><rect x="4" y="13.5" width="16" height="7.5" rx="1.5"/><path d="M8 6.8h8M8 17.3h8"/>`),
 	"corkboard":      writingIcon("1.8", `<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>`),
 	"canvas":         writingIcon("1.8", `<rect x="4" y="5" width="7" height="6" rx="1.5"/><rect x="13" y="13" width="7" height="6" rx="1.5"/><path d="M11 8h3.5A2.5 2.5 0 0 1 17 10.5V13"/><path d="M13 16H9.5A2.5 2.5 0 0 1 7 13.5V11"/>`),
 	"history":        writingIcon("1.8", `<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 4.5v4h4"/><path d="M12 7v5l3.5 2"/>`),

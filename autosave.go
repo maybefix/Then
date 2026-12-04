@@ -69,13 +69,15 @@ func (a *application) wakeAfter(d time.Duration) {
 	a.wake(d)
 }
 
-func (a *application) hasTab(tab *manuscriptTab) bool { return slices.Contains(a.tabs, tab) }
+func (a *application) hasTab(tab *manuscriptTab) bool {
+	return slices.Contains(a.tabs, tab) || a.continuousHasTab(tab)
+}
 
 // trackEdits notes each tab whose text changed since the last frame: its
 // autosave waits again, and its recovery record follows.
 func (a *application) trackEdits() {
 	now := a.now()
-	for _, tab := range a.tabs {
+	for _, tab := range a.allTrackedTabs() {
 		s := &tab.save
 		revision, dirty := tab.editor.Revision(), tab.editor.Dirty()
 		if revision == s.seenRevision && dirty == s.seenDirty {
@@ -130,7 +132,7 @@ func (a *application) runAutosaves() {
 		return
 	}
 	now := a.now()
-	for _, tab := range a.tabs {
+	for _, tab := range a.allTrackedTabs() {
 		s := &tab.save
 		if tab.file.Path == "" || s.autosaving || s.conflict || a.saving == tab || !tab.editor.Dirty() ||
 			tab.editor.Composing() || s.failed && s.failedRevision == tab.editor.Revision() ||
@@ -243,7 +245,7 @@ func (a *application) offerPrompts() {
 	if a.portalOpen() {
 		return
 	}
-	if tab := a.active; tab != nil && tab.save.conflict {
+	if tab := a.currentEditingTab(); tab != nil && tab.save.conflict {
 		if tab.file.Path == "" {
 			tab.save.conflict = false
 			return

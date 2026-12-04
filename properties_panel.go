@@ -64,7 +64,7 @@ func (a *application) propertyTab() *manuscriptTab {
 	if a.checkpoints.studio != nil || a.exportStudio != nil || a.home.canvas {
 		return nil
 	}
-	return a.active
+	return a.currentEditingTab()
 }
 
 // tabMetadata is the shown tab's front matter.

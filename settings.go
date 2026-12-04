@@ -503,6 +503,8 @@ func (a *application) writingSupportSettings(c *ui.Context) {
 	ui.Text(c, "鉤括弧を含む会話文を落ち着いた色で表示します").FontSize(11).TextColor(t.TextMuted)
 	ui.Checkbox(c, &s.showComments, "コメントを表示")
 	ui.Text(c, "行頭が // の行と <!-- --> で囲んだ行。オフにすると畳みます（Ctrl+Shift+/）").FontSize(11).TextColor(t.TextMuted)
+	ui.Checkbox(c, &s.adjacentLinks, "前後の原稿へのリンクを表示")
+	ui.Text(c, "本文の先頭・末尾に同じ作品の前後ファイルへの移動リンクを表示します").FontSize(11).TextColor(t.TextMuted)
 	ui.Box(c).Height(1).FillWidth().Background(t.Border)
 	ui.Text(c, "文字数の集計").FontWeight(600)
 	ui.Checkbox(c, &s.countWhitespace, "文字数に空白を含める")

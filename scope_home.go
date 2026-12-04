@@ -169,10 +169,21 @@ func homeButton(c *ui.Context, label string, height, size float32, disabled bool
 }
 
 func (a *application) scopeHome(c *ui.Context, width, height float32) {
-	if samePath(a.project.Path, a.project.LibraryRoot) {
-		a.libraryHome(c, width)
+	render := func() {
+		if samePath(a.project.Path, a.project.LibraryRoot) {
+			a.libraryHome(c, width)
+			return
+		}
+		a.projectHome(c, width, height)
+	}
+	if a.editorTheme != nil {
+		ui.Themed(c.Key("scope home theme"), a.editorTheme).Fill().Background(a.editorTheme.Background).Children(render)
 		return
 	}
+	render()
+}
+
+func (a *application) projectHome(c *ui.Context, width, height float32) {
 	t, colors := c.Theme(), panelTheme(c)
 	disabled := a.navigationDisabled()
 	scroll := ui.Scroll(c.Key("project home scroll")).Fill().MinHeight(0)
@@ -454,6 +465,7 @@ func (a *application) openCanvas() {
 		return
 	}
 	a.commitCorkboardEdit()
+	a.closeContinuousMode()
 	a.corkboard.open = false
 	a.home.canvas = true
 	a.home.board = nil
