@@ -416,6 +416,7 @@ func (a *application) closePluginScreen() {
 
 func (a *application) openPluginScreen(screenKey string) {
 	a.commitCorkboardEdit()
+	a.closeContinuousMode()
 	a.checkpoints.studio = nil
 	a.closeExportStudio()
 	a.home.canvas = false
@@ -522,6 +523,7 @@ func (a *application) revealPluginRange(documentPath string, fromU16, toU16 int)
 	}
 	a.closePluginScreen()
 	a.commitCorkboardEdit()
+	a.closeContinuousMode()
 	a.checkpoints.studio = nil
 	a.closeExportStudio()
 	a.home.canvas = false

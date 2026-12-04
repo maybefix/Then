@@ -23,7 +23,7 @@ type tidyDialogState struct {
 }
 
 func (a *application) takeTidyRequests() {
-	for _, tab := range a.tabs {
+	for _, tab := range a.allTrackedTabs() {
 		request, ok := tab.editor.TakeTidyRequest()
 		if !ok || a.tidy.open || a.notation.open {
 			continue

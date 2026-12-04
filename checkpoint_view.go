@@ -69,6 +69,7 @@ func (a *application) dayLabel(ms int64) string {
 // openCheckpointStudio is openCheckpointStudio(snapshotId).
 func (a *application) openCheckpointStudio(id string) {
 	a.commitCorkboardEdit()
+	a.closeContinuousMode()
 	a.corkboard.open = false
 	a.closeExportStudio()
 	if a.checkpoints.studio == nil {

@@ -51,7 +51,7 @@ func (a *application) breadcrumbs(c *ui.Context, captionWidth float32) {
 	if scope != nil {
 		title = a.scopeName()
 	}
-	tab := a.active
+	tab := a.currentEditingTab()
 	if tab != nil {
 		if scope != nil && tab.file.Path != "" {
 			trail = entryTrail(a.scopeEntries(), tab.file.Path)
@@ -319,6 +319,13 @@ func (a *application) focusBreadcrumbFolder(path string) {
 			a.commitCorkboardEdit()
 			a.corkboard.folder = folder
 			a.corkboard.selected = ""
+		}
+	}
+	if a.continuous.open {
+		if folder := a.manuscriptFolderOf(path); folder != "" {
+			a.continuous.folder = folder
+			a.continuous.signature = ""
+			a.syncContinuousSections()
 		}
 	}
 	delete(a.collapsedFolders, path)

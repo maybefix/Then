@@ -55,6 +55,14 @@ type Editor struct {
 	notationRequest    *NotationRequest
 	tidyRequest        *TidyRequest
 	pluginMenuItems    []PluginMenuItem
+	shared             *sharedDoc
+	syncedText         ui.TextSnapshot
+	peerSel            document.Selection
+	peerUpstream       bool
+	peerTableCol       int
+	continuousMode     bool
+	onBoundaryMove     func(delta, preferredRow int)
+	onReveal           func(smooth bool)
 }
 
 type PluginMenuItem struct {
@@ -166,6 +174,7 @@ type Manuscript struct {
 }
 
 func (e *Editor) SetViewOptions(options ViewOptions) {
+	e.syncShared()
 	e.scroll.follow = caretFollow{}
 	g := &e.geometry
 	preserveView := e.layout.HideComments != options.HideComments &&
@@ -209,15 +218,23 @@ func (e *Editor) SetViewOptions(options ViewOptions) {
 	e.measureNarrow()
 	if options.HideComments && !e.layout.HideComments && e.marked == nil {
 		text := e.Text()
-		from, to := e.layout.CommentGroup(text.LineAt(e.doc.Caret))
+		sel := e.selection()
+		from, to := e.layout.CommentGroup(text.LineAt(sel.Caret))
 		if from < to {
+			target := -1
 			switch {
 			case to < text.LineCount():
-				start, _ := text.LineRange(to)
-				e.move(vertical.Position{Index: start}, false, false)
+				target, _ = text.LineRange(to)
 			case from > 0:
-				_, end := text.LineRange(from - 1)
-				e.move(vertical.Position{Index: end}, false, false)
+				_, target = text.LineRange(from - 1)
+			}
+			if target >= 0 {
+				if e.shared != nil && e.shared.owner != e {
+					e.peerSel = document.Selection{Anchor: target, Caret: target}
+					e.peerUpstream, e.peerTableCol = false, 0
+				} else {
+					e.move(vertical.Position{Index: target}, false, false)
+				}
 			}
 		}
 	}
@@ -240,6 +257,7 @@ func (e *Editor) SetViewOptions(options ViewOptions) {
 }
 
 func (e *Editor) Load(text string) {
+	e.claimSelection()
 	e.doc = document.New(text)
 	e.marked, e.pending = nil, nil
 	e.links.suggest = linkSuggest{}
@@ -254,6 +272,23 @@ func (e *Editor) Load(text string) {
 	e.showSourceLine()
 	e.recordLayout(start, work)
 	e.revealImmediately()
+	if e.shared != nil {
+		e.syncedText = e.doc.Text()
+		for _, peer := range e.shared.peers {
+			if peer == e {
+				continue
+			}
+			peer.doc = e.doc
+			peer.marked, peer.pending = nil, nil
+			peer.links.suggest = linkSuggest{}
+			peer.peerSel = document.Selection{}
+			peer.peerUpstream, peer.peerTableCol = false, 0
+			peer.syncedText = ui.TextSnapshot{}
+			peer.scroll.offset = 0
+			peer.scroll.follow = caretFollow{}
+			peer.pages.current = 0
+		}
+	}
 }
 
 func (e *Editor) SetFont(family string, size float32) {
@@ -344,6 +379,12 @@ func (e *Editor) resize(width, height float32) {
 		e.showSourceLine()
 		e.recordLayout(start, work)
 	}
+	if e.continuousMode {
+		if e.geometry.Paged {
+			e.updatePages()
+		}
+		return
+	}
 	if pageAnchor >= 0 {
 		line, _ := e.layout.LocateStart(text, pageAnchor)
 		e.showPageFor(line)
@@ -373,12 +414,20 @@ func (e *Editor) changed(start metrics.Instant, change document.Change, changed 
 	if changed {
 		e.recordLayout(start, work)
 	}
+	if e.shared != nil {
+		e.syncedText = e.doc.Text()
+	}
 	e.reveal()
 }
 
 func (e *Editor) showSourceLine() {
+	if e.continuousMode && e.passive {
+		e.layout.SetSourceLines(-1, -1, -1)
+		return
+	}
 	text := e.Text()
-	line := text.LineAt(e.doc.Caret)
+	sel := e.selection()
+	line := text.LineAt(sel.Caret)
 	first, last := line, line
 	if m := e.marked; m != nil {
 		first, last = min(line, text.LineAt(m.start)), max(line, text.LineAt(m.end))
@@ -396,14 +445,22 @@ func (e *Editor) Sample() metrics.Sample {
 }
 
 func (e *Editor) caret() (column, row int) {
-	if e.doc.Caret < e.doc.Anchor && !e.upstream {
+	sel := e.selection()
+	upstream := e.upstream
+	if e.shared != nil && e.shared.owner != e {
+		upstream = e.peerUpstream
+	}
+	if sel.Caret < sel.Anchor && !upstream {
 		// The first selected rune can be inside a grapheme. Keep its cell visible.
-		return e.layout.LocateStart(e.Text(), e.doc.Caret)
+		return e.layout.LocateStart(e.Text(), sel.Caret)
 	}
 	return e.layout.Locate(e.Text(), e.caretPosition())
 }
 
 func (e *Editor) caretPosition() vertical.Position {
+	if e.shared != nil && e.shared.owner != e {
+		return vertical.Position{Index: e.peerSel.Caret, Upstream: e.peerUpstream, TableColumn: e.peerTableCol}
+	}
 	return vertical.Position{Index: e.doc.Caret, Upstream: e.upstream, TableColumn: e.tableColumn}
 }
 
@@ -430,6 +487,10 @@ func (e *Editor) SetScrollbarInset(inset float32) { e.scrollbarInset = max(0, in
 type PostTextDrop struct{ ID, Body, Card string }
 
 func (e *Editor) canvasView(c *ui.Context, disabled bool) {
+	if !e.passive {
+		e.claimSelection()
+	}
+	e.syncShared()
 	e.services = c.Services()
 	label := "縦書き本文"
 	if e.geometry.Horizontal {
@@ -484,7 +545,9 @@ func (e *Editor) canvasView(c *ui.Context, disabled bool) {
 			if e.advanceCaretFollow(p.Now(), p.Scale()) {
 				p.AnimationFrame()
 			}
-			e.draw(p, bounds, focused, theme)
+			p.Clip(bounds, 0, func() {
+				e.draw(p, bounds, focused, theme)
+			})
 		}
 	})
 }

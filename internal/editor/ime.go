@@ -66,6 +66,7 @@ func (m *composition) add(c document.Change, changed bool) {
 }
 
 func (e *Editor) SetMarkedText(r *ui.TextInputRange, value string, selected ui.TextInputRange) {
+	e.claimSelection()
 	e.pending = nil
 	if value == "" {
 		e.cancelComposition()
@@ -95,6 +96,7 @@ func (e *Editor) SetMarkedText(r *ui.TextInputRange, value string, selected ui.T
 }
 
 func (e *Editor) ReplaceText(r *ui.TextInputRange, value string) {
+	e.claimSelection()
 	begin := metrics.Now()
 	start, end := e.target(r)
 	amend := r != nil && e.pending != nil && *r == *e.pending

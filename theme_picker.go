@@ -204,6 +204,23 @@ func writingColorsForTheme(themeID, uiFont string) writingPalette {
 			e.Selection = e.Accent.Alpha(.26)
 			e.Focus = e.Accent
 		}
+		switch def.id {
+		case "night-library-dark":
+			e.TextMuted = ui.Hex("#817667")
+			e.Border = ui.Hex("#ded2be")
+			e.SurfaceHover = ui.Hex("#f7efdf")
+			e.Scrollbar = ui.Hex("#c9bdaa")
+		case "blossom-dark":
+			e.TextMuted = ui.Hex("#776d7a")
+			e.Border = ui.Hex("#e5dce1")
+			e.SurfaceHover = ui.Hex("#f8edf2")
+			e.Scrollbar = ui.Hex("#b9a5b2")
+		case "blossom-light":
+			e.TextMuted = ui.Hex("#bcb8c5")
+			e.Border = ui.Hex("#595966")
+			e.SurfaceHover = ui.Hex("#50505e")
+			e.Scrollbar = ui.Hex("#7d7889")
+		}
 		editorTheme = &e
 	}
 

@@ -13,7 +13,7 @@ func TestWritingSettingsRoundTrip(t *testing.T) {
 	a.uiFontScale = 1.15
 	a.focusNativeFullscreen = true
 	a.settings.family, a.settings.size, a.settings.numbers, a.settings.lineRules = "BIZ UDMincho", 18, true, true
-	a.settings.showComments, a.settings.countCode = false, false
+	a.settings.showComments, a.settings.adjacentLinks, a.settings.countCode = false, false, false
 	a.settings.customHeadingFont, a.settings.headingFamily = true, "BIZ UDMincho"
 	a.settings.paged, a.settings.verticalPageFlow = true, true
 	a.settings.manuscript, a.settings.msChars, a.settings.msLines, a.settings.msGrid = true, 40, 30, false
@@ -34,6 +34,7 @@ func TestWritingSettingsRoundTrip(t *testing.T) {
 		settings["startPageFontSource"] != "editor" || settings["uiFontScale"] != 1.15 ||
 		settings["focusModeUsesNativeFullscreen"] != true ||
 		settings["editorFontFamily"] != `"BIZ UDMincho"` || settings["fontSize"] != 18.0 || settings["showComments"] != false ||
+		settings["showAdjacentManuscriptLinks"] != false ||
 		settings["showLineRules"] != true ||
 		settings["editorDisplayMode"] != "paged" || settings["pageFlowDirection"] != "vertical" ||
 		manuscript["layoutMode"] != "manuscript" || manuscript["charactersPerLine"] != 40.0 || settings["proofread"] == nil ||

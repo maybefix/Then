@@ -24,16 +24,18 @@ type manuscriptSearch struct {
 }
 
 func (a *application) openQuickFind() {
-	if a.active == nil || a.navigationDisabled() || a.activeComposing() {
+	tab := a.currentEditingTab()
+	if tab == nil || a.navigationDisabled() || a.activeComposing() {
 		return
 	}
-	selection := a.active.editor.Selection().Range
+	selection := tab.editor.Selection().Range
 	if selection.Start != selection.End {
-		if text, _ := a.active.editor.TextForRange(selection); !strings.ContainsRune(text, '\n') {
+		if text, _ := tab.editor.TextForRange(selection); !strings.ContainsRune(text, '\n') {
 			a.quickFind.query = text
 		}
 	}
 	a.quickFind.activeIndex = 0
+	a.continuous.quickFind.activeIndex = 0
 	a.quickFindOpen, a.quickFind.focus = true, true
 }
 

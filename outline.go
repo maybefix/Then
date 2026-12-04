@@ -33,7 +33,7 @@ func (o *manuscriptOutline) headingAt(line int) int {
 }
 
 func (a *application) toggleOutline() {
-	if a.active == nil || a.navigationDisabled() || a.activeComposing() {
+	if a.currentEditingTab() == nil || a.navigationDisabled() || a.activeComposing() {
 		return
 	}
 	panel := &a.panels.outline
@@ -131,12 +131,16 @@ func (a *application) outlineView(c *ui.Context, tab *manuscriptTab, closeButton
 						count := formatCount(heading.SectionCount)
 						ui.Text(c, count).Label(count + "字").FontSize(10).TextColor(colors.faint).Shrink(0).SingleLine()
 					}).OnClick(func() {
-						if a.active == tab && tab.editor.Text() == text {
+						if a.currentEditingTab() == tab && tab.editor.Text() == text {
 							a.commitCorkboardEdit()
 							a.home.canvas = false
 							a.corkboard.open = false
 							o.jumpedTab, o.jumpedTo = tab, key
 							tab.editor.JumpToLine(heading.Line)
+							if a.continuous.open && a.continuous.view != nil {
+								a.continuous.view.RevealActive(false)
+								a.continuous.view.Focus()
+							}
 						}
 					})
 					if hasChildren {

@@ -97,6 +97,7 @@ func (a *application) openCorkboard() {
 	}
 	a.checkpoints.studio = nil
 	a.closeExportStudio()
+	a.closeContinuousMode()
 	a.home.canvas = false
 	a.corkboard.open = true
 	a.corkboard.folder = folder
