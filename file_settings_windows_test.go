@@ -9,6 +9,50 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+func TestDocumentTabMiddleClick(t *testing.T) {
+	fx := newSessionFixture(t)
+	h := startSessionWork(t, portalModes[0], fx)
+	h.open(fx.second)
+	h.open(fx.third)
+	second, third := h.tabOf(fx.second), h.tabOf(fx.third)
+	center := func(tab *manuscriptTab) (float32, float32) {
+		t.Helper()
+		node, ok := h.view.AccessByRole(ui.RoleTab, tab.name())
+		if !ok {
+			t.Fatalf("no tab %q", tab.name())
+		}
+		return node.Bounds.X + node.Bounds.W/2, node.Bounds.Y + node.Bounds.H/2
+	}
+	sx, sy := center(second)
+	tx, ty := center(third)
+	h.view.PressButton(2, sx, sy)
+	h.view.ReleaseButton(2, tx, ty)
+	h.view.PressButton(2, sx, sy)
+	h.view.CancelPress()
+	if len(h.app.closed) != 0 || h.app.active != third {
+		t.Fatal("an interrupted middle click altered the tabs")
+	}
+	h.view.PressButton(2, sx, sy)
+	if len(h.app.closed) != 0 || h.app.active != third {
+		t.Fatal("middle press closed or selected the tab before release")
+	}
+	h.view.ReleaseButton(2, sx, sy)
+	if len(h.app.closed) != 1 || h.app.closed[0].Path != fx.second || h.app.active != third {
+		t.Fatal("middle click did not close only the background tab")
+	}
+
+	h.open(fx.second)
+	h.app.state.setSetting("documentTabsDisplayMode", tabsDisplayHover)
+	h.view.Move(200, topbarHeight+3)
+	h.view.Frame()
+	sx, sy = center(second)
+	h.view.PressButton(2, sx, sy)
+	h.view.ReleaseButton(2, sx, sy)
+	if h.app.active != third || len(h.app.closed) != 2 {
+		t.Fatal("middle click in the hover tab bar did not close the active tab")
+	}
+}
+
 // Tests Then's FileSettings.tsx remaining controls: showOutlineGuides,
 // showDocumentTabs, and documentTabsDisplayMode ("always" / "hover").
 func TestFileSettingsOutlineGuidesAndDocumentTabs(t *testing.T) {

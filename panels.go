@@ -64,7 +64,8 @@ func (a *application) navigationDisabled() bool {
 }
 
 func (a *application) activeComposing() bool {
-	return a.active != nil && a.active.editor.Composing()
+	tab := a.currentEditingTab()
+	return tab != nil && tab.editor.Composing()
 }
 
 func (a *application) openPanel(panel *panelWindow) {
@@ -388,7 +389,7 @@ func (a *application) panelLayer(c *ui.Context, tab *manuscriptTab, width, heigh
 		}
 		t := c.Theme()
 		popoverWidth, right := min(452, max(0, width-28)), float32(14)
-		if a.besideTab() != nil {
+		if a.splitActive() {
 			// Inside the active pane, as Tauri's .editorFrame[data-split] .editorFindPopover.
 			popoverWidth, right = min(452, max(0, a.activePaneWidth-16)), a.activePaneInset+8
 		}
@@ -403,7 +404,11 @@ func (a *application) panelLayer(c *ui.Context, tab *manuscriptTab, width, heigh
 			popover.OnShortcut(0, ui.KeyEscape, a.closeQuickFind)
 		}
 		popover.Children(func() {
-			a.quickFindView(c, tab, disabled)
+			if a.continuous.open {
+				a.continuousQuickFindView(c, disabled)
+			} else {
+				a.quickFindView(c, tab, disabled)
+			}
 		})
 	}
 	if disabled {
@@ -411,8 +416,13 @@ func (a *application) panelLayer(c *ui.Context, tab *manuscriptTab, width, heigh
 	}
 	if a.quickFindOpen || p.search.status == panelOpen {
 		if tab != nil && (search == &a.quickFind || a.projectSearch.scope == searchDocument) {
-			c.OnWindowShortcut(0, ui.KeyF3, func() { search.move(tab, 1, search == &a.quickFind) })
-			c.OnWindowShortcut(ui.Shift, ui.KeyF3, func() { search.move(tab, -1, search == &a.quickFind) })
+			if a.continuous.open && search == &a.quickFind {
+				c.OnWindowShortcut(0, ui.KeyF3, func() { a.moveContinuousQuickFind(1) })
+				c.OnWindowShortcut(ui.Shift, ui.KeyF3, func() { a.moveContinuousQuickFind(-1) })
+			} else {
+				c.OnWindowShortcut(0, ui.KeyF3, func() { search.move(tab, 1, search == &a.quickFind) })
+				c.OnWindowShortcut(ui.Shift, ui.KeyF3, func() { search.move(tab, -1, search == &a.quickFind) })
+			}
 		}
 		c.OnWindowShortcut(0, ui.KeyEscape, func() {
 			if a.quickFindOpen {

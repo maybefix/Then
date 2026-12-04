@@ -327,6 +327,7 @@ func (a *application) openExportStudio() {
 		return
 	}
 	a.commitCorkboardEdit()
+	a.closeContinuousMode()
 	a.corkboard.open = false
 	a.home.canvas = false
 	a.closePluginScreen()

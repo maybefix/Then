@@ -96,6 +96,7 @@ func (a *application) loadWritingSettings() {
 	s.highlightLine = st.settingBool("highlightCurrentLine", s.highlightLine)
 	s.colorizeQuotes = st.settingBool("colorizeJapaneseQuotes", s.colorizeQuotes)
 	s.showComments = st.settingBool("showComments", s.showComments)
+	s.adjacentLinks = st.settingBool("showAdjacentManuscriptLinks", s.adjacentLinks)
 	s.countWhitespace = st.settingBool("countWhitespace", s.countWhitespace)
 	s.countCode = st.settingBool("countCode", s.countCode)
 	var canvasMode, canvasFont string
@@ -187,7 +188,7 @@ func (a *application) storeWritingSettings() {
 		"smoothTypewriterScroll": s.smoothTypewriter,
 		"showTypewriterGuide":    s.guide, "showLineNumbers": s.numbers, "showLineRules": s.lineRules, "showLineBreakMarks": s.breakMarks,
 		"highlightCurrentLine": s.highlightLine, "colorizeJapaneseQuotes": s.colorizeQuotes,
-		"showComments": s.showComments, "countWhitespace": s.countWhitespace, "countCode": s.countCode,
+		"showComments": s.showComments, "showAdjacentManuscriptLinks": s.adjacentLinks, "countWhitespace": s.countWhitespace, "countCode": s.countCode,
 		"showStatusFilePath": a.showPath,
 	} {
 		st.setSetting(key, value)

@@ -24,7 +24,7 @@ var directionOptions = []struct{ value, label, description string }{
 
 // takeNotationRequests opens the dialog an editor command asked for.
 func (a *application) takeNotationRequests() {
-	for _, tab := range a.tabs {
+	for _, tab := range a.allTrackedTabs() {
 		request, ok := tab.editor.TakeNotationRequest()
 		if !ok || a.notation.open {
 			continue
