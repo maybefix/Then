@@ -117,6 +117,62 @@ func TestFluentAndAcrylicThemes(t *testing.T) {
 	}
 }
 
+func TestFluentWorkspaceAlignsWithDockedPanels(t *testing.T) {
+	for _, id := range []string{"fluent-light", "fluent-dark"} {
+		t.Run(id, func(t *testing.T) {
+			fx := newSessionFixture(t)
+			h := startSessionWork(t, portalModes[0], fx)
+			a, v := h.app, h.view
+			a.testBackdrop = true
+			a.theme = id
+			a.settings.horizontal = false
+			v.SetSize(1280, 720)
+			v.SetScale(1)
+			tab := h.open(fx.second)
+			a.openPanel(&a.panels.outline)
+			a.openIdeas("")
+			a.snapPanel(&a.panels.outline, snapLeft)
+			a.snapPanel(&a.panels.ideas, snapRight)
+			v.Frame()
+			v.Frame()
+
+			find := func(label string) ui.Rect {
+				t.Helper()
+				bounds, ok := v.Find(label)
+				if !ok {
+					t.Fatalf("%q is missing", label)
+				}
+				return bounds
+			}
+			left := find(outlinePanelTitle + "パネル")
+			right := find(ideaPanelTitle + "パネル")
+			if left.Y != right.Y || left.H != right.H {
+				t.Fatalf("dock bounds differ: left %+v, right %+v", left, right)
+			}
+			body := find("縦書き本文")
+			img := v.Image()
+			// The body bounds exclude the surrounding border and scrollbar. Check
+			// the actual outer stroke against the docks' top and bottom edges.
+			x := int(body.X + body.W/2)
+			for _, y := range []int{int(left.Y), int(left.Y+left.H) - 1} {
+				if img.At(x, y) == img.At(x, y-1) || img.At(x, y) == img.At(x, y+1) {
+					t.Errorf("editor stroke missing at dock edge y=%d", y)
+				}
+			}
+			selected, ok := v.AccessByRole(ui.RoleTab, tab.name())
+			if !ok {
+				t.Fatal("selected tab is missing")
+			}
+			x = int(selected.Bounds.X + selected.Bounds.W/2)
+			y := int(selected.Bounds.Y + selected.Bounds.H)
+			if img.At(x, y-1) != img.At(x, y) {
+				t.Error("selected tab and workspace have different fills at their seam")
+			}
+			saveMaterialShot(t, img, id+"-workspace-docks", true, a.palette.def.dark)
+		})
+	}
+}
+
 // saveMaterialShot writes the frame; with a backdrop, over a stand-in for
 // the material the OS would draw (a soft desktop, blurred).
 func saveMaterialShot(t *testing.T, img image.Image, name string, backdrop, dark bool) {
