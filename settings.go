@@ -142,16 +142,16 @@ func formatScalePercent(scale float64) string {
 	return fmt.Sprintf("%d%%", int(math.Round(scale*100)))
 }
 
-func (a *application) editorMeasureLimit() (int, bool) {
+func (a *application) editorMeasureLimit(horizontal bool) (int, bool) {
 	if a.active == nil {
 		return 0, false
 	}
-	raw, ok := a.active.editor.MeasureLimit(a.settings.horizontal)
+	raw, ok := a.active.editor.MeasureLimit(horizontal)
 	if !ok {
 		return 0, false
 	}
 	z := a.uiScale()
-	if a.settings.horizontal {
+	if horizontal {
 		// Undo horizontal margin before scaling back to window DIPs, then subtract 64.
 		windowW := float64(raw+64) * z
 		return max(0, int(math.Floor(windowW-64))), true
@@ -315,6 +315,15 @@ func (a *application) fileSettings(c *ui.Context) {
 			a.state.setSetting("documentTabsDisplayMode", value)
 		}
 	})
+	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+		tabH := float64(a.documentTabsHeight())
+		ui.Text(c, "タブの高さ").Width(136)
+		if ui.NumberInput(c, &tabH, minTabbarHeight, maxTabbarHeight, 1).Width(100).
+			Label("タブの高さ").Disabled(!showTabs).Changed() {
+			a.state.setSetting("documentTabsHeight", int(math.Round(tabH)))
+		}
+		ui.Text(c, "px").FontSize(12).TextColor(t.TextMuted)
+	})
 	ui.Text(c, "起動時の動作").FontWeight(600)
 	if ui.Checkbox(c, &a.state.SkipStartupPortal, "起動時に前回のワークスペースを直接開く").Changed() {
 		a.saveState()
@@ -365,6 +374,20 @@ func (a *application) documentTabsDisplayMode() string {
 		return mode
 	}
 	return tabsDisplayAlways
+}
+
+const (
+	minTabbarHeight = 24
+	maxTabbarHeight = 48
+)
+
+// documentTabsHeight returns the configured height of the document tab bar in DIP.
+func (a *application) documentTabsHeight() float32 {
+	var h float64
+	if raw, ok := a.state.settings["documentTabsHeight"]; ok && json.Unmarshal(raw, &h) == nil && !math.IsNaN(h) && !math.IsInf(h, 0) {
+		return float32(max(minTabbarHeight, min(int(math.Round(h)), maxTabbarHeight)))
+	}
+	return tabbarHeight
 }
 
 // canvasSettings is the fixed Then's CanvasSettings.tsx.
@@ -448,17 +471,24 @@ func (a *application) bodySettings(c *ui.Context) {
 		ui.Text(c, "行間").Width(88)
 		ui.NumberInput(c, &s.lineHeight, 1.4, 2.4, .05).Width(112).Label("行間")
 	})
-	measure, axis := &s.verticalWidth, "縦幅"
-	if s.horizontal {
-		measure, axis = &s.horizontalWidth, "横幅"
+	measureSlider := func(key, label string, value *float64, horizontal bool) {
+		text := fmt.Sprintf("%s %.0f%%", label, *value)
+		if limit, ok := a.editorMeasureLimit(horizontal); ok {
+			px := int(math.Round(float64(limit) * (*value) / 100))
+			text = fmt.Sprintf("%s %.0f%%（%dpx）", label, *value, px)
+		}
+		ui.Column(c.Key(key)).FillWidth().Gap(4).Children(func() {
+			ui.Text(c, text).Disabled(s.manuscript)
+			ui.Slider(c, value, 30, 100).Step(1).FillWidth().Label(label).Disabled(s.manuscript)
+		})
 	}
-	measureLabel := fmt.Sprintf("文字表示幅（%s） %.0f%%", axis, *measure)
-	if limit, ok := a.editorMeasureLimit(); ok {
-		px := int(math.Round(float64(limit) * (*measure) / 100))
-		measureLabel = fmt.Sprintf("文字表示幅（%s） %.0f%%（%dpx）", axis, *measure, px)
+	measureSlider("measure-vertical", "文字表示幅（縦書き）", &s.verticalWidth, false)
+	measureSlider("measure-horizontal", "文字表示幅（横書き）", &s.horizontalWidth, true)
+	if s.manuscript {
+		ui.Text(c, "原稿用紙では「原稿用紙」の字詰め・行数を使用します").FontSize(11).TextColor(t.TextMuted)
+	} else {
+		ui.Text(c, "縦書きは縦幅、横書き（資料ノートを含む）は横幅として個別に適用されます").FontSize(11).TextColor(t.TextMuted)
 	}
-	ui.Text(c, measureLabel).Disabled(s.manuscript)
-	ui.Slider(c, measure, 30, 100).Step(1).FillWidth().Label("文字表示幅").Disabled(s.manuscript)
 	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 		ui.Text(c, "編集表示").Width(88)
 		mode := "連続表示"

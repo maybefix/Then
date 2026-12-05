@@ -116,15 +116,15 @@ func panelIcon(c *ui.Context, name string, size float32, ink ui.Color) {
 }
 
 func panelIconButton(c *ui.Context, icon, label string, width, height, radius float32, disabled, active bool) ui.Element {
-	t, colors := c.Theme(), panelTheme(c)
+	t := c.Theme()
 	button := panelButton(c, label, width, height, disabled).Radius(radius)
-	ink := colors.secondary
+	ink := t.TextMuted
 	switch {
 	case disabled:
 		ink = ink.Alpha(.4)
 	case active || button.Hovered() || button.Pressed():
 		ink = t.Text
-		button.Background(colors.strong)
+		button.Background(t.SurfaceHover)
 	}
 	return button.Children(func() { panelIcon(c, icon, 14, ink) })
 }

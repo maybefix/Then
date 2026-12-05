@@ -172,45 +172,55 @@ func (a *application) applyTabSettings(tab *manuscriptTab) {
 }
 
 type application struct {
-	window                                      *mygo.Window
-	postFileResult                              func(func())
-	showOpenDialog                              func(mygo.OpenDialogOptions) ([]string, error)
-	showSaveDialog                              func(mygo.SaveDialogOptions) (string, error)
-	tabs                                        []*manuscriptTab
-	active, saving, revealTab                   *manuscriptTab
-	middlePressedTab                            *manuscriptTab
-	scopeActive                                 map[string]*manuscriptTab
-	closed                                      []document.File
-	settings                                    writingSettings
-	search, quickFind                           manuscriptSearch
-	projectSearch                               projectSearchState
-	replacement                                 projectReplacement
-	outline                                     manuscriptOutline
-	project                                     *document.Project
-	libraryDisplayName                          string
-	collapsedFolders                            map[string]bool
-	treeData                                    *projectTreeData
-	treeFilter                                  treeProgress
-	collapsedFileOutlines                       map[string]bool
-	treeHeadingCollapsed                        map[string]map[outlineHeadingKey]bool
-	treeReference                               treeReference
-	treeSelect                                  treeSelection
-	selectedTreeHeadings                        []headingLocation
-	ideas                                       ideaPane
-	editorImages                                map[string]*editorImage
-	focusedFolder                               string
-	fileDialog                                  fileDialog
-	panels                                      writingPanels
-	fonts                                       []string
-	theme                                       string
-	uiFont                                      string
-	startPageEditorFont                         bool
-	uiFontScale                                 float64
-	palette                                     writingPalette
-	editorTheme                                 *ui.Theme
-	windowChromeSynced                          bool
-	lastWindowDark, lastCaptionDark             bool
-	setWindowChrome                             func(darkApp, captionDark bool)
+	window                    *mygo.Window
+	postFileResult            func(func())
+	showOpenDialog            func(mygo.OpenDialogOptions) ([]string, error)
+	showSaveDialog            func(mygo.SaveDialogOptions) (string, error)
+	tabs                      []*manuscriptTab
+	active, saving, revealTab *manuscriptTab
+	middlePressedTab          *manuscriptTab
+	// tabScroll is the document tab strip's horizontal scroll; tabWheelTo is
+	// where wheel notches on their way take it (Then's DocumentTabs wheel).
+	tabScroll                       ui.ScrollState
+	tabWheelTo                      float32
+	scopeActive                     map[string]*manuscriptTab
+	closed                          []document.File
+	settings                        writingSettings
+	search, quickFind               manuscriptSearch
+	projectSearch                   projectSearchState
+	replacement                     projectReplacement
+	outline                         manuscriptOutline
+	project                         *document.Project
+	libraryDisplayName              string
+	collapsedFolders                map[string]bool
+	treeData                        *projectTreeData
+	treeFilter                      treeProgress
+	collapsedFileOutlines           map[string]bool
+	treeHeadingCollapsed            map[string]map[outlineHeadingKey]bool
+	treeReference                   treeReference
+	treeSelect                      treeSelection
+	selectedTreeHeadings            []headingLocation
+	ideas                           ideaPane
+	editorImages                    map[string]*editorImage
+	focusedFolder                   string
+	fileDialog                      fileDialog
+	panels                          writingPanels
+	fonts                           []string
+	theme                           string
+	uiFont                          string
+	startPageEditorFont             bool
+	uiFontScale                     float64
+	palette                         writingPalette
+	editorTheme                     *ui.Theme
+	windowChromeSynced              bool
+	lastWindowDark, lastCaptionDark bool
+	setWindowChrome                 func(darkApp, captionDark bool)
+	// setWindowMaterial stands in for the window's SetVibrancy in tests;
+	// testBackdrop has the view draw as though the OS showed the material.
+	setWindowMaterial                           func(material string)
+	testBackdrop                                bool
+	windowMaterialSynced                        bool
+	lastWindowMaterial                          string
 	themePickerOpen, returnToSettingsAfterTheme bool
 	focusMode, focusNativeFullscreen            bool
 	nativeFullscreen, restoreMaximized          bool
@@ -291,6 +301,8 @@ type application struct {
 func (a *application) view(c *ui.Context) {
 	c.SetZoom(float32(a.uiScale()))
 	colors := writingColorsForTheme(a.resolvedThemeID(c.Theme().Dark), a.uiFontFamily())
+	a.syncWindowMaterial(colors.def.material)
+	colors.applyBackdrop(c.Vibrancy() || a.testBackdrop)
 	a.palette = colors
 	a.editorTheme = colors.editor
 	c.SetTheme(colors.theme)
@@ -322,12 +334,19 @@ func (a *application) view(c *ui.Context) {
 	a.dropStaleSplit()
 	a.shortcuts(c)
 	root := ui.Column(c).Fill().Background(theme.Background)
+	if colors.backdrop {
+		// Neither the view's root nor its column paints over the material.
+		c.Root().Background(ui.Transparent)
+		root.Background(ui.Transparent)
+	}
+	a.paintAcrylicWallpaper(root)
 	root.ObserveInput(func(ev ui.InputEvent) {
 		if ev.Kind == ui.InputPointerDown && ev.Button == 2 {
 			a.middlePressedTab = nil
 		}
 	})
 	root.Children(func() {
+		a.acrylicBlobs(c)
 		if a.focusMode && a.checkpoints.studio == nil {
 			tab := a.active
 			width, height := c.Size()
@@ -367,7 +386,7 @@ func (a *application) view(c *ui.Context) {
 		tabsHeight := float32(0)
 		switch {
 		case showTabs && !hoverTabs:
-			tabsHeight = tabbarHeight
+			tabsHeight = a.documentTabsHeight()
 			a.tabbar(c, colors.tabs, false)
 			a.dropStaleSplit()
 		case hoverTabs:
@@ -378,54 +397,94 @@ func (a *application) view(c *ui.Context) {
 		if tab != nil || a.project != nil {
 			width, height := c.Size()
 			height -= topbarHeight + tabsHeight + taskbarHeight + statusbarHeight
-			ui.Column(c.Key("writing area")).Grow(1).MinHeight(0).FillWidth().Clip().Children(func() {
+			areaHeight := max(0, height)
+			dock := a.computeDockLayout(width, areaHeight)
+			centerWidth := max(0, width-dock.leftPush-dock.rightPush)
+			area := ui.Column(c.Key("writing area")).Grow(1).MinHeight(0).FillWidth().Clip()
+			if colors.floatingCard && !a.focusMode {
+				area.Background(colors.canvasBg)
+			}
+			if px, py, ok := area.PointerPosition(); ok {
+				a.panels.pointerX, a.panels.pointerY, a.panels.hasPointer = px, py, true
+			} else {
+				a.panels.hasPointer = false
+			}
+			area.Children(func() {
 				if a.corkboard.open && a.project == nil {
 					a.corkboard.open = false
 				}
 				if a.continuous.open && a.project == nil {
 					a.closeContinuousMode()
 				}
-				switch {
-				case a.corkboard.open:
-					a.corkboardView(c, width)
-				case a.continuous.open:
-					a.continuousView(c, width)
-				case a.home.canvas:
-					a.canvasView(c)
-				case colors.floatingCard && (tab != nil || a.project != nil):
-					// Floating-card themes (Flat, Promise, Standard, Minimal, etc.):
-					// 8px surround in --canvas-bg with the editor card rounded by
-					// --radius-card and elevated by --card-float-shadow.
-					cardRadius := colors.def.radiusCard
-					cardBg := theme.Surface
-					if colors.editor != nil {
-						cardBg = colors.editor.Background
+				ui.Row(c.Key("writing stage row")).Grow(1).MinHeight(0).FillWidth().Children(func() {
+					if dock.leftPush > 0 {
+						ui.Box(c.Key("left dock spacer")).Width(dock.leftPush).Shrink(0).FillHeight()
 					}
-					ui.Column(c.Key("workspace stage")).Grow(1).MinHeight(0).FillWidth().
-						Padding(8).Background(colors.canvasBg).Children(func() {
-						cardShell := ui.Column(c.Key("editor card shadow")).Grow(1).MinHeight(0).FillWidth().
-							Radius(cardRadius).Background(cardBg)
-						applyThemeShadow(cardShell, colors.def.shadowCard)
-						if colors.cardBorderWidth > 0 {
-							cardShell.Border(colors.cardBorderWidth, theme.Border)
-						}
-						cardShell.Children(func() {
-							ui.Column(c.Key("editor card")).Grow(1).MinHeight(0).FillWidth().
-								Radius(cardRadius).Clip().Children(func() {
-								if tab != nil {
-									a.documentPanes(c, tab, max(0, width-16))
-								} else if a.project != nil {
-									a.scopeHome(c, max(0, width-16), max(0, height-16))
+					ui.Column(c.Key("writing center stage")).Grow(1).MinWidth(0).MinHeight(0).FillHeight().Clip().Children(func() {
+						switch {
+						case a.corkboard.open:
+							a.corkboardView(c, centerWidth)
+						case a.continuous.open:
+							a.continuousView(c, centerWidth)
+						case a.home.canvas:
+							a.canvasView(c)
+						case colors.floatingCard && (tab != nil || a.project != nil):
+							// Floating-card themes (Flat, Promise, Standard, Minimal, etc.):
+							// 8px surround in --canvas-bg with the editor card rounded by
+							// --radius-card and elevated by --card-float-shadow.
+							cardRadius := colors.def.radiusCard
+							cardBg := theme.Surface
+							if colors.editor != nil {
+								cardBg = colors.editor.Background
+							}
+							stage := ui.Column(c.Key("workspace stage")).Grow(1).MinHeight(0).FillWidth().
+								Padding(8).Background(colors.canvasBg)
+							if colors.fluent && colors.backdrop && tabsHeight > tabbarHoverStripHeight {
+								// The selected tab joins the content layer below it.
+								stage.Padding(0, 8, 8, 8)
+							}
+							stage.Children(func() {
+								cardShell := ui.Column(c.Key("editor card shadow")).Grow(1).MinHeight(0).FillWidth().
+									Radius(cardRadius)
+								switch {
+								case colors.fluent && colors.backdrop:
+									cardShell.Background(colors.card)
+								case colors.backdrop:
+									cardShell.Background(colors.card)
+									colors.liquidGlass(cardShell, cardRadius)
+								case colors.acrylicOn():
+									cardShell.Material(colors.cardMaterial()).Border(1, colors.rimColor())
+								default:
+									cardShell.Background(cardBg)
 								}
+								if !(colors.fluent && colors.backdrop) {
+									applyThemeShadow(cardShell, colors.def.shadowCard)
+								}
+								if colors.cardBorderWidth > 0 && !colors.backdrop {
+									cardShell.Border(colors.cardBorderWidth, theme.Border)
+								}
+								cardShell.Children(func() {
+									ui.Column(c.Key("editor card")).Grow(1).MinHeight(0).FillWidth().
+										Radius(cardRadius).Clip().Children(func() {
+										if tab != nil {
+											a.documentPanes(c, tab, max(0, centerWidth-16))
+										} else if a.project != nil {
+											a.scopeHome(c, max(0, centerWidth-16), max(0, areaHeight-16))
+										}
+									})
+								})
 							})
-						})
+						case tab != nil:
+							a.documentPanes(c, tab, centerWidth)
+						case a.project != nil:
+							a.scopeHome(c, centerWidth, areaHeight)
+						}
 					})
-				case tab != nil:
-					a.documentPanes(c, tab, width)
-				case a.project != nil:
-					a.scopeHome(c, width, max(0, height))
-				}
-				a.panelLayer(c, a.currentEditingTab(), width, max(0, height))
+					if dock.rightPush > 0 {
+						ui.Box(c.Key("right dock spacer")).Width(dock.rightPush).Shrink(0).FillHeight()
+					}
+				})
+				a.panelLayer(c, a.currentEditingTab(), dock, width, areaHeight)
 			})
 		}
 		a.panelTaskbar(c)
@@ -554,53 +613,74 @@ func (a *application) topbar(c *ui.Context) {
 	title := c.TitleBar()
 	pal := a.palette
 	drawRow := func() {
-		row := ui.Row(c).Height(topbarHeight).Shrink(0).Padding(0, title.Right+10, 0, title.Left+8).Gap(8).
-			BorderColor(t.Border).BorderWidth(0, 0, 1, 0).AlignItems(ui.Center)
-		if pal.topbarGrad != nil {
-			row.LinearGradient(*pal.topbarGrad)
-		} else {
-			row.Background(pal.topbarBg)
-		}
-		row.Children(func() {
-			chromeButton(c, "menu", "ファイルメニュー", 24, 24, a.busy).
-				PopoverMenuButton(a.fileMenu)
-			a.breadcrumbs(c, title.Left+title.Right)
-			direction, label := "vertical", "横書きに切り替え"
-			if a.settings.horizontal {
-				direction, label = "horizontal", "縦書きに切り替え"
+		col := ui.Column(c).FillWidth().Shrink(0)
+		col.Children(func() {
+			rowH := float32(topbarHeight)
+			bottomBorder := float32(1)
+			if pal.topbarAccentGrad != nil {
+				rowH = topbarHeight - 2
+				bottomBorder = 0
 			}
-			if a.inWriteMode() {
-				focusLabel := "エディタをフルスクリーン表示"
-				if a.focusNativeFullscreen {
-					focusLabel = "エディタを完全フルスクリーン表示"
+			row := ui.Row(c).Height(rowH).FillWidth().Shrink(0).Padding(0, title.Right+10, 0, title.Left+8).Gap(8).
+				BorderColor(t.Border).BorderWidth(0, 0, bottomBorder, 0).AlignItems(ui.Center)
+			if pal.backdrop {
+				// The title bar sits on the window's material.
+				row.Background(ui.Transparent).BorderWidth(0)
+			} else if pal.acrylicOn() {
+				row.Material(pal.barMaterial()).BorderColor(pal.rimColor())
+			} else if pal.topbarGrad != nil {
+				row.LinearGradient(*pal.topbarGrad)
+			} else {
+				row.Background(pal.topbarBg)
+			}
+			row.Children(func() {
+				chromeButton(c, "menu", "ファイルメニュー", 24, 24, a.busy).
+					PopoverMenuButton(a.fileMenu)
+				a.breadcrumbs(c, title.Left+title.Right)
+				direction, label := "vertical", "横書きに切り替え"
+				if a.settings.horizontal {
+					direction, label = "horizontal", "縦書きに切り替え"
 				}
-				if chromeButton(c, "fullscreen", focusLabel, 24, 24, a.busy).Clicked() {
-					a.toggleFocusMode()
+				if a.inWriteMode() {
+					focusLabel := "エディタをフルスクリーン表示"
+					if a.focusNativeFullscreen {
+						focusLabel = "エディタを完全フルスクリーン表示"
+					}
+					if chromeButton(c, "fullscreen", focusLabel, 24, 24, a.busy).Clicked() {
+						a.toggleFocusMode()
+					}
 				}
+				if a.project != nil && a.checkpoints.studio == nil && a.exportStudio == nil {
+					chromeButton(c, "checkpointAdd", "今の状態を保存点にする（Ctrl+Shift+S）", 24, 24, a.busy).OnClick(a.quickCheckpoint)
+				}
+				isNote := a.isNoteTab(a.currentEditingTab())
+				if isNote {
+					direction, label = "horizontal", "ノートは横書きで表示"
+				}
+				if chromeButton(c, direction, label, 24, 24, a.busy || isNote).Clicked() {
+					a.settings.horizontal = !a.settings.horizontal
+					a.focusManuscript()
+				}
+				if chromeButton(c, "theme", "テーマを選択", 24, 24, a.busy).Clicked() {
+					a.openThemePicker(false)
+				}
+				settings := chromeButton(c, "settings", "設定", 24, 24, a.busy)
+				if settings.Clicked() {
+					a.openSettings()
+				}
+				a.topbarModeSwitcher(c)
+			})
+			if pal.topbarAccentGrad != nil {
+				ui.Box(c).Height(2).FillWidth().Shrink(0).LinearGradient(*pal.topbarAccentGrad)
 			}
-			if a.project != nil && a.checkpoints.studio == nil && a.exportStudio == nil {
-				chromeButton(c, "checkpointAdd", "今の状態を保存点にする（Ctrl+Shift+S）", 24, 24, a.busy).OnClick(a.quickCheckpoint)
-			}
-			isNote := a.isNoteTab(a.currentEditingTab())
-			if isNote {
-				direction, label = "horizontal", "ノートは横書きで表示"
-			}
-			if chromeButton(c, direction, label, 24, 24, a.busy || isNote).Clicked() {
-				a.settings.horizontal = !a.settings.horizontal
-				a.focusManuscript()
-			}
-			if chromeButton(c, "theme", "テーマを選択", 24, 24, a.busy).Clicked() {
-				a.openThemePicker(false)
-			}
-			settings := chromeButton(c, "settings", "設定", 24, 24, a.busy)
-			if settings.Clicked() {
-				a.openSettings()
-			}
-			a.topbarModeSwitcher(c)
 		})
 	}
 	if pal.topbar != nil {
-		ui.Themed(c, pal.topbar).FillWidth().Shrink(0).Children(drawRow)
+		themed := ui.Themed(c, pal.topbar).FillWidth().Shrink(0)
+		if pal.acrylicOn() || pal.backdrop {
+			themed.Background(ui.Transparent)
+		}
+		themed.Children(drawRow)
 		return
 	}
 	drawRow()
@@ -659,7 +739,7 @@ func (a *application) hoverTabbar(c *ui.Context, background ui.Color) {
 		zone.Height(tabbarHoverStripHeight)
 		return
 	}
-	zone.Height(tabbarHeight).Children(func() {
+	zone.Height(a.documentTabsHeight()).Children(func() {
 		a.tabbar(c, background, true)
 	})
 }
@@ -669,29 +749,96 @@ func (a *application) tabbar(c *ui.Context, background ui.Color, overlay bool) {
 	reveal := a.revealTab
 	a.revealTab = nil
 	var closeTab *manuscriptTab
-	row := ui.Row(c).Height(tabbarHeight).FillWidth().Shrink(0).Background(background).
-		BorderColor(t.Border).BorderWidth(0, 0, 1, 0).AlignItems(ui.Center)
+	barH := a.documentTabsHeight()
+	roundedTabs := a.palette.floatingCard && !a.focusMode && !overlay
+	rowBg := background
+	if roundedTabs {
+		rowBg = a.palette.canvasBg
+	}
+	row := ui.Row(c).Height(barH).FillWidth().Shrink(0).Background(rowBg).AlignItems(ui.Center)
+	if !roundedTabs {
+		row.BorderColor(t.Border).BorderWidth(0, 0, 1, 0)
+	} else {
+		topPad := float32(5)
+		if barH <= 28 {
+			topPad = 3
+		}
+		row.Padding(topPad, 8, 0, 8).Gap(4)
+	}
 	if overlay {
 		row.Shadow(0, 8, 18, 0, ui.Hex("#000000").Alpha(.18))
 	}
+	innerH := max(20, barH-1)
+	if roundedTabs {
+		topPad := float32(5)
+		if barH <= 28 {
+			topPad = 3
+		}
+		innerH = max(20, barH-topPad)
+	}
+	tabRadius := min(float32(10), min(max(a.palette.def.radiusControl, 6), innerH/2))
+	tabFontSize := float32(12)
+	if innerH < 26 {
+		tabFontSize = 11
+	}
+	closeSize := min(float32(22), max(16, innerH-8))
 	row.Children(func() {
 		visible := a.visibleTabs()
 		if len(visible) == 0 {
-			ui.Text(c, "開いている文書はありません").FontSize(12).TextColor(t.TextMuted).Padding(0, 14)
+			ui.Text(c, "開いている文書はありません").FontSize(tabFontSize).TextColor(t.TextMuted).Padding(0, 14)
 		}
-		ui.ScrollHorizontal(c).Grow(1).MinWidth(0).FillHeight().ScrollbarAxes(false, false).Children(func() {
-			ui.Row(c).Height(34).Padding(0, 4).Children(func() {
+		scroller := ui.ScrollHorizontal(c).Grow(1).MinWidth(0).FillHeight().ScrollbarAxes(false, false).
+			TrackScroll(&a.tabScroll).HandleInput(a.tabStripWheel)
+		tabW := tabStripItemWidth(scroller.Bounds().W, len(visible), roundedTabs)
+		scroller.Children(func() {
+			strip := ui.Row(c).Height(innerH).AlignItems(ui.Center)
+			if roundedTabs {
+				strip.Gap(4)
+			} else {
+				strip.Padding(0, 4)
+			}
+			strip.Children(func() {
 				for _, tab := range visible {
 					active := tab == a.active
-					bar := ui.Column(c).Key(tab).Width(210).Height(34).Shrink(0).
-						BorderColor(t.Border).BorderWidth(0, 1, 0, 0).Clip()
+					bar := ui.Column(c).Key(tab).Width(tabW).Height(innerH).Shrink(0).Clip()
 					ink := t.TextMuted
-					switch {
-					case active:
-						bar.Background(t.Background)
-						ink = t.Text
-					case bar.Hovered():
-						bar.Background(t.SurfaceHover)
+					if roundedTabs {
+						bar.Radius(tabRadius)
+						switch {
+						case a.palette.fluent && a.palette.backdrop:
+							// WinUI TabView: the selected tab is the top of the content
+							// layer, rounded at its top corners, and the others are clear.
+							bar.Radius(8, 8, 0, 0)
+							if active {
+								bar.Background(a.palette.card)
+								ink = t.Text
+							} else if bar.Hovered() {
+								bar.Background(t.SurfaceHover)
+							}
+						case active && a.palette.backdrop:
+							bar.Background(a.palette.card)
+							a.palette.liquidGlass(bar, tabRadius)
+							applyThemeShadow(bar, a.palette.def.shadowCard)
+							ink = t.Text
+						case active && a.palette.acrylicOn():
+							bar.Material(a.palette.cardMaterial()).Border(1, a.palette.rimColor())
+							ink = t.Text
+						case active:
+							bar.Background(t.Background).Border(1, t.Border)
+							applyThemeShadow(bar, a.palette.def.shadowCard)
+							ink = t.Text
+						case bar.Hovered():
+							bar.Background(t.Background.Alpha(.55))
+						}
+					} else {
+						bar.BorderColor(t.Border).BorderWidth(0, 1, 0, 0)
+						switch {
+						case active:
+							bar.Background(t.Background)
+							ink = t.Text
+						case bar.Hovered():
+							bar.Background(t.SurfaceHover)
+						}
 					}
 					if tab == reveal {
 						bar.ScrollIntoView()
@@ -721,8 +868,8 @@ func (a *application) tabbar(c *ui.Context, background ui.Color, overlay bool) {
 								Gap(8).AlignItems(ui.Center).Justify(ui.Start).FocusRingOffset(-2).
 								Tooltip(name).Disabled(a.busy).Clip()
 							selectButton.Children(func() {
-								panelIcon(c, "file", 14, ink)
-								ui.Text(c, name).FontSize(12).FontWeight(650).TextColor(ink).
+								panelIcon(c, "file", min(14, max(12, innerH-12)), ink)
+								ui.Text(c, name).FontSize(tabFontSize).FontWeight(650).TextColor(ink).
 									Grow(1).Shrink(1).MinWidth(0).SingleLine().Ellipsis("…")
 								if tab.editor.Dirty() || tab.saveError != "" {
 									dot := t.Warning
@@ -735,7 +882,7 @@ func (a *application) tabbar(c *ui.Context, background ui.Color, overlay bool) {
 							if selectButton.Clicked() {
 								a.selectTab(tab)
 							}
-							closeButton := chromeButton(c, "×", name+"を閉じる", 22, 22, a.busy)
+							closeButton := chromeButton(c, "×", name+"を閉じる", closeSize, closeSize, a.busy)
 							if !active && !bar.Hovered() && !closeButton.Focused() {
 								closeButton.Opacity(0)
 							}
@@ -743,8 +890,11 @@ func (a *application) tabbar(c *ui.Context, background ui.Color, overlay bool) {
 								closeTab = tab
 							}
 						})
+						if active && a.palette.topbarAccentGrad != nil {
+							ui.Box(c).Height(2).FillWidth().Shrink(0).LinearGradient(*a.palette.topbarAccentGrad)
+						}
 					})
-					if active {
+					if active && !roundedTabs && a.palette.topbarAccentGrad == nil {
 						accent := t.Accent
 						bar.Draw(func(p *ui.Painter, r ui.Rect) {
 							p.Fill(ui.Rect{X: r.X, Y: r.Y + r.H - 1, W: r.W, H: 1}, accent, 0)
@@ -786,13 +936,68 @@ func (a *application) tabbar(c *ui.Context, background ui.Color, overlay bool) {
 				}
 			})
 		})
-		if chromeButton(c, "plus", "新しいタブ", 34, 26, a.busy).Clicked() {
+		plusH := min(float32(26), max(18, innerH-4))
+		plusBtn := chromeButton(c, "plus", "新しいタブ", 34, plusH, a.busy)
+		if roundedTabs {
+			plusBtn.Radius(tabRadius)
+		}
+		if plusBtn.Clicked() {
 			a.addTab("", document.File{})
 		}
 	})
 	if closeTab != nil {
 		a.closeTab(closeTab)
 	}
+}
+
+// Then's .documentTabItem is flex: 0 1 210px with min-width 116px inside
+// .documentTabsList (padding 0 4px): tabs shrink to share the strip before it
+// scrolls. view is the strip's width as last laid out (0 before the first).
+const (
+	tabItemWidth    = 210
+	tabItemMinWidth = 116
+)
+
+func tabStripItemWidth(view float32, n int, rounded bool) float32 {
+	if n <= 0 || view <= 0 {
+		return tabItemWidth
+	}
+	room := view - 8
+	if rounded {
+		room = view - float32(n-1)*4
+	}
+	return min(float32(tabItemWidth), max(float32(tabItemMinWidth), float32(math.Floor(float64(room/float32(n))))))
+}
+
+// tabStripWheel is Then's DocumentTabs wheel handler: a vertical wheel turn
+// scrolls overflowing tabs sideways (no scrollbar is shown). Ctrl+wheel and
+// Shift+wheel keep their usual meaning. It takes only the wheel, so the
+// tabs' buttons still get their presses.
+func (a *application) tabStripWheel(ev ui.InputEvent) bool {
+	if ev.Kind != ui.InputScroll || ev.Mods&(ui.Ctrl|ui.Shift) != 0 {
+		return false
+	}
+	s := &a.tabScroll
+	if s.MaxX <= 0 || abs32(ev.DX) >= abs32(ev.DY) {
+		return false
+	}
+	if ev.Precise || !s.Scrolling() {
+		a.tabWheelTo = s.X
+	}
+	a.tabWheelTo = min(s.MaxX, max(0, a.tabWheelTo+ev.DY))
+	if ev.Precise {
+		s.X = a.tabWheelTo
+	} else {
+		s.ScrollTo(a.tabWheelTo, s.Y, ui.Animation{Duration: 150 * time.Millisecond, Ease: ui.EaseOut})
+	}
+	return true
+}
+
+func abs32(v float32) float32 {
+	if v < 0 {
+		return -v
+	}
+	return v
 }
 
 func (a *application) screenModeLabel() string {
@@ -933,8 +1138,14 @@ func (a *application) topbarModeSwitcher(c *ui.Context) {
 func (a *application) statusbar(c *ui.Context, background ui.Color) {
 	tab := a.currentEditingTab()
 	t := c.Theme()
-	ui.Row(c).Height(statusbarHeight).Shrink(0).Padding(0, 14).Gap(8).Background(background).
-		BorderColor(t.Border).BorderWidth(1, 0, 0, 0).AlignItems(ui.Center).Children(func() {
+	bar := ui.Row(c).Height(statusbarHeight).Shrink(0).Padding(0, 14).Gap(8).Background(background).
+		BorderColor(t.Border).BorderWidth(1, 0, 0, 0).AlignItems(ui.Center)
+	if a.palette.backdrop {
+		bar.Background(ui.Transparent).BorderColor(a.palette.stroke)
+	} else if a.palette.acrylicOn() {
+		bar.Material(a.palette.barMaterial()).BorderColor(a.palette.rimColor())
+	}
+	bar.Children(func() {
 		if tab == nil {
 			ui.Text(c, a.status).FontSize(11).TextColor(t.TextMuted).Shrink(1).MinWidth(0).SingleLine().Ellipsis("…")
 			a.checkpointStatus(c)

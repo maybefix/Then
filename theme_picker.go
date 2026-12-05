@@ -113,9 +113,9 @@ func floatingCardThemeSpec(themeID string) (canvasBg string, borderWidth float32
 	case "blue-sky-dark":
 		return "#040b1e", 0, true
 	case "orchestrating-light":
-		return "#e7ebf2", 0, true
+		return "#e9edf5", 0, true
 	case "orchestrating-dark":
-		return "#0d111b", 0, true
+		return "#090d17", 1, true
 	case "shaping-light":
 		return "#efefef", 0, true
 	case "shaping-dark":
@@ -125,7 +125,7 @@ func floatingCardThemeSpec(themeID string) (canvasBg string, borderWidth float32
 	case "express-dark":
 		return "#09120b", 0, true
 	case "promise-light":
-		return "#d6e8de", 0, true
+		return "#e4ebe7", 0, true
 	case "promise-dark":
 		return "#05100b", 0, true
 	case "flat-light":
@@ -152,6 +152,12 @@ func floatingCardThemeSpec(themeID string) (canvasBg string, borderWidth float32
 		return "#f7f4f5", 0, true
 	case "rose-dark":
 		return "#1c181a", 0, true
+	case "fluent-light":
+		return "#f3f3f3", 1, true
+	case "fluent-dark":
+		return "#202020", 1, true
+	case "acrylic-glass-light", "acrylic-glass-dark":
+		return "", 0, true
 	case "aplil-light", "blossom-light":
 		return "#f5eeef", 0, true
 	case "aplil-dark", "blossom-dark":
@@ -178,6 +184,9 @@ func writingColorsForTheme(themeID, uiFont string) writingPalette {
 	t.Radius = def.radiusControl
 	if uiFont != "" {
 		t.Font = uiFont
+	}
+	if isFluentTheme(def.id) {
+		applyFluentTokens(t, def.dark)
 	}
 
 	var editorTheme *ui.Theme
@@ -242,26 +251,35 @@ func writingColorsForTheme(themeID, uiFont string) writingPalette {
 	if floatingCard && canvasBgHex != "" {
 		canvasBg = ui.Hex(canvasBgHex)
 	}
+	sidebarGrad := toLinearGradient(def.sidebarGrad)
+	if def.acrylic != nil {
+		// The wallpaper shows wherever a surface is not glass.
+		canvasBg = ui.Transparent
+		sidebarGrad = &acrylicTransparent
+	}
 
 	return writingPalette{
-		def:             def,
-		theme:           t,
-		editor:          editorTheme,
-		topbar:          topbarTheme,
-		tabs:            ui.Hex(def.tabs),
-		status:          ui.Hex(def.status),
-		topbarBg:        topbarBg,
-		topbarGrad:      toLinearGradient(def.topbarGrad),
-		sidebarGrad:     toLinearGradient(def.sidebarGrad),
-		editorGrad:      toLinearGradient(def.editorGrad),
-		editorRadial:    def.editorRadial,
-		actionGrad:      toLinearGradient(def.actionGrad),
-		actionText:      ui.Hex(def.actionText),
-		captionDark:     def.topbarCaptionDark,
-		editorDark:      def.editorDark,
-		floatingCard:    floatingCard,
-		canvasBg:        canvasBg,
-		cardBorderWidth: cardBorderWidth,
+		def:              def,
+		theme:            t,
+		editor:           editorTheme,
+		topbar:           topbarTheme,
+		tabs:             ui.Hex(def.tabs),
+		status:           ui.Hex(def.status),
+		topbarBg:         topbarBg,
+		topbarGrad:       toLinearGradient(def.topbarGrad),
+		topbarAccentGrad: toLinearGradient(def.topbarAccentGrad),
+		sidebarGrad:      sidebarGrad,
+		editorGrad:       toLinearGradient(def.editorGrad),
+		editorRadial:     def.editorRadial,
+		actionGrad:       toLinearGradient(def.actionGrad),
+		actionText:       ui.Hex(def.actionText),
+		captionDark:      def.topbarCaptionDark,
+		editorDark:       def.editorDark,
+		floatingCard:     floatingCard,
+		canvasBg:         canvasBg,
+		cardBorderWidth:  cardBorderWidth,
+		acrylic:          def.acrylic,
+		fluent:           isFluentTheme(def.id),
 	}
 }
 

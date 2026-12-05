@@ -27,14 +27,16 @@ func TestBodySettingsDirectionAndManuscriptWidth(t *testing.T) {
 	if _, ok := view.Find("横書き本文"); !ok || !app.settings.horizontal || !tab.settings.horizontal {
 		t.Fatal("本文方向 did not change the editor")
 	}
-	if _, ok := view.Find("文字表示幅（横幅） 83%（744px）"); !ok {
+	if _, ok := view.Find("文字表示幅（横書き） 83%（735px）"); !ok {
 		t.Fatal("the horizontal measure was not displayed")
 	}
-	slider, ok := view.Find("文字表示幅")
-	if !ok {
-		t.Fatal("measure slider missing")
+	for _, label := range []string{"文字表示幅（縦書き）", "文字表示幅（横書き）"} {
+		slider, ok := view.Find(label)
+		if !ok {
+			t.Fatalf("measure slider %q missing", label)
+		}
+		view.ClickAt(slider.X+slider.W/4, slider.Y+slider.H/2)
 	}
-	view.ClickAt(slider.X+slider.W/4, slider.Y+slider.H/2)
 	if app.settings.verticalWidth != 71 || app.settings.horizontalWidth != 83 {
 		t.Fatal("the manuscript measure control changed a normal measure")
 	}

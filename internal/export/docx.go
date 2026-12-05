@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -123,7 +124,7 @@ func docxInlineXML(font string, baseHalfPoints int, in Inline, writingMode Writi
 	}
 }
 
-func docxParagraphXML(font string, baseHalfPoints int, b Block, writingMode WritingMode, leadingRuns string) string {
+func docxParagraphXML(font string, baseHalfPoints int, b Block, writingMode WritingMode, leadingRuns, styleOverride string) string {
 	if b.Kind == "blank" {
 		if leadingRuns != "" {
 			return `<w:p>` + leadingRuns + `</w:p>`
@@ -145,7 +146,11 @@ func docxParagraphXML(font string, baseHalfPoints int, b Block, writingMode Writ
 	keep := ""
 	if b.Kind == "heading" {
 		lvl := max(1, min(6, b.Level))
-		style = `<w:pStyle w:val="Heading` + strconv.Itoa(lvl) + `"/>`
+		styleID := "Heading" + strconv.Itoa(lvl)
+		if styleOverride != "" {
+			styleID = styleOverride
+		}
+		style = `<w:pStyle w:val="` + styleID + `"/>`
 		keep = "<w:keepNext/><w:keepLines/>"
 	}
 	align := `<w:jc w:val="` + b.Align + `"/>`
@@ -460,9 +465,116 @@ func docxFieldText(value string) string {
 }
 
 func docxTocEntryField(entry TocEntry) string {
-	hidden := "<w:rPr><w:vanish/></w:rPr>"
-	instr := escapeXML(fmt.Sprintf(` TC "%s" \l %d `, docxFieldText(entry.Label), entry.Indent+1))
-	return `<w:r>` + hidden + `<w:fldChar w:fldCharType="begin"/></w:r><w:r>` + hidden + `<w:instrText xml:space="preserve">` + instr + `</w:instrText></w:r><w:r>` + hidden + `<w:fldChar w:fldCharType="end"/></w:r>`
+	return docxFieldBegin + docxFieldInstr(fmt.Sprintf(` TC "%s" \l %d `, docxFieldText(entry.Label), entry.Indent+1)) + docxFieldEnd
+}
+
+type docxTocStyleSpec struct {
+	headingLevel int
+	tocLevel     int
+}
+
+func (s docxTocStyleSpec) id() string {
+	return fmt.Sprintf("ThenTocH%dL%d", s.headingLevel, s.tocLevel)
+}
+
+type docxTocPlan struct {
+	styleOverride map[[2]int]string
+	tcFields      map[[2]int]string
+	styles        []docxTocStyleSpec
+	hasTC         bool
+}
+
+func buildDocxTocPlan(doc LinkedDocument) docxTocPlan {
+	plan := docxTocPlan{
+		styleOverride: map[[2]int]string{},
+		tcFields:      map[[2]int]string{},
+	}
+	if doc.FrontMatter == nil || doc.FrontMatter.Toc == nil {
+		return plan
+	}
+	tocByID := make(map[string]TocEntry, len(doc.FrontMatter.Toc.Entries))
+	for _, e := range doc.FrontMatter.Toc.Entries {
+		tocByID[e.ID] = e
+	}
+	usedStyles := map[docxTocStyleSpec]bool{}
+	assignStyle := func(si, bi, headingLevel, indent int) {
+		spec := docxTocStyleSpec{
+			headingLevel: max(1, min(6, headingLevel)),
+			tocLevel:     max(1, min(3, indent+1)),
+		}
+		plan.styleOverride[[2]int{si, bi}] = spec.id()
+		usedStyles[spec] = true
+	}
+
+	for si, sec := range doc.Sections {
+		if sec.AnchorID != "" {
+			if e, ok := tocByID[sec.AnchorID]; ok {
+				firstNonBlank := -1
+				for bi, b := range sec.Blocks {
+					if b.Kind != "blank" {
+						firstNonBlank = bi
+						break
+					}
+				}
+				if firstNonBlank >= 0 {
+					lead := sec.Blocks[firstNonBlank]
+					if lead.Kind == "heading" && lead.AnchorID == "" && blockPlainText(lead) == e.Label {
+						assignStyle(si, firstNonBlank, lead.Level, e.Indent)
+					} else {
+						plan.tcFields[[2]int{si, 0}] += docxTocEntryField(e)
+						plan.hasTC = true
+					}
+				} else {
+					plan.tcFields[[2]int{si, 0}] += docxTocEntryField(e)
+					plan.hasTC = true
+				}
+			}
+		}
+		for bi, b := range sec.Blocks {
+			if b.AnchorID == "" {
+				continue
+			}
+			e, ok := tocByID[b.AnchorID]
+			if !ok {
+				continue
+			}
+			key := [2]int{si, bi}
+			if _, taken := plan.styleOverride[key]; !taken && b.Kind == "heading" && blockPlainText(b) == e.Label {
+				assignStyle(si, bi, b.Level, e.Indent)
+			} else {
+				plan.tcFields[key] += docxTocEntryField(e)
+				plan.hasTC = true
+			}
+		}
+	}
+
+	for spec := range usedStyles {
+		plan.styles = append(plan.styles, spec)
+	}
+	sort.Slice(plan.styles, func(i, j int) bool {
+		if plan.styles[i].tocLevel != plan.styles[j].tocLevel {
+			return plan.styles[i].tocLevel < plan.styles[j].tocLevel
+		}
+		return plan.styles[i].headingLevel < plan.styles[j].headingLevel
+	})
+	return plan
+}
+
+func docxTocFieldInstr(plan docxTocPlan) string {
+	var parts []string
+	parts = append(parts, "TOC")
+	if len(plan.styles) > 0 {
+		pairs := make([]string, 0, len(plan.styles)*2)
+		for _, spec := range plan.styles {
+			pairs = append(pairs, spec.id(), strconv.Itoa(spec.tocLevel))
+		}
+		parts = append(parts, fmt.Sprintf(`\t "%s"`, strings.Join(pairs, ",")))
+	}
+	if plan.hasTC || len(plan.styles) == 0 {
+		parts = append(parts, `\f \l "1-3"`)
+	}
+	parts = append(parts, `\h \z`)
+	return " " + strings.Join(parts, " ") + " "
 }
 
 func docxInlineMeasureMm(layout LayoutProfile) float64 {
@@ -588,16 +700,17 @@ func docxEvenPagePadding() string {
 		docxFieldSeparate + docxFieldEnd
 }
 
-func docxTocXML(doc LinkedDocument, toc ResolvedToc) string {
+func docxTocXML(doc LinkedDocument, toc ResolvedToc, plan docxTocPlan) string {
 	layout := doc.Layout
 	font := layout.Body.FontFamily
 	half := docxBodyHalfPoints(doc)
 	title := `<w:p><w:pPr><w:pStyle w:val="ThenTocTitle"/></w:pPr>` + docxFrontRun(font, toc.Title, jsRound(float64(half)*1.3), true, "") + `</w:p>`
+	tocInstr := docxTocFieldInstr(plan)
 	var entries strings.Builder
 	for i, entry := range toc.Entries {
 		begin := ""
 		if i == 0 {
-			begin = `<w:r><w:fldChar w:fldCharType="begin" w:dirty="true"/></w:r>` + docxFieldInstr(` TOC \f \l "1-3" \h \z `) + docxFieldSeparate
+			begin = `<w:r><w:fldChar w:fldCharType="begin" w:dirty="true"/></w:r>` + docxFieldInstr(tocInstr) + docxFieldSeparate
 		}
 		end := ""
 		if i == len(toc.Entries)-1 {
@@ -615,7 +728,7 @@ func docxTocXML(doc LinkedDocument, toc ResolvedToc) string {
 	return title + entries.String() + `<w:p><w:pPr>` + docxFrontSectionProperties(layout, "", false) + `</w:pPr>` + padding + `</w:p>`
 }
 
-func docxFrontMatterXML(doc LinkedDocument) string {
+func docxFrontMatterXML(doc LinkedDocument, plan docxTocPlan) string {
 	fm := doc.FrontMatter
 	if fm == nil {
 		return ""
@@ -632,44 +745,24 @@ func docxFrontMatterXML(doc LinkedDocument) string {
 		}
 	}
 	if fm.Toc != nil {
-		parts = append(parts, docxTocXML(doc, *fm.Toc))
+		parts = append(parts, docxTocXML(doc, *fm.Toc, plan))
 	}
 	return strings.Join(parts, "\n")
 }
 
-func docxDocumentXML(doc LinkedDocument, parts []docxSectionParts) string {
+func docxDocumentXML(doc LinkedDocument, parts []docxSectionParts, plan docxTocPlan) string {
 	font := doc.Layout.Body.FontFamily
 	half := docxBodyHalfPoints(doc)
-	tocByID := map[string]TocEntry{}
-	if doc.FrontMatter != nil && doc.FrontMatter.Toc != nil {
-		for _, e := range doc.FrontMatter.Toc.Entries {
-			tocByID[e.ID] = e
-		}
-	}
-	entryField := func(id string) string {
-		if id == "" {
-			return ""
-		}
-		if e, ok := tocByID[id]; ok {
-			return docxTocEntryField(e)
-		}
-		return ""
-	}
 	secXMLs := make([]string, len(doc.Sections))
 	for si, sec := range doc.Sections {
-		secField := entryField(sec.AnchorID)
 		blocks := sec.Blocks
-		if len(blocks) == 0 && secField != "" {
+		if len(blocks) == 0 && plan.tcFields[[2]int{si, 0}] != "" {
 			blocks = []Block{{Kind: "blank", Align: "start"}}
 		}
 		paras := make([]string, len(blocks))
 		for bi, b := range blocks {
-			lead := ""
-			if bi == 0 {
-				lead = secField
-			}
-			lead += entryField(b.AnchorID)
-			paras[bi] = docxParagraphXML(font, half, b, doc.Layout.Body.WritingMode, lead)
+			key := [2]int{si, bi}
+			paras[bi] = docxParagraphXML(font, half, b, doc.Layout.Body.WritingMode, plan.tcFields[key], plan.styleOverride[key])
 		}
 		joined := strings.Join(paras, "\n")
 		if si < len(doc.Sections)-1 {
@@ -680,11 +773,11 @@ func docxDocumentXML(doc LinkedDocument, parts []docxSectionParts) string {
 	finalIdx := len(doc.Sections) - 1
 	return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` + "\n" +
 		`<w:document xmlns:w="` + wordNS + `" xmlns:r="` + relNS + `" xmlns:wp="` + wpNS + `" xmlns:a="` + drawingNS + `" xmlns:pic="` + picNS + `"><w:body>` +
-		docxFrontMatterXML(doc) + strings.Join(secXMLs, "\n") + docxSectionProperties(doc, finalIdx, parts[finalIdx]) +
+		docxFrontMatterXML(doc, plan) + strings.Join(secXMLs, "\n") + docxSectionProperties(doc, finalIdx, parts[finalIdx]) +
 		`</w:body></w:document>`
 }
 
-func docxTocStylesXML(doc LinkedDocument, font string, halfPoints int) string {
+func docxTocStylesXML(doc LinkedDocument, font string, halfPoints int, plan docxTocPlan) string {
 	tabPos := mmToTwips(docxInlineMeasureMm(doc.Layout))
 	charTwips := halfPoints * 10
 	var levels strings.Builder
@@ -694,14 +787,22 @@ func docxTocStylesXML(doc LinkedDocument, font string, halfPoints int) string {
 			level, level, tabPos, charTwips*(level-1),
 		))
 	}
+	var mapped strings.Builder
+	for _, spec := range plan.styles {
+		id := spec.id()
+		mapped.WriteString(fmt.Sprintf(
+			`<w:style w:type="paragraph" w:styleId="%s"><w:name w:val="%s"/><w:basedOn w:val="Heading%d"/><w:next w:val="Normal"/><w:semiHidden/><w:unhideWhenUsed/></w:style>`,
+			id, id, spec.headingLevel,
+		))
+	}
 	titleSize := jsRound(float64(halfPoints) * 1.3)
-	return levels.String() + fmt.Sprintf(
+	return levels.String() + mapped.String() + fmt.Sprintf(
 		`<w:style w:type="paragraph" w:styleId="ThenTocTitle"><w:name w:val="Then TOC Title"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:spacing w:after="%d"/></w:pPr><w:rPr><w:rFonts w:ascii="%s" w:hAnsi="%s" w:eastAsia="%s"/><w:b/><w:bCs/><w:sz w:val="%d"/><w:szCs w:val="%d"/></w:rPr></w:style>`,
 		titleSize*10, font, font, font, titleSize, titleSize,
 	)
 }
 
-func docxStylesXML(doc LinkedDocument) string {
+func docxStylesXML(doc LinkedDocument, plan docxTocPlan) string {
 	font := wordFontName(doc.Layout.Body.FontFamily)
 	ptSize := docxBodyPointSize(doc)
 	halfPoints := docxBodyHalfPoints(doc)
@@ -717,7 +818,7 @@ func docxStylesXML(doc LinkedDocument) string {
 	}
 	toc := ""
 	if doc.FrontMatter != nil && doc.FrontMatter.Toc != nil {
-		toc = docxTocStylesXML(doc, font, halfPoints)
+		toc = docxTocStylesXML(doc, font, halfPoints, plan)
 	}
 	return fmt.Sprintf(
 		`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="%s"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="%s" w:hAnsi="%s" w:eastAsia="%s" w:cs="%s"/><w:sz w:val="%d"/><w:szCs w:val="%d"/><w:lang w:val="ja-JP" w:eastAsia="ja-JP"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:line="%d" w:lineRule="atLeast"/><w:widowControl/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>%s%s</w:styles>`,
@@ -807,10 +908,11 @@ func GenerateDocx(doc LinkedDocument) ([]byte, error) {
 	if err := writeFile("_rels/.rels", []byte(pkgRels)); err != nil {
 		return nil, err
 	}
-	if err := writeFile("word/document.xml", []byte(docxDocumentXML(doc, sectionParts))); err != nil {
+	tocPlan := buildDocxTocPlan(doc)
+	if err := writeFile("word/document.xml", []byte(docxDocumentXML(doc, sectionParts, tocPlan))); err != nil {
 		return nil, err
 	}
-	if err := writeFile("word/styles.xml", []byte(docxStylesXML(doc))); err != nil {
+	if err := writeFile("word/styles.xml", []byte(docxStylesXML(doc, tocPlan))); err != nil {
 		return nil, err
 	}
 	if err := writeFile("word/settings.xml", []byte(docxSettingsXML(doc))); err != nil {

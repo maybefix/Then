@@ -42,6 +42,137 @@ func TestVerticalLineNumberPosition(t *testing.T) {
 	}
 }
 
+func TestLineNumbersStayAlignedOnIndentedLines(t *testing.T) {
+	sample := strings.Join([]string{
+		"通常の本文の行です。",
+		"- 箇条書きの一行目が長く続いて二行目へぶら下げで折り返される本文の確認です。",
+		"  - 入れ子の箇条書きも字下げされますが、行番号は揃います。",
+		">> 地付きの行です。",
+		"末尾の通常行です。",
+	}, "\n")
+
+	for _, mode := range []struct {
+		name       string
+		horizontal bool
+		paged      bool
+	}{
+		{"horizontal", true, false},
+		{"vertical", false, false},
+		{"horizontal-paged", true, true},
+		{"vertical-paged", false, true},
+	} {
+		t.Run(mode.name, func(t *testing.T) {
+			e := New(sample, platform.DefaultFont(), 18)
+			opts := ViewOptions{
+				Horizontal: mode.horizontal,
+				Measure:    .75,
+				LineRules:  true,
+				Paged:      mode.paged,
+			}
+			e.SetViewOptions(opts)
+			view := newTester(e)
+			// Move caret to last line so >> is formatted and list lines are not edited.
+			snap := e.Text()
+			e.doc.Caret, e.doc.Anchor = snap.Len(), snap.Len()
+			e.showSourceLine()
+			view.Frame()
+			without := view.Image()
+
+			opts.LineNumbers = true
+			e.SetViewOptions(opts)
+			view.Frame()
+			with := view.Image()
+
+			inlineStart, _ := e.geometry.InlineStart()
+			cols := e.layout.Columns()
+			if cols < 6 {
+				t.Fatalf("expected wrapped list line (>=6 display lines), got %d", cols)
+			}
+
+			// Verify list lines still keep their indent and hanging indent.
+			normalCell := e.geometry.Cell(0, 0)
+			listFirst := e.geometry.Cell(1, 0)
+			listWrap := e.geometry.Cell(2, 0)
+			if mode.horizontal {
+				if math.Abs(float64(normalCell.X-inlineStart)) > 1 {
+					t.Fatalf("normal line X=%.1f, want inlineStart %.1f", normalCell.X, inlineStart)
+				}
+				if listFirst.X <= inlineStart+5 {
+					t.Fatalf("list line should stay indented: X=%.1f inlineStart=%.1f", listFirst.X, inlineStart)
+				}
+				if listWrap.X <= listFirst.X+5 {
+					t.Fatalf("wrapped list line should keep hanging indent: wrap=%.1f first=%.1f", listWrap.X, listFirst.X)
+				}
+			} else {
+				if math.Abs(float64(normalCell.Y-inlineStart)) > 1 {
+					t.Fatalf("normal line Y=%.1f, want inlineStart %.1f", normalCell.Y, inlineStart)
+				}
+				if listFirst.Y <= inlineStart+5 {
+					t.Fatalf("list line should stay indented: Y=%.1f inlineStart=%.1f", listFirst.Y, inlineStart)
+				}
+				if listWrap.Y <= listFirst.Y+5 {
+					t.Fatalf("wrapped list line should keep hanging indent: wrap=%.1f first=%.1f", listWrap.Y, listFirst.Y)
+				}
+			}
+
+			// Verify every display line draws its line number at the common gutter,
+			// NOT shifted into the list/aligned indent.
+			var refEdge int
+			for col := 0; col < cols; col++ {
+				cell := e.geometry.Cell(col, 0)
+				var gutter, indented image.Rectangle
+				if mode.horizontal {
+					gutter = image.Rect(int(inlineStart)-40, int(cell.Y), int(inlineStart)-4, int(cell.Y+cell.H))
+					if cell.X > inlineStart+12 {
+						indented = image.Rect(int(inlineStart)+2, int(cell.Y)+2, int(cell.X)-2, int(cell.Y+cell.H)-2)
+					}
+				} else {
+					gutter = image.Rect(int(cell.X), int(inlineStart)-28, int(cell.X+cell.W), int(inlineStart)-2)
+					if cell.Y > inlineStart+12 {
+						indented = image.Rect(int(cell.X)+2, int(inlineStart)+2, int(cell.X+cell.W)-2, int(cell.Y)-2)
+					}
+				}
+				gutter = gutter.Intersect(with.Bounds())
+				diff := diffBounds(without, with, gutter)
+				if diff.Empty() {
+					t.Fatalf("col %d: no line number drawn in aligned gutter %v", col, gutter)
+				}
+				edge := diff.Max.X
+				if !mode.horizontal {
+					edge = (diff.Min.Y + diff.Max.Y) / 2
+				}
+				if col == 0 {
+					refEdge = edge
+				} else if d := edge - refEdge; d < -3 || d > 3 {
+					t.Fatalf("col %d: line number edge=%d differs from normal line ref=%d (diff=%v)", col, edge, refEdge, diff)
+				}
+				if !indented.Empty() {
+					indented = indented.Intersect(with.Bounds())
+					if stray := diffBounds(without, with, indented); !stray.Empty() {
+						t.Fatalf("col %d: unexpected line number ink inside indented region %v: %v", col, indented, stray)
+					}
+				}
+			}
+
+			if dir := os.Getenv("THEN_TYPESETTING_SCREENSHOTS"); dir != "" {
+				writePagePNG(t, filepath.Join(dir, "go-list-line-numbers-"+mode.name+".png"), with)
+			}
+		})
+	}
+}
+
+func diffBounds(a, b *image.RGBA, area image.Rectangle) image.Rectangle {
+	var out image.Rectangle
+	for y := area.Min.Y; y < area.Max.Y; y++ {
+		for x := area.Min.X; x < area.Max.X; x++ {
+			if a.RGBAAt(x, y) != b.RGBAAt(x, y) {
+				out = out.Union(image.Rect(x, y, x+1, y+1))
+			}
+		}
+	}
+	return out
+}
+
 func TestQuoteRanges(t *testing.T) {
 	got := quoteRanges("前「外「内」外」後「次」", nil)
 	if want := [][2]int{{1, 8}, {9, 12}}; !reflect.DeepEqual(got, want) {

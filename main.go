@@ -82,6 +82,10 @@ func main() {
 		if runtime.GOOS == "windows" {
 			options.TitleBarStyle = mygo.TitleBarHidden
 			options.TitleBarHeight = 36
+			// Windows shows a material only in a window created with one:
+			// the Fluent (Mica) and Acrylic themes set theirs, and the other
+			// themes remove it (syncWindowMaterial).
+			options.Vibrancy = mygo.VibrancyMica
 		}
 		a.window = mygo.NewWindow(options)
 		// On Windows, rsrc_windows_*.syso embeds the multi-size icon.ico (16..256px) as
