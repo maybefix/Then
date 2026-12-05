@@ -390,15 +390,37 @@ func (a *application) continuousView(c *ui.Context, width float32) {
 	cv := a.continuous.view
 	if len(a.continuous.sections) == 0 || cv == nil {
 		folderName := a.corkboardFolderName(a.continuous.folder)
-		ui.Column(c.Key("continuous empty")).Fill().Background(t.Background).Children(func() {
-			if !a.focusMode {
-				a.continuousHeaderBar(c, folderName, nil)
-			}
+		emptyBody := func() {
 			ui.Column(c).Grow(1).FillWidth().AlignItems(ui.Center).Justify(ui.Center).Gap(8).Padding(24).Children(func() {
 				ui.Text(c, "このフォルダに原稿がありません").FontSize(14).FontWeight(600).TextColor(t.Text)
 				ui.Text(c, "ファイル・見出しパネルから別のフォルダを選ぶか、本文モードで原稿を作成してください。").
 					FontSize(12).TextColor(t.TextMuted)
 			})
+		}
+		if !a.focusMode && a.palette.floatingCard {
+			cardRadius := a.palette.def.radiusCard
+			ui.Column(c.Key("continuous empty stage")).Fill().Padding(8).Background(a.palette.canvasBg).Children(func() {
+				cardShell := ui.Column(c.Key("continuous empty card shadow")).Grow(1).MinHeight(0).FillWidth().
+					Radius(cardRadius).Background(t.Surface)
+				applyThemeShadow(cardShell, a.palette.def.shadowCard)
+				if a.palette.cardBorderWidth > 0 {
+					cardShell.Border(a.palette.cardBorderWidth, t.Border)
+				}
+				cardShell.Children(func() {
+					ui.Column(c.Key("continuous empty card")).Grow(1).MinHeight(0).FillWidth().
+						Radius(cardRadius).Clip().Children(func() {
+						a.continuousHeaderBar(c, folderName, nil, true)
+						emptyBody()
+					})
+				})
+			})
+			return
+		}
+		ui.Column(c.Key("continuous empty")).Fill().Background(t.Background).Children(func() {
+			if !a.focusMode {
+				a.continuousHeaderBar(c, folderName, nil, false)
+			}
+			emptyBody()
 		})
 		return
 	}
@@ -456,7 +478,7 @@ func (a *application) continuousView(c *ui.Context, width float32) {
 				}
 				ui.Column(c.Key("continuous fg")).Grow(1).MinWidth(0).MinHeight(0).Fill().ZIndex(1).Children(func() {
 					if a.editorTheme != nil {
-						ui.Themed(c.Key("continuous theme"), a.editorTheme).Grow(1).MinWidth(0).MinHeight(0).Fill().Children(func() {
+						ui.Themed(c.Key("continuous theme"), a.editorTheme).Grow(1).MinWidth(0).MinHeight(0).Fill().Background(ui.Transparent).Children(func() {
 							cv.WritingView(c, a.busy)
 						})
 					} else {
@@ -479,9 +501,6 @@ func (a *application) continuousView(c *ui.Context, width float32) {
 	}
 
 	ui.Column(c.Key("continuous mode")).Fill().Children(func() {
-		if !a.focusMode {
-			a.continuousHeaderBar(c, folderName, activeSec)
-		}
 		if !a.focusMode && a.palette.floatingCard {
 			cardRadius := a.palette.def.radiusCard
 			cardBg := t.Surface
@@ -498,19 +517,46 @@ func (a *application) continuousView(c *ui.Context, width float32) {
 				}
 				cardShell.Children(func() {
 					ui.Column(c.Key("continuous card")).Grow(1).MinHeight(0).FillWidth().
-						Radius(cardRadius).Clip().Children(drawCanvas)
+						Radius(cardRadius).Clip().Children(func() {
+						if a.editorTheme != nil {
+							ui.Themed(c.Key("continuous header theme"), a.editorTheme).FillWidth().Shrink(0).Children(func() {
+								a.continuousHeaderBar(c, folderName, activeSec, true)
+							})
+						} else {
+							a.continuousHeaderBar(c, folderName, activeSec, true)
+						}
+						drawCanvas()
+					})
 				})
 			})
 		} else {
+			if !a.focusMode {
+				a.continuousHeaderBar(c, folderName, activeSec, false)
+			}
 			ui.Column(c.Key("continuous body")).Grow(1).MinHeight(0).FillWidth().Clip().Children(drawCanvas)
 		}
 	})
 }
 
-func (a *application) continuousHeaderBar(c *ui.Context, folderName string, active *continuousSection) {
+func (a *application) continuousHeaderBar(c *ui.Context, folderName string, active *continuousSection, inCard bool) {
 	t := c.Theme()
-	ui.Row(c.Key("continuous header")).Height(32).FillWidth().Shrink(0).Padding(0, 12).Gap(8).
-		AlignItems(ui.Center).Background(portalColors(c).band).
+	height, padX := float32(32), float32(12)
+	bg := portalColors(c).band
+	if inCard {
+		height = 34
+		if a.palette.def.radiusCard >= 12 {
+			padX = 16
+		}
+		if a.palette.editorGrad != nil {
+			bg = ui.Transparent
+		} else if a.palette.editor != nil {
+			bg = a.palette.editor.Background
+		} else {
+			bg = t.Surface
+		}
+	}
+	ui.Row(c.Key("continuous header")).Height(height).FillWidth().Shrink(0).Padding(0, padX).Gap(8).
+		AlignItems(ui.Center).Background(bg).
 		BorderColor(t.Border).BorderWidth(0, 0, 1, 0).Children(func() {
 		ui.Text(c, "連続編集").FontSize(11).FontWeight(650).TextColor(t.Accent).Shrink(0)
 		ui.Text(c, fmt.Sprintf("%s（%dファイル）", folderName, len(a.continuous.sections))).

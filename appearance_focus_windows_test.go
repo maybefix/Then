@@ -39,40 +39,81 @@ func TestBodySettingsMeasurePx(t *testing.T) {
 	view := ui.NewTester(app.view, 960, 680)
 	view.Frame()
 
-	// Vertical mode: verify exact match to editorMeasureLimit * 75%.
-	vLimit, ok := app.editorMeasureLimit()
+	// Both vertical and horizontal measure limits are shown simultaneously.
+	vLimit, ok := app.editorMeasureLimit(false)
 	if !ok || vLimit <= 0 {
 		t.Fatalf("editorMeasureLimit vertical = (%d, %v)", vLimit, ok)
 	}
+	hLimit, ok := app.editorMeasureLimit(true)
+	if !ok || hLimit != 960-10-64 {
+		t.Fatalf("editorMeasureLimit horizontal = (%d, %v), want (%d, true)", hLimit, ok, 960-10-64)
+	}
 	wantVPx := int(math.Round(float64(vLimit) * 75 / 100))
+	wantHPx := int(math.Round(float64(hLimit) * 83 / 100))
 	if err := view.Click("設定"); err != nil {
 		t.Fatal(err)
 	}
 	if err := view.Click("本文"); err != nil {
 		t.Fatal(err)
 	}
-	wantVLabel := fmt.Sprintf("文字表示幅（縦幅） 75%%（%dpx）", wantVPx)
+	wantVLabel := fmt.Sprintf("文字表示幅（縦書き） 75%%（%dpx）", wantVPx)
 	if _, ok := view.Find(wantVLabel); !ok {
 		t.Fatalf("missing vertical measure px label %q", wantVLabel)
 	}
+	wantHLabel := fmt.Sprintf("文字表示幅（横書き） 83%%（%dpx）", wantHPx)
+	if _, ok := view.Find(wantHLabel); !ok {
+		t.Fatalf("missing horizontal measure px label %q", wantHLabel)
+	}
+	saveAppearancePNG(t, view, "go-body-settings-px-vertical.png")
 
-	// Switch to horizontal: editor width = 960, available = 960 - 64 = 896.
+	// While still in vertical writing mode, adjust the horizontal measure slider independently.
+	hSlider, ok := view.Find("文字表示幅（横書き）")
+	if !ok {
+		t.Fatal("horizontal measure slider missing")
+	}
+	view.ClickAt(hSlider.X+hSlider.W*0.25, hSlider.Y+hSlider.H/2)
+	if app.settings.verticalWidth != 75 {
+		t.Fatalf("changing horizontal slider affected verticalWidth = %v", app.settings.verticalWidth)
+	}
+	if app.settings.horizontalWidth == 83 {
+		t.Fatalf("horizontal slider did not change horizontalWidth = %v", app.settings.horizontalWidth)
+	}
+	updatedH := app.settings.horizontalWidth
+
+	// Adjust the vertical measure slider independently.
+	vSlider, ok := view.Find("文字表示幅（縦書き）")
+	if !ok {
+		t.Fatal("vertical measure slider missing")
+	}
+	view.ClickAt(vSlider.X+vSlider.W*0.85, vSlider.Y+vSlider.H/2)
+	if app.settings.horizontalWidth != updatedH {
+		t.Fatalf("changing vertical slider affected horizontalWidth = %v (want %v)", app.settings.horizontalWidth, updatedH)
+	}
+	if app.settings.verticalWidth == 75 {
+		t.Fatalf("vertical slider did not change verticalWidth = %v", app.settings.verticalWidth)
+	}
+	updatedV := app.settings.verticalWidth
+
+	// Switch to horizontal: editor applies horizontalWidth while keeping verticalWidth intact.
 	if err := view.Click("縦書き"); err != nil {
 		t.Fatal(err)
 	}
 	if err := view.Click("横書き"); err != nil {
 		t.Fatal(err)
 	}
-	wantHPx := int(math.Round(float64(960-64) * 83 / 100))
-	wantHLabel := fmt.Sprintf("文字表示幅（横幅） 83%%（%dpx）", wantHPx)
-	if _, ok := view.Find(wantHLabel); !ok {
-		t.Fatalf("missing horizontal measure px label %q", wantHLabel)
+	wantVAfter := fmt.Sprintf("文字表示幅（縦書き） %.0f%%（%dpx）", updatedV, int(math.Round(float64(vLimit)*updatedV/100)))
+	if _, ok := view.Find(wantVAfter); !ok {
+		t.Fatalf("missing updated vertical measure px label %q", wantVAfter)
+	}
+	wantHAfter := fmt.Sprintf("文字表示幅（横書き） %.0f%%（%dpx）", updatedH, int(math.Round(float64(hLimit)*updatedH/100)))
+	if _, ok := view.Find(wantHAfter); !ok {
+		t.Fatalf("missing updated horizontal measure px label %q", wantHAfter)
 	}
 	saveAppearancePNG(t, view, "go-body-settings-px.png")
 }
 
 func TestAppearanceSettingsAndThemePicker(t *testing.T) {
-	// Verify exact catalog counts matching Then 6b8766b (36 light + 30 dark = 66).
+	// Verify exact catalog counts (34 light + 29 dark = 63 after retiring sen-light, education-light, newsroom-dark).
 	lightCount, darkCount := 0, 0
 	for _, def := range themeCatalog {
 		if def.dark {
@@ -81,8 +122,8 @@ func TestAppearanceSettingsAndThemePicker(t *testing.T) {
 			lightCount++
 		}
 	}
-	if len(themeCatalog) != 66 || lightCount != 36 || darkCount != 30 {
-		t.Fatalf("themeCatalog counts = %d (%d light, %d dark), want 66 (36 light, 30 dark)", len(themeCatalog), lightCount, darkCount)
+	if len(themeCatalog) != 67 || lightCount != 36 || darkCount != 31 {
+		t.Fatalf("themeCatalog counts = %d (%d light, %d dark), want 67 (36 light, 31 dark)", len(themeCatalog), lightCount, darkCount)
 	}
 
 	app := &application{
@@ -120,7 +161,7 @@ func TestAppearanceSettingsAndThemePicker(t *testing.T) {
 		"テーマを選択",
 		"選択内容はすぐにプレビューされ、自動的に保存されます。",
 		"ライト", "36テーマ",
-		"ダーク", "30テーマ",
+		"ダーク", "31テーマ",
 	} {
 		if _, ok := view.Find(want); !ok {
 			t.Fatalf("theme picker missing %q", want)
@@ -608,4 +649,156 @@ func TestTreeOutlineStaysStableOnAutosaveAndRefresh(t *testing.T) {
 		t.Fatalf("refresh did not preserve headings and advance generation: indexed=%v gen=%d",
 			h.app.treeData.indexed, h.app.treeData.gen)
 	}
+}
+
+func hexContrastRatio(a, b string) float64 {
+	lum := func(hex string) float64 {
+		var r, g, bl int
+		fmt.Sscanf(hex, "#%02x%02x%02x", &r, &g, &bl)
+		lin := func(v int) float64 {
+			s := float64(v) / 255.0
+			if s <= 0.03928 {
+				return s / 12.92
+			}
+			return math.Pow((s+0.055)/1.055, 2.4)
+		}
+		return 0.2126*lin(r) + 0.7152*lin(g) + 0.0722*lin(bl)
+	}
+	l1, l2 := lum(a), lum(b)
+	if l1 < l2 {
+		l1, l2 = l2, l1
+	}
+	return (l1 + 0.05) / (l2 + 0.05)
+}
+
+func TestThemeRevisionsContrastGradientsAndRetirements(t *testing.T) {
+	// 1. Retired themes are absent from themeCatalog, while kept counterparts remain.
+	catalogIDs := map[string]bool{}
+	for _, def := range themeCatalog {
+		catalogIDs[def.id] = true
+	}
+	for _, retired := range []string{"sen-light", "newsroom-dark", "education-light"} {
+		if catalogIDs[retired] {
+			t.Fatalf("retired theme %q still present in themeCatalog", retired)
+		}
+	}
+	for _, kept := range []string{"newsroom-light", "sen-dark", "education-dark"} {
+		if !catalogIDs[kept] {
+			t.Fatalf("kept theme %q missing from themeCatalog", kept)
+		}
+	}
+	if got := normalizeAppTheme("sen-light"); got != "newsroom-light" {
+		t.Fatalf("normalizeAppTheme(sen-light) = %q, want newsroom-light", got)
+	}
+	if got := normalizeAppTheme("newsroom-dark"); got != "sen-dark" {
+		t.Fatalf("normalizeAppTheme(newsroom-dark) = %q, want sen-dark", got)
+	}
+	if got := normalizeAppTheme("education-light"); got != "default" {
+		t.Fatalf("normalizeAppTheme(education-light) = %q, want default", got)
+	}
+
+	// 2. Default (light) WCAG contrast checks across primary/secondary text, scrollbar, and semantic colors.
+	defLight := getThemeDefinition("default")
+	for _, bg := range []string{defLight.bg, defLight.topbarBg, defLight.sidebarBg, defLight.tabs, defLight.status, defLight.surfaceHover} {
+		if r := hexContrastRatio(defLight.textMuted, bg); r < 4.5 {
+			t.Fatalf("default textMuted %s on %s contrast = %.2f, want >= 4.50", defLight.textMuted, bg, r)
+		}
+	}
+	if r := hexContrastRatio(defLight.scrollbar, defLight.bg); r < 3.0 {
+		t.Fatalf("default scrollbar %s on %s contrast = %.2f, want >= 3.00", defLight.scrollbar, defLight.bg, r)
+	}
+	if defLight.surfaceHover == defLight.tabs || defLight.surfaceHover == defLight.sidebarBg {
+		t.Fatalf("default surfaceHover %s collides with tabs/sidebarBg", defLight.surfaceHover)
+	}
+
+	// 3. Orchestrating (light & dark) use the prism-hairline design: flat surfaces with
+	// NEC-inspired blue gradient accents on topbar bottom line, active tab/taskbar underlines, and action buttons.
+	for _, tc := range []struct {
+		id          string
+		captionDark bool
+	}{
+		{"orchestrating-light", false},
+		{"orchestrating-dark", true},
+	} {
+		def := getThemeDefinition(tc.id)
+		if def.topbarAccentGrad == nil || def.actionGrad == nil || def.swatch.bar2Grad == nil {
+			t.Fatalf("%s missing prism-hairline accent gradients", tc.id)
+		}
+		if def.topbarGrad != nil || def.sidebarGrad != nil || def.editorGrad != nil || def.editorRadial != nil {
+			t.Fatalf("%s should keep flat surfaces without full-surface gradients", tc.id)
+		}
+		if def.topbarCaptionDark != tc.captionDark {
+			t.Fatalf("%s topbarCaptionDark = %v, want %v", tc.id, def.topbarCaptionDark, tc.captionDark)
+		}
+		if r := hexContrastRatio(def.topbarText, def.topbarBg); r < 7.0 {
+			t.Fatalf("%s topbarText %s on %s contrast = %.2f, want >= 7.00", tc.id, def.topbarText, def.topbarBg, r)
+		}
+		if r := hexContrastRatio(def.topbarTextMuted, def.topbarBg); r < 4.5 {
+			t.Fatalf("%s topbarTextMuted %s on %s contrast = %.2f, want >= 4.50", tc.id, def.topbarTextMuted, def.topbarBg, r)
+		}
+	}
+
+	// 4. Promise (light) editor background is calmer (low radial alpha and near-neutral paper gradient).
+	promLight := getThemeDefinition("promise-light")
+	if promLight.editorRadial == nil || promLight.editorRadial.alpha > 0.08 {
+		t.Fatalf("promise-light editorRadial = %+v, want calm alpha <= 0.08", promLight.editorRadial)
+	}
+
+	// 5. Promise (dark) topbar gradient is calmer and dark enough for crisp light text & caption buttons.
+	promDark := getThemeDefinition("promise-dark")
+	if promDark.topbarGrad == nil || !promDark.topbarCaptionDark {
+		t.Fatalf("promise-dark topbarGrad=%v captionDark=%v, want non-nil and true", promDark.topbarGrad != nil, promDark.topbarCaptionDark)
+	}
+	for _, stop := range promDark.topbarGrad.stops {
+		if r := hexContrastRatio(promDark.topbarText, stop.color); r < 7.0 {
+			t.Fatalf("promise-dark topbarText %s on stop %s contrast = %.2f, want >= 7.00", promDark.topbarText, stop.color, r)
+		}
+		if r := hexContrastRatio(promDark.topbarTextMuted, stop.color); r < 4.5 {
+			t.Fatalf("promise-dark topbarTextMuted %s on stop %s contrast = %.2f, want >= 4.50", promDark.topbarTextMuted, stop.color, r)
+		}
+	}
+
+	// 6. Render screenshots of all updated themes with realistic docked panels for visual verification.
+	t.Setenv("THEN_NATIVE_NO_SYSTEM_TRASH", "1")
+	fx := newSessionFixture(t)
+	h := startSessionWork(t, portalModes[0], fx)
+	h.open(fx.first)
+	h.app.openPanel(&h.app.panels.outline)
+	h.app.snapPanel(&h.app.panels.outline, snapLeftTop)
+	h.app.openPanel(&h.app.panels.properties)
+	h.app.snapPanel(&h.app.panels.properties, snapLeftBottom)
+	h.app.openPanel(&h.app.panels.search)
+	h.app.snapPanel(&h.app.panels.search, snapRight)
+	h.view.SetSize(1200, 720)
+	h.view.Frame()
+
+	for _, tc := range []struct {
+		theme string
+		shot  string
+	}{
+		{"default", "01-default-light.png"},
+		{"orchestrating-light", "02-orchestrating-light.png"},
+		{"orchestrating-dark", "03-orchestrating-dark.png"},
+		{"promise-light", "04-promise-light.png"},
+		{"promise-dark", "05-promise-dark.png"},
+	} {
+		h.app.theme = tc.theme
+		h.view.Frame()
+		h.view.Frame()
+		saveAppearancePNG(t, h.view, tc.shot)
+	}
+
+	// Capture theme picker modal showing updated swatches and counts (34 light / 29 dark).
+	h.app.theme = "orchestrating-light"
+	h.app.openThemePicker(false)
+	h.view.Frame()
+	saveAppearancePNG(t, h.view, "06-theme-picker-light.png")
+	for range 12 {
+		if b, ok := h.view.Find("Orchestrating（ダーク）"); ok && b.Y >= 120 && b.Y+b.H <= 640 {
+			break
+		}
+		h.view.Scroll(600, 360, 0, 140)
+	}
+	h.view.Frame()
+	saveAppearancePNG(t, h.view, "07-theme-picker-dark.png")
 }

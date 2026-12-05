@@ -38,6 +38,7 @@ var writingIcons = map[string]*ui.SVG{
 	"connections": writingIcon("1.65", `<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>`),
 	"proof":       writingIcon("1.65", `<path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7Z"/><polyline points="14 3 14 7 18 7"/><polyline points="9 13.5 11 15.5 15 11"/>`),
 	"properties":  writingIcon("1.65", `<path d="M4 6h3M4 12h3M4 18h3"/><path d="M10 6h10M10 12h10M10 18h6"/>`),
+	"snap":        writingIcon("1.65", `<rect x="3" y="3" width="7" height="18" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>`),
 	"code":        writingIcon16(`<path d="m5.5 4.5-3 3.5 3 3.5M10.5 4.5l3 3.5-3 3.5"/>`),
 	"set":         writingIcon16(`<path d="M2.5 4h7M2.5 8h7M2.5 12h4.5M12 9.5v5M9.5 12h5"/>`),
 	"ptext":       writingIcon16(`<path d="M3 4h10M3 8h10M3 12h6"/>`),
@@ -64,6 +65,7 @@ type writingPalette struct {
 	theme, editor, topbar   *ui.Theme
 	tabs, status, topbarBg  ui.Color
 	topbarGrad, sidebarGrad *ui.LinearGradient
+	topbarAccentGrad        *ui.LinearGradient
 	editorGrad, actionGrad  *ui.LinearGradient
 	editorRadial            *themeRadialGrad
 	actionText              ui.Color
@@ -71,6 +73,12 @@ type writingPalette struct {
 	floatingCard            bool
 	canvasBg                ui.Color
 	cardBorderWidth         float32
+	acrylic                 *themeAcrylicSpec
+	// fluent marks the Fluent themes; backdrop is set while the OS draws
+	// the theme's material behind the window, with the translucent layer
+	// (panels), card (manuscript) and stroke colors (theme_material.go).
+	fluent, backdrop    bool
+	layer, card, stroke ui.Color
 }
 
 func writingColors(dark bool) writingPalette {
