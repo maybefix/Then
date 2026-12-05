@@ -401,7 +401,11 @@ func (a *application) view(c *ui.Context) {
 			dock := a.computeDockLayout(width, areaHeight)
 			centerWidth := max(0, width-dock.leftPush-dock.rightPush)
 			area := ui.Column(c.Key("writing area")).Grow(1).MinHeight(0).FillWidth().Clip()
-			if colors.floatingCard && !a.focusMode {
+			fluentWorkspace := colors.fluent && colors.backdrop && colors.floatingCard && !a.focusMode && tab != nil && showTabs && !hoverTabs
+			if fluentWorkspace {
+				// Join the selected tab to the entire workspace, including its docks.
+				area.Background(colors.card)
+			} else if colors.floatingCard && !a.focusMode {
 				area.Background(colors.canvasBg)
 			}
 			if px, py, ok := area.PointerPosition(); ok {
@@ -439,14 +443,12 @@ func (a *application) view(c *ui.Context) {
 							}
 							stage := ui.Column(c.Key("workspace stage")).Grow(1).MinHeight(0).FillWidth().
 								Padding(8).Background(colors.canvasBg)
-							if colors.fluent && colors.backdrop && tabsHeight > tabbarHoverStripHeight {
-								// The selected tab joins the content layer below it.
-								stage.Padding(0, 8, 8, 8)
-							}
 							stage.Children(func() {
 								cardShell := ui.Column(c.Key("editor card shadow")).Grow(1).MinHeight(0).FillWidth().
 									Radius(cardRadius)
 								switch {
+								case fluentWorkspace:
+									cardShell.Border(1, colors.stroke)
 								case colors.fluent && colors.backdrop:
 									cardShell.Background(colors.card)
 								case colors.backdrop:
