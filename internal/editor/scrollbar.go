@@ -7,13 +7,16 @@ const scrollbarWidth float32 = 10
 // WritingView reserves the scrollbar gutter along the editor's scrolling axis.
 func (e *Editor) WritingView(c *ui.Context, disabled bool) {
 	if e.geometry.Paged && e.pages.vertical {
+		e.gutterRight, e.gutterBottom = false, false
 		e.View(c, disabled)
 		return
 	}
 	pane := ui.Column(c)
-	if e.geometry.Horizontal && !e.geometry.Paged {
+	rightGutter := e.geometry.Horizontal && !e.geometry.Paged
+	if rightGutter {
 		pane.Row()
 	}
+	e.gutterRight, e.gutterBottom = rightGutter, !rightGutter
 	pane.Grow(1).MinWidth(0).MinHeight(0).FillWidth().AlignItems(ui.Stretch).Children(func() {
 		e.View(c, disabled)
 		e.scrollbarView(c, disabled)

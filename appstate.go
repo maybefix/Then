@@ -92,11 +92,20 @@ type panelLayout struct {
 	Order   []string               `json:"order"`
 	Restore []string               `json:"restore"`
 	Outline string                 `json:"outline"`
+	Dock    *panelDockLayout       `json:"dock,omitempty"`
+}
+
+type panelDockLayout struct {
+	LeftWidth  float64 `json:"leftWidth,omitempty"`
+	LeftRatio  float64 `json:"leftRatio,omitempty"`
+	RightWidth float64 `json:"rightWidth,omitempty"`
+	RightRatio float64 `json:"rightRatio,omitempty"`
 }
 
 type panelRecord struct {
 	Status string      `json:"status"`
 	Frame  *panelFrame `json:"frame,omitempty"`
+	Snap   string      `json:"snap,omitempty"`
 }
 
 type panelFrame struct {

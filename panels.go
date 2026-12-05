@@ -1,6 +1,7 @@
 package main
 
 import (
+	"math"
 	"slices"
 
 	"github.com/egoist/mygo/ui"
@@ -26,6 +27,15 @@ type panelWindow struct {
 	restore      bool
 	// shown is the frame drawn in the last frame, fitted to the layer.
 	shown ui.Rect
+
+	// Snap / dock state for 6-zone pseudo-sidebar layout.
+	snap         panelSnapZone
+	snapMenuOpen bool
+	dragFromSnap bool
+	dragOrigSnap panelSnapZone
+	dragTornOff  bool
+	dragAccumX   float32
+	dragAccumY   float32
 }
 
 type writingPanels struct {
@@ -36,6 +46,12 @@ type writingPanels struct {
 	order        []*panelWindow
 	launcher     bool
 	showHeadings bool
+
+	leftDock, rightDock dockSideState
+	snapPreview         panelSnapZone
+	draggingPanel       *panelWindow
+	pointerX, pointerY  float32
+	hasPointer          bool
 }
 
 // raise puts panel in front of the others.
@@ -53,9 +69,10 @@ func (p *writingPanels) front() *panelWindow {
 	return nil
 }
 
-// zIndex stacks the panels in their order, under the find popover.
+// zIndex stacks floating panels in their order, above docked panels (1) and
+// dock splitters (2), and under the snap preview (17) and find popover (20).
 func (p *writingPanels) zIndex(panel *panelWindow) int {
-	return 2 + max(0, slices.Index(p.order, panel))
+	return 3 + max(0, slices.Index(p.order, panel))
 }
 
 func (a *application) navigationDisabled() bool {
@@ -80,6 +97,7 @@ func (a *application) openPanel(panel *panelWindow) {
 			}
 		}
 	}
+	a.reconcilePanelSnapOnOpen(panel)
 	panel.status, panel.restore = panelOpen, false
 	a.panels.raise(panel)
 	if panel == &a.panels.search {
@@ -96,7 +114,12 @@ func (a *application) hidePanel(panel *panelWindow, status panelStatus) {
 		a.focusManuscript()
 	}
 	panel.status, panel.dragging, panel.focusWithin = status, false, false
-	panel.restore = false
+	panel.restore, panel.snapMenuOpen = false, false
+	panel.dragFromSnap, panel.dragTornOff = false, false
+	if a.panels.draggingPanel == panel {
+		a.panels.draggingPanel = nil
+		a.panels.snapPreview = snapNone
+	}
 	if panel == &a.panels.search {
 		a.search.focus = false
 	} else if panel == &a.panels.outline {
@@ -116,8 +139,14 @@ func (a *application) panelTaskbar(c *ui.Context) {
 	t, colors := c.Theme(), panelTheme(c)
 	width, _ := c.Size()
 	disabled := a.navigationDisabled()
-	ui.Row(c).Height(taskbarHeight).Shrink(0).Padding(0, 5).Gap(4).AlignItems(ui.Stretch).
-		Background(colors.sidebar).BorderColor(t.Border).BorderWidth(1, 0, 0, 0).Children(func() {
+	taskbar := ui.Row(c).Height(taskbarHeight).Shrink(0).Padding(0, 5).Gap(4).AlignItems(ui.Stretch).
+		Background(colors.sidebar).BorderColor(t.Border).BorderWidth(1, 0, 0, 0)
+	if a.palette.backdrop {
+		taskbar.Background(ui.Transparent).BorderColor(a.palette.stroke)
+	} else if a.palette.acrylicOn() {
+		taskbar.Material(a.palette.barMaterial()).BorderColor(a.palette.rimColor())
+	}
+	taskbar.Children(func() {
 		const launcherLabel = "パネル一覧"
 		launcher := panelIconButton(c, "launcher", launcherLabel, 28, 23, 0, disabled, p.launcher).
 			Expanded(p.launcher)
@@ -194,12 +223,26 @@ func (a *application) panelTaskbar(c *ui.Context) {
 				}
 				task := panelButton(c.Key(panel), item.title+state, item.taskWidth, 23, disabled).
 					Expanded(shown).Gap(5)
-				if shown || task.Hovered() {
+				if a.palette.fluent {
+					// NavigationView (top): a subtle fill on hover and the accent
+					// pill under the selected item.
+					task.Radius(4)
+					if task.Hovered() {
+						task.Background(t.SurfaceHover)
+					}
+					if shown {
+						accent := t.Accent
+						task.Draw(func(p *ui.Painter, r ui.Rect) { fluentPill(p, r, accent, true) })
+					}
+				} else if shown || task.Hovered() {
 					task.Background(colors.strong)
 				}
-				task.Draw(func(p *ui.Painter, r ui.Rect) {
-					p.Fill(ui.Rect{X: r.X, Y: r.Y + r.H - lineHeight, W: r.W, H: lineHeight}, line, 0)
-				}).Children(func() {
+				if !a.palette.fluent && (!shown || a.palette.topbarAccentGrad == nil) {
+					task.Draw(func(p *ui.Painter, r ui.Rect) {
+						p.Fill(ui.Rect{X: r.X, Y: r.Y + r.H - lineHeight, W: r.W, H: lineHeight}, line, 0)
+					})
+				}
+				task.Children(func() {
 					if item.customIcon != nil {
 						ui.Icon(c, item.customIcon).Size(14, 14).Shrink(0).TextColor(ink)
 					} else if item.fallbackInitial != "" {
@@ -208,6 +251,9 @@ func (a *application) panelTaskbar(c *ui.Context) {
 						panelIcon(c, item.icon, 14, ink)
 					}
 					ui.Text(c, item.title).FontSize(11).TextColor(ink).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0).Role(ui.RoleNone)
+					if shown && a.palette.topbarAccentGrad != nil {
+						ui.Box(c).Absolute().Left(0).Right(0).Bottom(0).Height(2).LinearGradient(*a.palette.topbarAccentGrad)
+					}
 				}).OnClick(func() {
 					if shown {
 						a.hidePanel(panel, panelMinimized)
@@ -308,7 +354,7 @@ func fitPanel(frame ui.Rect, width, height float32) ui.Rect {
 	return frame
 }
 
-func (a *application) panelLayer(c *ui.Context, tab *manuscriptTab, width, height float32) {
+func (a *application) panelLayer(c *ui.Context, tab *manuscriptTab, dock dockLayout, width, height float32) {
 	p := &a.panels
 	disabled := a.navigationDisabled()
 	// Keep the reference frames where they fit, and expose both title bars
@@ -321,7 +367,7 @@ func (a *application) panelLayer(c *ui.Context, tab *manuscriptTab, width, heigh
 		if p.showHeadings {
 			closeLabel = "見出し一覧を閉じる"
 		}
-		a.floatingPanel(c, &p.outline, outlinePanelTitle, closeLabel, frame, width, height, disabled,
+		a.floatingPanel(c, &p.outline, dock, outlinePanelTitle, closeLabel, frame, width, height, disabled,
 			func(close ui.Element, _ float32) {
 				if p.showHeadings && tab != nil {
 					a.outlineView(c, tab, close, disabled)
@@ -333,7 +379,7 @@ func (a *application) panelLayer(c *ui.Context, tab *manuscriptTab, width, heigh
 	search := &a.search
 	if p.search.status == panelOpen {
 		frame := ui.Rect{X: -1, Y: 24, W: searchWidth, H: min(530, height-29)}
-		a.floatingPanel(c, &p.search, searchPanelTitle, "検索パネルを閉じる", frame, width, height, disabled, func(_ ui.Element, panelHeight float32) {
+		a.floatingPanel(c, &p.search, dock, searchPanelTitle, "検索パネルを閉じる", frame, width, height, disabled, func(_ ui.Element, panelHeight float32) {
 			if panelHeight < 300 {
 				ui.Scroll(c.Key("search controls")).Grow(1).MinHeight(0).ScrollbarAxes(false, true).Children(func() {
 					a.panelSearchView(c, tab, disabled, false)
@@ -345,31 +391,31 @@ func (a *application) panelLayer(c *ui.Context, tab *manuscriptTab, width, heigh
 	}
 	if p.scene.status == panelOpen {
 		frame := ui.Rect{X: -1, Y: 16, W: 340, H: 460}
-		a.floatingPanel(c, &p.scene, scenePanelTitle, "この場面パネルを閉じる", frame, width, height, disabled, func(_ ui.Element, _ float32) {
+		a.floatingPanel(c, &p.scene, dock, scenePanelTitle, "この場面パネルを閉じる", frame, width, height, disabled, func(_ ui.Element, _ float32) {
 			a.scenePanelView(c, disabled)
 		})
 	}
 	if p.connections.status == panelOpen {
 		frame := ui.Rect{X: -1, Y: 42, W: 340, H: 460}
-		a.floatingPanel(c, &p.connections, connectionsPanelTitle, "つながりパネルを閉じる", frame, width, height, disabled, func(_ ui.Element, _ float32) {
+		a.floatingPanel(c, &p.connections, dock, connectionsPanelTitle, "つながりパネルを閉じる", frame, width, height, disabled, func(_ ui.Element, _ float32) {
 			a.connectionsPanelView(c, disabled)
 		})
 	}
 	if p.properties.status == panelOpen {
 		// Tauri places the fifth auxiliary panel 26 DIP lower per panel.
 		frame := ui.Rect{X: -1, Y: 16 + 4*26, W: 340, H: 460}
-		a.floatingPanel(c, &p.properties, propertiesPanelTitle, "プロパティパネルを閉じる", frame, width, height, disabled, func(_ ui.Element, _ float32) {
+		a.floatingPanel(c, &p.properties, dock, propertiesPanelTitle, "プロパティパネルを閉じる", frame, width, height, disabled, func(_ ui.Element, _ float32) {
 			a.propertiesPanelView(c, disabled)
 		})
 	}
 	if p.ideas.status == panelOpen {
 		frame := ui.Rect{X: -1, Y: 68, W: 340, H: 460}
-		a.floatingPanel(c, &p.ideas, ideaPanelTitle, "アイデアパネルを閉じる", frame, width, height, disabled,
+		a.floatingPanel(c, &p.ideas, dock, ideaPanelTitle, "アイデアパネルを閉じる", frame, width, height, disabled,
 			func(_ ui.Element, _ float32) { a.ideaPanel(c, disabled) })
 	}
 	if p.proofread.status == panelOpen {
 		frame := ui.Rect{X: -1, Y: 16 + 3*26, W: 340, H: 460}
-		a.floatingPanel(c, &p.proofread, proofreadPanelTitle, "校正パネルを閉じる", frame, width, height, disabled,
+		a.floatingPanel(c, &p.proofread, dock, proofreadPanelTitle, "校正パネルを閉じる", frame, width, height, disabled,
 			func(_ ui.Element, _ float32) { a.proofreadPanelView(c, disabled) })
 	}
 	for i, rv := range a.plugins.views {
@@ -379,19 +425,22 @@ func (a *application) panelLayer(c *ui.Context, tab *manuscriptTab, width, heigh
 			continue
 		}
 		frame := ui.Rect{X: -1, Y: 16 + float32(5+i)*26, W: 340, H: 460}
-		a.floatingPanel(c, pw, v.view.Title, v.view.Title+"パネルを閉じる", frame, width, height, disabled,
+		a.floatingPanel(c, pw, dock, v.view.Title, v.view.Title+"パネルを閉じる", frame, width, height, disabled,
 			func(_ ui.Element, _ float32) { a.pluginToolPanelBody(c, v) })
 	}
-	a.treeReferencePanel(c, width, height, disabled)
+	a.treeReferencePanel(c, dock, width, height, disabled)
+	a.dockSplitters(c, dock, width, height, disabled)
+	a.snapPreviewOverlay(c, width, height)
 	if a.quickFindOpen && tab != nil {
 		if !p.search.focusWithin || a.quickFind.focus || a.projectSearch.scope != searchDocument {
 			search = &a.quickFind
 		}
 		t := c.Theme()
-		popoverWidth, right := min(452, max(0, width-28)), float32(14)
+		centerWidth := max(0, width-dock.leftPush-dock.rightPush)
+		popoverWidth, right := min(452, max(0, centerWidth-28)), dock.rightPush+14
 		if a.splitActive() {
 			// Inside the active pane, as Tauri's .editorFrame[data-split] .editorFindPopover.
-			popoverWidth, right = min(452, max(0, a.activePaneWidth-16)), a.activePaneInset+8
+			popoverWidth, right = min(452, max(0, a.activePaneWidth-16)), dock.rightPush+a.activePaneInset+8
 		}
 		popoverRadius := min(float32(16), max(a.palette.def.radiusCard, 0))
 		popover := ui.Column(c.Key("quick find")).Absolute().Top(14+paneHeaderOffset(a)).Right(right).Width(popoverWidth).
@@ -434,30 +483,85 @@ func (a *application) panelLayer(c *ui.Context, tab *manuscriptTab, width, heigh
 	}
 }
 
-func (a *application) floatingPanel(c *ui.Context, panel *panelWindow, title, closeLabel string, initial ui.Rect,
+func (a *application) floatingPanel(c *ui.Context, panel *panelWindow, dock dockLayout, title, closeLabel string, initial ui.Rect,
 	width, height float32, disabled bool, content func(ui.Element, float32)) {
 	c = c.Key(panel)
 	t, colors := c.Theme(), panelTheme(c)
-	frame := panel.frame
-	if frame.W == 0 {
-		frame = initial
+	dockRect, dockZone, dockSplit, dockPushed, isDocked := dock.rectFor(panel, width, height)
+	if panel.dragging && panel.dragTornOff {
+		isDocked = false
 	}
-	if panel.dragging {
-		frame = panel.draft
+	var actual ui.Rect
+	if isDocked {
+		actual = dockRect
+	} else {
+		frame := panel.frame
+		if frame.W == 0 {
+			frame = initial
+		}
+		if panel.dragging {
+			frame = panel.draft
+		}
+		actual = fitPanel(frame, width, height)
 	}
-	actual := fitPanel(frame, width, height)
 	panel.shown = actual
 	panelRadius := min(float32(16), max(a.palette.def.radiusCard, 0))
+	dockCard := isDocked && dock.floatingCard
+	dockRadius := max(a.palette.def.radiusCard, 0)
 	box := ui.Column(c).Absolute().Left(actual.X).Top(actual.Y).Size(actual.W, actual.H).
-		Role(ui.RoleGroup).Label(title+"パネル").
-		Border(1, colors.border).Radius(panelRadius).Clip().
+		Role(ui.RoleGroup).Label(title + "パネル").Clip().
 		Focusable().TabStop(false)
-	if a.palette.sidebarGrad != nil {
-		box.LinearGradient(*a.palette.sidebarGrad)
+	if dockCard {
+		box.Radius(dockRadius)
+		if a.palette.cardBorderWidth > 0 {
+			box.Border(a.palette.cardBorderWidth, t.Border)
+		}
+	} else if isDocked {
+		var topB, rightB, bottomB, leftB float32
+		if dockZone.isLeft() {
+			rightB = 1
+		} else {
+			leftB = 1
+		}
+		if dockSplit && dockZone.isTop() {
+			bottomB = 1
+		}
+		box.BorderColor(t.Border).BorderWidth(topB, rightB, bottomB, leftB).Radius(0)
 	} else {
+		box.Border(1, colors.border).Radius(panelRadius)
+	}
+	switch {
+	case a.palette.backdrop && isDocked && dockPushed:
+		// A docked sidebar beside the manuscript is a layer on the material.
+		box.Background(a.palette.layer).BorderColor(a.palette.stroke)
+		if !a.palette.fluent && dockCard {
+			a.palette.liquidGlass(box, a.palette.def.radiusCard)
+		}
+	case a.palette.backdrop:
+		// Over the manuscript, a panel is solid (in-app surface), so the text
+		// under it never shows through.
+		box.Background(ui.Hex(a.palette.def.sidebarBg))
+	case a.palette.acrylicOn():
+		box.Material(a.palette.barMaterial())
+		if dockCard || !isDocked {
+			box.BorderColor(a.palette.rimColor())
+		}
+	case a.palette.sidebarGrad != nil:
+		box.LinearGradient(*a.palette.sidebarGrad)
+	default:
 		box.Background(t.Background)
 	}
-	if !a.palette.def.shadowCard.none {
+	if dockCard {
+		if !dockPushed {
+			applyThemeShadow(box, a.palette.def.shadowPopover)
+		} else {
+			applyThemeShadow(box, a.palette.def.shadowCard)
+		}
+	} else if isDocked {
+		if !dockPushed {
+			applyThemeShadow(box, a.palette.def.shadowPopover)
+		}
+	} else if !a.palette.def.shadowCard.none {
 		applyThemeShadow(box, a.palette.def.shadowCard)
 	} else {
 		applyThemeShadow(box, a.palette.def.shadowPopover)
@@ -468,7 +572,16 @@ func (a *application) floatingPanel(c *ui.Context, panel *panelWindow, title, cl
 		c.Invalidate()
 	}
 	panel.focusWithin = focused
-	box.ZIndex(a.panels.zIndex(panel))
+	switch {
+	case panel.dragging && (!panel.dragFromSnap || panel.dragTornOff):
+		box.ZIndex(18)
+	case isDocked && dockPushed:
+		box.ZIndex(1)
+	case isDocked:
+		box.ZIndex(2)
+	default:
+		box.ZIndex(a.panels.zIndex(panel))
+	}
 	box.Pressed()
 	box.ObserveInput(func(ev ui.InputEvent) {
 		if ev.Kind == ui.InputPointerDown && ev.Button == 0 {
@@ -486,6 +599,11 @@ func (a *application) floatingPanel(c *ui.Context, panel *panelWindow, title, cl
 	box.Children(func() {
 		var closeButton ui.Element
 		headerHeight, headerBackground, separator := float32(32), colors.sidebar, float32(1)
+		if a.palette.def.sidebarBg != "" {
+			headerBackground = ui.Hex(a.palette.def.sidebarBg)
+		} else if t.Dark {
+			headerBackground = t.Surface
+		}
 		icon, heading, ink := "search", title, t.Text
 		switch panel {
 		case &a.treeReference.panel:
@@ -504,10 +622,18 @@ func (a *application) floatingPanel(c *ui.Context, panel *panelWindow, title, cl
 		if panel == &a.panels.outline {
 			headerHeight, headerBackground, separator = 35, t.Background, 0
 		}
-		ui.Row(c).Height(headerHeight).Shrink(0).Padding(0, 3, 0, 0).Gap(2).AlignItems(ui.Center).
+		if a.palette.sidebarGrad != nil && (dockCard || panel == &a.panels.outline) {
+			headerBackground = ui.Transparent
+		}
+		headerRightPad, headerLeftPad := float32(3), float32(0)
+		if dockCard && dockRadius >= 12 {
+			headerRightPad, headerLeftPad = 8, 4
+		}
+		ui.Row(c).Height(headerHeight).Shrink(0).Padding(0, headerRightPad, 0, headerLeftPad).Gap(2).AlignItems(ui.Center).
 			Background(headerBackground).BorderColor(t.Border).BorderWidth(0, 0, separator, 0).Children(func() {
 			grip := ui.Row(c).Grow(1).MinWidth(0).FillHeight().Padding(0, 3, 0, 9).Gap(7).AlignItems(ui.Center).
 				Label(title + "パネルを移動").Cursor(ui.CursorGrab).KeepFocus().Disabled(disabled)
+			grip.ContextMenu(func(m *ui.Menu) { a.populateSnapMenu(m, panel) })
 			grip.Children(func() {
 				if panel == &a.panels.outline {
 					a.filePanelScope(c, disabled)
@@ -529,53 +655,127 @@ func (a *application) floatingPanel(c *ui.Context, panel *panelWindow, title, cl
 				}
 				ui.Text(c, heading).FontSize(12).TextColor(ink).FontWeight(650).SingleLine().Ellipsis("…").MinWidth(0)
 			})
-			panelGesture(panel, grip, actual, width, height, false)
+			a.panelGesture(panel, grip, actual, initial, width, height, false, isDocked)
 			if panel == &a.panels.ideas {
 				panelIconButton(c, "canvas", "Idea Board を開く", 25, 25, 4, disabled || a.project == nil, false).
 					OnClick(a.openCanvas)
 			}
+			snapBtn := panelIconButton(c, "snap", title+"パネルを配置", 22, 25, 4, disabled, panel.snapMenuOpen).
+				Expanded(panel.snapMenuOpen)
+			snapBtn.OnClick(func() { panel.snapMenuOpen = !panel.snapMenuOpen })
+			a.panelSnapPopover(c, panel, snapBtn, disabled)
 			panelIconButton(c, "minimize", title+"パネルを最小化", 25, 25, 4, disabled, false).
 				OnClick(func() { a.hidePanel(panel, panelMinimized) })
 			closeButton = panelIconButton(c, "close", closeLabel, 25, 25, 4, disabled, false).
 				OnClick(func() { a.hidePanel(panel, panelClosed) })
 		})
 		content(closeButton, actual.H)
-		handle := ui.Box(c.Key("resize")).Absolute().Right(0).Bottom(0).Size(18, 18).ZIndex(1).
-			Label(title + "パネルをリサイズ").Cursor(ui.CursorResizeNWSE).KeepFocus().Disabled(disabled).
-			Draw(func(p *ui.Painter, r ui.Rect) {
-				x, y := r.X+r.W-3, r.Y+r.H-3
-				var grip ui.Path
-				grip.MoveTo(x-8, y).LineTo(x, y-8).MoveTo(x-4, y).LineTo(x, y-4)
-				p.StrokePath(&grip, 1, t.TextMuted)
-			})
-		panelGesture(panel, handle, actual, width, height, true)
+		if !isDocked {
+			handle := ui.Box(c.Key("resize")).Absolute().Right(0).Bottom(0).Size(18, 18).ZIndex(1).
+				Label(title + "パネルをリサイズ").Cursor(ui.CursorResizeNWSE).KeepFocus().Disabled(disabled).
+				Draw(func(p *ui.Painter, r ui.Rect) {
+					x, y := r.X+r.W-3, r.Y+r.H-3
+					var grip ui.Path
+					grip.MoveTo(x-8, y).LineTo(x, y-8).MoveTo(x-4, y).LineTo(x, y-4)
+					p.StrokePath(&grip, 1, t.TextMuted)
+				})
+			a.panelGesture(panel, handle, actual, initial, width, height, true, false)
+		}
 	})
 }
 
-func panelGesture(panel *panelWindow, handle ui.Element, actual ui.Rect, width, height float32, resize bool) {
+func (a *application) panelGesture(panel *panelWindow, handle ui.Element, actual, initial ui.Rect, width, height float32, resize, isDocked bool) {
+	clearDrag := func() {
+		panel.dragging = false
+		panel.dragFromSnap = false
+		panel.dragTornOff = false
+		panel.dragAccumX, panel.dragAccumY = 0, 0
+		if a.panels.draggingPanel == panel {
+			a.panels.draggingPanel = nil
+			a.panels.snapPreview = snapNone
+		}
+	}
 	if dx, dy, pressed := handle.Dragged(); pressed && (dx != 0 || dy != 0) {
 		if !panel.dragging {
-			panel.draft, panel.dragging = actual, true
+			panel.dragging = true
+			panel.draft = actual
+			panel.dragFromSnap = isDocked
+			panel.dragOrigSnap = panel.snap
+			panel.dragTornOff = false
+			panel.dragAccumX, panel.dragAccumY = 0, 0
+			if !resize {
+				a.panels.draggingPanel = panel
+			}
 		}
-		draft := &panel.draft
 		if resize {
+			draft := &panel.draft
 			draft.W = max(min(minPanelWidth, width-draft.X), min(draft.W+dx, width-draft.X))
 			draft.H = max(min(144, height-draft.Y), min(draft.H+dy, height-draft.Y))
 		} else {
-			draft.X = max(0, min(draft.X+dx, width-actual.W))
-			draft.Y = max(0, min(draft.Y+dy, height-actual.H))
+			if panel.dragFromSnap && !panel.dragTornOff {
+				panel.dragAccumX += dx
+				panel.dragAccumY += dy
+				if float32(math.Hypot(float64(panel.dragAccumX), float64(panel.dragAccumY))) >= snapTearOffThreshold {
+					panel.dragTornOff = true
+					restore := panel.frame
+					if restore.W <= 0 || restore.H <= 0 {
+						restore = initial
+					}
+					restore = fitPanel(restore, width, height)
+					px := actual.X + actual.W*0.5 + panel.dragAccumX
+					py := actual.Y + 16 + panel.dragAccumY
+					if a.panels.hasPointer {
+						px, py = a.panels.pointerX, a.panels.pointerY
+					}
+					restore.X = max(0, min(px-restore.W*0.5, width-restore.W))
+					restore.Y = max(0, min(py-16, height-restore.H))
+					panel.draft = restore
+				}
+			} else {
+				draft := &panel.draft
+				draft.X = max(0, min(draft.X+dx, width-draft.W))
+				draft.Y = max(0, min(draft.Y+dy, height-draft.H))
+			}
+			if !panel.dragFromSnap || panel.dragTornOff {
+				if a.panels.hasPointer {
+					a.panels.snapPreview = a.detectSnapZone(panel, a.panels.pointerX, a.panels.pointerY, width, height)
+				} else {
+					a.panels.snapPreview = snapNone
+				}
+			}
 		}
 	}
 	if _, _, ended := handle.DragEnded(); ended && panel.dragging {
-		frame := fitPanel(panel.draft, width, height)
-		if !resize {
-			frame.X = snapPanelEdge(frame.X, width-frame.W)
-			frame.Y = snapPanelEdge(frame.Y, height-frame.H)
+		if resize {
+			panel.frame = fitPanel(panel.draft, width, height)
+			clearDrag()
+			return
 		}
-		panel.frame, panel.dragging = frame, false
+		if panel.dragFromSnap && !panel.dragTornOff {
+			clearDrag()
+			return
+		}
+		target := a.panels.snapPreview
+		if a.panels.hasPointer {
+			target = a.detectSnapZone(panel, a.panels.pointerX, a.panels.pointerY, width, height)
+		}
+		if target.isSnapped() {
+			clearDrag()
+			a.snapPanel(panel, target)
+			return
+		}
+		frame := fitPanel(panel.draft, width, height)
+		frame.X = snapPanelEdge(frame.X, width-frame.W)
+		frame.Y = snapPanelEdge(frame.Y, height-frame.H)
+		panel.snap = snapNone
+		panel.frame = frame
+		clearDrag()
 	}
 	if handle.PressCanceled() {
-		panel.dragging = false
+		if panel.dragging && panel.dragFromSnap {
+			panel.snap = panel.dragOrigSnap
+		}
+		clearDrag()
 	}
 }
 

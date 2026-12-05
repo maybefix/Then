@@ -487,10 +487,11 @@ func (e *Editor) drawLineNumber(p *ui.Painter, bounds, r ui.Rect, line int, colo
 		last := glyphs[len(glyphs)-1]
 		width = last.X + last.Advance
 	}
+	inlineStart, _ := e.geometry.InlineStart()
 	// Place the numeral's center about 18 DIP above the column, as in Tauri.
-	x, y := r.X+(r.W-width)/2, r.Y-14
+	x, y := r.X+(r.W-width)/2, inlineStart-14
 	if e.geometry.Horizontal {
-		x, y = r.X-width-10, r.Y+r.H/2+3
+		x, y = inlineStart-width-10, r.Y+r.H/2+3
 	}
 	p.Glyphs(glyphs, x+bounds.X, y+bounds.Y, color)
 }

@@ -13,11 +13,13 @@ const filePanelScopeLabel = "ファイル・見出しの表示"
 
 func (a *application) filePanelScope(c *ui.Context, disabled bool) {
 	t, colors := c.Theme(), panelTheme(c)
-	title, icon, width := fileTreeTitle, "files", float32(130)
+	title, icon := fileTreeTitle, "files"
 	if a.panels.showHeadings {
-		title, icon, width = documentOutlineTitle, "write", 153
+		title, icon = documentOutlineTitle, "write"
 	}
-	button := panelButton(c, filePanelScopeLabel+"："+title, width, 27, disabled).
+	button := ui.ButtonBase(c).Role(ui.RoleButton).
+		Label(filePanelScopeLabel+"："+title).Tooltip(filePanelScopeLabel+"："+title).
+		Height(27).MinWidth(0).Shrink(1).FocusRingOffset(-2).Disabled(disabled).KeepFocus().
 		Padding(0, 5).Gap(5).AlignItems(ui.Center).Justify(ui.Start).Radius(4)
 	if button.Hovered() || button.Pressed() {
 		button.Background(colors.strong)
@@ -25,7 +27,7 @@ func (a *application) filePanelScope(c *ui.Context, disabled bool) {
 	button.Children(func() {
 		panelIcon(c, icon, 14, t.TextMuted)
 		ui.Text(c, title).FontSize(12).TextColor(colors.secondary).FontWeight(650).
-			SingleLine().Shrink(0).Role(ui.RoleNone)
+			SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Role(ui.RoleNone)
 		panelIcon(c, "chevron-down", 13, t.TextMuted)
 	}).PopoverMenuButton(func(m *ui.Menu) {
 		if m.Item(fileTreeTitle).Radio(!a.panels.showHeadings).Chosen() {
@@ -254,7 +256,9 @@ func (a *application) projectTreeRows(c *ui.Context, entries []treeRow, depth in
 		if entry.Folder {
 			line.Margin(4, 0, 0)
 		}
-		if current && !currentHeading {
+		if a.palette.fluent && (current && !currentHeading || chosen || line.Hovered()) {
+			fluentSelectedRow(line, t, current && !currentHeading || chosen)
+		} else if current && !currentHeading {
 			line.Background(t.Accent.Alpha(.1).Over(t.Background)).
 				Draw(func(p *ui.Painter, r ui.Rect) { p.Fill(ui.Rect{X: r.X, Y: r.Y, W: 2, H: r.H}, t.Accent, 0) })
 		} else if chosen {

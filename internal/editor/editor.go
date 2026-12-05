@@ -29,6 +29,10 @@ type Editor struct {
 	lineRules          bool
 	transparentBg      bool
 	scrollbarInset     float32
+	gutterRight        bool
+	gutterBottom       bool
+	paneWidth          float32
+	paneHeight         float32
 	narrow             map[clusterFace]float32 // em widths of narrow clusters
 	rubyGlyphs         glyphCache
 	tcyGlyphs          [tcyKinds]glyphCache
@@ -140,16 +144,21 @@ func (e *Editor) SelectedLength() int {
 }
 
 // MeasureLimit returns the 100% inline extent available for text (in editor
-// content DIPs), matching Then 6b8766b's editorMeasureLimit: width minus 64 for
-// horizontal writing, or height for vertical writing.
+// content DIPs) for the requested writing direction, using the outer editor
+// pane size and subtracting the continuous-view scrollbar axis so vertical and
+// horizontal limits stay consistent regardless of the current writing mode.
 func (e *Editor) MeasureLimit(horizontal bool) (float32, bool) {
-	if e.geometry.Width <= 0 || e.geometry.Height <= 0 {
-		return 0, false
+	paneW, paneH := e.paneWidth, e.paneHeight
+	if paneW <= 0 || paneH <= 0 {
+		if e.geometry.Width <= 0 || e.geometry.Height <= 0 {
+			return 0, false
+		}
+		paneW, paneH = e.geometry.Width, e.geometry.Height
 	}
 	if horizontal {
-		return max(0, e.geometry.Width-64), true
+		return max(0, paneW-scrollbarWidth-64), true
 	}
-	return max(0, e.geometry.Height), true
+	return max(0, paneH-scrollbarWidth), true
 }
 
 type ViewOptions struct {
@@ -530,7 +539,16 @@ func (e *Editor) canvasView(c *ui.Context, disabled bool) {
 		}
 	}
 	theme := c.Theme()
+	gutterRight, gutterBottom := e.gutterRight, e.gutterBottom
+	e.gutterRight, e.gutterBottom = false, false
 	canvas.Draw(func(p *ui.Painter, bounds ui.Rect) {
+		e.paneWidth, e.paneHeight = bounds.W, bounds.H
+		if gutterRight {
+			e.paneWidth += scrollbarWidth
+		}
+		if gutterBottom {
+			e.paneHeight += scrollbarWidth
+		}
 		e.resize(bounds.W, bounds.H)
 		if e.pendingView != nil && e.applyPendingView() {
 			e.revealAfterResize = false

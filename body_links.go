@@ -49,6 +49,28 @@ func (a *application) writingEditorInstance(c *ui.Context, tab *manuscriptTab, e
 			a.adjacentLinksOverlay(c, tab, ed)
 		})
 	}
+	if a.palette.backdrop {
+		// The manuscript card (app.go) is the translucent layer over the
+		// window's material; with no card, the editor fills its own area.
+		ed.SetTransparentBackground(true)
+		box := ui.Column(c.Key(ed)).Grow(1).MinWidth(0).MinHeight(0).Fill()
+		if a.focusMode || !a.palette.floatingCard {
+			box.Background(a.palette.card)
+		}
+		box.Children(drawEditor)
+		return
+	}
+	if a.palette.acrylicOn() {
+		// Acrylic: the manuscript card is frosted glass (app.go); in focus
+		// mode, with no card, the editor frosts its own area.
+		ed.SetTransparentBackground(true)
+		box := ui.Column(c.Key(ed)).Grow(1).MinWidth(0).MinHeight(0).Fill()
+		if a.focusMode || !a.palette.floatingCard {
+			box.Material(a.palette.cardMaterial())
+		}
+		box.Children(drawEditor)
+		return
+	}
 	if a.palette.editorGrad != nil {
 		// Gradient themes (Promise, Flat, Bronze, Moss, Violet, Rose) paint a
 		// diagonal linear gradient + optional radial glow behind the manuscript.
@@ -69,7 +91,7 @@ func (a *application) writingEditorInstance(c *ui.Context, tab *manuscriptTab, e
 			// focus, keyboard navigation, and wheel scrolling always hit the editor.
 			ui.Column(c.Key("editor foreground")).Grow(1).MinWidth(0).MinHeight(0).Fill().ZIndex(1).Children(func() {
 				if a.editorTheme != nil {
-					ui.Themed(c.Key("editor theme"), a.editorTheme).Grow(1).MinWidth(0).MinHeight(0).Fill().Children(drawEditor)
+					ui.Themed(c.Key("editor theme"), a.editorTheme).Grow(1).MinWidth(0).MinHeight(0).Fill().Background(ui.Transparent).Children(drawEditor)
 				} else {
 					drawEditor()
 				}

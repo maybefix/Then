@@ -97,16 +97,24 @@ func (a *application) panelLayout() *panelLayout {
 		}
 	}
 	for _, item := range panels {
-		record := panelRecord{Status: panelStatusName(item.panel.status)}
+		record := panelRecord{Status: panelStatusName(item.panel.status), Snap: item.panel.snap.name()}
 		if f := item.panel.frame; f.W > 0 && f.H > 0 {
 			record.Frame = &panelFrame{float64(f.X), float64(f.Y), float64(f.W), float64(f.H)}
 		}
 		layout.Entries[item.id] = record
-		if item.panel.status != panelClosed || record.Frame != nil {
+		if item.panel.status != panelClosed || record.Frame != nil || record.Snap != "" {
 			layout.Order = append(layout.Order, item.id)
 		}
 		if item.panel.restore {
 			layout.Restore = append(layout.Restore, item.id)
+		}
+	}
+	if p.leftDock.width > 0 || p.leftDock.ratio > 0 || p.rightDock.width > 0 || p.rightDock.ratio > 0 {
+		layout.Dock = &panelDockLayout{
+			LeftWidth:  float64(p.leftDock.width),
+			LeftRatio:  float64(p.leftDock.ratio),
+			RightWidth: float64(p.rightDock.width),
+			RightRatio: float64(p.rightDock.ratio),
 		}
 	}
 	return layout
@@ -141,7 +149,22 @@ func (a *application) applyPanelLayout(layout *panelLayout) {
 		if f := record.Frame; f != nil && finite(f.X, f.Y, f.Width, f.Height) && f.Width > 0 && f.Height > 0 {
 			panel.frame = ui.Rect{X: float32(f.X), Y: float32(f.Y), W: float32(f.Width), H: float32(f.Height)}
 		}
+		panel.snap = parsePanelSnapZone(record.Snap)
 		panel.restore = slices.Contains(layout.Restore, id) && panel.status == panelMinimized
+	}
+	if d := layout.Dock; d != nil {
+		if finite(d.LeftWidth) && d.LeftWidth > 0 {
+			p.leftDock.width = max(minPanelWidth, min(float32(d.LeftWidth), maxDockWidth))
+		}
+		if finite(d.LeftRatio) && d.LeftRatio > 0 && d.LeftRatio < 1 {
+			p.leftDock.ratio = max(0.2, min(float32(d.LeftRatio), 0.8))
+		}
+		if finite(d.RightWidth) && d.RightWidth > 0 {
+			p.rightDock.width = max(minPanelWidth, min(float32(d.RightWidth), maxDockWidth))
+		}
+		if finite(d.RightRatio) && d.RightRatio > 0 && d.RightRatio < 1 {
+			p.rightDock.ratio = max(0.2, min(float32(d.RightRatio), 0.8))
+		}
 	}
 	p.order = nil
 	for _, id := range layout.Order {
