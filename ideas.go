@@ -294,9 +294,10 @@ func ideaComposer(c *ui.Context, label string, body *string, height float32, foc
 }
 
 func (a *application) ideaCapture(c *ui.Context, disabled bool) {
-	i, t, colors := &a.ideas, c.Theme(), panelTheme(c)
+	i, t := &a.ideas, c.Theme()
+	_, _, _, captureBg := a.ideaSurfaces(c)
 	box := ui.Column(c).FillWidth().Radius(max(0, a.palette.def.radiusControl)).
-		Background(colors.strong).Border(1, t.Border)
+		Background(captureBg).Border(1, t.Border)
 	focused := box.FocusWithin()
 	wide := focused || i.body != ""
 	height, iconY := float32(22), float32(10)
@@ -330,17 +331,23 @@ func (a *application) ideaCapture(c *ui.Context, disabled bool) {
 			panelIcon(c, "plus", 15, t.TextMuted)
 		})
 		if wide {
+			onAccent := t.AccentText
+			if onAccent == (ui.Color{}) {
+				onAccent = t.Background
+			}
 			panelButton(c.Key("send"), "投稿", 69, 28, disabled || strings.TrimSpace(i.body) == "").
 				AlignSelf(ui.End).Gap(6).Radius(a.palette.def.radiusBtn).Background(t.Accent).Children(func() {
-				panelIcon(c, "plus", 14, t.Background)
-				ui.Text(c, "投稿").FontSize(12).FontWeight(650).TextColor(t.Background).Role(ui.RoleNone)
+				panelIcon(c, "plus", 14, onAccent)
+				ui.Text(c, "投稿").FontSize(12).FontWeight(650).TextColor(onAccent).Role(ui.RoleNone)
 			}).OnClick(submit)
 		}
 	})
 }
 
 func (a *application) ideaFiltersRow(c *ui.Context, disabled bool) {
-	i, t, colors := &a.ideas, c.Theme(), panelTheme(c)
+	i, t := &a.ideas, c.Theme()
+	strongBorder := t.TextMuted.Alpha(.38)
+	faintInk := t.TextMuted.Alpha(.78)
 	radius := a.palette.def.radiusBtn
 	count := 0
 	for _, post := range i.posts {
@@ -362,10 +369,10 @@ func (a *application) ideaFiltersRow(c *ui.Context, disabled bool) {
 				ink := t.TextMuted
 				button := panelButton(c.Key(filter), filter, width, 26, disabled).Radius(radius).Gap(5).Border(1, t.Border)
 				if i.filter == filter {
-					ink = colors.accentStrong
+					ink = t.Text
 					button.Background(t.Accent.Alpha(.16)).BorderColor(t.Accent)
 				} else if button.Hovered() {
-					button.BorderColor(colors.border)
+					button.BorderColor(strongBorder)
 				}
 				button.AccessSelected(i.filter == filter).Children(func() {
 					ui.Text(c, filter).FontSize(12).TextColor(ink).Role(ui.RoleNone)
@@ -378,10 +385,10 @@ func (a *application) ideaFiltersRow(c *ui.Context, disabled bool) {
 		search := ui.Row(c.Key("post search")).Width(96).MinWidth(96).Height(26).Grow(1).Shrink(0).
 			Padding(0, 7).Gap(5).AlignItems(ui.Center).Border(1, t.Border).Radius(radius)
 		if search.FocusWithin() {
-			search.BorderColor(colors.border)
+			search.BorderColor(strongBorder)
 		}
 		search.Children(func() {
-			panelIcon(c, "search", 12, colors.faint)
+			panelIcon(c, "search", 12, faintInk)
 			ui.TextInputBase(c, &i.query).Label("投稿を検索").Placeholder("検索").Grow(1).MinWidth(0).FillHeight().
 				FontSize(12).Disabled(disabled).OnTextKey(func(k ui.TextKey) bool {
 				if k.Key == ui.KeyEscape && k.Text() != "" {
@@ -395,13 +402,36 @@ func (a *application) ideaFiltersRow(c *ui.Context, disabled bool) {
 	})
 }
 
-func ideaSurfaces(c *ui.Context) (ground, card, hovered ui.Color) {
-	t, colors := c.Theme(), panelTheme(c)
-	if t.Dark {
-		return ui.Hex("#ffffff").Alpha(.04).Over(colors.sidebar), ui.Hex("#ffffff").Alpha(.12).Over(colors.sidebar),
-			ui.Hex("#ffffff").Alpha(.16).Over(colors.sidebar)
+func (a *application) ideaBaseColor(c *ui.Context) ui.Color {
+	if a.palette.def.sidebarBg != "" {
+		return ui.Hex(a.palette.def.sidebarBg)
 	}
-	return colors.sidebar.Alpha(.65).Over(ui.Hex("#ffffff")), colors.sidebar.Alpha(.1).Over(ui.Hex("#ffffff")), ui.Hex("#ffffff")
+	return c.Theme().Background
+}
+
+func (a *application) ideaSurfaces(c *ui.Context) (ground, card, hovered, capture ui.Color) {
+	t := c.Theme()
+	base := a.ideaBaseColor(c)
+	if t.Dark {
+		if a.palette.sidebarGrad != nil {
+			ground = ui.Hex("#ffffff").Alpha(.02)
+		} else {
+			ground = ui.Hex("#ffffff").Alpha(.025).Over(base)
+		}
+		card = ui.Hex("#ffffff").Alpha(.06).Over(base)
+		hovered = ui.Hex("#ffffff").Alpha(.095).Over(base)
+		capture = ui.Hex("#ffffff").Alpha(.045).Over(base)
+		return ground, card, hovered, capture
+	}
+	if a.palette.sidebarGrad != nil {
+		ground = ui.Hex("#000000").Alpha(.02)
+	} else {
+		ground = base.Alpha(.65).Over(t.Surface)
+	}
+	card = t.Surface
+	hovered = ui.Hex("#ffffff").Alpha(.6).Over(t.Surface)
+	capture = ui.Hex("#000000").Alpha(.025).Over(base)
+	return ground, card, hovered, capture
 }
 
 func (a *application) ideaPanel(c *ui.Context, disabled bool) {
@@ -434,7 +464,8 @@ func (a *application) ideaPanel(c *ui.Context, disabled bool) {
 		a.ideaFiltersRow(c, disabled)
 	})
 	now := time.Now()
-	ground, _, _ := ideaSurfaces(c)
+	ground, _, _, _ := a.ideaSurfaces(c)
+	faintInk := t.TextMuted.Alpha(.78)
 	ui.Scroll(c.Key("posts")).Grow(1).MinHeight(0).Padding(4, 12, 18).Background(ground).
 		ScrollbarAxes(false, true).Children(func() {
 		day := ""
@@ -442,7 +473,7 @@ func (a *application) ideaPanel(c *ui.Context, disabled bool) {
 			if row.depth == 0 {
 				if next := ideaDay(row.post.At, now); next != day {
 					day = next
-					ui.Text(c, day).FontSize(11).TextColor(panelTheme(c).faint).Padding(14, 2, 0)
+					ui.Text(c, day).FontSize(11).TextColor(faintInk).Padding(14, 2, 0)
 				}
 			}
 			a.ideaPost(c.Key(row.post.ID), row, disabled)
@@ -453,16 +484,18 @@ func (a *application) ideaPanel(c *ui.Context, disabled bool) {
 func (a *application) ideaPost(c *ui.Context, row ideaRow, disabled bool) {
 	i, post, t := &a.ideas, row.post, c.Theme()
 	store := i.store
-	_, surface, hovered := ideaSurfaces(c)
+	_, surface, hovered, _ := a.ideaSurfaces(c)
+	strongBorder := t.TextMuted.Alpha(.38)
+	faintInk := t.TextMuted.Alpha(.78)
 	card := ui.Column(c).AlignSelf(ui.Stretch).MinWidth(0).Padding(10, 12).Gap(7).
 		Margin(8, 0, 0, float32(min(row.depth, 3))*16).Radius(a.palette.def.radiusCard).Border(1, t.Border).Background(surface)
 	showControls := card.Hovered() || card.FocusWithin() || i.reply == post.ID || i.edit == post.ID
 	if showControls {
-		card.Background(hovered).BorderColor(panelTheme(c).border)
+		card.Background(hovered).BorderColor(strongBorder)
 	}
 	if row.depth > 0 {
 		card.BorderWidth(1, 1, 1, 2).Draw(func(p *ui.Painter, r ui.Rect) {
-			p.Fill(ui.Rect{X: r.X, Y: r.Y + 5, W: 2, H: r.H - 10}, panelTheme(c).border, 0)
+			p.Fill(ui.Rect{X: r.X, Y: r.Y + 5, W: 2, H: r.H - 10}, strongBorder, 0)
 		})
 	}
 	if row.context {
@@ -492,7 +525,7 @@ func (a *application) ideaPost(c *ui.Context, row ideaRow, disabled bool) {
 					}
 				}
 				if post.Work != nil && i.filter != ideaFilters[2] && !ideaFromWork(post, i.work) {
-					work := ui.Text(c, post.Work.Name).FontSize(11).TextColor(panelTheme(c).faint).
+					work := ui.Text(c, post.Work.Name).FontSize(11).TextColor(faintInk).
 						SingleLine().Ellipsis("…").MinWidth(0).MaxWidth(96)
 					if !disabled {
 						work.Cursor(ui.CursorGrab).Drag(editor.PostTextDrop{ID: post.ID, Body: post.Body})

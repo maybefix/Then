@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"testing"
 
 	"thennative/internal/export/vivliostyle"
@@ -196,11 +197,37 @@ func TestExportMatchesTauri6b8766b(t *testing.T) {
 					continue
 				}
 				gotStr := string(gotRaw)
+				wantStr := want.Data
 				if want.Name == "docProps/core.xml" {
 					gotStr = coreTimeRe.ReplaceAllString(gotStr, "<dcterms:$1>FIXED</dcterms:$1>")
 				}
-				if gotStr != want.Data {
-					t.Errorf("docx entry %s mismatch:\n%s", want.Name, firstDiff(gotStr, want.Data))
+				if want.Name == "word/document.xml" {
+					// Tauri 6b8766b emits vanished TC fields on every heading, which both breaks
+					// Word TOC updates and shows `{ TC ... }` inline when formatting marks are on.
+					// Go maps heading TOC targets via style-mapped TOC \t ("ThenTocH1L1,1") and
+					// falls back to non-vanished TC fields only for sections without a leading heading.
+					wantStr = strings.ReplaceAll(wantStr, "<w:rPr><w:vanish/></w:rPr>", "")
+					wantStr = strings.ReplaceAll(
+						wantStr,
+						` TOC \f \l &quot;1-3&quot; \h \z `,
+						` TOC \t &quot;ThenTocH1L1,1&quot; \f \l &quot;1-3&quot; \h \z `,
+					)
+					wantStr = strings.ReplaceAll(
+						wantStr,
+						`<w:pStyle w:val="Heading1"/><w:jc w:val="start"/><w:keepNext/><w:keepLines/><w:widowControl/></w:pPr><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> TC &quot;第一章　夜明けの港&quot; \l 1 </w:instrText></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>`,
+						`<w:pStyle w:val="ThenTocH1L1"/><w:jc w:val="start"/><w:keepNext/><w:keepLines/><w:widowControl/></w:pPr>`,
+					)
+				}
+				if want.Name == "word/styles.xml" && strings.Contains(wantStr, `w:styleId="ThenTocTitle"`) {
+					wantStr = strings.Replace(
+						wantStr,
+						`<w:style w:type="paragraph" w:styleId="ThenTocTitle">`,
+						`<w:style w:type="paragraph" w:styleId="ThenTocH1L1"><w:name w:val="ThenTocH1L1"/><w:basedOn w:val="Heading1"/><w:next w:val="Normal"/><w:semiHidden/><w:unhideWhenUsed/></w:style><w:style w:type="paragraph" w:styleId="ThenTocTitle">`,
+						1,
+					)
+				}
+				if gotStr != wantStr {
+					t.Errorf("docx entry %s mismatch:\n%s", want.Name, firstDiff(gotStr, wantStr))
 				}
 			}
 		})

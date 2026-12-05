@@ -125,7 +125,7 @@ func readReferencePDF(path string, page int) (*ui.Bitmap, int, error) {
 	return ui.NewBitmap(result.Result.Image), count.PageCount, nil
 }
 
-func (a *application) treeReferencePanel(c *ui.Context, width, height float32, disabled bool) {
+func (a *application) treeReferencePanel(c *ui.Context, dock dockLayout, width, height float32, disabled bool) {
 	r := &a.treeReference
 	if r.panel.status != panelOpen {
 		return
@@ -136,13 +136,15 @@ func (a *application) treeReferencePanel(c *ui.Context, width, height float32, d
 		frame.W, frame.H = 320, 280
 	}
 	activeFrame := frame
-	if r.panel.dragging {
+	if dockRect, _, _, _, isDocked := dock.rectFor(&r.panel, width, height); isDocked && !(r.panel.dragging && r.panel.dragTornOff) {
+		activeFrame = dockRect
+	} else if r.panel.dragging {
 		activeFrame = r.panel.draft
 	} else if r.panel.frame.W != 0 {
 		activeFrame = r.panel.frame
 	}
 	actual := fitPanel(activeFrame, width, height)
-	a.floatingPanel(c, &r.panel, title, "資料パネルを閉じる", frame, width, height, disabled, func(_ ui.Element, _ float32) {
+	a.floatingPanel(c, &r.panel, dock, title, "資料パネルを閉じる", frame, width, height, disabled, func(_ ui.Element, _ float32) {
 		if r.isPDF() {
 			a.pdfReferenceToolbar(c, disabled)
 		}

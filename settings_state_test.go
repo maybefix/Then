@@ -13,6 +13,7 @@ func TestWritingSettingsRoundTrip(t *testing.T) {
 	a.uiFontScale = 1.15
 	a.focusNativeFullscreen = true
 	a.settings.family, a.settings.size, a.settings.numbers, a.settings.lineRules = "BIZ UDMincho", 18, true, true
+	a.settings.verticalWidth, a.settings.horizontalWidth = 62, 88
 	a.settings.showComments, a.settings.adjacentLinks, a.settings.countCode = false, false, false
 	a.settings.customHeadingFont, a.settings.headingFamily = true, "BIZ UDMincho"
 	a.settings.paged, a.settings.verticalPageFlow = true, true
@@ -34,6 +35,7 @@ func TestWritingSettingsRoundTrip(t *testing.T) {
 		settings["startPageFontSource"] != "editor" || settings["uiFontScale"] != 1.15 ||
 		settings["focusModeUsesNativeFullscreen"] != true ||
 		settings["editorFontFamily"] != `"BIZ UDMincho"` || settings["fontSize"] != 18.0 || settings["showComments"] != false ||
+		settings["editorMeasureVertical"] != 62.0 || settings["editorMeasureHorizontal"] != 88.0 ||
 		settings["showAdjacentManuscriptLinks"] != false ||
 		settings["showLineRules"] != true ||
 		settings["editorDisplayMode"] != "paged" || settings["pageFlowDirection"] != "vertical" ||
@@ -63,7 +65,12 @@ func TestWritingSettingsRoundTrip(t *testing.T) {
 		t.Fatalf("appearance normalized: theme=%q uiFont=%q startEditor=%v scale=%v fs=%v",
 			c.theme, c.uiFont, c.startPageEditorFont, c.uiFontScale, c.focusNativeFullscreen)
 	}
-	if normalizeAppTheme("notion") != "worker-light" || normalizeAppTheme("skeuo-dark") != "newsroom-dark" || normalizeAppTheme("no-such-theme") != "dark" {
+	if normalizeAppTheme("notion") != "worker-light" ||
+		normalizeAppTheme("skeuo-dark") != "sen-dark" ||
+		normalizeAppTheme("sen-light") != "newsroom-light" ||
+		normalizeAppTheme("newsroom-dark") != "sen-dark" ||
+		normalizeAppTheme("education-light") != "default" ||
+		normalizeAppTheme("no-such-theme") != "dark" {
 		t.Fatalf("legacy/unknown theme normalization failed")
 	}
 	if c.settings.size != 24 || c.settings.family != defaultFontLabel || c.settings.manuscript || c.settings.msChars != 5 ||
