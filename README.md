@@ -4,7 +4,7 @@ Then は、縦書きと横書きで原稿を書ける執筆アプリです。タ
 
 ## ダウンロード
 
-Windows x64 向けのインストーラー（EXE）は GitHub Releases から入手できます。導入・更新・アンインストール手順は配布ガイドを参照してください。 [Then 0.8.0](https://github.com/maybefix/Then/releases/tag/v0.8.0) · [配布とインストール](DISTRIBUTION.md)
+Windows x64 向けのインストーラー（EXE）は GitHub Releases から入手できます。導入・更新・アンインストール手順は配布ガイド、基本的な使い方はクイックスタートを参照してください。 [Then 0.8.0](https://github.com/maybefix/Then/releases/tag/v0.8.0) · [クイックスタート](docs/QUICKSTART.md) · [配布とインストール](DISTRIBUTION.md)
 
 ## 主な機能
 

@@ -104,6 +104,7 @@
 
 ## 現在地（2026年12月6日）
 
+- スクリーンショット付きの利用者向けクイックスタートガイド（`docs/QUICKSTART.md`・`docs/images/quickstart/*.png` 9枚）を作成し、`README.md` からリンクを追加した。スクリーンショットの本文サンプルには青空文庫の宮沢賢治『銀河鉄道の夜』ほかを使用し、`THEN_QUICKSTART_SHOTS=docs\images\quickstart go test -run TestGenerateQuickstartScreenshots .`（`quickstart_screenshots_windows_test.go`）で再生成できる。
 - 0.8.0 の Windows x64 向け NSIS セットアップに著作権情報を追加した。公開用のダウンロード案内はセットアップ EXE に揃え、開発構成は `CONTRIBUTING.md`、機能追加と改善は `CHANGELOG.md` にまとめた。
 - Fluent テーマの通常のタブ表示で、Mica 上の選択タブと共通の背景面をつなぎ、その内側で編集面と左右の固定パネルの上下端を揃えた（`app.go`、`TestFluentWorkspaceAlignsWithDockedPanels`）。
 - 文書タブが溢れたときに横スクロールできるようにした（`app.go` の `tabStripWheel`・`tabStripItemWidth`、`tab_scroll_windows_test.go`）。固定版 `DocumentTabs.tsx` と同じく縦ホイールを横送りにし、スクロールバーは出さず、タブは 210〜116 DIP で縮めてから溢れさせる。
