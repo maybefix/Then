@@ -22,7 +22,9 @@ func TestWritingTreeNavigation(t *testing.T) {
 			base := t.TempDir()
 			library := filepath.Join(base, "試料ライブラリ")
 			root := writeFileOpsFixture(t, library)
+			configPath := filepath.Join(root, ".then", "project.json")
 			draft := filepath.Join(root, "海辺の記録.md")
+			cape := filepath.Join(root, "10-本文", "02-岬.md")
 			material := filepath.Join(root, "資料")
 			note := filepath.Join(material, "メモ.md")
 			imagePath := filepath.Join(material, "画像", "灯台.png")
@@ -74,6 +76,27 @@ func TestWritingTreeNavigation(t *testing.T) {
 				t.Fatal("unexpected default archive visibility or section order")
 			}
 			shot("initial")
+			h.reveal(cape)
+			portal.clickRole(ui.RoleMenuButton, "進捗: 推敲中")
+			shot("progress-menu")
+			if err := h.view.ChooseMenuItem("未着手"); err != nil {
+				t.Fatal(err)
+			}
+			portal.settle()
+			portal.find("進捗: 未着手")
+			portal.find("未着手を含む")
+			portal.missing("進捗: 推敲中")
+			_, progress, err := document.ReadWork(root)
+			if err != nil || progress["10-本文/02-岬.md"] != "" || progress["海辺の記録.md"] != "writing" {
+				t.Fatalf("unexpected saved progress: %v, %v", progress, err)
+			}
+			if portal.app.active != original || len(portal.app.visibleTabs()) != 1 {
+				t.Fatal("changing a closed manuscript's progress opened or switched tabs")
+			}
+			savedConfig, err := os.ReadFile(configPath)
+			if err != nil {
+				t.Fatal(err)
+			}
 			h.reveal(draft)
 			portal.click("海辺の記録.mdの見出しを折りたたむ")
 			portal.missing("H2 灯台、4行目")
@@ -161,7 +184,6 @@ func TestWritingTreeNavigation(t *testing.T) {
 				t.Fatal("returning to the work reopened the collapsed manuscript section")
 			}
 			portal.click("原稿")
-			cape := filepath.Join(root, "10-本文", "02-岬.md")
 			h.reveal(cape)
 			portal.clickRole(ui.RoleTreeItem, "H1 岬、1行目")
 			if portal.app.active.file.Path != cape || portal.app.active.editor.CaretLine() != 0 {
@@ -178,7 +200,7 @@ func TestWritingTreeNavigation(t *testing.T) {
 			h.view.Key(ui.Cmd, ui.KeyZ)
 			h.view.Frame()
 			portal.find("合計 71字")
-			for path, want := range map[string]string{draft: draftText, filepath.Join(root, ".then", "project.json"): config} {
+			for path, want := range map[string]string{draft: draftText, configPath: string(savedConfig)} {
 				data, err := os.ReadFile(path)
 				if err != nil || !bytes.Equal(data, []byte(want)) {
 					t.Fatalf("navigation modified %s: %v", path, err)

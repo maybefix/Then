@@ -163,7 +163,7 @@ func (a *application) scenePanelView(c *ui.Context, disabled bool) {
 								ui.Text(c, option.marker).FontSize(12).FontWeight(weight).TextColor(ink).Role(ui.RoleNone)
 							}).OnClick(func() {
 								if status != current {
-									a.setSceneProgress(tab, status)
+									a.setFileProgress(tab.file.Path, status)
 								}
 							})
 						}
@@ -197,8 +197,8 @@ func (a *application) loadProgress() {
 	}
 }
 
-// setSceneProgress is handleSetFileProgress.
-func (a *application) setSceneProgress(tab *manuscriptTab, status string) {
+// setFileProgress is handleSetFileProgress.
+func (a *application) setFileProgress(path, status string) {
 	if a.project == nil || !a.canWriteCheckpoints() {
 		return
 	}
@@ -207,7 +207,7 @@ func (a *application) setSceneProgress(tab *manuscriptTab, status string) {
 	if a.progress != nil && a.progress.root == root {
 		known = &a.progress.state
 	}
-	state, rebased, err := document.SetFileProgress(root, tab.file.Path, status, known, a.now())
+	state, rebased, err := document.SetFileProgress(root, path, status, known, a.now())
 	if err != nil {
 		message := portableStorageMessage(err.Error())
 		if storageConflict.MatchString(err.Error()) {
