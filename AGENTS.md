@@ -104,6 +104,7 @@
 
 ## 現在地（2026年12月6日）
 
+- `README.md` を利用者向けに整理し、開発構成は `CONTRIBUTING.md`、機能追加と改善は `CHANGELOG.md` にまとめた。EXE と ZIP の入手案内は 0.8.0 の公開後を対象とする。
 - Fluent テーマの通常のタブ表示で、Mica 上の選択タブと共通の背景面をつなぎ、その内側で編集面と左右の固定パネルの上下端を揃えた（`app.go`、`TestFluentWorkspaceAlignsWithDockedPanels`）。
 - 文書タブが溢れたときに横スクロールできるようにした（`app.go` の `tabStripWheel`・`tabStripItemWidth`、`tab_scroll_windows_test.go`）。固定版 `DocumentTabs.tsx` と同じく縦ホイールを横送りにし、スクロールバーは出さず、タブは 210〜116 DIP で縮めてから溢れさせる。
 - Go 独自テーマ「Fluent」（`fluent-light`/`fluent-dark`）と「Acrylic」（`acrylic-glass-light`/`acrylic-glass-dark`、`theme_acrylic.go`）を追加し全67テーマ（ライト36・ダーク31）とした。Acrylic は `themeDefinition.acrylic` の壁紙をルートに描き、各面を `plugins/glass` の `glass.Glass`（`Material`）で描く。ID の `acrylic-light`/`acrylic-dark` は旧 Tauri の廃止テーマの別名として使用済みなので使わない。
@@ -200,7 +201,7 @@
 
 ## 次の作業
 
-1. Fluent の配置を含む 0.8.0 を配布するときは、対象の実機で動作を確認する。配布物の公開とタグ作成は別作業。
+1. 0.8.0 の配布前に、Fluent の配置を含めて対象の実機で動作を確認する。タグと配布物の公開後に README のダウンロード案内を更新する。
 2. 次の Windows の節目の QA で、Canvas のネイティブウィンドウ間ドラッグ、コメント折り畳み連続表示の補正、エクスポート画面の WebView2 埋め込みプレビュー、プラグインの実機操作、Windows ユーザー領域インストーラの実機導入・更新・共存確認、および固定版 Tauri の Microsoft IME 再変換時間を確認する。IME は選択語の左に出る候補を含む範囲で測る。
 3. macOS arm64 と Linux amd64 の実機環境で起動・日本語 IME・描画・保存を確認する。タイプライター追従では、補間と IME 候補の位置も確認する。確認できた組み合わせから公開対象へ加える。
 4. タブのドラッグ並べ替えを移植するときに、固定版と同様にタブ列の端で自動スクロールさせる。
