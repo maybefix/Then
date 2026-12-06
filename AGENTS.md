@@ -38,7 +38,7 @@
   - node スクリプトの文字列に書いた `\\n` が、実際の改行になって書き込まれたことがあります。エスケープを含む文字列は、既存の定数から切り出すか、`String.fromCharCode(92)` などで組み立てます。
   - JS の `replace` の置換文字列では、`$'` や `$&` が特別な意味を持ちます（`$'` は一致した箇所より後ろの全文に置き換わります）。`$` を含む文字列を入れるときは、`s.replace(a, () => b)` のように関数で渡します。
 - 変更したファイルの改行（LF）や BOM は、node でバイトを数えて確かめます（Git Bash の grep は CR を正しく数えないことがあります）。
-- 仕上げの手順（現在のバージョンは `0.8.01`）
+- 仕上げの手順（現在のバージョンは `0.8.02`）
   - `go test -count=1 ./...` を通す
   - 更新した内容（`AGENTS.md`・`README.md`・`COMPATIBILITY_PLAN.md` の更新を含む）をコミットする
   - `scripts/build-release.ps1 -AllPlatforms` で `dist/Then.exe` と Windows x64 配布 ZIP を作成し、`scripts/build-windows-installer.ps1 -PackagePath <ZIP>` で NSIS セットアップ EXE をビルドする。版番号は `internal/release/VERSION` で管理し、変更時は先に `go generate .` で `.syso` を更新する。
@@ -104,6 +104,7 @@
 
 ## 現在地（2026年12月6日）
 
+- 0.8.02 で、縦書きの「─」が縦向きに表示されるように修正した。
 - 0.8.01 で、ファイルツリーの進捗記号から原稿を開かずに進捗を変えられるようにした。
 - スクリーンショット付きの利用者向けクイックスタートガイド（`docs/QUICKSTART.md`・`docs/images/quickstart/*.png` 9枚）を作成し、`README.md` からリンクを追加した。スクリーンショットの本文サンプルには青空文庫の宮沢賢治『銀河鉄道の夜』ほかを使用し、`THEN_QUICKSTART_SHOTS=docs\images\quickstart go test -run TestGenerateQuickstartScreenshots .`（`quickstart_screenshots_windows_test.go`）で再生成できる。
 - 0.8.0 の Windows x64 向け NSIS セットアップに著作権情報を追加した。公開用のダウンロード案内はセットアップ EXE に揃え、開発構成は `CONTRIBUTING.md`、機能追加と改善は `CHANGELOG.md` にまとめた。
@@ -203,7 +204,7 @@
 
 ## 次の作業
 
-1. 0.8.01 の公開後は、Windows 実機での導入、ファイルツリーの進捗操作、Fluent の配置に関する報告を確認する。
+1. 0.8.02 の公開後は、Windows 実機での導入、縦書きの「─」の表示、ファイルツリーの進捗操作、Fluent の配置に関する報告を確認する。
 2. 次の Windows の節目の QA で、Canvas のネイティブウィンドウ間ドラッグ、コメント折り畳み連続表示の補正、エクスポート画面の WebView2 埋め込みプレビュー、プラグインの実機操作、Windows ユーザー領域インストーラの実機導入・更新・共存確認、および固定版 Tauri の Microsoft IME 再変換時間を確認する。IME は選択語の左に出る候補を含む範囲で測る。
 3. macOS arm64 と Linux amd64 の実機環境で起動・日本語 IME・描画・保存を確認する。タイプライター追従では、補間と IME 候補の位置も確認する。確認できた組み合わせから公開対象へ加える。
 4. タブのドラッグ並べ替えを移植するときに、固定版と同様にタブ列の端で自動スクロールさせる。

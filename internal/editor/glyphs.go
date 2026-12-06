@@ -71,6 +71,7 @@ func (c *glyphCache) get(text string) glyph {
 // CSS text-orientation: mixed, without applying OpenType vert).
 func isRotatedVertical(r rune) bool {
 	return (0x2190 <= r && r <= 0x21FF) || // Arrows (← ↑ → ↓ ↔ ⇒ ⇔ ...)
+		r == '─' || // Box Drawings Light Horizontal (U+2500)
 		r == 0x2794 || (0x2798 <= r && r <= 0x27AF) || (0x27B1 <= r && r <= 0x27BE) || // Dingbats arrows
 		(0x27F0 <= r && r <= 0x27FF) || // Supplemental Arrows-A
 		(0x2900 <= r && r <= 0x297F) || // Supplemental Arrows-B

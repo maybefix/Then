@@ -208,6 +208,45 @@ func TestVerticalArrows(t *testing.T) {
 	}
 }
 
+func TestBoxDrawingLightHorizontalOrientation(t *testing.T) {
+	const size = 32
+	for _, mode := range []struct {
+		name       string
+		horizontal bool
+	}{
+		{"vertical", false},
+		{"horizontal", true},
+	} {
+		t.Run(mode.name, func(t *testing.T) {
+			e := New("本文──続き", platform.DefaultFont(), size)
+			e.SetViewOptions(ViewOptions{Horizontal: mode.horizontal})
+			pixels := newTester(e).Image()
+			for _, row := range []int{2, 3} {
+				cell := e.geometry.Cell(0, row)
+				x := int(cell.X + (cell.W-size)/2)
+				y := int(cell.Y + (cell.H-size)/2)
+				bounds := softInkBounds(pixels, image.Rect(x, y, x+size, y+size))
+				long, short := bounds.Dy(), bounds.Dx()
+				if mode.horizontal {
+					long, short = short, long
+				}
+				if bounds.Empty() || long <= 2*short {
+					t.Errorf("─ at cell %d has wrong orientation: %v", row, bounds)
+				}
+			}
+			if dir := os.Getenv("THEN_BOX_DRAWING_SCREENSHOTS"); dir != "" {
+				var buf bytes.Buffer
+				if err := png.Encode(&buf, pixels); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(dir, "box-drawing-"+mode.name+".png"), buf.Bytes(), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+		})
+	}
+}
+
 func inkBounds(pixels image.Image, rect image.Rectangle) image.Rectangle {
 	return inkBoundsThreshold(pixels, rect, 0x9000)
 }
