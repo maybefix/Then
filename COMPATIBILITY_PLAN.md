@@ -1,5 +1,10 @@
 # Then Go版の全面互換計画
 
+## Fluent の編集面と固定パネルの整列（2026年12月6日）
+
+- Mica が有効な Fluent の通常のタブ表示では、選択タブと同じ背景色を左右の固定パネルまで含む編集領域全体に描く。本文のカードには薄い枠を付け、上下に 8 DIP の余白を取り、左右の固定パネルと上下端を揃える。固定版の `DocumentTabs.tsx` と `shared-variants.css` でタブと編集面の構成を確認した。Fluent は Go 版独自のテーマなので、Mica 上のレイヤーは WinUI の構成を参照した。
+- `TestFluentWorkspaceAlignsWithDockedPanels` で、ライト・ダーク両方のタブと背景面の継ぎ目、および編集面の外枠と固定パネルの上下端の一致を確認する。描画 PNG は `.tmp/fluent-workspace-preview-20261206/` に出力する。
+
 ## パネルの固定、行番号、DOCX の目次（2026年12月5日）
 
 - Go 版ではパネルを左右端・四隅の6か所に固定でき、同じ側に2枚置くと上下に分割する。本文幅が不足する場合はパネルを本文に重ねる。固定位置と分割比率は `app-state.json` に保存する。角丸テーマの余白と影は固定版の `shared-variants.css` に合わせた。パネルのドラッグ、固定、復元は `TestPanelSnapAndDockWorkflow`・`TestPanelDockUnitTransitions` と PNG で確認した。
