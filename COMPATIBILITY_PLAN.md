@@ -1,5 +1,10 @@
 # Then Go版の全面互換計画
 
+## Windows x64 セットアップ（2026年12月6日）
+
+- Go 版 0.8.0 の NSIS セットアップに `LegalCopyright` を追加した。Go 版は `%LocalAppData%\ThenNative` に導入し、旧 Tauri 版の `%LocalAppData%\Then` と共存できる。公開対象はセットアップ EXE。
+- NSIS 3.13 で警告なくビルドし、Windows の EXE プロパティで製品・ファイルのバージョンと著作権情報を照合した。隔離先への新規導入後、`Then.exe` と第三者ライセンスの SHA-256 がビルド元と一致した。
+
 ## Fluent の編集面と固定パネルの整列（2026年12月6日）
 
 - Mica が有効な Fluent の通常のタブ表示では、選択タブと同じ背景色を左右の固定パネルまで含む編集領域全体に描く。本文のカードには薄い枠を付け、上下に 8 DIP の余白を取り、左右の固定パネルと上下端を揃える。固定版の `DocumentTabs.tsx` と `shared-variants.css` でタブと編集面の構成を確認した。Fluent は Go 版独自のテーマなので、Mica 上のレイヤーは WinUI の構成を参照した。

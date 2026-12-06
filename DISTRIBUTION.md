@@ -20,14 +20,13 @@ Then は Tauri 版 Then（識別子 `local.then`）と実行ファイル・設�
 ## 2. Windows でのインストール・更新・アンインストール
 
 ### ポータブル実行（インストール不要）
-`Then.exe`（開発リポジトリでは `dist/Then.exe`）を任意のフォルダーから直接起動できます。
+開発用ビルドの `dist/Then.exe` は任意のフォルダーから直接起動できます。
 
 ### ユーザー領域への新規インストール（管理者権限不要）
 
-`Then-0.8.0-windows-amd64-setup.exe` がある場合は、ダブルクリックして案内に従います。セットアップ EXE は ZIP 同梱のインストール処理を呼び出します。
+`Then-0.8.0-windows-amd64-setup.exe` をダウンロードし、ダブルクリックして案内に従います。 [Then 0.8.0](https://github.com/maybefix/Then/releases/tag/v0.8.0)
 
-ZIP を使う場合は、次の手順でインストールできます。
-配布 ZIP を展開したフォルダー、またはリポジトリのルートから次を実行します。
+リポジトリからビルドした実行ファイルを導入する場合は、リポジトリのルートで次を実行します。
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\install-windows.ps1
@@ -38,7 +37,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install-windows.ps1
 - 実行ファイルと同じフォルダーに任意の `fonts\` を置いて Noto CJK OTF を配置すると、PDF 書き出しの Vivliostyle プレビュー・出力で自動配信されます（未配置時は Windows 標準和文フォントを使用します）。PDF プレビュー・出力には Windows の WebView2 Runtime が必要です。
 
 ### 旧版からの移行と今後の更新
-Tauri 版からは ZIP を展開し、新規インストールまたはポータブル起動を行います。Tauri 版の既存 NSIS インストールは共存できます。Go 版の更新時は新しい ZIP の `install-windows.ps1` を再実行します。Go 版 0.8.0 の更新は手動です。
+Tauri 版からはセットアップ EXE で Go 版を新規インストールします。Tauri 版の既存 NSIS インストールと共存できます。Go 版の更新時は Then を終了してから、新しいセットアップ EXE を実行します。
 
 - 実行中の `Then.exe` を検知すると安全のため停止を促します（`-Force` 指定時は自動終了して更新）。
 - 一時ファイル経由で実行ファイルのみを原子的に差し替えます。`%AppData%\ThenNative\app-state.json`、共通テンプレート、未保存復旧データ、作品ライブラリはそのまま保持されます。
@@ -105,6 +104,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-windows-inst
 
 | OS / Arch | ビルド確認 | 実機 QA 状況 | 公開方針 |
 | --- | --- | --- | --- |
-| Windows x64 | 済み（`dist/Then.exe`） | 起動・描画・IME・保存・Vivliostyle PDF・プラグイン確認済み | 配布対象（ポータブル ZIP + ユーザー領域インストールスクリプト） |
+| Windows x64 | 済み（`dist/Then.exe`） | 起動・描画・IME・保存・Vivliostyle PDF・プラグイン確認済み | NSIS セットアップ EXE を配布 |
 | macOS arm64 | クロスビルド済み（`dist/then-native-writing-darwin-arm64`） | 未確認（実機での起動・日本語 IME・保存の確認が必要） | 実機 QA 完了後に公開 |
 | Linux amd64 | クロスビルド済み（`dist/then-native-writing-linux-amd64`） | 未確認（GTK 3 実機での起動・日本語 IME・保存の確認が必要） | 実機 QA 完了後に公開 |

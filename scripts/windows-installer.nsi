@@ -15,6 +15,7 @@ VIAddVersionKey /LANG=1033 "ProductName" "Then"
 VIAddVersionKey /LANG=1033 "FileDescription" "Then Setup"
 VIAddVersionKey /LANG=1033 "ProductVersion" "${THEN_VERSION}"
 VIAddVersionKey /LANG=1033 "FileVersion" "${THEN_VERSION}"
+VIAddVersionKey /LANG=1033 "LegalCopyright" "Copyright (c) 2026 MaybeFix"
 
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
