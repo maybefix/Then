@@ -193,23 +193,35 @@ func treeCount(c *ui.Context, count int) {
 	ui.Text(c, label).Label(label + "字").FontSize(10).TextColor(panelTheme(c).faint).SingleLine().Shrink(0)
 }
 
-func (a *application) treeStatusMark(c *ui.Context, status treeProgress, folder bool) {
-	mark := ui.Box(c).Width(24).FillHeight().Shrink(0)
+func (a *application) treeStatusMark(c *ui.Context, data treeRow, disabled bool) {
+	status := data.status
 	if status == treeAll {
+		ui.Box(c).Width(24).FillHeight().Shrink(0)
 		return
 	}
 	ink := progressInk(c.Theme().Dark, status)
-	if folder {
+	if data.Folder {
 		label := treeProgressLabels[status] + "を含む"
-		mark.Label(label).Role(ui.RoleText).Tooltip(label).Draw(func(p *ui.Painter, r ui.Rect) {
+		ui.Box(c).Width(24).FillHeight().Shrink(0).Label(label).Role(ui.RoleText).Tooltip(label).Draw(func(p *ui.Painter, r ui.Rect) {
 			p.Fill(ui.Rect{X: r.X + (r.W-6)/2, Y: r.Y + (r.H-6)/2, W: 6, H: 6}, ink, 3)
 		})
 		return
 	}
 	label := "進捗: " + treeProgressLabels[status]
-	mark.AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-		ui.Text(c, treeProgressMarkers[status]).FontSize(11).FontWeight(690).TextColor(ink).Label(label).Tooltip(treeProgressLabels[status]).SingleLine()
-	})
+	mark := ui.ButtonBase(c).Width(24).FillHeight().Shrink(0).Radius(4).FocusRingOffset(-2).
+		Disabled(disabled).Label(label).Tooltip(treeProgressLabels[status]).AlignItems(ui.Center).Justify(ui.Center)
+	if mark.Hovered() && !disabled {
+		mark.Background(c.Theme().SurfaceHover)
+	}
+	mark.Children(func() {
+		ui.Text(c, treeProgressMarkers[status]).FontSize(11).FontWeight(690).TextColor(ink).SingleLine().Role(ui.RoleNone)
+	}).PopoverMenuButton(func(m *ui.Menu) {
+		for _, option := range sceneProgress {
+			if m.Item(option.label).Radio(option.tree == status).Chosen() && option.tree != status {
+				a.setFileProgress(data.Path, option.status)
+			}
+		}
+	}, ui.PopoverMenuButtonOptions{At: ui.AnchorTopStart, Self: ui.AnchorTopEnd})
 }
 
 func (a *application) fileTreeSummary(c *ui.Context, total int) {
@@ -284,7 +296,7 @@ func (a *application) projectTreeRows(c *ui.Context, entries []treeRow, depth in
 			if chosen {
 				row.AccessSelected(true)
 			}
-			a.treeStatusMark(c, data.status, entry.Folder)
+			a.treeStatusMark(rowContext.Key("progress"), data, disabled)
 			if data.reference {
 				ui.Box(c).Width(30).Shrink(0)
 				return

@@ -1,5 +1,9 @@
 # Then Go版の全面互換計画
 
+## ファイルツリーの進捗（2026年12月6日）
+
+- 固定版の `WorkspaceSidebar.tsx` に合わせ、原稿行右端の進捗記号をクリックして現在の状態を示す5択のメニューを開く。原稿を開かずに変更でき、保存は「この場面」と共通。メニューは MyGo の標準表示を使う。`TestWritingTreeNavigation` で操作と保存、描画 PNG で標準幅・狭幅の表示を確認した。
+
 ## Windows x64 セットアップ（2026年12月6日）
 
 - Go 版 0.8.0 の NSIS セットアップに `LegalCopyright` を追加した。Go 版は `%LocalAppData%\ThenNative` に導入し、旧 Tauri 版の `%LocalAppData%\Then` と共存できる。公開対象はセットアップ EXE。
