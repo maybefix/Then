@@ -2,7 +2,7 @@
 
 ## 縦書きの「─」（2026年12月6日）
 
-- 固定版の `text-orientation: mixed` に合わせて、「─」（U+2500）を縦書きで90度回転する。`TestBoxDrawingLightHorizontalOrientation` と縦横の PNG で確認。
+- 固定版の `text-orientation: mixed` に合わせて、「─」（U+2500）を縦書きでは縦線で描く。連続する線は字間を埋め、端を同じデバイスピクセルに揃えてつなぐ。`TestBoxDrawingLightHorizontalOrientation` と縦横の PNG で確認。
 
 ## ファイルツリーの進捗（2026年12月6日）
 

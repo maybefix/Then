@@ -211,6 +211,16 @@ func (e *Editor) draw(p *ui.Painter, bounds ui.Rect, focused bool, theme *ui.The
 				}
 				if deco != nil && deco.TCY {
 					e.drawTCY(p, cell.Text, size, rect, color)
+				} else if !g.Horizontal && cell.Text == "─" {
+					// Snap shared edges so a run of box-drawing strokes has
+					// no seams, even with letter spacing or fractional DPI.
+					bottom := rect.Y + rect.H
+					if row+1 < len(column.Cells) && column.Cells[row+1].Text == "─" {
+						bottom = bounds.Y + cellRect(row+1).Y
+					}
+					width := max(hairline, snap(size/24))
+					top := snap(rect.Y)
+					p.Fill(ui.Rect{X: snap(rect.X + (rect.W-width)/2), Y: top, W: width, H: snap(bottom) - top}, color, 0)
 				} else {
 					y := rect.Y + (rect.H-size)/2
 					faces := glyphs

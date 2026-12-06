@@ -104,7 +104,7 @@
 
 ## 現在地（2026年12月6日）
 
-- 0.8.02 で、縦書きの「─」が縦向きに表示されるように修正した。
+- 0.8.02 で、縦書きの「─」を縦向きに表示し、連続する線をつなげるように修正した。
 - 0.8.01 で、ファイルツリーの進捗記号から原稿を開かずに進捗を変えられるようにした。
 - スクリーンショット付きの利用者向けクイックスタートガイド（`docs/QUICKSTART.md`・`docs/images/quickstart/*.png` 9枚）を作成し、`README.md` からリンクを追加した。スクリーンショットの本文サンプルには青空文庫の宮沢賢治『銀河鉄道の夜』ほかを使用し、`THEN_QUICKSTART_SHOTS=docs\images\quickstart go test -run TestGenerateQuickstartScreenshots .`（`quickstart_screenshots_windows_test.go`）で再生成できる。
 - 0.8.0 の Windows x64 向け NSIS セットアップに著作権情報を追加した。公開用のダウンロード案内はセットアップ EXE に揃え、開発構成は `CONTRIBUTING.md`、機能追加と改善は `CHANGELOG.md` にまとめた。
