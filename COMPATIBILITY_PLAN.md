@@ -1,5 +1,9 @@
 # Then Go版の全面互換計画
 
+## 縦書きの「─」（2026年12月6日）
+
+- 固定版の `text-orientation: mixed` に合わせて、「─」（U+2500）を縦書きでは縦線で描く。連続する線は字間を埋め、端を同じデバイスピクセルに揃えてつなぐ。`TestBoxDrawingLightHorizontalOrientation` と縦横の PNG で確認。
+
 ## ファイルツリーの進捗（2026年12月6日）
 
 - 固定版の `WorkspaceSidebar.tsx` に合わせ、原稿行右端の進捗記号をクリックして現在の状態を示す5択のメニューを開く。原稿を開かずに変更でき、保存は「この場面」と共通。メニューは MyGo の標準表示を使う。`TestWritingTreeNavigation` で操作と保存、描画 PNG で標準幅・狭幅の表示を確認した。

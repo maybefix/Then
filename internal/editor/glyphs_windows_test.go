@@ -208,6 +208,54 @@ func TestVerticalArrows(t *testing.T) {
 	}
 }
 
+func TestBoxDrawingLightHorizontalOrientation(t *testing.T) {
+	const size = 32
+	for _, mode := range []struct {
+		name       string
+		horizontal bool
+	}{
+		{"vertical", false},
+		{"horizontal", true},
+	} {
+		t.Run(mode.name, func(t *testing.T) {
+			e := New("本文───続き", platform.DefaultFont(), size)
+			e.SetViewOptions(ViewOptions{Horizontal: mode.horizontal})
+			view := newTester(e)
+			for _, scale := range []float32{1, 1.25, 1.5} {
+				view.SetScale(scale)
+				pixels := view.Image()
+				first, last := e.geometry.Cell(0, 2), e.geometry.Cell(0, 4)
+				px := func(v float32) int { return int(v * scale) }
+				x0, y0 := px(first.X+first.W/2), px(first.Y+first.H/2)
+				x1, y1 := px(last.X+last.W/2), px(last.Y+last.H/2)
+				half := px(size / 2)
+				if mode.horizontal {
+					for x := x0; x <= x1; x++ {
+						if softInkBounds(pixels, image.Rect(x, y0-half, x+1, y0+half)).Empty() {
+							t.Fatalf("gap at x=%d (scale %g)", x, scale)
+						}
+					}
+				} else {
+					for y := y0; y <= y1; y++ {
+						if softInkBounds(pixels, image.Rect(x0-half, y, x0+half, y+1)).Empty() {
+							t.Fatalf("gap at y=%d (scale %g)", y, scale)
+						}
+					}
+				}
+				if dir := os.Getenv("THEN_BOX_DRAWING_SCREENSHOTS"); dir != "" && scale == 1.25 {
+					var buf bytes.Buffer
+					if err := png.Encode(&buf, pixels); err != nil {
+						t.Fatal(err)
+					}
+					if err := os.WriteFile(filepath.Join(dir, "box-drawing-"+mode.name+".png"), buf.Bytes(), 0o644); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+		})
+	}
+}
+
 func inkBounds(pixels image.Image, rect image.Rectangle) image.Rectangle {
 	return inkBoundsThreshold(pixels, rect, 0x9000)
 }
