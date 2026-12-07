@@ -1,5 +1,11 @@
 # Then Go版の全面互換計画
 
+## Canvas の追加アイコンと更新確認（2026年12月7日）
+
+- 固定版 `CanvasWindowApp.tsx` では「資料を追加」と「この順で原稿を作る」の両方が紙の形を使う。0.8.1 では埋め込みの「投稿を追加」と別ウィンドウの「資料を追加」をフォルダーとプラスの形に揃え、原稿作成は従来の紙の形とした。操作経路は `TestCanvasManuscriptFromCards` と `TestCanvasReferenceCardsAndNoteFileCards` で確認する。
+- 設定「Then について」は Go 版で追加した。公開版の比較と Windows 用セットアップの検出は `TestCheckRelease`、狭い画面でのキーボード操作と版表示は `TestSettingsNarrowKeyboardNavigation` で確認する。NSIS 版はダウンロードに案内し、MSIX 版は Store に更新を任せる。
+- MyGo 1.0 beta.4 への依存更新では、本文エディタの `ui.Handle`・`ui.Services` と Ticket の旧ウィジェット API でビルドが止まる。アプリの状態・描画・テストを新しい UI API に移行するまで、依存は 0.10.0 を使う。
+
 ## 縦書きの「─」（2026年12月6日）
 
 - 固定版の `text-orientation: mixed` に合わせて、「─」（U+2500）を縦書きでは縦線で描く。連続する線は字間を埋め、端を同じデバイスピクセルに揃えてつなぐ。`TestBoxDrawingLightHorizontalOrientation` と縦横の PNG で確認。

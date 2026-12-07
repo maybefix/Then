@@ -17,6 +17,7 @@ var canvasGlyphs = map[string]*ui.SVG{
 	"copy":        writingIcon("1.8", `<rect x="8" y="8" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"/>`),
 	"reset":       writingIcon("1.8", `<path d="M4 4v6h6"/><path d="M20 20v-6h-6"/><path d="M20 10a8 8 0 0 0-13.5-4.5L4 8"/><path d="M4 14a8 8 0 0 0 13.5 4.5L20 16"/>`),
 	"manuscript":  writingIcon("1.8", `<path d="M7 3h7l4 4v14H7Z"/><path d="M14 3v4h4"/><path d="M10 11h5"/><path d="M10 14.5h5"/><path d="M10 18h3"/>`),
+	"insert":      writingIcon("1.8", `<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M12 10v7m-3.5-3.5h7"/>`),
 	"send":        writingIcon("1.8", `<path d="M5 12h13"/><path d="m12 5 7 7-7 7"/>`),
 	"help":        writingIcon("1.8", `<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.7 2.7 0 0 1 5.1 1.2c0 1.8-2.6 2.2-2.6 4"/><path d="M12 18h.01"/>`),
 	"edit":        writingIcon("1.8", `<path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M13.5 7.5l3 3"/>`),

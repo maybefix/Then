@@ -338,7 +338,7 @@ func (a *application) canvasInsertButton(c *ui.Context, pal canvasColors, detach
 	if btnDisabled {
 		button.Opacity(.4)
 	}
-	button.Children(func() { ui.Icon(c, canvasGlyphs["reference"]).Size(16, 16).TextColor(ink) })
+	button.Children(func() { ui.Icon(c, canvasGlyphs["insert"]).Size(16, 16).TextColor(ink) })
 	button.OnClick(func() { v.refMenu = !v.refMenu })
 	if !v.refMenu || board == nil {
 		return

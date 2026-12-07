@@ -65,6 +65,16 @@ func TestSettingsNarrowKeyboardNavigation(t *testing.T) {
 		t.Fatal("the close button moved out of the narrow modal")
 	}
 	saveSettingsPNG(t, view, "go-manuscript-settings-narrow-dark.png")
+	view.Key(0, ui.KeyEnd)
+	if item, ok := view.AccessByRole(ui.RoleTab, "Then について"); !ok || !item.Selected {
+		t.Fatal("keyboard did not select the About settings")
+	}
+	for _, label := range []string{appDisplayVersion(), "更新を確認", "リリース情報を開く"} {
+		if _, ok := view.Find(label); !ok {
+			t.Fatalf("the About settings did not show %q", label)
+		}
+	}
+	saveSettingsPNG(t, view, "then-about-narrow.png")
 }
 
 func saveSettingsPNG(t *testing.T, view *ui.Tester, name string) {

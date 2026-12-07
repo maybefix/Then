@@ -39,6 +39,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install-windows.ps1
 ### 旧版からの移行と今後の更新
 Tauri 版からはセットアップ EXE で Go 版を新規インストールします。Tauri 版の既存 NSIS インストールと共存できます。Go 版の更新時は Then を終了してから、新しいセットアップ EXE を実行します。
 
+0.8.1 以降では、設定の **「Then について」** → **「更新を確認」** から GitHub の公開版を確認できます。Windows では、新版にセットアップが含まれていればダウンロードできます。Then を終了してからセットアップを実行してください。
+
 - 実行中の `Then.exe` を検知すると安全のため停止を促します（`-Force` 指定時は自動終了して更新）。
 - 一時ファイル経由で実行ファイルのみを原子的に差し替えます。`%AppData%\ThenNative\app-state.json`、共通テンプレート、未保存復旧データ、作品ライブラリはそのまま保持されます。
 
@@ -82,6 +84,16 @@ Tauri 版から乗り換えるときは、Then 内の **「Tauri 版から引き
 - 作品ごと旧版に戻す場合は Go 版を閉じ、新版で書いた原稿を別の場所に控えてから、切替前の作品コピーを旧版で開きます。設定の取り消しの対象は端末の設定とテンプレートです。
 
 ## 4. 配布パッケージの作成と OS 別対応状況
+
+### Microsoft Store 向け Windows x64 MSIX
+
+Partner Center で製品名を予約し、「製品 ID」の `Package/Identity/Name`、`Package/Identity/Publisher`、`PublisherDisplayName` を取得します。Windows SDK の MakeAppx.exe と現在の Windows x64 版 `dist/Then.exe` を用意して、各値を指定します。
+
+```powershell
+powershell -NoProfile -File .\scripts\build-store-msix.ps1 -IdentityName '<Name>' -Publisher '<Publisher>' -PublisherDisplayName '<PublisherDisplayName>'
+```
+
+生成した `dist/Then-<version>-windows-amd64.msix` を Partner Center のパッケージ欄にアップロードします。バージョンは `internal/release/VERSION` の末尾に `.0` を付けた値です。審査の前に、作品フォルダーの読み書き、設定の保存と復元、日本語 IME、WebView2 を使う PDF プレビュー、同一 ID のパッケージによる更新を確認します。MSIX 版の更新は Microsoft Store のライブラリから行います。 [パッケージのアップロード](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/upload-app-packages)
 
 ### Windows 配布パッケージ（ZIP + SHA256SUMS）の作成
 

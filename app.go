@@ -228,6 +228,7 @@ type application struct {
 	quickFindOpen                               bool
 	searchOptions                               document.SearchOptions
 	settingsOpen, showPath                      bool
+	updateCheck                                 updateCheck
 	settingsTab                                 int
 	busy, allowClose                            bool
 	status                                      string

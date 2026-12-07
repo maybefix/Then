@@ -32,6 +32,7 @@ func (a *application) settingsView(c *ui.Context) {
 		{"原稿用紙", "", a.manuscriptSettings},
 		{"執筆サポート", "", a.writingSupportSettings},
 		{"キャンバス", "ツール", a.canvasSettings},
+		{"Then について", "情報", a.aboutSettings},
 	}
 	ui.DialogBase(c.Key("settings dialog"), &a.settingsOpen, func(backdrop, panel ui.Element) {
 		backdrop.Background(ui.Hex("#000000").Alpha(.38))
@@ -48,44 +49,46 @@ func (a *application) settingsView(c *ui.Context) {
 		ui.Row(c).Grow(1).MinHeight(0).FillWidth().Children(func() {
 			var nav [len(categories)]ui.Element
 			focusTab := -1
-			ui.Column(c).Width(min(168, width*.32)).Shrink(0).FillHeight().Padding(10, 8).Gap(4).
+			ui.Scroll(c.Key("settings navigation")).Width(min(168, width*.32)).Shrink(0).FillHeight().ScrollbarAxes(false, true).
 				Background(t.Surface).BorderColor(t.Border).BorderWidth(0, 1, 0, 0).
-				Role(ui.RoleTabList).Label("設定カテゴリ").Children(func() {
-				for i, cat := range categories {
-					if cat.group != "" {
-						ui.Text(c, cat.group).FontSize(11).FontWeight(600).TextColor(t.TextMuted).Padding(6, 8, 2, 8)
-					}
-					selected := a.settingsTab == i
-					button := ui.ButtonBase(c.Key(cat.label)).Role(ui.RoleTab).Label(cat.label).AccessSelected(selected).
-						FillWidth().Height(34).Shrink(0).Padding(0, 8).AlignItems(ui.Center).Justify(ui.Start).Radius(5)
-					if selected {
-						button.Background(t.Accent.Alpha(.14))
-					} else if button.Hovered() {
-						button.Background(t.SurfaceHover)
-					}
-					button.Children(func() { ui.Text(c, cat.label).FontSize(13).SingleLine().Ellipsis("…") })
-					nav[i] = button
-					if selected {
-						button.AutoFocus()
-					}
-					if button.Clicked() {
-						a.settingsTab = i
-					}
-					switch {
-					case button.Shortcut(0, ui.KeyDown):
-						focusTab = (i + 1) % len(categories)
-					case button.Shortcut(0, ui.KeyUp):
-						focusTab = (i + len(categories) - 1) % len(categories)
-					case button.Shortcut(0, ui.KeyHome):
-						focusTab = 0
-					case button.Shortcut(0, ui.KeyEnd):
-						focusTab = len(categories) - 1
-					}
-				}
-			})
+				Children(func() {
+					ui.Column(c).FillWidth().Padding(10, 8).Gap(4).Role(ui.RoleTabList).Label("設定カテゴリ").Children(func() {
+						for i, cat := range categories {
+							if cat.group != "" {
+								ui.Text(c, cat.group).FontSize(11).FontWeight(600).TextColor(t.TextMuted).Padding(6, 8, 2, 8)
+							}
+							selected := a.settingsTab == i
+							button := ui.ButtonBase(c.Key(cat.label)).Role(ui.RoleTab).Label(cat.label).AccessSelected(selected).
+								FillWidth().Height(34).Shrink(0).Padding(0, 8).AlignItems(ui.Center).Justify(ui.Start).Radius(5)
+							if selected {
+								button.Background(t.Accent.Alpha(.14))
+							} else if button.Hovered() {
+								button.Background(t.SurfaceHover)
+							}
+							button.Children(func() { ui.Text(c, cat.label).FontSize(13).SingleLine().Ellipsis("…") })
+							nav[i] = button
+							if selected {
+								button.AutoFocus()
+							}
+							if button.Clicked() {
+								a.settingsTab = i
+							}
+							switch {
+							case button.Shortcut(0, ui.KeyDown):
+								focusTab = (i + 1) % len(categories)
+							case button.Shortcut(0, ui.KeyUp):
+								focusTab = (i + len(categories) - 1) % len(categories)
+							case button.Shortcut(0, ui.KeyHome):
+								focusTab = 0
+							case button.Shortcut(0, ui.KeyEnd):
+								focusTab = len(categories) - 1
+							}
+						}
+					})
+				})
 			if focusTab >= 0 {
 				a.settingsTab = focusTab
-				nav[focusTab].Focus()
+				nav[focusTab].Focus().ScrollIntoView()
 			}
 			cat := categories[a.settingsTab]
 			ui.Scroll(c.Key(cat.label)).Grow(1).MinWidth(0).FillHeight().ScrollbarAxes(false, true).Children(func() {
