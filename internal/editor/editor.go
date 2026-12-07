@@ -3,12 +3,23 @@ package editor
 
 import (
 	"fmt"
+	"time"
+
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
 	"thennative/internal/metrics"
 	"thennative/internal/platform"
 	"thennative/internal/vertical"
 )
+
+type editorViewMode struct {
+	horizontal       bool
+	paged            bool
+	verticalPageFlow bool
+	transparentBg    bool
+	scrollbarInset   float32
+}
 
 type Editor struct {
 	doc                *document.Document
@@ -44,12 +55,17 @@ type Editor struct {
 	tableColumn        int
 	dragTableColumn    int
 	preferredRow       int
-	focus              ui.Handle
+	canvas             ui.Element
+	scrollbarEl        ui.Element
+	ctx                *ui.Context
+	viewMode           *ui.Signal[editorViewMode]
+	pageSig            *ui.Signal[[2]int]
+	suggestSig         *ui.Signal[uint64]
+	imageSig           *ui.Signal[uint64]
 	focusRequested     bool
 	revealAfterResize  bool
 	pendingView        *ViewportState
 	typewriterGuide    bool
-	services           ui.Services
 	hadFocus, passive  bool
 	gainedFocus        bool
 	stats              metrics.Sample
@@ -67,6 +83,13 @@ type Editor struct {
 	continuousMode     bool
 	onBoundaryMove     func(delta, preferredRow int)
 	onReveal           func(smooth bool)
+	onRepaint          func()
+	OnChange           func()
+	OnCursorChange     func()
+	OnScrollChange     func()
+	OnFocusChange      func(bool)
+	OnNotice           func(string)
+	OnRequest          func()
 }
 
 type PluginMenuItem struct {
@@ -99,9 +122,96 @@ func (e *Editor) CommittedText() ui.TextSnapshot {
 	}
 	return e.Text()
 }
+func (e *Editor) ensureSignals() {
+	if e.viewMode == nil {
+		e.viewMode = ui.NewSignal(e.currentViewMode())
+	}
+	if e.pageSig == nil {
+		e.pageSig = ui.NewSignal([2]int{e.pages.current, max(1, len(e.pages.starts)-1)})
+	}
+	if e.suggestSig == nil {
+		e.suggestSig = ui.NewSignal(uint64(0))
+	}
+	if e.imageSig == nil {
+		e.imageSig = ui.NewSignal(uint64(0))
+	}
+}
+
+func (e *Editor) currentViewMode() editorViewMode {
+	return editorViewMode{
+		horizontal:       e.geometry.Horizontal,
+		paged:            e.geometry.Paged,
+		verticalPageFlow: e.pages.vertical,
+		transparentBg:    e.transparentBg,
+		scrollbarInset:   e.scrollbarInset,
+	}
+}
+
+func (e *Editor) syncViewMode() {
+	if e.viewMode != nil {
+		e.viewMode.Set(e.currentViewMode())
+	}
+}
+
+func (e *Editor) syncPageSig() {
+	if e.pageSig != nil {
+		e.pageSig.Set([2]int{e.pages.current, max(1, len(e.pages.starts)-1)})
+	}
+}
+
+func (e *Editor) bumpSuggest() {
+	if e.suggestSig != nil {
+		e.suggestSig.Update(func(n uint64) uint64 { return n + 1 })
+	}
+}
+
+func (e *Editor) bumpImagePreview() {
+	if e.imageSig != nil {
+		e.imageSig.Update(func(n uint64) uint64 { return n + 1 })
+	}
+}
+
+func (e *Editor) repaint() {
+	if e.canvas.Valid() {
+		e.canvas.Repaint()
+	}
+	if e.scrollbarEl.Valid() {
+		e.scrollbarEl.Repaint()
+	}
+	if e.onRepaint != nil {
+		e.onRepaint()
+	}
+}
+
+func (e *Editor) now() time.Time {
+	if e.ctx != nil {
+		return e.ctx.Now()
+	}
+	return time.Now()
+}
+
+func (e *Editor) setNotice(msg string) {
+	e.notice = msg
+	if e.OnNotice != nil && msg != "" {
+		e.OnNotice(msg)
+	}
+}
+
 func (e *Editor) Dirty() bool { return e.doc.Dirty() || e.marked != nil }
-func (e *Editor) MarkSaved()  { e.pending = nil; e.doc.MarkSaved() }
-func (e *Editor) Focus()      { e.focusRequested = true }
+func (e *Editor) MarkSaved() {
+	e.pending = nil
+	e.doc.MarkSaved()
+	if e.OnChange != nil {
+		e.OnChange()
+	}
+}
+func (e *Editor) Focus() {
+	e.focusRequested = true
+	if e.canvas.Valid() {
+		e.focusRequested = false
+		e.canvas.Focus()
+	}
+}
 
 // Revision names the committed text (see document.Revision).
 func (e *Editor) Revision() uint64 { return e.doc.Revision() }
@@ -112,11 +222,19 @@ func (e *Editor) MarkSavedAt(revision uint64) {
 		e.pending = nil
 	}
 	e.doc.MarkSavedAt(revision)
+	if e.OnChange != nil {
+		e.OnChange()
+	}
 }
 
 // Rename marks the text unsaved after a change outside it (the front
 // matter), keeping the undo history (see document.Rename).
-func (e *Editor) Rename() { e.doc.Rename() }
+func (e *Editor) Rename() {
+	e.doc.Rename()
+	if e.OnChange != nil {
+		e.OnChange()
+	}
+}
 
 // Composing reports an IME composition in progress.
 func (e *Editor) Composing() bool { return e.marked != nil }
@@ -263,6 +381,8 @@ func (e *Editor) SetViewOptions(options ViewOptions) {
 	default:
 		e.revealImmediately()
 	}
+	e.syncViewMode()
+	e.repaint()
 }
 
 func (e *Editor) Load(text string) {
@@ -296,8 +416,10 @@ func (e *Editor) Load(text string) {
 			peer.scroll.offset = 0
 			peer.scroll.follow = caretFollow{}
 			peer.pages.current = 0
+			peer.repaint()
 		}
 	}
+	e.repaint()
 }
 
 func (e *Editor) SetFont(family string, size float32) {
@@ -335,6 +457,7 @@ func (e *Editor) SetFonts(family, headingFamily string, size float32) {
 			e.resize(e.geometry.Width, e.geometry.Height)
 			e.revealImmediately()
 		}
+		e.repaint()
 	}
 }
 
@@ -425,8 +548,24 @@ func (e *Editor) changed(start metrics.Instant, change document.Change, changed 
 	}
 	if e.shared != nil {
 		e.syncedText = e.doc.Text()
+		for _, peer := range e.shared.peers {
+			if peer != e {
+				peer.syncShared()
+				peer.repaint()
+			}
+		}
+	}
+	if e.images.key != "" && e.images.revision != e.Revision() {
+		e.clearImageHover()
 	}
 	e.reveal()
+	e.repaint()
+	if e.links.suggest.open {
+		e.bumpSuggest()
+	}
+	if e.OnChange != nil {
+		e.OnChange()
+	}
 }
 
 func (e *Editor) showSourceLine() {
@@ -473,72 +612,128 @@ func (e *Editor) caretPosition() vertical.Position {
 	return vertical.Position{Index: e.doc.Caret, Upstream: e.upstream, TableColumn: e.tableColumn}
 }
 
-func (e *Editor) View(c *ui.Context, disabled bool) {
-	if e.geometry.Paged {
-		ui.Box(c).Grow(1).MinWidth(0).MinHeight(0).Clip().Children(func() {
-			e.canvasView(c, disabled)
-			e.pageButtons(c, disabled)
-		})
-		return
-	}
-	e.canvasView(c, disabled)
+func (e *Editor) View(disabled bool) {
+	e.view(disabled, nil)
+}
+
+func (e *Editor) ViewBound(disabled func() bool) {
+	e.view(false, disabled)
+}
+
+func (e *Editor) view(staticDisabled bool, disabled func() bool) {
+	e.ensureSignals()
+	ui.DynamicOn(func() editorViewMode { return e.viewMode.Get() }, func(mode editorViewMode) {
+		if mode.paged {
+			ui.Box().Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0), s.Overflow(s.Clip)).Children(func() {
+				e.canvasView(staticDisabled, disabled)
+				if disabled != nil {
+					e.pageButtons(disabled)
+				} else {
+					e.pageButtons(func() bool { return staticDisabled })
+				}
+			})
+			return
+		}
+		e.canvasView(staticDisabled, disabled)
+	})
 }
 
 // SetTransparentBackground leaves the editor canvas transparent so an outer
 // container can paint a multi-layer gradient behind the text.
-func (e *Editor) SetTransparentBackground(transparent bool) { e.transparentBg = transparent }
+func (e *Editor) SetTransparentBackground(transparent bool) {
+	if e.transparentBg == transparent {
+		return
+	}
+	e.transparentBg = transparent
+	e.syncViewMode()
+	e.repaint()
+}
 
 // SetScrollbarInset pulls both ends of the editor scrollbar inward so rounded
 // floating-card corners never clip the track or thumb.
-func (e *Editor) SetScrollbarInset(inset float32) { e.scrollbarInset = max(0, inset) }
+func (e *Editor) SetScrollbarInset(inset float32) {
+	inset = max(0, inset)
+	if e.scrollbarInset == inset {
+		return
+	}
+	e.scrollbarInset = inset
+	e.syncViewMode()
+	e.repaint()
+}
 
 // PostTextDrop is the manuscript content supplied when a post is dragged in.
 type PostTextDrop struct{ ID, Body, Card string }
 
-func (e *Editor) canvasView(c *ui.Context, disabled bool) {
+func (e *Editor) canvasView(staticDisabled bool, disabled func() bool) {
+	c := ui.Current()
+	e.ctx = c
 	if !e.passive {
 		e.claimSelection()
 	}
 	e.syncShared()
-	e.services = c.Services()
 	label := "縦書き本文"
 	if e.geometry.Horizontal {
 		label = "横書き本文"
 	}
-	canvas := ui.Box(c).Grow(1).Clip().
-		MinWidth(0).MinHeight(0).Cursor(ui.CursorText).
-		Label(label).Role(ui.RoleTextField).HandleTextInput(e).
-		HandleInput(e.handleInput).Disabled(disabled)
+	attrs := []s.Attr{s.Grow(1), s.Overflow(s.Clip), s.MinWidth(0), s.MinHeight(0), s.Cursor(s.CursorText)}
 	if !e.transparentBg {
-		canvas.Background(c.Theme().Surface)
+		attrs = append(attrs, s.Background(s.Palette.Surface))
+	}
+	isDisabled := staticDisabled
+	if disabled != nil {
+		ui.Watch(disabled, func(v, _ bool) { isDisabled = v })
+	}
+	canvas := ui.Box().
+		Label(label).Role(ui.RoleTextField).
+		TextInputClient(e).
+		OnPointer(e.handlePointer).
+		OnPointerMove(func(x, y float32) { e.handleImagePointerMove(x, y, isDisabled) }).
+		OnHover(func(in bool) {
+			if !in {
+				e.clearImageHover()
+			}
+		}).
+		OnScroll(e.handleScroll).
+		OnKey(e.handleKey).
+		OnFocus(func(focused bool) {
+			e.gainedFocus = focused && !e.hadFocus
+			e.hadFocus = focused
+			if !focused {
+				e.clearSuggest()
+			}
+			e.repaint()
+			if e.OnFocusChange != nil {
+				e.OnFocusChange(focused)
+			}
+		}).
+		PopoverMenu(e.contextMenu).
+		Style(attrs...).
+		Ref(&e.canvas)
+	if disabled != nil {
+		canvas.Disabled(disabled)
+	} else {
+		canvas.Disabled(staticDisabled)
 	}
 	if !e.passive {
 		canvas.AutoFocus()
 	}
-	canvas.Bind(&e.focus)
-	if e.focusRequested && !disabled {
+	if e.focusRequested && !isDisabled {
 		e.focusRequested = false
-		e.focus.RequestFocus()
+		c.Post(func() {
+			if e.canvas.Valid() && !isDisabled {
+				e.canvas.Focus()
+			}
+		})
 	}
-	canvas.PopoverMenu(e.contextMenu)
-	focused := canvas.Focused()
-	e.gainedFocus = focused && !e.hadFocus
-	e.hadFocus = focused
-	if !focused || disabled {
-		e.links.suggest = linkSuggest{}
-	} else {
-		e.linkSuggestions(c, canvas.Bounds())
-	}
-	e.imagePreview(c, canvas, disabled)
-	if !disabled && !e.Composing() {
-		if post, ok := ui.Drop[PostTextDrop](canvas); ok {
-			x, y, _ := canvas.PointerPosition()
-			e.move(e.positionAt(x, y), false, false)
-			e.ReplaceText(nil, post.Body)
-			e.Focus()
+	canvas.OnDrop(func(post PostTextDrop, at ui.Point) {
+		if isDisabled || e.Composing() {
+			return
 		}
-	}
-	theme := c.Theme()
+		b := e.canvas.Bounds()
+		e.move(e.positionAt(at.X-b.X, at.Y-b.Y), false, false)
+		e.ReplaceText(nil, post.Body)
+		e.Focus()
+	})
 	gutterRight, gutterBottom := e.gutterRight, e.gutterBottom
 	e.gutterRight, e.gutterBottom = false, false
 	canvas.Draw(func(p *ui.Painter, bounds ui.Rect) {
@@ -557,6 +752,8 @@ func (e *Editor) canvasView(c *ui.Context, disabled bool) {
 			e.revealAfterResize = false
 			e.reveal()
 		}
+		theme := p.Theme()
+		focused := e.hadFocus
 		if e.geometry.Paged {
 			e.drawPage(p, bounds, focused, theme)
 		} else {
@@ -567,6 +764,31 @@ func (e *Editor) canvasView(c *ui.Context, disabled bool) {
 				e.draw(p, bounds, focused, theme)
 			})
 		}
+	})
+	ui.Dynamic(func() {
+		_ = e.suggestSig.Get()
+		dis := staticDisabled
+		if disabled != nil {
+			dis = disabled()
+		}
+		if !e.hadFocus || dis {
+			return
+		}
+		e.linkSuggestions(e.canvas.Bounds())
+	})
+	ui.Dynamic(func() {
+		_ = e.imageSig.Get()
+		dis := staticDisabled
+		if disabled != nil {
+			dis = disabled()
+		}
+		if dis || e.marked != nil {
+			return
+		}
+		e.renderImagePreview(e.canvas)
+	})
+	ui.OnCleanup(func() {
+		e.clearImageHover()
 	})
 }
 

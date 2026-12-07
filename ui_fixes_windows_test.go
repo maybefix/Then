@@ -36,11 +36,12 @@ func TestGradientThemesEditorInputScrollAndFloatingCard(t *testing.T) {
 			// Open the long 160-line file so wheel scrolling actually moves the viewport.
 			h.app.openPath(fx.second, nil)
 			h.settle()
-			if _, ok := h.view.Access("ファイル・見出しパネルを閉じる"); ok {
+			if _, ok := h.view.AccessNamed("ファイル・見出しパネルを閉じる"); ok {
 				h.click("ファイル・見出しパネルを閉じる")
 			}
 			h.app.theme = theme
 			h.app.settings.typewriter = false
+			h.app.refreshUI()
 			h.view.Frame()
 			h.view.Frame()
 
@@ -58,7 +59,7 @@ func TestGradientThemesEditorInputScrollAndFloatingCard(t *testing.T) {
 			}
 
 			// Click editor to ensure it receives focus above the radial gradient background.
-			h.view.ClickAt(field.Bounds.X+field.Bounds.W/2, field.Bounds.Y+field.Bounds.H/2)
+			h.view.ClickAt(ui.Point{X: field.Bounds.X + field.Bounds.W/2, Y: field.Bounds.Y + field.Bounds.H/2})
 			h.view.Frame()
 			if !tab.editor.HasFocus() {
 				t.Fatalf("theme %s: editor did not gain focus on click", theme)
@@ -77,7 +78,7 @@ func TestGradientThemesEditorInputScrollAndFloatingCard(t *testing.T) {
 
 			// Wheel scroll must scroll the manuscript.
 			beforeScroll := tab.editor.ScrollUnit()
-			h.view.Wheel(field.Bounds.X+field.Bounds.W/2, field.Bounds.Y+field.Bounds.H/2, 0, 240)
+			h.view.Wheel(ui.Point{X: field.Bounds.X + field.Bounds.W/2, Y: field.Bounds.Y + field.Bounds.H/2}, 0, 240, false, 0)
 			h.view.Frame()
 			afterScroll := tab.editor.ScrollUnit()
 			if afterScroll == beforeScroll {
@@ -104,7 +105,7 @@ func TestCanvasInitialPositionFitsOffscreenAndSelectedCards(t *testing.T) {
 		h, _ := openCanvasFixture(t, negBoard)
 		h.view.Frame()
 		port := canvasPort(t, h)
-		card, ok := h.view.Access("左上にあったカード")
+		card, ok := h.view.AccessNamed("左上にあったカード")
 		if !ok {
 			t.Fatal("card missing")
 		}
@@ -119,7 +120,7 @@ func TestCanvasInitialPositionFitsOffscreenAndSelectedCards(t *testing.T) {
 		h, _ := openCanvasFixture(t, farBoard)
 		h.view.Frame()
 		port := canvasPort(t, h)
-		card, ok := h.view.Access("遠くにあったカード")
+		card, ok := h.view.AccessNamed("遠くにあったカード")
 		if !ok {
 			t.Fatal("card missing")
 		}
@@ -138,7 +139,7 @@ func TestCanvasInitialPositionFitsOffscreenAndSelectedCards(t *testing.T) {
 		h.app.home.boardSelected = "lamp"
 		h.app.home.view = canvasViewState{}
 		h.view.Frame()
-		if _, ok := h.view.Access("ファイル・見出しパネルを閉じる"); ok {
+		if _, ok := h.view.AccessNamed("ファイル・見出しパネルを閉じる"); ok {
 			h.click("ファイル・見出しパネルを閉じる")
 		}
 		h.view.Frame()
@@ -165,12 +166,13 @@ func TestLineRulesUniformAndRoundedScrollbar(t *testing.T) {
 	h := startSessionWork(t, portalModes[0], fx)
 	h.app.openPath(fx.second, nil)
 	h.settle()
-	if _, ok := h.view.Access("ファイル・見出しパネルを閉じる"); ok {
+	if _, ok := h.view.AccessNamed("ファイル・見出しパネルを閉じる"); ok {
 		h.click("ファイル・見出しパネルを閉じる")
 	}
 	h.app.theme = "flat-light"
 	h.app.settings.lineRules = true
 	h.app.settings.typewriter = false
+	h.app.refreshUI()
 	h.view.SetScale(1.25)
 	h.view.Frame()
 	h.view.Frame()
@@ -181,7 +183,7 @@ func TestLineRulesUniformAndRoundedScrollbar(t *testing.T) {
 	if !ok {
 		t.Fatal("vertical editor missing")
 	}
-	h.view.Wheel(field.Bounds.X+field.Bounds.W/2, field.Bounds.Y+field.Bounds.H/2, 0, 120)
+	h.view.Wheel(ui.Point{X: field.Bounds.X + field.Bounds.W/2, Y: field.Bounds.Y + field.Bounds.H/2}, 0, 120, false, 0)
 	h.view.Frame()
 
 	img125 := h.view.Image()
@@ -231,7 +233,7 @@ func TestLineRulesUniformAndRoundedScrollbar(t *testing.T) {
 		t.Fatal("scrollbar missing")
 	}
 	before := tab.editor.ScrollUnit()
-	h.view.ClickAt(scrollEl.Bounds.X+40, scrollEl.Bounds.Y+scrollEl.Bounds.H/2)
+	h.view.ClickAt(ui.Point{X: scrollEl.Bounds.X + 40, Y: scrollEl.Bounds.Y + scrollEl.Bounds.H/2})
 	h.view.Frame()
 	if tab.editor.ScrollUnit() == before {
 		t.Fatalf("clicking inset scrollbar track did not scroll (stayed at %v)", before)

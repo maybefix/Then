@@ -3,7 +3,7 @@ module thennative
 go 1.27.3
 
 require (
-	github.com/egoist/mygo v0.10.0
+	github.com/egoist/mygo v1.0.0-beta.4
 	github.com/klippa-app/go-pdfium v1.21.5
 	github.com/rivo/uniseg v0.4.7
 	github.com/tetratelabs/wazero v1.12.0

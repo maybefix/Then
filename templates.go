@@ -1,10 +1,10 @@
 package main
 
 import (
-	"fmt"
 	"path/filepath"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
 )
@@ -84,11 +84,13 @@ func (a *application) openTemplateDialog() {
 		extension: ext,
 		focus:     true,
 	}
+	a.bumpModals()
 }
 
 func (a *application) closeTemplateDialog() {
 	a.templateDialog = templateDialogState{}
 	a.focusManuscript()
+	a.bumpModals()
 }
 
 func (a *application) submitTemplateDialog() {
@@ -104,11 +106,13 @@ func (a *application) submitTemplateDialog() {
 	trimmed := strings.TrimSpace(d.name)
 	if trimmed == "" {
 		d.err = "テンプレート名を入力してください"
+		a.bumpModals()
 		return
 	}
 	normalized := strings.TrimSpace(stripTextExtension(trimmed))
 	if normalized == "" {
 		d.err = "テンプレート名を入力してください"
+		a.bumpModals()
 		return
 	}
 	root, profile := a.templateDirs()
@@ -118,6 +122,7 @@ func (a *application) submitTemplateDialog() {
 			d.confirm = true
 			d.existing = tpl.Name
 			d.err = ""
+			a.bumpModals()
 			return
 		}
 	}
@@ -131,6 +136,7 @@ func (a *application) commitTemplateRegistration(normalized string, overwrite bo
 	ext := d.extension
 	a.templateDialog = templateDialogState{}
 	a.focusManuscript()
+	a.bumpModals()
 	if !a.hasTab(tab) {
 		return
 	}
@@ -145,7 +151,8 @@ func (a *application) commitTemplateRegistration(normalized string, overwrite bo
 	a.showToast("テンプレート「" + registered.Name + "」を登録しました")
 }
 
-func (a *application) templateDialogView(c *ui.Context) {
+func (a *application) templateDialogView() {
+	c := ui.Current()
 	d := &a.templateDialog
 	if !d.open {
 		return
@@ -154,43 +161,50 @@ func (a *application) templateDialogView(c *ui.Context) {
 		a.closeTemplateDialog()
 		return
 	}
-	t, p := c.Theme(), portalColors(c)
-	width, height := c.Size()
+	p := portalColors()
+	size := c.Size()
 	title := "このファイルをテンプレートとして登録"
 	confirmLabel := "登録"
 	if d.confirm {
 		title = "テンプレートを上書き"
 		confirmLabel = "上書き"
 	}
-	open := true
-	ui.DialogBase(c.Key("template dialog"), &open, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.Hex("#000000").Alpha(.32))
-		panel.Label(title).Width(440).MaxWidth(max(0, width-32)).MaxHeight(max(0, height-32)).
-			Background(p.band).Border(1, t.Border).Radius(10).Clip().
-			Shadow(0, 12, 32, 0, ui.Hex("#000000").Alpha(.32))
-		ui.Row(c).Padding(10, 14, 10, 14).AlignItems(ui.Center).
-			Background(p.page).BorderColor(t.Border).BorderWidth(0, 0, 1, 0).Children(func() {
-			ui.Text(c, title).Grow(1).FontSize(15).FontWeight(650).Role(ui.RoleHeading)
-			closeButton := panelButton(c, "閉じる", 28, 28, false).Radius(6)
-			closeButton.Children(func() { panelIcon(c, "close", 14, t.TextMuted) })
-			if closeButton.Clicked() {
-				open = false
-			}
+	openSig := bindDialogOpen(&d.open, a.closeTemplateDialog)
+	ui.DialogBase(openSig, func(backdrop, panel ui.Element) {
+		backdrop.Style(s.Background(s.Hex("#000000").Alpha(.32)))
+		panel.Key("template dialog").Label(title).Style(
+			s.Width(440),
+			s.MaxWidth(func() float32 { return max(0, size.Get().Width-32) }),
+			s.MaxHeight(func() float32 { return max(0, size.Get().Height-32) }),
+			s.Background(p.band),
+			s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+			s.Radius(10), s.Overflow(s.Clip),
+			s.Shadow(s.BoxShadow{X: 0, Y: 12, Blur: 32, Color: s.Hex("#000000").Alpha(.32)}),
+		)
+		ui.Row().Style(s.Padding(10, 14, 10, 14), s.Align(s.Center), s.Background(p.page), s.BorderColor(s.Palette.
+			Border), s.BorderWidth(0, 0, 1, 0)).Children(func() {
+			ui.Text(title).Style(s.Grow(1), s.FontSize(15), s.FontWeight(650)).Role(ui.RoleHeading)
+			closeButton := panelButton("閉じる", 28, 28, false).Style(s.Radius(6))
+			closeButton.Children(func() { panelIcon("close", 14, s.Palette.TextMuted) })
+			closeButton.OnClick(a.closeTemplateDialog)
 		})
-		ui.Scroll(c).MinHeight(0).Shrink(1).Children(func() {
-			ui.Column(c).Padding(14).Gap(12).Children(func() {
+		ui.ScrollView().Style(s.MinHeight(0), s.Shrink(1)).Children(func() {
+			ui.Column().Style(s.Padding(14), s.Gap(12)).Children(func() {
 				if !d.confirm {
-					ui.Column(c).Gap(6).Children(func() {
-						ui.Text(c, "テンプレート名").FontSize(12).TextColor(t.TextMuted).Role(ui.RoleNone)
-						before := d.name
-						input := ui.TextInput(c, &d.name).Label("テンプレート名").Placeholder("例: 章のひな型").Height(34).FontSize(14)
-						input.OnShortcut(0, ui.KeyEnter, a.submitTemplateDialog)
-						if d.name != before {
-							d.err = ""
+					errSig := bindField(&d.err)
+					nameSig := bindField(&d.name, func() {
+						if errSig.Peek() != "" {
+							errSig.Set("")
 						}
+					})
+					ui.Column().Style(s.Gap(6)).Children(func() {
+						ui.Text("テンプレート名").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted)).Role(ui.RoleNone)
+						input := ui.TextInput(nameSig).Placeholder("例: 章のひな型").OnSubmit(a.submitTemplateDialog)
+						input.Label("テンプレート名").Style(s.Height(34), s.FontSize(14))
 						if d.focus {
 							d.focus = false
-							input.Focus().SetTextSelection(0, len([]rune(d.name)))
+							input.AutoFocus()
+							input.SetTextSelection(0, len([]rune(d.name)))
 						}
 					})
 					scopeValues := []string{"profile"}
@@ -206,41 +220,40 @@ func (a *application) templateDialogView(c *ui.Context) {
 							break
 						}
 					}
-					ui.Column(c).Gap(6).Children(func() {
-						ui.Text(c, "保存先").FontSize(12).TextColor(t.TextMuted).Role(ui.RoleNone)
-						if ui.Select(c, &scopeLabel, scopeLabels).Label("保存先").Height(34).FillWidth().Changed() {
+					scopeSig := ui.NewSignal(scopeLabel)
+					ui.Column().Style(s.Gap(6)).Children(func() {
+						ui.Text("保存先").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted)).Role(ui.RoleNone)
+						ui.Select(scopeSig, scopeLabels).Label("保存先").Style(s.Height(34), s.Width(s.Fill)).OnChange(func() {
+							cur := scopeSig.Peek()
 							for i, label := range scopeLabels {
-								if label == scopeLabel {
+								if label == cur {
 									d.scope = scopeValues[i]
 									break
 								}
 							}
-							d.err = ""
-						}
+							if errSig.Peek() != "" {
+								errSig.Set("")
+							}
+						})
 					})
-					if d.err != "" {
-						ui.Text(c, d.err).FontSize(12).TextColor(t.Danger).Role(ui.RoleAlert)
-					}
+					ui.Show(func() bool { return errSig.Get() != "" }, func() {
+						ui.Text(errSig).Style(s.FontSize(12), s.TextColor(s.Palette.Danger)).Role(ui.RoleAlert)
+					})
 				} else {
-					ui.Text(c, fmt.Sprintf("「%s」はすでに登録されています。", d.existing)).FontSize(14).LineHeight(1.6)
-					ui.Text(c, "登録済みの内容を、現在のファイル内容で置き換えます。").FontSize(12).LineHeight(1.6).TextColor(t.TextMuted)
+					ui.Textf("「%s」はすでに登録されています。", d.existing).Style(s.FontSize(14), s.LineHeight(1.6))
+					ui.Text("登録済みの内容を、現在のファイル内容で置き換えます。").Style(s.FontSize(12), s.LineHeight(1.6), s.TextColor(s.Palette.TextMuted))
 				}
-				ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
-					cancel := setupButton(c, p, "キャンセル", false, false).MinWidth(88)
+				ui.Row().Style(s.Gap(8), s.Justify(s.End)).Children(func() {
+					cancel := setupButton(p, "キャンセル", false, false).Style(s.MinWidth(88))
 					if d.confirm {
 						cancel.AutoFocus()
 					}
-					if cancel.Clicked() {
-						open = false
-					}
-					if setupButton(c, p, confirmLabel, false, true).MinWidth(88).Clicked() {
+					cancel.OnClick(a.closeTemplateDialog)
+					setupButton(p, confirmLabel, false, true).Style(s.MinWidth(88)).OnClick(func() {
 						a.submitTemplateDialog()
-					}
+					})
 				})
 			})
 		})
 	})
-	if !open {
-		a.closeTemplateDialog()
-	}
 }

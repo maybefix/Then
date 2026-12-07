@@ -67,6 +67,7 @@ type projectTreeData struct {
 func (a *application) invalidateTreeData() {
 	if a.treeData != nil {
 		a.treeData.stale = true
+		a.bumpPanels()
 	}
 }
 

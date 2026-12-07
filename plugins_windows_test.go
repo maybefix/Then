@@ -114,15 +114,15 @@ func TestNativePluginHostPermissionsAndAnchors(t *testing.T) {
 	if _, err := limitedPlugin.host.StorageGet("x"); err == nil || !strings.Contains(err.Error(), "権限がありません: storage") {
 		t.Fatalf("missing storage permission err = %v", err)
 	}
-	if _, err := limitedPlugin.host.RegisterScreen(plugin.Screen{ID: "s", Title: "S"}, func(*ui.Context) {}); err == nil || !strings.Contains(err.Error(), "iconが必要") {
+	if _, err := limitedPlugin.host.RegisterScreen(plugin.Screen{ID: "s", Title: "S"}, func() {}); err == nil || !strings.Contains(err.Error(), "iconが必要") {
 		t.Fatalf("screen without manifest icon must fail: %v", err)
 	}
 
 	// 2. Single-active plugin panel minimization rule.
-	if _, err := fullPlugin.host.RegisterToolView(plugin.View{ID: "v1", Title: "V1"}, func(*ui.Context) {}); err != nil {
+	if _, err := fullPlugin.host.RegisterToolView(plugin.View{ID: "v1", Title: "V1"}, func() {}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := fullPlugin.host.RegisterToolView(plugin.View{ID: "v2", Title: "V2"}, func(*ui.Context) {}); err != nil {
+	if _, err := fullPlugin.host.RegisterToolView(plugin.View{ID: "v2", Title: "V2"}, func() {}); err != nil {
 		t.Fatal(err)
 	}
 	if err := fullPlugin.host.OpenView("v1"); err != nil {
@@ -260,14 +260,14 @@ func TestNativeTicketPluginEndToEndWithPNGs(t *testing.T) {
 	clickLabel := func(label string) {
 		t.Helper()
 		if node, ok := view.AccessByRole(ui.RoleButton, label); ok {
-			view.ClickAt(node.Bounds.X+node.Bounds.W/2, node.Bounds.Y+node.Bounds.H/2)
+			view.ClickAt(ui.Point{X: node.Bounds.X + node.Bounds.W/2, Y: node.Bounds.Y + node.Bounds.H/2})
 			return
 		}
 		b, ok := view.Find(label)
 		if !ok {
 			t.Fatalf("could not find clickable %q", label)
 		}
-		view.ClickAt(b.X+b.W/2, b.Y+b.H/2)
+		view.ClickAt(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
 	}
 
 	// 1. Existing Tauri Ticket #001 appears in center of status bar with ZERO WebView!
@@ -287,9 +287,11 @@ func TestNativeTicketPluginEndToEndWithPNGs(t *testing.T) {
 	}
 	writeNativePluginShot(t, "native-plugin-manager-light", view.Image())
 	a.theme = "dark"
+	a.refreshUI()
 	view.Frame()
 	writeNativePluginShot(t, "native-plugin-manager-dark", view.Image())
 	a.theme = "default"
+	a.refreshUI()
 	view.Frame()
 	clickLabel("閉じる")
 	view.Frame()
@@ -342,9 +344,11 @@ func TestNativeTicketPluginEndToEndWithPNGs(t *testing.T) {
 	view.Frame()
 	writeNativePluginShot(t, "native-ticket-board-light", view.Image())
 	a.theme = "dark"
+	a.refreshUI()
 	view.Frame()
 	writeNativePluginShot(t, "native-ticket-board-dark", view.Image())
 	a.theme = "default"
+	a.refreshUI()
 	view.Frame()
 
 	// 6. Click #002 card -> delete to trash -> open Trash modal -> PNG -> restore!

@@ -34,7 +34,7 @@ func (e *Editor) ToggleBold() {
 	a, b := e.doc.Range()
 	edit, ok := notation.ToggleBold(e.Text().String(), a, b)
 	if !ok {
-		e.notice = "太字にする単一行の範囲を選択してください"
+		e.setNotice("太字にする単一行の範囲を選択してください")
 		return
 	}
 	e.applyFormat(edit)
@@ -51,16 +51,17 @@ func (e *Editor) ToggleEmphasis(menu bool) {
 	edit, ok := notation.ToggleEmphasis(e.Text().String(), a, b)
 	switch {
 	case !ok && menu:
-		e.notice = "単一行の範囲を選択してください"
+		e.setNotice("単一行の範囲を選択してください")
 	case !ok:
-		e.notice = "圏点を付ける単一行の範囲を選択してください"
+		e.setNotice("圏点を付ける単一行の範囲を選択してください")
 	default:
 		e.applyFormat(edit)
 		if menu {
-			e.notice = "圏点を反映しました"
+			msg := "圏点を反映しました"
 			if edit.Removed() {
-				e.notice = "圏点を解除しました"
+				msg = "圏点を解除しました"
 			}
+			e.setNotice(msg)
 		}
 	}
 }
@@ -73,9 +74,9 @@ func (e *Editor) SetHeading(level int) {
 	a, b := e.doc.Range()
 	e.applyFormat(notation.ApplyHeading(e.Text().String(), a, b, level))
 	if level <= 0 {
-		e.notice = "見出しを解除しました"
+		e.setNotice("見出しを解除しました")
 	} else {
-		e.notice = fmt.Sprintf("見出し%dを設定しました", level)
+		e.setNotice(fmt.Sprintf("見出し%dを設定しました", level))
 	}
 }
 
@@ -88,7 +89,7 @@ func (e *Editor) ToggleLineComments() {
 	edit, status := notation.ToggleLineCommentsAt(e.Text().String(), a, b)
 	switch status {
 	case notation.LineCommentsBlocked:
-		e.notice = "コード内ではコメントにできません（ブロック全体を選ぶとまとめてコメントにできます）"
+		e.setNotice("コード内ではコメントにできません（ブロック全体を選ぶとまとめてコメントにできます）")
 	case notation.LineCommentsChanged:
 		e.applyFormat(edit)
 	}
@@ -113,7 +114,7 @@ func (e *Editor) applyFormat(edit notation.Edit) {
 
 // formatKey handles Then's Ctrl+B, Ctrl+I, Ctrl+0…6 and Ctrl+/, which act
 // only while the body has focus.
-func (e *Editor) formatKey(ev ui.InputEvent) bool {
+func (e *Editor) formatKey(ev ui.KeyEvent) bool {
 	if ev.Mods != ui.Cmd {
 		return false
 	}

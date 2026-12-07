@@ -1,6 +1,9 @@
 package main
 
-import "github.com/egoist/mygo/ui"
+import (
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
 
 type helpSection struct {
 	heading    string
@@ -50,46 +53,53 @@ var helpSections = []helpSection{
 
 func (a *application) openHelp() {
 	a.helpOpen = true
+	a.bumpModals()
 }
 
-func (a *application) helpDialog(c *ui.Context) {
+func (a *application) helpDialog() {
+	c := ui.Current()
 	if !a.helpOpen {
 		return
 	}
-	t, colors := c.Theme(), portalColors(c)
-	width, height := c.Size()
-	open := true
-	ui.DialogBase(c.Key("help dialog"), &open, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.Hex("#000000").Alpha(.32))
-		panel.Label("基本の操作").Width(560).MaxWidth(max(0, width-32)).MaxHeight(max(0, height-32)).
-			Background(colors.band).Border(1, t.Border).Radius(10).Clip().
-			Shadow(0, 12, 32, 0, ui.Hex("#000000").Alpha(.32))
-		ui.Row(c).Height(46).Padding(0, 14, 0, 14).AlignItems(ui.Center).
-			Background(colors.page).BorderColor(t.Border).BorderWidth(0, 0, 1, 0).Children(func() {
-			ui.Text(c, "基本の操作").Grow(1).FontSize(15).FontWeight(650).Role(ui.RoleHeading)
-			closeButton := panelButton(c, "閉じる", 28, 28, false).Radius(6).AutoFocus()
-			closeButton.Children(func() { panelIcon(c, "close", 14, t.TextMuted) })
-			if closeButton.Clicked() {
-				open = false
-			}
+	colors := portalColors()
+	size := c.Size()
+	openSig := bindDialogOpen(&a.helpOpen, func() {
+		if !a.portalOpen() {
+			a.focusManuscript()
+		}
+		a.bumpModals()
+	})
+	ui.DialogBase(openSig, func(backdrop, panel ui.Element) {
+		backdrop.Style(s.Background(s.Hex("#000000").Alpha(.32)))
+		panel.Key("help dialog").Label("基本の操作").Style(
+			s.Width(560),
+			s.MaxWidth(func() float32 { return max(0, size.Get().Width-32) }),
+			s.MaxHeight(func() float32 { return max(0, size.Get().Height-32) }),
+			s.Background(colors.band),
+			s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+			s.Radius(10), s.Overflow(s.Clip),
+			s.Shadow(s.BoxShadow{X: 0, Y: 12, Blur: 32, Color: s.Hex("#000000").Alpha(.32)}),
+		)
+		ui.Row().Style(s.Height(46), s.Padding(0, 14, 0, 14), s.Align(s.Center), s.Background(colors.page), s.BorderColor(s.Palette.
+			Border), s.BorderWidth(0, 0, 1, 0)).Children(func() {
+			ui.Text("基本の操作").Style(s.Grow(1), s.FontSize(15), s.FontWeight(650)).Role(ui.RoleHeading)
+			closeButton := panelButton("閉じる", 28, 28, false).Style(s.Radius(6)).AutoFocus()
+			closeButton.Children(func() { panelIcon("close", 14, s.Palette.TextMuted) })
+			closeButton.OnClick(func() {
+				openSig.Set(false)
+			})
 		})
-		ui.Scroll(c).MinHeight(0).Shrink(1).Children(func() {
-			ui.Column(c).Padding(18, 22, 18, 22).Gap(20).Children(func() {
+		ui.ScrollView().Style(s.MinHeight(0), s.Shrink(1)).Children(func() {
+			ui.Column().Style(s.Padding(18, 22, 18, 22), s.Gap(20)).Children(func() {
 				for _, section := range helpSections {
-					ui.Column(c).Gap(6).Children(func() {
-						ui.Text(c, section.heading).FontSize(13).FontWeight(650).Role(ui.RoleHeading)
+					ui.Column().Style(s.Gap(6)).Children(func() {
+						ui.Text(section.heading).Style(s.FontSize(13), s.FontWeight(650)).Role(ui.RoleHeading)
 						for _, paragraph := range section.paragraphs {
-							ui.Text(c, paragraph).FontSize(13).LineHeight(1.85)
+							ui.Text(paragraph).Style(s.FontSize(13), s.LineHeight(1.85))
 						}
 					})
 				}
 			})
 		})
 	})
-	if !open {
-		a.helpOpen = false
-		if !a.portalOpen() {
-			a.focusManuscript()
-		}
-	}
 }

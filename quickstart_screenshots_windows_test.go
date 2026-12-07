@@ -250,6 +250,7 @@ title: 登場人物メモ
 	drain()
 	app.toast = ""
 	app.status = ""
+	app.refreshUI()
 
 	// Place caret at the end of the first spoken line so '#' heading renders cleanly without '#'.
 	bodyText := app.active.editor.Text().String()
@@ -280,6 +281,7 @@ title: 登場人物メモ
 	v.Frame()
 	saveQuickstartShot(t, v, shotDir, "03-command-palette.png")
 	app.tablePalette.open = false
+	app.bumpModals()
 	app.active.editor.SelectMatch(document.Match{Start: endSpoken, End: endSpoken})
 	v.Frame()
 
@@ -288,6 +290,7 @@ title: 登場人物メモ
 	app.settings.manuscript = true
 	app.settings.msGrid = true
 	app.settings.paged = true
+	app.refreshUI()
 	v.Frame()
 	v.Frame()
 	saveQuickstartShot(t, v, shotDir, "04-manuscript-paper.png")
@@ -295,6 +298,7 @@ title: 登場人物メモ
 	// Restore continuous writing mode for panel dock screenshot.
 	app.settings.manuscript = false
 	app.settings.paged = false
+	app.refreshUI()
 	v.Frame()
 
 	// 5. Docked panels: left split (outline top + properties bottom), right full (ideas)
@@ -319,7 +323,7 @@ title: 登場人物メモ
 	app.openCanvas()
 	v.Frame()
 	v.Frame()
-	if _, ok := v.Access("全体を表示"); ok {
+	if _, ok := v.AccessNamed("全体を表示"); ok {
 		_ = v.Click("全体を表示")
 		v.Frame()
 		v.Frame()
@@ -336,12 +340,14 @@ title: 登場人物メモ
 	// Back to writing mode for Theme Picker.
 	app.corkboard.open = false
 	app.openPanel(&app.panels.outline)
+	app.refreshUI()
 	v.Frame()
 	app.openThemePicker(false)
 	v.Frame()
 	v.Frame()
 	saveQuickstartShot(t, v, shotDir, "07-theme-picker.png")
 	app.themePickerOpen = false
+	app.bumpModals()
 	v.Frame()
 
 	// 8. Export studio (submission text view scrolled to the top)
@@ -351,15 +357,16 @@ title: 登場人物メモ
 	if app.exportStudio != nil {
 		app.exportStudio.purpose = "submission"
 		app.recomputeSubmissionPreview()
+		app.bumpScreen()
 		v.Frame()
 		v.Frame()
 		// Scroll preview area back to the top so chapter 1 starts cleanly.
-		v.ClickAt(540, 360)
+		v.ClickAt(ui.Point{X: 540, Y: 360})
 		v.Frame()
 		v.Key(ui.Cmd, ui.KeyHome)
 		v.Frame()
 		for range 12 {
-			v.Wheel(540, 360, 0, -240)
+			v.Wheel(ui.Point{X: 540, Y: 360}, 0, -240, false, 0)
 			v.Frame()
 		}
 		saveQuickstartShot(t, v, shotDir, "08-export.png")

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/platform"
 )
@@ -20,9 +21,9 @@ func TestSidewaysGlyphUsesWholeDevicePixels(t *testing.T) {
 		g := (&glyphCache{font: ui.Font{Family: platform.DefaultFont(), Size: size}}).get("H")
 		g.placement = sideways
 		offset := float32(.05)
-		view := ui.NewTester(func(c *ui.Context) {
-			ui.Box(c).Fill().Draw(func(p *ui.Painter, _ ui.Rect) {
-				drawGlyph(p, g, size, 60/scale, (35+offset)/scale, ui.RGB(0, 0, 0))
+		view := ui.NewTester(func() {
+			ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Draw(func(p *ui.Painter, _ ui.Rect) {
+				drawGlyph(p, g, size, 60/scale, (35+offset)/scale, s.RGB(0, 0, 0))
 			})
 		}, 100, 90)
 		view.SetScale(scale)

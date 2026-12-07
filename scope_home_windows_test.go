@@ -143,7 +143,7 @@ func testScopeHome(t *testing.T, mode portalMode) {
 			h.clickRole(ui.RoleTreeItem, "ライブラリのメモ.md")
 			break
 		}
-		h.view.Scroll(panel.X+panel.W/2, panel.Y+panel.H/2, 0, 80)
+		h.view.Scroll(ui.Point{X: panel.X + panel.W/2, Y: panel.Y + panel.H/2}, 0, 80)
 		h.view.Frame()
 	}
 	if h.app.active == nil || h.app.active.file.Path != memo {
@@ -157,7 +157,7 @@ func scopeShot(t *testing.T, h *portalHarness, label string) {
 	if dir == "" {
 		return
 	}
-	h.view.Move(0, 0)
+	h.view.MoveTo(ui.Point{X: 0, Y: 0})
 	h.view.Frame()
 	f, err := os.Create(filepath.Join(dir, "go-scope-"+h.mode.name+"-"+label+".png"))
 	if err != nil {
@@ -185,7 +185,7 @@ func TestLibraryHomeSplitColorThemes(t *testing.T) {
 			h.app.panels.outline.status = panelClosed
 			h.app.openWorkspace(fx.library)
 			h.settle()
-			h.view.Move(0, 0)
+			h.view.MoveTo(ui.Point{X: 0, Y: 0})
 			h.view.Frame()
 
 			heading, ok := h.view.AccessByRole(ui.RoleHeading, "試料ライブラリ")

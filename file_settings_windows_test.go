@@ -25,29 +25,29 @@ func TestDocumentTabMiddleClick(t *testing.T) {
 	}
 	sx, sy := center(second)
 	tx, ty := center(third)
-	h.view.PressButton(2, sx, sy)
-	h.view.ReleaseButton(2, tx, ty)
-	h.view.PressButton(2, sx, sy)
+	h.view.PressButton(ui.Point{X: sx, Y: sy}, 2, 1)
+	h.view.ReleaseButton(ui.Point{X: tx, Y: ty}, 2)
+	h.view.PressButton(ui.Point{X: sx, Y: sy}, 2, 1)
 	h.view.CancelPress()
 	if len(h.app.closed) != 0 || h.app.active != third {
 		t.Fatal("an interrupted middle click altered the tabs")
 	}
-	h.view.PressButton(2, sx, sy)
+	h.view.PressButton(ui.Point{X: sx, Y: sy}, 2, 1)
 	if len(h.app.closed) != 0 || h.app.active != third {
 		t.Fatal("middle press closed or selected the tab before release")
 	}
-	h.view.ReleaseButton(2, sx, sy)
+	h.view.ReleaseButton(ui.Point{X: sx, Y: sy}, 2)
 	if len(h.app.closed) != 1 || h.app.closed[0].Path != fx.second || h.app.active != third {
 		t.Fatal("middle click did not close only the background tab")
 	}
 
 	h.open(fx.second)
 	h.app.state.setSetting("documentTabsDisplayMode", tabsDisplayHover)
-	h.view.Move(200, topbarHeight+3)
+	h.view.MoveTo(ui.Point{X: 200, Y: topbarHeight + 3})
 	h.view.Frame()
 	sx, sy = center(second)
-	h.view.PressButton(2, sx, sy)
-	h.view.ReleaseButton(2, sx, sy)
+	h.view.PressButton(ui.Point{X: sx, Y: sy}, 2, 1)
+	h.view.ReleaseButton(ui.Point{X: sx, Y: sy}, 2)
 	if h.app.active != third || len(h.app.closed) != 2 {
 		t.Fatal("middle click in the hover tab bar did not close the active tab")
 	}
@@ -84,7 +84,7 @@ func TestFileSettingsOutlineGuidesAndDocumentTabs(t *testing.T) {
 	h.find("H3 補遺、5行目")
 
 	// Guides are on by default: capture the file tree image before turning off.
-	h.view.Move(0, 0)
+	h.view.MoveTo(ui.Point{X: 0, Y: 0})
 	h.view.Frame()
 	beforeGuides := h.view.Image()
 	saveSettingsPNG(t, h.view, "go-outline-guides-on.png")
@@ -100,7 +100,7 @@ func TestFileSettingsOutlineGuidesAndDocumentTabs(t *testing.T) {
 		t.Fatal("showOutlineGuides did not turn off")
 	}
 	h.view.Key(0, ui.KeyEscape)
-	h.view.Move(0, 0)
+	h.view.MoveTo(ui.Point{X: 0, Y: 0})
 	h.view.Frame()
 	afterGuides := h.view.Image()
 	saveSettingsPNG(t, h.view, "go-outline-guides-off.png")
@@ -154,7 +154,7 @@ func TestFileSettingsOutlineGuidesAndDocumentTabs(t *testing.T) {
 	}
 
 	// Move pointer into the editor body: hover tab bar should stay hidden.
-	h.view.Move(500, 200)
+	h.view.MoveTo(ui.Point{X: 500, Y: 200})
 	h.view.Frame()
 	if _, ok := h.view.AccessByRole(ui.RoleTab, filepath.Base(fx.second)); ok {
 		t.Fatal("hover tab bar should be hidden when pointer is in editor body")
@@ -162,7 +162,7 @@ func TestFileSettingsOutlineGuidesAndDocumentTabs(t *testing.T) {
 	saveSettingsPNG(t, h.view, "go-tabs-hover-closed.png")
 
 	// Move pointer to the 6 DIP top trigger strip below the topbar: tab bar appears.
-	h.view.Move(200, topbarHeight+3)
+	h.view.MoveTo(ui.Point{X: 200, Y: topbarHeight + 3})
 	h.view.Frame()
 	thirdTab, ok := h.view.AccessByRole(ui.RoleTab, filepath.Base(fx.third))
 	if !ok {
@@ -171,19 +171,19 @@ func TestFileSettingsOutlineGuidesAndDocumentTabs(t *testing.T) {
 	saveSettingsPNG(t, h.view, "go-tabs-hover-open.png")
 
 	// Move onto the third tab inside the 35 DIP overlay and click it to switch.
-	h.view.Move(thirdTab.Bounds.X+thirdTab.Bounds.W/2, thirdTab.Bounds.Y+thirdTab.Bounds.H/2)
+	h.view.MoveTo(ui.Point{X: thirdTab.Bounds.X + thirdTab.Bounds.W/2, Y: thirdTab.Bounds.Y + thirdTab.Bounds.H/2})
 	h.view.Frame()
 	if _, ok := h.view.AccessByRole(ui.RoleTab, filepath.Base(fx.third)); !ok {
 		t.Fatal("hover tab bar closed while pointer was over the tab")
 	}
-	h.view.ClickAt(thirdTab.Bounds.X+thirdTab.Bounds.W/2, thirdTab.Bounds.Y+thirdTab.Bounds.H/2)
+	h.view.ClickAt(ui.Point{X: thirdTab.Bounds.X + thirdTab.Bounds.W/2, Y: thirdTab.Bounds.Y + thirdTab.Bounds.H/2})
 	h.view.Frame()
 	if h.app.active == nil || !samePath(h.app.active.file.Path, fx.third) {
 		t.Fatalf("clicking hover tab did not switch active tab: got %v", h.app.active)
 	}
 
 	// Move pointer back into the editor body: hover tab bar closes again.
-	h.view.Move(500, 220)
+	h.view.MoveTo(ui.Point{X: 500, Y: 220})
 	h.view.Frame()
 	if _, ok := h.view.AccessByRole(ui.RoleTab, filepath.Base(fx.third)); ok {
 		t.Fatal("hover tab bar did not close after pointer left")

@@ -169,22 +169,79 @@ type Plugin struct {
 
 	// Board UI state
 	boardSearch           string
+	boardSearchSig        *ui.Signal[string]
 	boardMessage          string
 	trashOpen             bool
 	trashConfirmPermanent string
 	drag                  dragState
+	colEls                map[string]ui.Element
+	cardEls               map[string]ui.Element
 
 	// Sidebar tool view status messages
 	toolMessage map[string]string
 
 	// Shared detail modal form state
 	form editorFormState
+
+	// Reactive signals for retained 1.0 UI
+	uiRev          *ui.Signal[uint64]
+	formRev        *ui.Signal[uint64]
+	titleSig       *ui.Signal[string]
+	typeSig        *ui.Signal[string]
+	statusSig      *ui.Signal[string]
+	targetSig      *ui.Signal[string]
+	detailsSig     *ui.Signal[string]
+	makeCurrentSig *ui.Signal[bool]
 }
 
 func New() *Plugin {
-	return &Plugin{
+	p := &Plugin{
 		nextNumber:  1,
 		toolMessage: map[string]string{},
+	}
+	p.ensureSignals()
+	return p
+}
+
+func (p *Plugin) ensureSignals() {
+	if p.uiRev == nil {
+		p.uiRev = ui.NewSignal(uint64(0))
+	}
+	if p.formRev == nil {
+		p.formRev = ui.NewSignal(uint64(0))
+	}
+	if p.boardSearchSig == nil {
+		p.boardSearchSig = ui.NewSignal(p.boardSearch)
+	}
+	if p.titleSig == nil {
+		p.titleSig = ui.NewSignal(p.form.title)
+	}
+	if p.typeSig == nil {
+		p.typeSig = ui.NewSignal(p.form.typeLabel)
+	}
+	if p.statusSig == nil {
+		p.statusSig = ui.NewSignal(p.form.statusLabel)
+	}
+	if p.targetSig == nil {
+		p.targetSig = ui.NewSignal(p.form.target)
+	}
+	if p.detailsSig == nil {
+		p.detailsSig = ui.NewSignal(p.form.details)
+	}
+	if p.makeCurrentSig == nil {
+		p.makeCurrentSig = ui.NewSignal(p.form.makeCurrent)
+	}
+}
+
+func (p *Plugin) bumpUI() {
+	if p.uiRev != nil {
+		p.uiRev.Update(func(n uint64) uint64 { return n + 1 })
+	}
+}
+
+func (p *Plugin) bumpForm() {
+	if p.formRev != nil {
+		p.formRev.Update(func(n uint64) uint64 { return n + 1 })
 	}
 }
 
@@ -240,7 +297,7 @@ func (p *Plugin) Activate(host plugin.Host) error {
 			Title: "未着手チケット",
 			Icon:  &plugin.Icon{Paths: []string{"M5 4h14v16H5z", "M8 8h8M8 12h5"}},
 		},
-		func(c *ui.Context) { p.renderToolView(c, StatusBacklog, true) },
+		func() { p.renderToolView(StatusBacklog, true) },
 	); err != nil {
 		return err
 	} else {
@@ -253,7 +310,7 @@ func (p *Plugin) Activate(host plugin.Host) error {
 			Title: "進行中チケット",
 			Icon:  &plugin.Icon{Paths: []string{"M12 3a9 9 0 1 0 9 9", "M12 7v5l3 2"}},
 		},
-		func(c *ui.Context) { p.renderToolView(c, StatusDoing, false) },
+		func() { p.renderToolView(StatusDoing, false) },
 	); err != nil {
 		return err
 	} else {
@@ -472,6 +529,7 @@ func (p *Plugin) Load() error {
 		}
 	}
 	p.syncCurrentStatus()
+	p.bumpUI()
 	return nil
 }
 
@@ -496,6 +554,7 @@ func (p *Plugin) persistTasks() error {
 			_ = p.SetCurrentTicket("")
 		}
 	}
+	p.bumpUI()
 	return nil
 }
 
@@ -788,6 +847,14 @@ func (p *Plugin) OpenEditor(req EditorRequest) error {
 		f.makeCurrent = req.MakeCurrent
 	}
 	p.form = f
+	p.ensureSignals()
+	p.titleSig.Set(f.title)
+	p.typeSig.Set(f.typeLabel)
+	p.statusSig.Set(f.statusLabel)
+	p.targetSig.Set(f.target)
+	p.detailsSig.Set(f.details)
+	p.makeCurrentSig.Set(f.makeCurrent)
+	p.bumpForm()
 	if p.host != nil {
 		return p.host.OpenModal("ticket-detail")
 	}

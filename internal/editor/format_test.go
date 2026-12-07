@@ -1,8 +1,8 @@
 package editor
 
 import (
-	"slices"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
@@ -90,10 +90,14 @@ func TestFormatShortcuts(t *testing.T) {
 	if err := view.RightClick("縦書き本文"); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Contains(view.Menu(), "独自記法") {
-		t.Fatalf("menu %q", view.Menu())
+	if !view.HasText("独自記法") {
+		t.Fatalf("menu texts %q", view.Texts())
 	}
-	if err := view.ChooseMenuItem("独自記法", "圏点"); err != nil {
+	if err := view.Hover("独自記法"); err != nil {
+		t.Fatal(err)
+	}
+	view.Advance(250 * time.Millisecond)
+	if err := view.Click("圏点"); err != nil {
 		t.Fatal(err)
 	}
 	view.Frame()

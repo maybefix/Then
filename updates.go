@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -107,6 +108,7 @@ func (a *application) startUpdateCheck() {
 		return
 	}
 	a.updateCheck = updateCheck{busy: true, message: "更新を確認しています…"}
+	a.bumpModals()
 	go func() {
 		result, err := checkRelease(&http.Client{Timeout: 10 * time.Second}, latestReleaseAPI, appVersion)
 		a.postFileResult(func() {
@@ -118,6 +120,7 @@ func (a *application) startUpdateCheck() {
 				message = "Then " + result.version + " が公開されています。"
 			}
 			a.updateCheck = updateCheck{message: message, result: result}
+			a.bumpModals()
 		})
 	}()
 }
@@ -128,27 +131,27 @@ func (a *application) openUpdateLink(url string) {
 	}
 }
 
-func (a *application) aboutSettings(c *ui.Context) {
-	ui.Text(c, appDisplayVersion()).FontSize(17).FontWeight(650)
+func (a *application) aboutSettings() {
+	ui.Text(appDisplayVersion()).Style(s.FontSize(17), s.FontWeight(650))
 	if isMSIXPackage() {
-		ui.Text(c, "Microsoft Store のライブラリで更新を確認できます。").TextColor(c.Theme().TextMuted)
-		ui.Button(c, "Microsoft Store を開く").OnClick(func() { a.openUpdateLink("ms-windows-store://downloadsandupdates") })
+		ui.Text("Microsoft Store のライブラリで更新を確認できます。").Style(s.TextColor(s.Palette.TextMuted))
+		ui.Button("Microsoft Store を開く").OnClick(func() { a.openUpdateLink("ms-windows-store://downloadsandupdates") })
 		return
 	}
 	check := a.updateCheck
-	ui.Row(c).Gap(8).Children(func() {
-		ui.Button(c, "更新を確認").Disabled(check.busy).OnClick(a.startUpdateCheck)
+	ui.Row().Style(s.Gap(8)).Children(func() {
+		ui.Button("更新を確認").Disabled(check.busy).OnClick(a.startUpdateCheck)
 		page := releasesURL
 		if check.result.page != "" {
 			page = check.result.page
 		}
-		ui.Button(c, "リリース情報を開く").OnClick(func() { a.openUpdateLink(page) })
+		ui.Button("リリース情報を開く").OnClick(func() { a.openUpdateLink(page) })
 	})
 	if check.message != "" {
-		ui.Text(c, check.message).TextColor(c.Theme().TextMuted)
+		ui.Text(check.message).Style(s.TextColor(s.Palette.TextMuted))
 	}
 	if runtime.GOOS == "windows" && (runtime.GOARCH == "amd64" || runtime.GOARCH == "arm64") && check.result.installer != "" {
-		ui.Button(c, "Windows セットアップをダウンロード").OnClick(func() { a.openUpdateLink(check.result.installer) })
-		ui.Text(c, "ダウンロード後、Then を終了してからセットアップを実行してください。").TextColor(c.Theme().TextMuted)
+		ui.Button("Windows セットアップをダウンロード").OnClick(func() { a.openUpdateLink(check.result.installer) })
+		ui.Text("ダウンロード後、Then を終了してからセットアップを実行してください。").Style(s.TextColor(s.Palette.TextMuted))
 	}
 }

@@ -2,6 +2,7 @@ package main
 
 import (
 	"github.com/egoist/mygo/plugins/glass"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -15,7 +16,7 @@ import (
 // transparent, so the panels' headers and grounds take the translucent
 // layout of the gradient themes and the glass under them shows.
 var acrylicTransparent = ui.LinearGradient{Angle: 180, Stops: []ui.GradientStop{
-	{Color: ui.Transparent, At: 0}, {Color: ui.Transparent, At: 1},
+	{Color: s.Transparent, At: 0}, {Color: s.Transparent, At: 1},
 }}
 
 // acrylic reports whether the palette frosts its surfaces.
@@ -27,7 +28,7 @@ func (p writingPalette) acrylicOn() bool { return p.acrylic != nil && !p.backdro
 // most, so that body text keeps its contrast over the wallpaper.
 func (p writingPalette) glassMaterial(alpha float32) ui.Material {
 	sp := p.acrylic
-	return glass.Glass{Tint: ui.Hex(sp.tint).Alpha(alpha)}
+	return glass.Glass{Tint: s.Hex(sp.tint).Alpha(alpha)}
 }
 
 // barMaterial and cardMaterial are the two glass weights of the theme.
@@ -35,8 +36,8 @@ func (p writingPalette) barMaterial() ui.Material  { return p.glassMaterial(p.ac
 func (p writingPalette) cardMaterial() ui.Material { return p.glassMaterial(p.acrylic.cardTint) }
 
 // rimColor is the hairline that edges glass cards and bars.
-func (p writingPalette) rimColor() ui.Color {
-	return ui.Hex(p.acrylic.rim).Alpha(p.acrylic.rimAlpha)
+func (p writingPalette) rimColor() s.Color {
+	return s.Hex(p.acrylic.rim).Alpha(p.acrylic.rimAlpha)
 }
 
 type acrylicBlobKey int
@@ -47,26 +48,25 @@ type acrylicBlobKey int
 func (a *application) paintAcrylicWallpaper(root ui.Element) {
 	if sp := a.palette.acrylic; sp != nil && a.palette.acrylicOn() {
 		if g := toLinearGradient(&sp.wallpaper); g != nil {
-			root.LinearGradient(*g)
+			root.Style(ui.GradientFill(*g))
 		}
 	}
 }
 
-func (a *application) acrylicBlobs(c *ui.Context) {
+func (a *application) acrylicBlobs() {
 	sp := a.palette.acrylic
 	if sp == nil || !a.palette.acrylicOn() {
 		return
 	}
 	for i, b := range sp.blobs {
-		glow := ui.Hex(b.color).Alpha(b.alpha)
-		ui.Box(c.Key(acrylicBlobKey(i))).Absolute().Top(0).Right(0).Bottom(0).Left(0).PassThrough().
-			RadialGradient(ui.RadialGradient{
-				Center: ui.Point{X: b.cx, Y: b.cy},
-				Stops: []ui.GradientStop{
-					{Color: glow, At: 0},
-					{Color: glow.Alpha(b.alpha * .45), At: b.radiusFrac * .55},
-					{Color: ui.Transparent, At: b.radiusFrac},
-				},
-			})
+		glow := s.Hex(b.color).Alpha(b.alpha)
+		ui.Box().Key(acrylicBlobKey(i)).Style(s.Position(s.Absolute), s.Top(0), s.Right(0), s.Bottom(0), s.Left(0), ui.GradientFill(ui.RadialGradient{
+			Center: ui.Point{X: b.cx, Y: b.cy},
+			Stops: []ui.GradientStop{
+				{Color: glow, At: 0},
+				{Color: glow.Alpha(b.alpha * .45), At: b.radiusFrac * .55},
+				{Color: s.Transparent, At: b.radiusFrac},
+			},
+		})).PassThrough(true)
 	}
 }

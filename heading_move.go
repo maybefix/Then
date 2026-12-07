@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
 	"thennative/internal/notation"
@@ -150,25 +151,42 @@ func (a *application) headingDragFor(source headingLocation) headingDrag {
 }
 
 func (a *application) headingDropZone(row ui.Element, target headingLocation) {
-	_, y, _ := row.PointerPosition()
-	after := y >= row.LayoutBounds().H/2
-	if _, ok := ui.DragOver[headingDrag](row); ok {
-		row.Draw(func(p *ui.Painter, r ui.Rect) {
-			accent := ui.Hex("#2f6feb")
-			if target.key.level == 0 {
-				p.Stroke(ui.Rect{X: r.X + 1, Y: r.Y + 1, W: r.W - 2, H: r.H - 2}, accent, 1.5, 4)
-				return
-			}
-			if after {
-				r.Y += r.H - 2
-			}
-			p.Fill(ui.Rect{X: r.X + 8, Y: r.Y, W: r.W - 16, H: 2}, accent, 1)
-		})
+	isAfter := func(at ui.Point) bool {
+		_, y, ok := row.WindowToLocal(at.X, at.Y)
+		if !ok {
+			return false
+		}
+		return y >= row.LayoutBounds().H/2
 	}
-	if drag, ok := ui.Drop[headingDrag](row); ok {
+	var over, after bool
+	row.OnDragOver(func(_ headingDrag, in bool) {
+		over = in
+		row.Repaint()
+	}).OnDragMove(func(_ headingDrag, at ui.Point) {
+		next := isAfter(at)
+		if !over || next != after {
+			over, after = true, next
+			row.Repaint()
+		}
+	}).DrawOver(func(p *ui.Painter, r ui.Rect) {
+		if !over {
+			return
+		}
+		accent := s.Hex("#2f6feb")
+		if target.key.level == 0 {
+			p.Border(ui.Rect{X: r.X + 1, Y: r.Y + 1, W: r.W - 2, H: r.H - 2}, accent, 4, 1.5)
+			return
+		}
+		if after {
+			r.Y += r.H - 2
+		}
+		p.Fill(ui.Rect{X: r.X + 8, Y: r.Y, W: r.W - 16, H: 2}, accent, 1)
+	}).OnDrop(func(drag headingDrag, at ui.Point) {
+		over = false
+		row.Repaint()
 		a.selectedTreeHeadings = nil
-		a.moveTreeHeadings(drag, target, after)
-	}
+		a.moveTreeHeadings(drag, target, isAfter(at))
+	})
 }
 
 func (a *application) moveTreeHeadings(drag headingDrag, target headingLocation, after bool) {
@@ -190,6 +208,7 @@ func (a *application) moveTreeHeadings(drag headingDrag, target headingLocation,
 			if samePath(tab.file.Path, ref.path) {
 				if tab.save.autosaving || a.saving == tab || tab.editor.Composing() {
 					a.status = "保存や入力の完了後に見出しを移動してください"
+					a.bumpStatus()
 					return
 				}
 				file.tab, file.file = tab, tab.file
@@ -201,6 +220,7 @@ func (a *application) moveTreeHeadings(drag headingDrag, target headingLocation,
 		order = append(order, file)
 	}
 	a.busy = true
+	a.bumpAll()
 	go func() {
 		var err error
 		for _, f := range order {
@@ -264,6 +284,7 @@ func (a *application) moveTreeHeadings(drag headingDrag, target headingLocation,
 			a.invalidateTreeData()
 			a.projectSearch.invalidateDisk()
 			a.links.refresh = true
+			a.updateLinkIndex()
 			switch {
 			case err != nil:
 				a.status = "見出しを移動できませんでした • " + err.Error()
@@ -272,6 +293,7 @@ func (a *application) moveTreeHeadings(drag headingDrag, target headingLocation,
 			default:
 				a.status = "見出しを移動しました"
 			}
+			a.bumpAll()
 		})
 	}()
 }

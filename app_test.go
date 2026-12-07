@@ -51,7 +51,7 @@ func TestWritingViewRoundTrip(t *testing.T) {
 			}
 			app := &application{settings: defaultWritingSettings(), theme: mode.theme, fonts: []string{defaultFontLabel}}
 			tab := app.addTab(body, file)
-			view := ui.NewTester(app.view, mode.width, mode.height)
+			view := ui.NewTester(app.view, float32(mode.width), float32(mode.height))
 			view.SetScale(mode.scale)
 			if _, ok := view.Find("ファイルメニュー"); !ok {
 				t.Fatal("file menu missing")

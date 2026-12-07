@@ -20,7 +20,7 @@ func TestContinuousEditingMode(t *testing.T) {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		h.view.Move(0, 0)
+		h.view.MoveTo(ui.Point{X: 0, Y: 0})
 		h.view.Frame()
 		f, err := os.Create(filepath.Join(dir, name))
 		if err != nil {
@@ -56,9 +56,7 @@ func TestContinuousEditingMode(t *testing.T) {
 
 		// Open continuous mode via the topbar screen mode switcher.
 		h.click("画面モード：本文")
-		if err := h.view.ChooseMenuItem("連続編集"); err != nil {
-			t.Fatalf("choose 連続編集: %v", err)
-		}
+		h.clickRole(ui.RoleMenuItemRadio, "連続編集")
 		h.view.Frame()
 		h.view.Frame()
 
@@ -75,7 +73,7 @@ func TestContinuousEditingMode(t *testing.T) {
 			}
 		}
 		// Document tab bar should be hidden in continuous mode.
-		if _, ok := h.view.Access("新しいタブ"); ok {
+		if _, ok := h.view.AccessNamed("新しいタブ"); ok {
 			t.Fatal("document tab bar should be hidden in continuous mode")
 		}
 
@@ -86,7 +84,7 @@ func TestContinuousEditingMode(t *testing.T) {
 		curChars := h.app.continuous.sections[0].tab.characters(h.app.settings.countWhitespace, h.app.settings.countCode)
 		totChars := h.app.continuousTotalCharacters()
 		wantStatus := formatCount(curChars) + " / " + formatCount(totChars) + "文字"
-		if _, ok := h.view.Access(wantStatus); !ok {
+		if _, ok := h.view.AccessNamed(wantStatus); !ok {
 			t.Fatalf("statusbar missing continuous char count %q", wantStatus)
 		}
 
@@ -140,6 +138,7 @@ func TestContinuousEditingMode(t *testing.T) {
 
 		// Autosave writes the continuous-only second file preserving CRLF and frontmatter.
 		h.app.clock = func() time.Time { return portalNow.Add(2 * time.Second) }
+		h.app.onWake()
 		h.view.Frame()
 		h.waitAutosave(h.app.continuous.sections[1].tab)
 		savedRaw, err := os.ReadFile(fx.second)
@@ -190,6 +189,7 @@ func TestContinuousEditingMode(t *testing.T) {
 		// Paged + manuscript paper mode: each file starts on a new page, opening on the active file's page.
 		h.app.settings.paged = true
 		h.app.settings.manuscript = true
+		h.app.refreshUI()
 		h.view.Frame()
 		h.view.Frame()
 		curPage, totalPages := h.app.continuous.view.PageSummary()
@@ -201,6 +201,7 @@ func TestContinuousEditingMode(t *testing.T) {
 		}
 		h.app.settings.paged = false
 		h.app.settings.manuscript = false
+		h.app.refreshUI()
 		h.view.Frame()
 
 		// Open current section as a single tab -> exits continuous mode cleanly.
@@ -236,7 +237,7 @@ func TestContinuousTypewriterAndLineNumbers(t *testing.T) {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		h.view.Move(0, 0)
+		h.view.MoveTo(ui.Point{X: 0, Y: 0})
 		h.view.Frame()
 		f, err := os.Create(filepath.Join(dir, name))
 		if err != nil {
@@ -354,9 +355,9 @@ func TestContinuousTypewriterAndLineNumbers(t *testing.T) {
 			}
 			box, _ := h.view.AccessByRole(ui.RoleTextField, fieldLabel)
 			if tc.horizontal {
-				h.view.ClickAt(box.Bounds.X+box.Bounds.W/2, box.Bounds.Y+box.Bounds.H*0.25)
+				h.view.ClickAt(ui.Point{X: box.Bounds.X + box.Bounds.W/2, Y: box.Bounds.Y + box.Bounds.H*0.25})
 			} else {
-				h.view.ClickAt(box.Bounds.X+box.Bounds.W*0.75, box.Bounds.Y+box.Bounds.H/2)
+				h.view.ClickAt(ui.Point{X: box.Bounds.X + box.Bounds.W*0.75, Y: box.Bounds.Y + box.Bounds.H/2})
 			}
 			h.view.Frame()
 			h.view.Frame()
@@ -364,12 +365,14 @@ func TestContinuousTypewriterAndLineNumbers(t *testing.T) {
 
 			// 4) Changing typewriter position immediately re-centers.
 			h.app.settings.typewriterPosition = 35
+			h.app.refreshUI()
 			h.view.Frame()
 			h.view.Frame()
 			checkCentered(t, h, tc.horizontal, 35, "after changing typewriter position to 35%")
 
 			// 5) Smooth typewriter follow converges to target over time.
 			h.app.settings.smoothTypewriter = true
+			h.app.refreshUI()
 			h.view.Frame()
 			h.view.Key(ui.Cmd, ui.KeyEnd)
 			h.view.Frame()

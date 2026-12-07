@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
 )
@@ -65,6 +66,8 @@ func (a *application) confirmProjectReplace() {
 	}
 	a.replacement.plan = &projectReplacePlan{s.request, s.outcome.targets, a.search.replacement, s.outcome.total}
 	a.replacement.confirming, a.busy = true, true
+	a.bumpApp()
+	a.bumpModals()
 }
 
 func (a *application) startProjectReplace() {
@@ -75,9 +78,14 @@ func (a *application) startProjectReplace() {
 	if !plan.request.equals(a.projectSearch.request) {
 		a.busy = false
 		r.message, r.details, r.failed = "検索結果が変わりました。もう一度確認してください", "", true
+		a.bumpApp()
+		a.bumpModals()
+		a.search.bump()
 		return
 	}
 	r.writing, r.message, r.details, r.failed = true, "", "", false
+	a.bumpModals()
+	a.search.bump()
 	go func() {
 		writes := plan.write()
 		a.postFileResult(func() { a.finishProjectReplace(len(plan.targets), writes) })
@@ -137,47 +145,59 @@ func (a *application) finishProjectReplace(requested int, writes []projectReplac
 	a.invalidateTreeData()
 	a.projectSearch.invalidateDisk()
 	a.links.refresh = true
+	a.bumpAll()
+	a.search.bump()
 }
 
-func (a *application) projectReplaceDialogs(c *ui.Context) {
+func (a *application) projectReplaceDialogs() {
+	c := ui.Current()
 	r := &a.replacement
-	t, colors := c.Theme(), panelTheme(c)
-	width, _ := c.Size()
-	if plan := r.plan; plan != nil {
+	colors := panelTheme()
+	width := c.Size().Get().Width
+	if plan := r.plan; plan != nil && r.confirming {
 		const title = "プロジェクト全体を置換"
-		ui.DialogBase(c.Key("project replace confirmation"), &r.confirming, func(backdrop, panel ui.Element) {
-			backdrop.Background(ui.Hex("#000000").Alpha(.32))
-			panel.Label(title).Width(440).MaxWidth(max(0, width-32)).Padding(18).Gap(10).
-				Background(colors.strong).Border(1, t.Border).Radius(12).
-				Shadow(0, 12, 32, 0, ui.Hex("#000000").Alpha(.32))
-			ui.Row(c).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, title).Grow(1).FontSize(16).FontWeight(600)
-				panelButton(c, "確認を閉じる", 26, 26, false).OnClick(func() { r.confirming = false }).
-					Children(func() { ui.Text(c, "×").Role(ui.RoleNone) })
+		openSig := bindDialogOpen(&r.confirming, func() {
+			if !r.confirming && r.plan != nil {
+				r.plan, a.busy = nil, false
+				a.bumpApp()
+				a.bumpModals()
+			}
+		})
+		ui.DialogBase(openSig, func(backdrop, panel ui.Element) {
+			backdrop.Style(style.Background(style.Hex("#000000").Alpha(.32)))
+			panel.Key("project replace confirmation").Label(title).Style(
+				style.Width(440), style.MaxWidth(max(0, width-32)), style.Padding(18), style.Gap(10),
+				style.Background(colors.strong), style.BorderWidth(1), style.BorderColor(style.Palette.Border),
+				style.Radius(12), style.Shadow(style.BoxShadow{Y: 12, Blur: 32, Color: style.Hex("#000000").Alpha(.32)}),
+			)
+			ui.Row().Style(style.Align(style.Center)).Children(func() {
+				ui.Text(title).Style(style.Grow(1), style.FontSize(16), style.FontWeight(600))
+				panelButton("確認を閉じる", 26, 26, false).OnClick(func() { openSig.Set(false) }).
+					Children(func() { ui.Text("×").Role(ui.RoleNone) })
 			})
-			ui.Text(c, fmt.Sprintf("%dファイルの%d件を置換します。", len(plan.targets), plan.total)).FontSize(13)
+			ui.Textf("%dファイルの%d件を置換します。", len(plan.targets), plan.total).Style(style.FontSize(13))
 			replacement := plan.replacement
 			if replacement == "" {
 				replacement = "空文字"
 			}
 			values := fmt.Sprintf("検索: %s / 置換: %s", plan.request.query, replacement)
-			ui.Text(c, values).FontSize(12).TextColor(t.TextMuted).SingleLine().Ellipsis("…").Tooltip(values).MinWidth(0)
-			ui.Text(c, "開いているフォルダ内の本文を保存しながら置換します。").FontSize(12).TextColor(t.TextMuted)
-			ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
-				ui.Button(c, "キャンセル").AutoFocus().OnClick(func() { r.confirming = false })
-				ui.Button(c, "置換").Background(t.Danger).TextColor(ui.Hex("#ffffff")).OnClick(a.startProjectReplace)
+			ui.Text(values).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0)).Tooltip(values)
+			ui.Text("開いているフォルダ内の本文を保存しながら置換します。").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+			ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
+				ui.Button("キャンセル").AutoFocus().OnClick(func() { openSig.Set(false) })
+				ui.Button("置換").Style(style.Background(style.Palette.Danger), style.TextColor(style.Hex("#ffffff"))).OnClick(a.startProjectReplace)
 			})
 		})
-		if !r.confirming && r.plan != nil {
-			r.plan, a.busy = nil, false
-			c.Invalidate()
-		}
 	}
-	ui.Modal(c.Key("project replace details"), &r.detailsOpen, func() {
-		ui.Column(c).Width(460).MaxWidth(max(0, width-48)).Gap(12).Children(func() {
-			ui.Text(c, r.message).FontWeight(600)
-			ui.Scroll(c).MaxHeight(250).Children(func() { ui.Text(c, r.details).FontSize(12) })
-			ui.Button(c, "閉じる").AlignSelf(ui.End).OnClick(func() { r.detailsOpen = false })
+	if r.detailsOpen {
+		detailsOpen := bindDialogOpen(&r.detailsOpen, a.bumpModals)
+		ui.Dialog(detailsOpen, func(panel ui.Element) {
+			panel.Key("project replace details")
+			ui.Column().Style(style.Width(460), style.MaxWidth(max(0, width-48)), style.Gap(12)).Children(func() {
+				ui.Text(r.message).Style(style.FontWeight(600))
+				ui.ScrollView().Style(style.MaxHeight(250)).Children(func() { ui.Text(r.details).Style(style.FontSize(12)) })
+				ui.Button("閉じる").Style(style.AlignSelf(style.End)).OnClick(func() { detailsOpen.Set(false) })
+			})
 		})
-	})
+	}
 }

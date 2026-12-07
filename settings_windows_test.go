@@ -35,7 +35,7 @@ func TestBodySettingsDirectionAndManuscriptWidth(t *testing.T) {
 		if !ok {
 			t.Fatalf("measure slider %q missing", label)
 		}
-		view.ClickAt(slider.X+slider.W/4, slider.Y+slider.H/2)
+		view.ClickAt(ui.Point{X: slider.X + slider.W/4, Y: slider.Y + slider.H/2})
 	}
 	if app.settings.verticalWidth != 71 || app.settings.horizontalWidth != 83 {
 		t.Fatal("the manuscript measure control changed a normal measure")

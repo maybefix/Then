@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
 )
@@ -86,6 +87,7 @@ func (a *application) askCreateFile(folder string) {
 	root, profile := a.templateDirs()
 	templates := document.ListTemplates(root, profile)
 	a.fileDialog = fileDialog{open: true, kind: "file", value: "新規ノート", extension: "txt", folder: folder, templates: templates, focus: true}
+	a.bumpModals()
 }
 
 func (a *application) askCreateFolder(folder string) {
@@ -97,6 +99,7 @@ func (a *application) askCreateFolder(folder string) {
 		return
 	}
 	a.fileDialog = fileDialog{open: true, kind: "folder", value: "新規フォルダ", folder: folder, focus: true}
+	a.bumpModals()
 }
 
 func (a *application) askRename(entry document.ProjectEntry) {
@@ -104,6 +107,7 @@ func (a *application) askRename(entry document.ProjectEntry) {
 		return
 	}
 	a.fileDialog = fileDialog{open: true, kind: "rename", value: entry.Name, path: entry.Path, name: entry.Name, isFolder: entry.Folder, focus: true}
+	a.bumpModals()
 }
 
 func (a *application) askDelete(entry document.ProjectEntry) {
@@ -132,6 +136,7 @@ func (a *application) askDelete(entry document.ProjectEntry) {
 	}
 	a.fileDialog = fileDialog{open: true, kind: "delete", path: entry.Path, name: entry.Name, isFolder: entry.Folder,
 		message: "「" + entry.Name + "」を削除しますか？", detail: detail}
+	a.bumpModals()
 }
 
 func sameOrInside(path, folder string) bool {
@@ -162,17 +167,21 @@ func (a *application) submitFileDialog() {
 		}
 		if base == "" {
 			d.err = "テキストファイル名を入力してください"
+			a.bumpModals()
 			return
 		}
 		templateID := d.templateID
 		d.open = false
+		a.bumpModals()
 		a.createFile(d.folder, base+"."+d.extension, templateID)
 	case "folder", "rename":
 		if strings.TrimSpace(d.value) == "" {
 			d.err = "名前を入力してください"
+			a.bumpModals()
 			return
 		}
 		d.open = false
+		a.bumpModals()
 		if d.kind == "folder" {
 			a.createFolder(d.folder, d.value)
 		} else {
@@ -180,9 +189,11 @@ func (a *application) submitFileDialog() {
 		}
 	case "delete":
 		d.open = false
+		a.bumpModals()
 		a.deleteEntry(d.path, d.name)
 	case "stale":
 		d.open = false
+		a.bumpModals()
 		a.discardStaleImports(d.library)
 	}
 }
@@ -195,6 +206,7 @@ func (a *application) refreshProject() {
 		a.project = project
 	}
 	a.projectSearch.invalidateDisk()
+	a.bumpApp()
 }
 
 func (a *application) fileOpFailed(toast string, err error) {
@@ -476,6 +488,7 @@ func (a *application) offerStaleImports(library string) {
 	a.fileDialog = fileDialog{open: true, kind: "stale", library: library,
 		message: fmt.Sprintf("完了しなかった取り込みのコピーが%d件残っています。削除しますか？", len(stale)),
 		detail:  "取り込み元のフォルダには影響しません。"}
+	a.bumpModals()
 }
 
 func (a *application) discardStaleImports(library string) {
@@ -494,46 +507,53 @@ func (a *application) discardStaleImports(library string) {
 // entryMenu is the tree's context menu and the row's "…" menu.
 func (a *application) entryMenu(m *ui.Menu, entry document.ProjectEntry) {
 	disabled := a.busy
-	if m.Item("開く").Disabled(disabled).Chosen() {
+	m.Item("開く").Disabled(disabled).OnClick(func() {
 		if entry.Folder {
 			// Tauri reads the work's files again when a folder is opened.
 			a.refreshProject()
 			a.focusedFolder = entry.Path
 			delete(a.collapsedFolders, entry.Path)
 			a.showToast("「" + entry.Name + "」を開きました")
+			a.bumpPanels()
 		} else {
 			a.openPath(entry.Path, nil)
 		}
+	})
+	if entry.Folder && a.manuscriptFolderOf(entry.Path) != "" {
+		m.Item("連続編集で開く").Disabled(disabled).OnClick(func() {
+			a.openContinuousMode(entry.Path)
+		})
 	}
-	if entry.Folder && a.manuscriptFolderOf(entry.Path) != "" && m.Item("連続編集で開く").Disabled(disabled).Chosen() {
-		a.openContinuousMode(entry.Path)
-	}
-	if !entry.Folder && a.writingMode() && m.Item("隣のペインで開く").Disabled(disabled).Chosen() {
-		a.openFileBeside(entry.Path)
+	if !entry.Folder && a.writingMode() {
+		m.Item("隣のペインで開く").Disabled(disabled).OnClick(func() {
+			a.openFileBeside(entry.Path)
+		})
 	}
 	if entry.Folder {
-		if m.Item("ファイルを追加").Disabled(disabled).Chosen() {
+		m.Item("ファイルを追加").Disabled(disabled).OnClick(func() {
 			a.askCreateFile(entry.Path)
-		}
-		if m.Item("フォルダを追加").Disabled(disabled).Chosen() {
+		})
+		m.Item("フォルダを追加").Disabled(disabled).OnClick(func() {
 			a.askCreateFolder(entry.Path)
-		}
+		})
 	}
-	if m.Item("リネーム").Disabled(disabled).Chosen() {
+	m.Item("リネーム").Disabled(disabled).OnClick(func() {
 		a.askRename(entry)
-	}
-	if !a.isMaterialsFolder(entry.Path) && m.Item("削除").Disabled(disabled).Chosen() {
-		a.askDelete(entry)
+	})
+	if !a.isMaterialsFolder(entry.Path) {
+		m.Item("削除").Disabled(disabled).OnClick(func() {
+			a.askDelete(entry)
+		})
 	}
 }
 
 func (a *application) sectionMenu(m *ui.Menu, folder string) {
-	if m.Item("ファイルを追加").Disabled(a.busy).Chosen() {
+	m.Item("ファイルを追加").Disabled(a.busy).OnClick(func() {
 		a.askCreateFile(folder)
-	}
-	if m.Item("フォルダを追加").Disabled(a.busy).Chosen() {
+	})
+	m.Item("フォルダを追加").Disabled(a.busy).OnClick(func() {
 		a.askCreateFolder(folder)
-	}
+	})
 }
 
 func (a *application) isMaterialsFolder(path string) bool {
@@ -542,11 +562,11 @@ func (a *application) isMaterialsFolder(path string) bool {
 
 // rowDropZone is Tauri's updateDropTargetFromPoint for one row: a folder's
 // middle 28-72% takes the entry in, otherwise it goes before or after.
-func (a *application) rowDropZone(row ui.Element, entry document.ProjectEntry, drag treeDrag) (treeDrop, bool) {
+func (a *application) rowDropZone(row ui.Element, entry document.ProjectEntry, drag treeDrag, at ui.Point) (treeDrop, bool) {
 	if drag.reference || samePath(drag.path, entry.Path) || drag.folder && within(entry.Path, drag.path) {
 		return treeDrop{}, false
 	}
-	_, y, _ := row.PointerPosition()
+	_, y, _ := row.WindowToLocal(at.X, at.Y)
 	h := row.LayoutBounds().H
 	if h <= 0 {
 		h = 28
@@ -575,71 +595,137 @@ func (a *application) treeRowDrag(row ui.Element, entry document.ProjectEntry, m
 		}
 		return
 	}
-	paths := a.treeSelect.dragPaths(entry.Path, entry.Folder, mods)
-	row.Drag(treeDrag{path: entry.Path, folder: entry.Folder, paths: paths})
-	if row.Dragging() && !entry.Folder && !a.treeSelect.has(entry.Path) {
-		a.treeSelect.replace(paths...)
-	}
-	if drag, ok := ui.DragOver[treeDrag](row); ok && drag.single() {
-		if drop, ok := a.rowDropZone(row, entry, drag); ok {
-			accent := ui.Hex("#2f6feb")
-			row.Draw(func(p *ui.Painter, r ui.Rect) {
-				switch drop.position {
-				case "into":
-					p.Stroke(ui.Rect{X: r.X + 1, Y: r.Y + 1, W: r.W - 2, H: r.H - 2}, accent, 1.5, 4)
-				case "before":
-					p.Fill(ui.Rect{X: r.X + 8, Y: r.Y, W: r.W - 16, H: 2}, accent, 1)
-				default:
-					p.Fill(ui.Rect{X: r.X + 8, Y: r.Y + r.H - 2, W: r.W - 16, H: 2}, accent, 1)
-				}
-			})
+	c := ui.Current()
+	row.DragFrom(func() any {
+		curMods := mods
+		if c != nil {
+			curMods = c.Modifiers()
 		}
-	}
-	if drag, ok := ui.Drop[treeDrag](row); ok && drag.single() {
-		if drop, ok := a.rowDropZone(row, entry, drag); ok {
+		paths := a.treeSelect.dragPaths(entry.Path, entry.Folder, curMods)
+		return treeDrag{path: entry.Path, folder: entry.Folder, paths: paths}
+	}).OnDragging(func(on bool) {
+		if on && !entry.Folder && !a.treeSelect.has(entry.Path) {
+			curMods := mods
+			if c != nil {
+				curMods = c.Modifiers()
+			}
+			paths := a.treeSelect.dragPaths(entry.Path, entry.Folder, curMods)
+			a.treeSelect.replace(paths...)
+			a.bumpPanels()
+		}
+	})
+	var activeDrop treeDrop
+	var hasDrop bool
+	row.Draw(func(p *ui.Painter, r ui.Rect) {
+		if !hasDrop {
+			return
+		}
+		accent := s.Hex("#2f6feb")
+		switch activeDrop.position {
+		case "into":
+			p.Border(ui.Rect{X: r.X + 1, Y: r.Y + 1, W: r.W - 2, H: r.H - 2}, accent, 1.5, 4)
+		case "before":
+			p.Fill(ui.Rect{X: r.X + 8, Y: r.Y, W: r.W - 16, H: 2}, accent, 1)
+		default:
+			p.Fill(ui.Rect{X: r.X + 8, Y: r.Y + r.H - 2, W: r.W - 16, H: 2}, accent, 1)
+		}
+	})
+	row.OnDragMove(func(drag treeDrag, at ui.Point) {
+		if !drag.single() {
+			if hasDrop {
+				hasDrop = false
+				row.Repaint()
+			}
+			return
+		}
+		drop, ok := a.rowDropZone(row, entry, drag, at)
+		if hasDrop != ok || activeDrop != drop {
+			hasDrop, activeDrop = ok, drop
+			row.Repaint()
+		}
+	}).OnDragOver(func(drag treeDrag, over bool) {
+		if !over && hasDrop {
+			hasDrop = false
+			row.Repaint()
+		}
+	}).OnDrop(func(drag treeDrag, at ui.Point) {
+		if hasDrop {
+			hasDrop = false
+			row.Repaint()
+		}
+		if !drag.single() {
+			return
+		}
+		if drop, ok := a.rowDropZone(row, entry, drag, at); ok {
 			a.treeSelect.replace()
 			a.moveEntry(drag, drop)
 		}
-	}
+	})
 }
 
 // treeFolderDrop makes a section header take entries into its folder.
 func (a *application) treeFolderDrop(header ui.Element, folder string) {
-	if drag, ok := ui.DragOver[treeDrag](header); ok && !drag.reference && drag.single() && !samePath(filepath.Dir(drag.path), folder) && !(drag.folder && sameOrInside(folder, drag.path)) {
-		accent := ui.Hex("#2f6feb")
-		header.Draw(func(p *ui.Painter, r ui.Rect) {
-			p.Stroke(ui.Rect{X: r.X + 1, Y: r.Y + 1, W: r.W - 2, H: r.H - 2}, accent, 1.5, 4)
-		})
-	}
-	if drag, ok := ui.Drop[treeDrag](header); ok && !drag.reference && drag.single() {
-		a.treeSelect.replace()
-		a.moveEntry(drag, treeDrop{target: folder, position: "into"})
-	}
+	over := false
+	header.Draw(func(p *ui.Painter, r ui.Rect) {
+		if !over {
+			return
+		}
+		accent := s.Hex("#2f6feb")
+		p.Border(ui.Rect{X: r.X + 1, Y: r.Y + 1, W: r.W - 2, H: r.H - 2}, accent, 1.5, 4)
+	})
+	header.OnDragOver(func(drag treeDrag, in bool) {
+		next := in && !drag.reference && drag.single() && !samePath(filepath.Dir(drag.path), folder) && !(drag.folder && sameOrInside(folder, drag.path))
+		if over != next {
+			over = next
+			header.Repaint()
+		}
+	}).OnDrop(func(drag treeDrag, _ ui.Point) {
+		if over {
+			over = false
+			header.Repaint()
+		}
+		if !drag.reference && drag.single() {
+			a.treeSelect.replace()
+			a.moveEntry(drag, treeDrop{target: folder, position: "into"})
+		}
+	})
 }
 
 // fileDialogs draws the create, rename, delete and stale-import dialogs in
 // the shape of Tauri's AppDialogModal (440 DIP wide).
-func (a *application) fileDialogs(c *ui.Context) {
+func (a *application) fileDialogs() {
+	c := ui.Current()
 	d := &a.fileDialog
 	if !d.open {
 		return
 	}
-	t, p := c.Theme(), portalColors(c)
-	width, height := c.Size()
+	p := portalColors()
+	size := c.Size()
 	title := map[string]string{"file": createFileTitle, "folder": createFolderTitle, "rename": renameTitle,
 		"delete": deleteTitle, "stale": staleImportTitle}[d.kind]
 	confirm := map[string]string{"file": "作成", "folder": "作成", "rename": "変更", "delete": "削除", "stale": "削除"}[d.kind]
-	ui.DialogBase(c.Key("file dialog"), &d.open, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.Hex("#000000").Alpha(.32))
-		panel.Label(title).Width(440).MaxWidth(max(0, width-32)).MaxHeight(max(0, height-32)).
-			Background(p.band).Border(1, t.Border).Radius(10).Clip().Shadow(0, 12, 32, 0, ui.Hex("#000000").Alpha(.32))
-		ui.Row(c).Padding(10, 14, 10, 14).AlignItems(ui.Center).Background(p.page).BorderColor(t.Border).BorderWidth(0, 0, 1, 0).Children(func() {
-			ui.Text(c, title).Grow(1).FontSize(15).FontWeight(650).Role(ui.RoleHeading)
-			panelButton(c, "閉じる", 28, 28, false).Radius(6).OnClick(func() { d.open = false }).
-				Children(func() { panelIcon(c, "close", 14, t.TextMuted) })
+	openSig := bindDialogOpen(&d.open, func() {
+		a.bumpModals()
+	})
+	ui.DialogBase(openSig, func(backdrop, panel ui.Element) {
+		backdrop.Style(s.Background(s.Hex("#000000").Alpha(.32)))
+		panel.Key("file dialog").Label(title).Style(
+			s.Width(440),
+			s.MaxWidth(func() float32 { return max(0, size.Get().Width-32) }),
+			s.MaxHeight(func() float32 { return max(0, size.Get().Height-32) }),
+			s.Background(p.band),
+			s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+			s.Radius(10), s.Overflow(s.Clip),
+			s.Shadow(s.BoxShadow{X: 0, Y: 12, Blur: 32, Color: s.Hex("#000000").Alpha(.32)}),
+		)
+		ui.Row().Style(s.Padding(10, 14, 10, 14), s.Align(s.Center), s.Background(p.page), s.BorderColor(s.Palette.Border), s.BorderWidth(0, 0, 1, 0)).Children(func() {
+			ui.Text(title).Style(s.Grow(1), s.FontSize(15), s.FontWeight(650)).Role(ui.RoleHeading)
+			panelButton("閉じる", 28, 28, false).Style(s.Radius(6)).OnClick(func() { openSig.Set(false) }).
+				Children(func() { panelIcon("close", 14, s.Palette.TextMuted) })
 		})
-		ui.Scroll(c).MinHeight(0).Shrink(1).Children(func() {
-			ui.Column(c).Padding(14).Gap(12).Children(func() {
+		ui.ScrollView().Style(s.MinHeight(0), s.Shrink(1)).Children(func() {
+			ui.Column().Style(s.Padding(14), s.Gap(12)).Children(func() {
+				errSig := bindField(&d.err)
 				switch d.kind {
 				case "file", "folder", "rename":
 					label := "フォルダ名"
@@ -652,27 +738,34 @@ func (a *application) fileDialogs(c *ui.Context) {
 					case !d.isFolder:
 						label = "テキストファイル名"
 					}
-					ui.Column(c).Gap(6).Children(func() {
-						ui.Text(c, label).FontSize(12).TextColor(t.TextMuted).Role(ui.RoleNone)
-						input := ui.TextInput(c, &d.value).Label(label).Placeholder(placeholder).Height(34).FontSize(14)
-						input.OnShortcut(0, ui.KeyEnter, a.submitFileDialog)
+					valSig := bindField(&d.value, func() {
+						if errSig.Peek() != "" {
+							errSig.Set("")
+						}
+					})
+					ui.Column().Style(s.Gap(6)).Children(func() {
+						ui.Text(label).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted)).Role(ui.RoleNone)
+						input := ui.TextInput(valSig).Placeholder(placeholder).OnSubmit(a.submitFileDialog)
+						input.Label(label).Style(s.Height(34), s.FontSize(14))
 						if d.focus {
 							d.focus = false
-							input.Focus().SetTextSelection(0, len([]rune(d.value)))
+							input.AutoFocus()
+							input.SetTextSelection(0, len([]rune(d.value)))
 						}
 					})
 					if d.kind == "file" {
-						ui.Column(c).Gap(6).Children(func() {
-							ui.Text(c, "形式").FontSize(12).TextColor(t.TextMuted)
-							ui.RadioGroup(c, func() {
-								ui.Row(c).Gap(18).Children(func() {
-									ui.Radio(c, &d.extension, "txt", ".txt テキスト").FontSize(13)
-									ui.Radio(c, &d.extension, "md", ".md Markdown").FontSize(13)
+						extSig := bindField(&d.extension)
+						ui.Column().Style(s.Gap(6)).Children(func() {
+							ui.Text("形式").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+							ui.RadioGroup(func() {
+								ui.Row().Style(s.Gap(18)).Children(func() {
+									ui.Radio(extSig, "txt", ".txt テキスト").Style(s.FontSize(13))
+									ui.Radio(extSig, "md", ".md Markdown").Style(s.FontSize(13))
 								})
 							})
 						})
-						ui.Column(c).Gap(6).Children(func() {
-							ui.Text(c, "テンプレート").FontSize(12).TextColor(t.TextMuted).Role(ui.RoleNone)
+						ui.Column().Style(s.Gap(6)).Children(func() {
+							ui.Text("テンプレート").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted)).Role(ui.RoleNone)
 							options := make([]string, 1+len(d.templates))
 							ids := make([]string, 1+len(d.templates))
 							options[0], ids[0] = "なし", ""
@@ -697,40 +790,42 @@ func (a *application) fileDialogs(c *ui.Context) {
 									selected = label
 								}
 							}
-							if ui.Select(c, &selected, options).Label("テンプレート").Height(34).FillWidth().Changed() {
+							tplSig := ui.NewSignal(selected)
+							ui.Select(tplSig, options).Label("テンプレート").Style(s.Height(34), s.Width(s.Fill)).OnChange(func() {
+								cur := tplSig.Peek()
 								d.templateID = ""
 								for i, opt := range options {
-									if opt == selected {
+									if opt == cur {
 										d.templateID = ids[i]
 										break
 									}
 								}
-							}
-							ui.Text(c, "選択したテキストを、そのまま新規ファイルの本文へコピーします").FontSize(11).LineHeight(1.5).TextColor(t.TextMuted)
+							})
+							ui.Text("選択したテキストを、そのまま新規ファイルの本文へコピーします").Style(s.FontSize(11), s.LineHeight(1.5), s.TextColor(s.Palette.TextMuted))
 						})
 					}
 				default:
-					ui.Text(c, d.message).FontSize(14).LineHeight(1.6)
-					ui.Text(c, d.detail).FontSize(12).LineHeight(1.6).TextColor(t.TextMuted)
+					ui.Text(d.message).Style(s.FontSize(14), s.LineHeight(1.6))
+					ui.Text(d.detail).Style(s.FontSize(12), s.LineHeight(1.6), s.TextColor(s.Palette.TextMuted))
 				}
-				if d.err != "" {
-					ui.Text(c, d.err).FontSize(12).TextColor(t.Danger).Role(ui.RoleAlert)
-				}
-				ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
-					cancel := setupButton(c, p, "キャンセル", false, false).MinWidth(88)
+				ui.Show(func() bool { return errSig.Get() != "" }, func() {
+					ui.Text(errSig).Style(s.FontSize(12), s.TextColor(s.Palette.Danger)).Role(ui.RoleAlert)
+				})
+				ui.Row().Style(s.Gap(8), s.Justify(s.End)).Children(func() {
+					cancel := setupButton(p, "キャンセル", false, false).Style(s.MinWidth(88))
 					if d.kind == "delete" || d.kind == "stale" {
 						cancel.AutoFocus()
 					}
-					if cancel.Clicked() {
-						d.open = false
-					}
-					ok := setupButton(c, p, confirm, false, true).MinWidth(88)
+					cancel.OnClick(func() {
+						openSig.Set(false)
+					})
+					ok := setupButton(p, confirm, false, true).Style(s.MinWidth(88))
 					if d.kind == "delete" || d.kind == "stale" {
-						ok.Background(t.Danger).Border(1, t.Danger)
+						ok.Style(s.Background(s.Palette.Danger), s.BorderWidth(1), s.BorderColor(s.Palette.Danger))
 					}
-					if ok.Clicked() {
+					ok.OnClick(func() {
 						a.submitFileDialog()
-					}
+					})
 				})
 			})
 		})

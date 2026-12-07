@@ -37,6 +37,7 @@ func (a *application) selectTab(tab *manuscriptTab) {
 	}
 	tab.editor.Focus()
 	a.rememberFile(tab.file.Path)
+	a.bumpApp()
 }
 
 func (a *application) addTab(text string, file document.File) *manuscriptTab {
@@ -55,17 +56,20 @@ func (a *application) newTab(text string, file document.File) *manuscriptTab {
 	if position, ok := a.savedCursor(file.Path); ok && file.Path != "" {
 		tab.editor.RestoreCaret(position.Offset, position.Length)
 	}
+	a.wireEditor(tab)
 	return tab
 }
 
 func (a *application) insertTabAfter(tab, after *manuscriptTab) {
 	index := slices.Index(a.tabs, after) + 1
 	a.tabs = slices.Insert(a.tabs, index, tab)
+	a.bumpTabs()
 }
 
 func (a *application) finishFileAction() {
 	a.busy = false
 	a.focusManuscript()
+	a.bumpAll()
 }
 
 func (a *application) focusManuscript() {
@@ -208,6 +212,7 @@ func (a *application) setProject(project *document.Project) {
 	if project.LibraryRoot == "" && a.projectSearch.scope == searchLibrary {
 		a.projectSearch.scope = searchProject
 	}
+	a.bumpApp()
 }
 
 func (a *application) openPath(path string, afterOpen func(*manuscriptTab)) {
@@ -268,6 +273,8 @@ func (a *application) save(saveAs bool) {
 		return
 	}
 	a.busy, a.saving = true, tab
+	a.bumpStatus()
+	a.bumpTopbar()
 	snapshot, current, open := tab.editor.Text(), tab.file, a.otherOpenFiles(tab)
 	go func() {
 		path := current.Path
@@ -312,6 +319,7 @@ func (a *application) save(saveAs bool) {
 				}
 				a.projectSearch.invalidateDisk()
 				a.links.refresh = true
+				a.updateLinkIndex()
 				a.status = ""
 			}
 		})
@@ -369,6 +377,7 @@ func (a *application) detachTab(tab *manuscriptTab, index int) {
 		}
 	}
 	if tab != a.active {
+		a.bumpTabs()
 		return
 	}
 	a.active, a.revealTab = nil, nil
@@ -379,6 +388,7 @@ func (a *application) detachTab(tab *manuscriptTab, index int) {
 		a.addTab("", document.File{})
 	} else {
 		a.refreshScopeHome()
+		a.bumpApp()
 	}
 }
 

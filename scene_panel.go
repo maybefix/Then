@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
 	"thennative/internal/properties"
@@ -73,7 +74,8 @@ func (a *application) fileProgress(rel string) string {
 	return "todo"
 }
 
-func (a *application) scenePanelView(c *ui.Context, disabled bool) {
+func (a *application) scenePanelView(disabled bool) {
+	c := ui.Current()
 	s := &a.scenePane
 	tab := a.propertyTab()
 	if s.tab != tab {
@@ -82,7 +84,7 @@ func (a *application) scenePanelView(c *ui.Context, disabled bool) {
 		s.picker = materialPicker{}
 	}
 	t := c.Theme()
-	pane := ui.Column(c.Key("scene")).Grow(1).MinHeight(0).Label(scenePanelTitle).Role(ui.RoleGroup)
+	pane := ui.Column().Key("scene").Style(style.Grow(1), style.MinHeight(0)).Label(scenePanelTitle).Role(ui.RoleGroup)
 	if tab == nil {
 		pane.Children(func() {})
 		return
@@ -92,75 +94,104 @@ func (a *application) scenePanelView(c *ui.Context, disabled bool) {
 	editable := kind == properties.SynopsisText || kind == properties.SynopsisNone
 	rel, manuscript := a.sceneManuscript(tab)
 	pane.Children(func() {
-		ui.Scroll(c.Key("scene body")).Grow(1).MinHeight(0).ScrollbarAxes(false, true).Children(func() {
-			ui.Column(c).Padding(4, 10, 12).Gap(10).Children(func() {
+		ui.ScrollView().Key("scene body").Style(style.Grow(1), style.MinHeight(0)).ScrollbarAxes(false, true).Children(func() {
+			ui.Column().Style(style.Padding(4, 10, 12), style.Gap(10)).Children(func() {
 				label := properties.LabelOf(properties.SynopsisKey)
-				ui.Column(c.Key("synopsis")).Children(func() {
-					sceneHeading(c, label)
+				ui.Column().Key("synopsis").Children(func() {
+					sceneHeading(label)
 					if s.draft == nil {
 						text := shown
 						s.draft = &text
 					}
-					before := *s.draft
-					area := ui.TextArea(c.Key("synopsis text"), s.draft).Label(label).Height(101).FontSize(12.5).LineHeight(1.7).
-						ReadOnly(!editable).Disabled(disabled)
-					colors := panelTheme(c)
-					if area.Focused() {
-						area.Border(1, colors.border).Background(t.Background)
-					} else if area.Hovered() {
-						area.Border(1, colors.border)
+					colors := panelTheme()
+					var draftSig *ui.Signal[string]
+					var area *ui.TextAreaElement
+					commitSynopsis := func(raw string, resetIfUnchanged bool) {
+						if area != nil && area.Composing() {
+							return
+						}
+						clean := strings.NewReplacer("\r\n", "", "\n", "").Replace(raw)
+						if s.draft != nil {
+							*s.draft = clean
+						}
+						if draftSig != nil && draftSig.Peek() != clean {
+							draftSig.Set(clean)
+						}
+						if editable && clean != shown {
+							next, err := properties.WriteSynopsis(metadata, clean)
+							s.draft = nil
+							a.writeMetadata(tab, next, err)
+						} else if resetIfUnchanged {
+							s.draft = nil
+						}
+					}
+					draftSig = bindField(s.draft, func() {
+						// Enter or paste containing a line break commits immediately,
+						// dropping line breaks as Tauri's onChange does.
+						if s.draft != nil && strings.Contains(*s.draft, "\n") {
+							commitSynopsis(*s.draft, false)
+						}
+					})
+					areaStyle := []style.Attr{
+						style.Height(101), style.FontSize(12.5), style.LineHeight(1.7),
+						style.Hover(style.BorderWidth(1), style.BorderColor(colors.border)),
+						style.Focused(style.BorderWidth(1), style.BorderColor(colors.border), style.Background(style.Palette.Background)),
 					}
 					if !editable {
-						area.TextColor(colors.secondary)
+						areaStyle = append(areaStyle, style.TextColor(colors.secondary))
 					}
-					area.OnShortcut(0, ui.KeyEscape, func() {
-						s.draft = nil
-						a.focusManuscript()
+					area = ui.TextArea(draftSig)
+					area.ReadOnly(!editable)
+					area.OnTextKey(func(k ui.TextKey) bool {
+						if k.Key == ui.KeyEnter && k.Mods == 0 && editable && !disabled {
+							commitSynopsis(k.Text(), false)
+							return true
+						}
+						return false
 					})
-					focused := area.Focused()
-					blurred := s.focused && !focused
-					s.focused = focused
-					if area.Composing() {
-						return
-					}
-					// Enter commits: a line break typed into the synopsis is
-					// not kept, as Tauri's onChange drops it.
-					entered := strings.Contains(*s.draft, "\n") && !strings.Contains(before, "\n")
-					if entered {
-						text := strings.NewReplacer("\r\n", "", "\n", "").Replace(*s.draft)
-						s.draft = &text
-					}
-					if (entered || blurred) && editable && *s.draft != shown {
-						next, err := properties.WriteSynopsis(metadata, *s.draft)
-						a.writeMetadata(tab, next, err)
-						s.draft = nil
-					} else if blurred {
-						s.draft = nil
-					}
+					area.Key("synopsis text").Label(label).Style(areaStyle...).Disabled(disabled).
+						OnShortcut(0, ui.KeyEscape, func() {
+							s.draft = nil
+							a.focusManuscript()
+							a.bumpPanels()
+						}).
+						OnFocusLeave(func() {
+							if s.draft != nil {
+								commitSynopsis(*s.draft, true)
+							}
+						})
 				})
 				if !manuscript {
 					return
 				}
 				current := a.fileProgress(rel)
-				ui.Column(c.Key("progress")).Children(func() {
-					sceneHeading(c, "進捗")
-					ui.Row(c).Gap(4).Role(ui.RoleRadioGroup).Label("進捗").Children(func() {
+				ui.Column().Key("progress").Children(func() {
+					sceneHeading("進捗")
+					ui.Row().Style(style.Gap(4)).Role(ui.RoleRadioGroup).Label("進捗").Children(func() {
 						for _, option := range sceneProgress {
 							checked := option.status == current
-							button := ui.ButtonBase(c.Key(option.status)).Role(ui.RoleRadio).Label(option.label).Tooltip(option.label).
-								Checked(checked).Grow(1).Basis(0).MinWidth(0).Height(26).Radius(5).Disabled(disabled).
-								Border(1, panelTheme(c).border.Alpha(.6))
-							ink, weight := t.TextMuted, 400
-							if checked {
-								ink, weight = progressInk(t.Dark, option.tree), 600
-								button.Border(1, ink).Background(panelTheme(c).strong)
-							} else if button.Hovered() {
-								ink = t.Text
-								button.Background(panelTheme(c).strong)
+							btnStyle := []style.Attr{
+								style.Grow(1), style.Basis(0), style.MinWidth(0), style.Height(26), style.Radius(5),
+								style.BorderWidth(1), style.BorderColor(panelTheme().border.Alpha(.6)),
+								style.TextColor(style.Palette.TextMuted),
 							}
+							weight := 400
+							if checked {
+								ink := progressInk(t.Dark, option.tree)
+								weight = 600
+								btnStyle = append(btnStyle,
+									style.BorderWidth(1), style.BorderColor(ink),
+									style.Background(panelTheme().strong),
+									style.TextColor(ink),
+								)
+							} else {
+								btnStyle = append(btnStyle, style.Hover(style.Background(panelTheme().strong), style.TextColor(style.Palette.Text)))
+							}
+							button := ui.ButtonBase().Key(option.status).Role(ui.RoleRadio).Label(option.label).Tooltip(option.label).
+								Checked(checked).Style(btnStyle...).Disabled(disabled)
 							status := option.status
 							button.Children(func() {
-								ui.Text(c, option.marker).FontSize(12).FontWeight(weight).TextColor(ink).Role(ui.RoleNone)
+								ui.Text(option.marker).Style(style.FontSize(12), style.FontWeight(style.Weight(weight))).Role(ui.RoleNone)
 							}).OnClick(func() {
 								if status != current {
 									a.setFileProgress(tab.file.Path, status)
@@ -169,14 +200,14 @@ func (a *application) scenePanelView(c *ui.Context, disabled bool) {
 						}
 					})
 				})
-				a.sceneMaterialsView(c.Key("materials"), tab, disabled)
+				a.sceneMaterialsView(tab, disabled)
 			})
 		})
 	})
 }
 
-func sceneHeading(c *ui.Context, text string) {
-	ui.Text(c, text).FontSize(11).FontWeight(600).LetterSpacing(0.55).TextColor(c.Theme().TextMuted).Padding(8, 2, 5).Role(ui.RoleHeading)
+func sceneHeading(text string) {
+	ui.Text(text).Style(style.FontSize(11), style.FontWeight(600), style.LetterSpacing(0.55), style.TextColor(style.Palette.TextMuted), style.Padding(8, 2, 5)).Role(ui.RoleHeading)
 }
 
 // progressRecord is the version of project.json the progress came from, for
@@ -215,6 +246,7 @@ func (a *application) setFileProgress(path, status string) {
 		}
 		a.status = message + " " + err.Error()
 		a.showToast(message)
+		a.bumpStatus()
 		return
 	}
 	a.progress = &progressRecord{root, state}
@@ -224,6 +256,8 @@ func (a *application) setFileProgress(path, status string) {
 	if rebased {
 		a.showToast("同期された最新状態へ進捗変更を再適用しました")
 	}
+	a.bumpPanels()
+	a.bumpStatus()
 }
 
 // progressChanged is hasWorkspaceFileProgressChanged.

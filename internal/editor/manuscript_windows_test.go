@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/platform"
 )
@@ -28,8 +29,8 @@ func TestManuscriptPaper(t *testing.T) {
 	for _, horizontal := range []bool{false, true} {
 		e := New(manuscriptSample, platform.DefaultFont(), 21)
 		e.SetViewOptions(ViewOptions{Horizontal: horizontal, Manuscript: &Manuscript{Chars: 20, Lines: 5, Grid: true, Boundaries: true}})
-		view := ui.NewTester(func(c *ui.Context) {
-			ui.Column(c).Fill().Children(func() { e.View(c, false) })
+		view := ui.NewTester(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() { e.View(false) })
 		}, 960, 680)
 		view.Frame()
 		snapshot := e.Text()

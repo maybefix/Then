@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/editor"
 )
@@ -25,19 +26,27 @@ func (a *application) openTablePalette() {
 		return
 	}
 	a.tablePalette = tablePaletteState{open: true, tab: tab, text: tab.editor.Text(), columns: "3列", rows: "3行"}
+	a.bumpModals()
 }
 
-func (a *application) tablePaletteView(c *ui.Context) {
+func (a *application) tablePaletteView() {
+	c := ui.Current()
 	s := &a.tablePalette
 	if !s.open && !s.insert {
 		return
 	}
-	t := c.Theme()
-	width, _ := c.Size()
-	style := func(backdrop, panel ui.Element, title string) {
-		backdrop.Background(ui.Hex("#000000").Alpha(.32))
-		panel.Label(title).Width(540).MaxWidth(max(0, width-32)).Padding(14).Gap(8).
-			Background(t.Surface).Border(1, t.Border).Radius(10)
+
+	size := c.Size()
+	styleDialog := func(backdrop, panel ui.Element, key, title string) {
+		backdrop.Style(mygostyle.Background(mygostyle.Hex("#000000").Alpha(.32)))
+		panel.Key(key).Label(title).Style(
+			mygostyle.Width(540),
+			mygostyle.MaxWidth(func() float32 { return max(0, size.Get().Width-32) }),
+			mygostyle.Padding(14), mygostyle.Gap(8),
+			mygostyle.Background(mygostyle.Palette.Surface),
+			mygostyle.BorderWidth(1), mygostyle.BorderColor(mygostyle.Palette.Border),
+			mygostyle.Radius(10),
+		)
 	}
 	valid := func() bool {
 		if s.tab == a.currentEditingTab() && s.tab.editor.Text() == s.text {
@@ -47,22 +56,35 @@ func (a *application) tablePaletteView(c *ui.Context) {
 		return false
 	}
 	if s.open {
-		ui.DialogBase(c.Key("command palette"), &s.open, func(backdrop, panel ui.Element) {
+		openSig := bindDialogOpen(&s.open, func() {
+			if !s.insert {
+				*s = tablePaletteState{}
+				a.focusManuscript()
+			}
+			a.bumpModals()
+		})
+		ui.DialogBase(openSig, func(backdrop, panel ui.Element) {
 			// Then's commandPalette: near the top, the field over the list.
-			_, height := c.Size()
-			backdrop.Background(ui.Hex("#000000").Alpha(.32)).Justify(ui.Start).AlignItems(ui.Center).Padding(height*.12, 16, 0, 16)
-			panel.Label("コマンドパレット").Width(520).MaxWidth(max(0, width-32)).MaxHeight(height*.6).
-				Background(t.Surface).Border(1, t.Border).Radius(10).Clip()
-			if backdrop.OverlayShortcut(ui.Cmd, ui.KeyP) {
-				s.open = false
-				return
-			}
-			filter := ui.TextInputBase(c.Key("command filter"), &s.query).Label("コマンド検索").
-				Placeholder("コマンドを検索…").FillWidth().FontSize(15).Padding(14, 16, 14, 16).
-				BorderColor(t.Border).BorderWidth(0, 0, 1, 0).AutoFocus()
-			if filter.Changed() {
-				s.selected = 0
-			}
+			backdrop.Style(
+				mygostyle.Background(mygostyle.Hex("#000000").Alpha(.32)),
+				mygostyle.Justify(mygostyle.Start),
+				mygostyle.Align(mygostyle.Center),
+				mygostyle.Padding(func() mygostyle.Edges {
+					return mygostyle.Edges{Top: size.Get().Height * .12, Right: 16, Left: 16}
+				}),
+			)
+			panel.Key("command palette").Label("コマンドパレット").Style(
+				mygostyle.Width(520),
+				mygostyle.MaxWidth(func() float32 { return max(0, size.Get().Width-32) }),
+				mygostyle.MaxHeight(func() float32 { return size.Get().Height * .6 }),
+				mygostyle.Background(mygostyle.Palette.Surface),
+				mygostyle.BorderWidth(1), mygostyle.BorderColor(mygostyle.Palette.Border),
+				mygostyle.Radius(10), mygostyle.Overflow(mygostyle.Clip),
+			)
+			backdrop.OverlayShortcut(ui.Cmd, ui.KeyP, func() {
+				openSig.Set(false)
+			})
+
 			// alignment names a table column alignment; run, an editor command;
 			// app, a command that does not act on the body.
 			type command struct {
@@ -100,7 +122,11 @@ func (a *application) tablePaletteView(c *ui.Context) {
 				{label: "表：この列を中央揃え", hint: hint, alignment: "center", reason: table},
 				{label: "表：この列を終了揃え（横書き：右／縦書き：下）", hint: hint, alignment: "end", reason: table},
 				{label: "行をコメントにする／戻す", hint: "Ctrl+/", run: (*editor.Editor).ToggleLineComments},
-				{label: comments, hint: "Ctrl+Shift+/", app: func() { a.settings.showComments = !a.settings.showComments }, stay: true},
+				{label: comments, hint: "Ctrl+Shift+/", app: func() {
+					a.settings.showComments = !a.settings.showComments
+					a.applyAllEditorSettings()
+					a.bumpApp()
+				}, stay: true},
 				{label: "太字", hint: "Ctrl+B", run: (*editor.Editor).ToggleBold},
 				{label: "圏点（傍点）", hint: "Ctrl+I", run: func(e *editor.Editor) { e.ToggleEmphasis(false) }, reason: wrap},
 				{label: "今の状態を保存点にする", hint: "Ctrl+Shift+S", app: a.quickCheckpoint, stay: true, reason: project},
@@ -109,8 +135,9 @@ func (a *application) tablePaletteView(c *ui.Context) {
 				{label: "縦中横", hint: "[本文(tcy)]", run: (*editor.Editor).ToggleTcy, reason: wrap},
 			}
 			for level := 1; level <= 6; level++ {
-				all = append(all, command{label: fmt.Sprintf("見出し%d", level), hint: fmt.Sprintf("Ctrl+%d", level),
-					run: func(e *editor.Editor) { e.SetHeading(level) }})
+				lvl := level
+				all = append(all, command{label: fmt.Sprintf("見出し%d", lvl), hint: fmt.Sprintf("Ctrl+%d", lvl),
+					run: func(e *editor.Editor) { e.SetHeading(lvl) }})
 			}
 			prevEntry, nextEntry, hasPrev, hasNext := a.adjacentManuscripts(s.tab.file.Path)
 			prevReason, prevHint := "", "Alt+PageUp"
@@ -152,11 +179,11 @@ func (a *application) tablePaletteView(c *ui.Context) {
 				if record.Library != nil && record.Library.Role == "root" {
 					kind = "ライブラリ"
 				}
-				path, hint := record.Path, kind
+				path, recHint := record.Path, kind
 				if a.showWorkspacePaths() {
-					hint = path
+					recHint = path
 				}
-				all = append(all, command{label: kind + "を開く: " + record.Name, hint: hint, app: func() { a.openWorkspace(path) }})
+				all = append(all, command{label: kind + "を開く: " + record.Name, hint: recHint, app: func() { a.openWorkspace(path) }})
 			}
 			all = append(all, command{
 				label: "Tauri 版 Then から引き継ぐ…",
@@ -183,90 +210,184 @@ func (a *application) tablePaletteView(c *ui.Context) {
 					},
 				})
 			}
-			var commands []command
-			query := strings.ToLower(s.query)
-			for _, cmd := range all {
-				if strings.Contains(strings.ToLower(cmd.label), query) || strings.Contains(strings.ToLower(cmd.hint), query) {
-					commands = append(commands, cmd)
+
+			filterCommands := func(raw string) []command {
+				var commands []command
+				query := strings.ToLower(raw)
+				for _, cmd := range all {
+					if strings.Contains(strings.ToLower(cmd.label), query) || strings.Contains(strings.ToLower(cmd.hint), query) {
+						commands = append(commands, cmd)
+					}
 				}
+				return commands
 			}
-			if len(commands) == 0 {
-				ui.Text(c, "一致するコマンドがありません").FontSize(13).TextColor(t.TextMuted).
-					FillWidth().TextAlign(ui.Center).Padding(18, 16, 18, 16).Role(ui.RoleStatus)
-				return
-			}
+
 			run := func(cmd command) {
-				s.open = false
 				if cmd.app != nil {
+					*s = tablePaletteState{}
 					cmd.app()
 					if cmd.stay {
 						a.focusManuscript()
 					}
+					a.bumpModals()
 					return
 				}
 				if !valid() {
+					*s = tablePaletteState{}
+					a.focusManuscript()
+					a.bumpModals()
 					return
 				}
 				if cmd.run != nil {
 					// A click runs between frames, after the palette last drew, so
 					// the body takes focus back here, as Then's editor.focus().
-					cmd.run(s.tab.editor)
-					s.tab.editor.Focus()
+					tab := s.tab
+					*s = tablePaletteState{}
+					cmd.run(tab.editor)
+					if !a.notation.open && !a.tidy.open {
+						tab.editor.Focus()
+					}
+					a.bumpModals()
 				} else if cmd.alignment == "" {
+					s.open = false
 					s.insert = true
+					a.bumpModals()
 				} else {
-					s.tab.editor.AlignTableColumn(cmd.alignment)
+					tab := s.tab
+					*s = tablePaletteState{}
+					tab.editor.AlignTableColumn(cmd.alignment)
+					tab.editor.Focus()
+					a.bumpModals()
 				}
 			}
-			moved := false
-			if panel.OverlayShortcut(0, ui.KeyUp) {
-				s.selected, moved = max(0, s.selected-1), true
+
+			selectedSig := bindField(&s.selected)
+			movedSig := ui.NewSignal(uint64(0))
+			querySig := bindField(&s.query, func() {
+				selectedSig.Set(0)
+			})
+
+			moveSelection := func(delta int) {
+				cmds := filterCommands(querySig.Peek())
+				if len(cmds) == 0 {
+					return
+				}
+				next := min(max(0, selectedSig.Peek()+delta), len(cmds)-1)
+				selectedSig.Set(next)
+				movedSig.Update(func(n uint64) uint64 { return n + 1 })
 			}
-			if panel.OverlayShortcut(0, ui.KeyDown) {
-				s.selected, moved = min(len(commands)-1, s.selected+1), true
+			submitCurrent := func() {
+				cmds := filterCommands(querySig.Peek())
+				if len(cmds) == 0 {
+					return
+				}
+				idx := min(max(0, selectedSig.Peek()), len(cmds)-1)
+				if cmds[idx].reason == "" {
+					run(cmds[idx])
+				}
 			}
-			s.selected = min(s.selected, len(commands)-1)
-			if (filter.Submitted() || panel.OverlayShortcut(0, ui.KeyEnter)) && commands[s.selected].reason == "" {
-				run(commands[s.selected])
-			}
-			ui.Scroll(c.Key("command list")).Shrink(1).MinHeight(0).Padding(6).Role(ui.RoleList).Label("コマンド").Children(func() {
-				for i, cmd := range commands {
-					item := ui.ButtonBase(c.Key(cmd.label)).Role(ui.RoleButton).Label(cmd.label).Description(cmd.reason).
-						Tooltip(cmd.hint).Disabled(cmd.reason != "").Checked(i == s.selected).
-						FillWidth().Padding(9, 12, 9, 12).Gap(12).Radius(6).AlignItems(ui.Center)
-					if i == s.selected {
-						item.Background(t.Accent.Alpha(.14))
-						if moved {
-							item.ScrollIntoView()
-						}
+
+			filter := ui.TextInputBase(querySig).
+				Placeholder("コマンドを検索…").
+				OnSubmit(submitCurrent).
+				OnTextKey(func(k ui.TextKey) bool {
+					if k.Mods != 0 {
+						return false
 					}
-					ink := t.Text
-					if cmd.reason != "" {
-						ink = t.TextMuted
+					switch k.Key {
+					case ui.KeyUp:
+						moveSelection(-1)
+						return true
+					case ui.KeyDown:
+						moveSelection(1)
+						return true
 					}
-					item.Children(func() {
-						ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(2).Children(func() {
-							ui.Text(c, cmd.label).FontSize(14).TextColor(ink).SingleLine().Ellipsis("…").Role(ui.RoleNone)
-							if cmd.reason != "" {
-								ui.Text(c, cmd.reason).FontSize(12).TextColor(ink).Role(ui.RoleNone)
+					return false
+				})
+			filter.Key("command filter").Label("コマンド検索").
+				Style(mygostyle.Width(mygostyle.Fill), mygostyle.FontSize(15), mygostyle.Padding(14, 16, 14, 16), mygostyle.BorderColor(mygostyle.Palette.
+					Border), mygostyle.BorderWidth(0, 0, 1, 0)).AutoFocus()
+
+			panel.OverlayShortcut(0, ui.KeyUp, func() { moveSelection(-1) })
+			panel.OverlayShortcut(0, ui.KeyDown, func() { moveSelection(1) })
+			panel.OverlayShortcut(0, ui.KeyEnter, submitCurrent)
+
+			ui.Dynamic(func() {
+				commands := filterCommands(querySig.Get())
+				if len(commands) == 0 {
+					ui.Text("一致するコマンドがありません").Style(mygostyle.FontSize(13), mygostyle.TextColor(mygostyle.Palette.TextMuted), mygostyle.Width(mygostyle.Fill), mygostyle.TextAlign(mygostyle.Center), mygostyle.Padding(18, 16, 18, 16)).Role(ui.RoleStatus)
+					return
+				}
+				clamped := func() int {
+					sel := selectedSig.Get()
+					if sel >= len(commands) {
+						return len(commands) - 1
+					}
+					if sel < 0 {
+						return 0
+					}
+					return sel
+				}
+				ui.ScrollView().Key("command list").Style(mygostyle.Shrink(1), mygostyle.MinHeight(0), mygostyle.Padding(6)).Role(ui.RoleList).Label("コマンド").Children(func() {
+					for i, cmd := range commands {
+						idx, c := i, cmd
+						item := ui.ButtonBase().Key(c.label).Role(ui.RoleButton).Label(c.label).Description(c.reason).
+							Tooltip(c.hint).Disabled(c.reason != "").
+							Checked(func() bool { return clamped() == idx }).
+							Style(
+								mygostyle.Width(mygostyle.Fill), mygostyle.Padding(9, 12, 9, 12), mygostyle.Gap(12), mygostyle.Radius(6), mygostyle.Align(mygostyle.Center),
+								mygostyle.Dynamic(func() mygostyle.Attr {
+									if clamped() == idx {
+										return mygostyle.Background(mygostyle.Palette.Accent.Alpha(.14))
+									}
+									return mygostyle.Attr{}
+								}),
+							)
+						ui.Effect(func() {
+							if movedSig.Get() > 0 && clamped() == idx {
+								item.ScrollIntoView(ui.ScrollIntoViewOptions{})
 							}
 						})
-						if cmd.hint != "" {
-							ui.Text(c, cmd.hint).FontSize(12).TextColor(t.TextMuted).SingleLine().Ellipsis("…").MaxWidth(max(120, min(220, width*.36))).MinWidth(0).Shrink(1).Role(ui.RoleNone)
+						ink := mygostyle.Palette.Text
+						if c.reason != "" {
+							ink = mygostyle.Palette.TextMuted
 						}
-					})
-					if item.Hovered() && !moved {
-						s.selected = i
+						item.Children(func() {
+							ui.Column().Style(mygostyle.Grow(1), mygostyle.Shrink(1), mygostyle.MinWidth(0), mygostyle.Gap(2)).Children(func() {
+								ui.Text(c.label).Style(mygostyle.FontSize(14), mygostyle.TextColor(ink), mygostyle.SingleLine(true), mygostyle.Ellipsis("…")).Role(ui.RoleNone)
+								if c.reason != "" {
+									ui.Text(c.reason).Style(mygostyle.FontSize(12), mygostyle.TextColor(ink)).Role(ui.RoleNone)
+								}
+							})
+							if c.hint != "" {
+								ui.Text(c.hint).Style(
+									mygostyle.FontSize(12), mygostyle.TextColor(mygostyle.Palette.TextMuted),
+									mygostyle.SingleLine(true), mygostyle.Ellipsis("…"),
+									mygostyle.MaxWidth(func() float32 { return max(120, min(220, size.Get().Width*.36)) }),
+									mygostyle.MinWidth(0), mygostyle.Shrink(1),
+								).Role(ui.RoleNone)
+							}
+						})
+						item.OnHover(func(in bool) {
+							if in {
+								selectedSig.Set(idx)
+							}
+						})
+						item.OnClick(func() { run(c) })
 					}
-					item.OnClick(func() { run(cmd) })
-				}
+				})
 			})
 		})
 	}
 	if s.insert {
-		ui.DialogBase(c.Key("insert table"), &s.insert, func(backdrop, panel ui.Element) {
-			style(backdrop, panel, insertTableLabel)
-			ui.Text(c, insertTableLabel).FontWeight(650).Role(ui.RoleHeading)
+		insertSig := bindDialogOpen(&s.insert, func() {
+			*s = tablePaletteState{}
+			a.focusManuscript()
+			a.bumpModals()
+		})
+		ui.DialogBase(insertSig, func(backdrop, panel ui.Element) {
+			styleDialog(backdrop, panel, "insert table", insertTableLabel)
+			ui.Text(insertTableLabel).Style(mygostyle.FontWeight(650)).Role(ui.RoleHeading)
 			counts := func(limit int, suffix string) []string {
 				options := make([]string, limit)
 				for i := range options {
@@ -275,24 +396,25 @@ func (a *application) tablePaletteView(c *ui.Context) {
 				return options
 			}
 			columns, rows := counts(10, "列"), counts(20, "行")
-			ui.Text(c, "列数")
-			ui.Select(c.Key("table columns"), &s.columns, columns).FillWidth().Label("列数").AutoFocus()
-			ui.Text(c, "データ行数（見出しを除く）")
-			ui.Select(c.Key("table rows"), &s.rows, rows).FillWidth().Label("データ行数（見出しを除く）")
-			ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
-				ui.Button(c, "キャンセル").OnClick(func() { s.insert = false })
-				ui.Button(c, "挿入").OnClick(func() {
-					s.insert = false
-					if valid() {
-						s.tab.editor.InsertTable(indexOfOption(columns, s.columns), indexOfOption(rows, s.rows))
+			colSig := bindField(&s.columns)
+			rowSig := bindField(&s.rows)
+			ui.Text("列数")
+			ui.Select(colSig, columns).Key("table columns").Style(mygostyle.Width(mygostyle.Fill)).Label("列数").AutoFocus()
+			ui.Text("データ行数（見出しを除く）")
+			ui.Select(rowSig, rows).Key("table rows").Style(mygostyle.Width(mygostyle.Fill)).Label("データ行数（見出しを除く）")
+			ui.Row().Style(mygostyle.Gap(8), mygostyle.Justify(mygostyle.End)).Children(func() {
+				ui.Button("キャンセル").OnClick(func() { insertSig.Set(false) })
+				ui.Button("挿入").OnClick(func() {
+					tab, validNow, colsVal, rowsVal := s.tab, valid(), s.columns, s.rows
+					*s = tablePaletteState{}
+					if validNow {
+						tab.editor.InsertTable(indexOfOption(columns, colsVal), indexOfOption(rows, rowsVal))
 					}
+					a.focusManuscript()
+					a.bumpModals()
 				})
 			})
 		})
-	}
-	if !s.open && !s.insert {
-		a.focusManuscript()
-		*s = tablePaletteState{}
 	}
 }
 

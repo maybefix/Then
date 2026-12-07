@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"thennative/internal/plugin"
 )
 
@@ -38,13 +37,13 @@ func (f *fakeHost) ResolveAnchor(string) (*plugin.Anchor, error)   { return nil,
 func (f *fakeHost) RevealAnchor(string) (*plugin.Anchor, error)    { return nil, nil }
 func (f *fakeHost) DeleteAnchor(string) (bool, error)              { return false, nil }
 func (f *fakeHost) Now() time.Time                                 { return f.now }
-func (f *fakeHost) RegisterToolView(plugin.View, func(*ui.Context)) (func(), error) {
+func (f *fakeHost) RegisterToolView(plugin.View, func()) (func(), error) {
 	return func() {}, nil
 }
-func (f *fakeHost) RegisterScreen(plugin.Screen, func(*ui.Context)) (func(), error) {
+func (f *fakeHost) RegisterScreen(plugin.Screen, func()) (func(), error) {
 	return func() {}, nil
 }
-func (f *fakeHost) RegisterModal(plugin.Modal, func(*ui.Context)) (func(), error) {
+func (f *fakeHost) RegisterModal(plugin.Modal, func()) (func(), error) {
 	return func() {}, nil
 }
 func (f *fakeHost) OpenView(id string) error  { f.openViews = append(f.openViews, id); return nil }

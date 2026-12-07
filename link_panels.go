@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
 	"thennative/internal/properties"
@@ -55,13 +56,17 @@ func (a *application) updateLinkIndex() {
 			s.loading = false
 			if a.project == project && err == nil && !s.refresh {
 				s.index = index
+				a.syncEditorLinks()
+				if a.panels.connections.status == panelOpen || a.panels.scene.status == panelOpen {
+					a.bumpPanels()
+				}
 			}
 			a.updateLinkIndex()
 		})
 	}()
 }
 
-func (a *application) connectionsPanelView(c *ui.Context, disabled bool) {
+func (a *application) connectionsPanelView(disabled bool) {
 	index, tab := a.links.index, a.propertyTab()
 	if tab == nil {
 		return
@@ -74,8 +79,8 @@ func (a *application) connectionsPanelView(c *ui.Context, disabled bool) {
 	if cache.index != index || cache.file != file.Path {
 		cache.index, cache.file, cache.rows = index, file.Path, index.Backlinks(file.Path)
 	}
-	ui.Scroll(c.Key("connections")).Grow(1).MinHeight(0).ScrollbarAxes(false, true).Children(func() {
-		ui.Column(c).Padding(4, 10, 12).Gap(10).Children(func() {
+	ui.ScrollView().Key("connections").Style(style.Grow(1), style.MinHeight(0)).ScrollbarAxes(false, true).Children(func() {
+		ui.Column().Style(style.Padding(4, 10, 12), style.Gap(10)).Children(func() {
 			if file.Note {
 				var manuscripts, notes []document.Backlink
 				for _, row := range cache.rows {
@@ -85,46 +90,46 @@ func (a *application) connectionsPanelView(c *ui.Context, disabled bool) {
 						manuscripts = append(manuscripts, row)
 					}
 				}
-				a.connectionSection(c.Key("manuscripts"), "原稿に登場", manuscripts, disabled)
-				a.connectionSection(c.Key("notes"), "リンク元", notes, disabled)
-				a.sourceIdeaPosts(c.Key("source posts"), file.Path, disabled)
+				a.connectionSection("原稿に登場", manuscripts, disabled)
+				a.connectionSection("リンク元", notes, disabled)
+				a.sourceIdeaPosts(file.Path, disabled)
 			} else {
-				a.connectionSection(c.Key("sources"), "リンク元", cache.rows, disabled)
+				a.connectionSection("リンク元", cache.rows, disabled)
 			}
 		})
 	})
 }
 
-func (a *application) connectionSection(c *ui.Context, title string, rows []document.Backlink, disabled bool) {
+func (a *application) connectionSection(title string, rows []document.Backlink, disabled bool) {
 	count := 0
 	for _, row := range rows {
 		if len(row.Places) > 0 {
 			count++
 		}
 	}
-	ui.Column(c).Gap(3).Label(title).Role(ui.RoleGroup).Children(func() {
-		linkSectionHeading(c, title, count, nil)
+	ui.Column().Key(title).Style(style.Gap(3)).Label(title).Role(ui.RoleGroup).Children(func() {
+		linkSectionHeading(title, count, nil)
 		for _, row := range rows {
 			decided, undecided := connectionSummary(row)
-			summary, ink := decided+undecided, panelTheme(c).secondary
+			summary, ink := decided+undecided, panelTheme().secondary
 			if len(row.Places) == 0 {
-				ink = panelTheme(c).faint
+				ink = panelTheme().faint
 			}
-			button := panelButton(c.Key(row.File.Path), row.File.Name, 0, 43, disabled).
-				FillWidth().Padding(0, 7).Justify(ui.Start).Gap(7).Radius(5).Description(summary).Tooltip(row.File.Relative)
-			if button.Hovered() {
-				button.Background(panelTheme(c).strong)
-			}
+			button := panelButton(row.File.Name, 0, 43, disabled).Key(row.File.Path).
+				Style(style.Width(style.Fill), style.Padding(0, 7), style.Justify(style.Start), style.Gap(7), style.Radius(5), style.Hover(style.Background(panelTheme().strong))).
+				Description(summary).Tooltip(row.File.Relative)
 			button.Children(func() {
-				panelIcon(c, "file", 14, ink)
-				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-					ui.Text(c, row.File.Name).FontSize(12).SingleLine().Ellipsis("…").MinWidth(0).TextColor(ink).Role(ui.RoleNone)
+				panelIcon("file", 14, ink)
+				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+					ui.Text(row.File.Name).Style(style.FontSize(12), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.TextColor(ink)).Role(ui.RoleNone)
 					if decided != "" && undecided != "" {
-						ui.RichText(c, ui.Span{Text: decided, Color: ink},
-							ui.Span{Text: undecided, Color: panelTheme(c).faint}).
-							FontSize(11).SingleLine().Ellipsis("…").MinWidth(0).Role(ui.RoleNone)
+						ui.RichText(func() {
+							ui.Text(decided).Style(style.TextColor(ink))
+							ui.Text(undecided).Style(style.TextColor(panelTheme().faint))
+						}).
+							Style(style.FontSize(11), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0)).Role(ui.RoleNone)
 					} else {
-						ui.Text(c, summary).FontSize(11).SingleLine().Ellipsis("…").MinWidth(0).TextColor(ink).Role(ui.RoleNone)
+						ui.Text(summary).Style(style.FontSize(11), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.TextColor(ink)).Role(ui.RoleNone)
 					}
 				})
 			}).OnClick(func() { a.openLinkFile(row.File, nil) })
@@ -171,12 +176,12 @@ func connectionSummary(row document.Backlink) (decided, undecided string) {
 	return strings.Join(labels, " · "), undecided
 }
 
-func linkSectionHeading(c *ui.Context, title string, count int, action func()) {
-	ui.Row(c).Gap(5).Height(26).AlignItems(ui.Center).Children(func() {
-		colors := panelTheme(c)
-		ui.Text(c, title).FontSize(11).FontWeight(600).LetterSpacing(.55).TextColor(colors.secondary).Padding(0, 2).Role(ui.RoleHeading)
-		ui.Text(c, fmt.Sprint(count)).FontSize(10).TextColor(colors.faint).Shrink(0)
-		ui.Box(c).Grow(1)
+func linkSectionHeading(title string, count int, action func()) {
+	ui.Row().Style(style.Gap(5), style.Height(26), style.Align(style.Center)).Children(func() {
+		colors := panelTheme()
+		ui.Text(title).Style(style.FontSize(11), style.FontWeight(600), style.LetterSpacing(.55), style.TextColor(colors.secondary), style.Padding(0, 2)).Role(ui.RoleHeading)
+		ui.Text(fmt.Sprint(count)).Style(style.FontSize(10), style.TextColor(colors.faint), style.NoShrink(true))
+		ui.Box().Style(style.Grow(1))
 		if action != nil {
 			action()
 		}
@@ -355,7 +360,7 @@ type materialPicker struct {
 	active              int
 }
 
-func (a *application) sceneMaterialsView(c *ui.Context, tab *manuscriptTab, disabled bool) {
+func (a *application) sceneMaterialsView(tab *manuscriptTab, disabled bool) {
 	metadata, _ := tab.file.Metadata()
 	list := readSceneMaterials(metadata)
 	p := &a.scenePane.picker
@@ -370,35 +375,45 @@ func (a *application) sceneMaterialsView(c *ui.Context, tab *manuscriptTab, disa
 	} else {
 		*p = materialPicker{}
 	}
-	colors := panelTheme(c)
-	section := ui.Column(c).Gap(3).Label("素材").Role(ui.RoleGroup)
+	colors := panelTheme()
+	dragOver := ui.NewSignal(false)
+	section := ui.Column().Key("materials").Style(style.Gap(3), style.Dynamic(func() style.Attr {
+		if dragOver.Get() {
+			return style.Of(style.Background(colors.strong), style.Radius(5))
+		}
+		return style.Of()
+	})).Label("素材").Role(ui.RoleGroup)
 	if !disabled && len(notes) > 0 {
-		if drag, ok := ui.DragOver[treeDrag](section); ok && a.acceptsMaterialDrop(drag, notes) {
-			section.Background(colors.strong).Radius(5)
-		}
-		if drag, ok := ui.Drop[treeDrag](section); ok && a.acceptsMaterialDrop(drag, notes) {
-			paths := drag.paths
-			if len(paths) == 0 {
-				paths = []string{drag.path}
+		section.OnDragOver(func(drag treeDrag, over bool) {
+			dragOver.Set(over && a.acceptsMaterialDrop(drag, notes))
+		})
+		section.OnDrop(func(drag treeDrag, _ ui.Point) {
+			dragOver.Set(false)
+			if a.acceptsMaterialDrop(drag, notes) {
+				paths := drag.paths
+				if len(paths) == 0 {
+					paths = []string{drag.path}
+				}
+				a.addSceneMaterials(tab, paths...)
 			}
-			a.addSceneMaterials(tab, paths...)
-		}
+		})
 	}
 	section.Children(func() {
-		linkSectionHeading(c, "素材", len(list.rows), func() {
+		linkSectionHeading("素材", len(list.rows), func() {
 			if list.writable() {
-				panelIconButton(c.Key("add"), "plus", "素材を追加", 23, 23, 4, disabled || len(notes) == 0 && !p.open, p.open).
-					Expanded(p.open).KeepFocus().OnClick(func() {
+				panelIconButton("plus", "素材を追加", 23, 23, 4, disabled || len(notes) == 0 && !p.open, p.open).
+					Key("add material").Expanded(p.open).KeepFocus().OnClick(func() {
 					if p.open {
 						*p = materialPicker{}
 					} else {
 						*p = materialPicker{open: true, focus: true}
 					}
+					a.bumpPanels()
 				})
 			}
 		})
 		if p.open {
-			a.materialPickerView(c.Key(p), tab, notes, disabled)
+			a.materialPickerView(tab, notes, disabled)
 		}
 		for at, item := range list.rows {
 			label := item.text
@@ -406,27 +421,28 @@ func (a *application) sceneMaterialsView(c *ui.Context, tab *manuscriptTab, disa
 				label = item.link.Target
 			}
 			candidates := index.Candidates(item.link)
-			row := c.Key(at)
-			ui.Row(row).Gap(4).Height(27).AlignItems(ui.Center).Children(func() {
-				button := panelButton(row, label, 0, 27, disabled || len(candidates) == 0).
-					Grow(1).MinWidth(0).Padding(0, 5).Gap(6).Justify(ui.Start).Radius(5)
-				if button.Hovered() && len(candidates) > 0 {
-					button.Background(colors.strong)
+			ui.Row().Key(at).Style(style.Gap(4), style.Height(27), style.Align(style.Center)).Children(func() {
+				btnStyle := []style.Attr{
+					style.Grow(1), style.MinWidth(0), style.Padding(0, 5), style.Gap(6), style.Justify(style.Start), style.Radius(5),
 				}
-				ink := c.Theme().Text
+				if len(candidates) > 0 {
+					btnStyle = append(btnStyle, style.Hover(style.Background(colors.strong)))
+				}
+				button := panelButton(label, 0, 27, disabled || len(candidates) == 0).Key("open").Style(btnStyle...)
+				ink := style.Palette.Text
 				if len(candidates) == 0 {
 					ink = colors.secondary
 				}
 				button.Children(func() {
 					if item.link.Target != "" {
-						panelIcon(c, "file", 14, ink)
+						panelIcon("file", 14, ink)
 					}
-					ui.Text(c, label).FontSize(12).SingleLine().Ellipsis("…").MinWidth(0).Role(ui.RoleNone).TextColor(ink)
+					ui.Text(label).Style(style.FontSize(12), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.TextColor(ink)).Role(ui.RoleNone)
 				}).OnClick(func() {
 					a.activateMaterialLink(tab, at, item, list.writable(), candidates)
 				})
 				if list.writable() {
-					panelIconButton(row.Key("remove"), "close", "「"+label+"」を素材から外す", 23, 23, 4, disabled, false).
+					panelIconButton("close", "「"+label+"」を素材から外す", 23, 23, 4, disabled, false).Key("remove").
 						OnClick(func() { a.editSceneMaterial(tab, at, item.text, "") })
 				}
 			})
@@ -434,58 +450,88 @@ func (a *application) sceneMaterialsView(c *ui.Context, tab *manuscriptTab, disa
 	})
 }
 
-func (a *application) materialPickerView(c *ui.Context, tab *manuscriptTab, notes []document.LinkNote, disabled bool) {
+func (a *application) materialPickerView(tab *manuscriptTab, notes []document.LinkNote, disabled bool) {
 	p := &a.scenePane.picker
-	t, colors := c.Theme(), panelTheme(c)
-	box := ui.Column(c).Padding(5).Gap(4).Border(1, colors.border).Radius(5)
-	focused := box.FocusWithin()
-	if !p.focus && p.within && !focused {
+	colors := panelTheme()
+	activeSig := ui.NewSignal(p.active)
+	querySig := bindField(&p.query, func() {
+		p.active = 0
+		activeSig.Set(0)
+	})
+	closePicker := func() {
+		if !p.open {
+			return
+		}
 		*p = materialPicker{}
-		return
+		a.bumpPanels()
 	}
-	p.within = p.within || focused
+	choose := func(note document.LinkNote) {
+		a.addSceneMaterials(tab, note.Path)
+		closePicker()
+	}
+	box := ui.Column().Key("material picker").
+		Style(style.Padding(5), style.Gap(4), style.BorderWidth(1), style.BorderColor(colors.border), style.Radius(5)).
+		OnFocusLeave(closePicker)
 	box.Children(func() {
-		before := p.query
-		field := ui.TextInputBase(c.Key("query"), &p.query).Label("ノートの名前").Placeholder("ノートの名前").
-			Height(27).Padding(3, 6).FontSize(12).Background(t.Background).Border(1, colors.border).Radius(4).Disabled(disabled)
+		field := ui.TextInputBase(querySig)
+		field.Placeholder("ノートの名前")
+		field.OnSubmit(func() {
+			shown := document.FilterLinkNotes(notes, p.query)
+			if len(shown) > 0 {
+				idx := min(p.active, len(shown)-1)
+				choose(shown[idx])
+			}
+		})
+		field.Key("query").Label("ノートの名前").
+			Style(style.Height(27), style.Padding(3, 6), style.FontSize(12), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(colors.border), style.Radius(4)).
+			Disabled(disabled).
+			OnShortcut(0, ui.KeyEscape, closePicker).
+			OnShortcut(0, ui.KeyDown, func() {
+				shown := document.FilterLinkNotes(notes, p.query)
+				if len(shown) > 0 {
+					p.active = min(p.active+1, len(shown)-1)
+					activeSig.Set(p.active)
+				}
+			}).
+			OnShortcut(0, ui.KeyUp, func() {
+				shown := document.FilterLinkNotes(notes, p.query)
+				if len(shown) > 0 {
+					p.active = max(p.active-1, 0)
+					activeSig.Set(p.active)
+				}
+			})
 		if p.focus {
 			p.focus = false
-			field.Focus()
+			field.AutoFocus()
 		}
-		if before != p.query {
-			p.active = 0
-		}
-		shown := document.FilterLinkNotes(notes, p.query)
-		closePicker := func() { *p = materialPicker{} }
-		field.OnShortcut(0, ui.KeyEscape, closePicker)
-		if len(shown) == 0 {
-			ui.Text(c, "該当するノートがありません").FontSize(11).TextColor(colors.secondary).Padding(5, 3)
-			return
-		}
-		p.active = min(p.active, len(shown)-1)
-		field.OnShortcut(0, ui.KeyDown, func() { p.active = min(p.active+1, len(shown)-1) })
-		field.OnShortcut(0, ui.KeyUp, func() { p.active = max(p.active-1, 0) })
-		choose := func(note document.LinkNote) {
-			a.addSceneMaterials(tab, note.Path)
-			closePicker()
-		}
-		if field.Submitted() {
-			choose(shown[p.active])
-			return
-		}
-		ui.Scroll(c.Key("notes")).Height(float32(min(6, len(shown))*25)).ScrollbarAxes(false, true).Children(func() {
-			ui.Column(c).Children(func() {
-				for i, note := range shown {
-					button := panelButton(c.Key(note.Path), note.Name, 0, 25, disabled).Role(ui.RoleOption).Selected(i == p.active).
-						FillWidth().Justify(ui.Start).Padding(0, 5).Gap(5).Radius(4)
-					if button.Hovered() || i == p.active {
-						button.Background(colors.strong)
+		ui.Dynamic(func() {
+			q := querySig.Get()
+			act := activeSig.Get()
+			shown := document.FilterLinkNotes(notes, q)
+			if len(shown) == 0 {
+				ui.Text("該当するノートがありません").Style(style.FontSize(11), style.TextColor(colors.secondary), style.Padding(5, 3))
+				return
+			}
+			act = min(act, len(shown)-1)
+			p.active = act
+			ui.ScrollView().Key("notes").Style(style.Height(float32(min(6, len(shown))*25))).ScrollbarAxes(false, true).Children(func() {
+				ui.Column().Children(func() {
+					for i, note := range shown {
+						btnStyle := []style.Attr{
+							style.Width(style.Fill), style.Justify(style.Start), style.Padding(0, 5), style.Gap(5), style.Radius(4),
+							style.Hover(style.Background(colors.strong)),
+						}
+						if i == act {
+							btnStyle = append(btnStyle, style.Background(colors.strong))
+						}
+						button := panelButton(note.Name, 0, 25, disabled).Key(note.Path).Role(ui.RoleOption).Selected(i == act).
+							Style(btnStyle...)
+						button.Children(func() {
+							panelIcon("file", 13, colors.secondary)
+							ui.Text(note.Name).Style(style.FontSize(12), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0)).Role(ui.RoleNone)
+						}).OnClick(func() { choose(note) })
 					}
-					button.Children(func() {
-						panelIcon(c, "file", 13, colors.secondary)
-						ui.Text(c, note.Name).FontSize(12).SingleLine().Ellipsis("…").MinWidth(0).Role(ui.RoleNone)
-					}).OnClick(func() { choose(note) })
-				}
+				})
 			})
 		})
 	})
@@ -513,26 +559,37 @@ func (a *application) chooseLinkDestination(target string, files []document.Link
 		a.openLinkFile(files[0], nil)
 	default:
 		a.linkChoice = materialLinkChoice{true, target, files, repair}
+		a.bumpModals()
 	}
 }
 
-func (a *application) materialLinkDialog(c *ui.Context) {
+func (a *application) materialLinkDialog() {
+	c := ui.Current()
 	d := &a.linkChoice
 	if !d.open {
 		return
 	}
-	width, height := c.Size()
-	t, colors := c.Theme(), portalColors(c)
-	open := true
-	ui.DialogBase(c.Key("material link destination"), &open, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.Hex("#000000").Alpha(.32))
-		panel.Label("リンクの行き先").Width(440).MaxWidth(width-32).MaxHeight(height-32).
-			Background(colors.band).Border(1, t.Border).Radius(10).Clip()
-		ui.Column(c).Padding(14).Gap(10).MinHeight(0).Children(func() {
-			ui.Text(c, "リンクの行き先").FontSize(15).FontWeight(650).Role(ui.RoleHeading)
-			ui.Text(c, "[["+d.target+"]]").FontSize(13)
-			ui.Scroll(c.Key("choices")).MinHeight(0).Height(float32(min(6, len(d.files))*71)).ScrollbarAxes(false, true).Children(func() {
-				ui.Column(c).Gap(3).Children(func() {
+	colors := portalColors()
+	closeDialog := func() {
+		*d = materialLinkChoice{}
+		a.bumpModals()
+	}
+	openSig := bindDialogOpen(&d.open, closeDialog)
+	ui.DialogBase(openSig, func(backdrop, panel ui.Element) {
+		backdrop.Style(style.Background(style.Hex("#000000").Alpha(.32)))
+		panel.Key("material link destination").Label("リンクの行き先").Style(
+			style.Width(440),
+			style.MaxWidth(func() float32 { return c.Size().Get().Width - 32 }),
+			style.MaxHeight(func() float32 { return c.Size().Get().Height - 32 }),
+			style.Background(colors.band),
+			style.BorderWidth(1), style.BorderColor(style.Palette.Border),
+			style.Radius(10), style.Overflow(style.Clip),
+		)
+		ui.Column().Style(style.Padding(14), style.Gap(10), style.MinHeight(0)).Children(func() {
+			ui.Text("リンクの行き先").Style(style.FontSize(15), style.FontWeight(650)).Role(ui.RoleHeading)
+			ui.Text("[[" + d.target + "]]").Style(style.FontSize(13))
+			ui.ScrollView().Key("choices").Style(style.MinHeight(0), style.Height(float32(min(6, len(d.files))*71))).ScrollbarAxes(false, true).Children(func() {
+				ui.Column().Style(style.Gap(3)).Children(func() {
 					for _, file := range d.files {
 						name := a.links.index.ShortestName(file.Path)
 						canRepair := d.repair != nil && document.CanWriteNameLink(name) &&
@@ -540,38 +597,34 @@ func (a *application) materialLinkDialog(c *ui.Context) {
 						if name == "" {
 							name = file.Path
 						}
-						key := c.Key(file.Path)
-						a.materialDestinationButton(key, "「"+name+"」を開く", file.Relative, func() {
-							d.open = false
+						repair := d.repair
+						a.materialDestinationButton("「"+name+"」を開く", file.Relative, func() {
+							closeDialog()
 							a.openLinkFile(file, nil)
-						})
+						}).Key("open:" + file.Path)
 						if canRepair {
-							a.materialDestinationButton(c.Key([2]string{file.Path, "fix"}), "リンクを「"+name+"」に直して開く", "", func() {
-								d.open = false
-								d.repair(file, name)
-							})
+							a.materialDestinationButton("リンクを「"+name+"」に直して開く", "", func() {
+								closeDialog()
+								repair(file, name)
+							}).Key("repair:" + file.Path)
 						}
 					}
 				})
 			})
-			homeButton(c, "キャンセル", 30, 12, false).OnClick(func() { d.open = false })
+			homeButton("キャンセル", 30, 12, false).OnClick(closeDialog)
 		})
 	})
-	if !open {
-		*d = materialLinkChoice{}
-	}
 }
 
-func (a *application) materialDestinationButton(c *ui.Context, label, detail string, activate func()) {
-	colors := panelTheme(c)
-	button := panelButton(c, label, 0, 32, false).FillWidth().Padding(0, 7).Justify(ui.Start).
-		Radius(5).Border(1, colors.border).Description(detail)
-	if button.Hovered() {
-		button.Background(colors.strong)
-	}
+func (a *application) materialDestinationButton(label, detail string, activate func()) ui.Element {
+	colors := panelTheme()
+	button := panelButton(label, 0, 32, false).
+		Style(style.Width(style.Fill), style.Padding(0, 7), style.Justify(style.Start), style.Radius(5), style.BorderWidth(1), style.BorderColor(colors.border), style.Hover(style.Background(colors.strong))).
+		Description(detail)
 	button.Children(func() {
-		ui.Text(c, label).FontSize(12).SingleLine().Ellipsis("…").MinWidth(0).Role(ui.RoleNone)
+		ui.Text(label).Style(style.FontSize(12), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0)).Role(ui.RoleNone)
 	}).OnClick(activate)
+	return button
 }
 
 func (a *application) repairMaterialLink(tab *manuscriptTab, at int, item materialItem, file document.LinkFile, name string) {

@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -109,6 +110,7 @@ func (e *Editor) updatePages() {
 	first, _ := p.lineRange()
 	g.Scroll = flow.LineStart(first)
 	e.scroll.offset = g.Scroll
+	e.syncPageSig()
 }
 
 func (e *Editor) showPageFor(line int) {
@@ -137,6 +139,11 @@ func (e *Editor) setPage(index int) {
 	p.current, p.panX, p.panY = index, 0, 0
 	e.sizePage()
 	e.updatePages()
+	e.syncPageSig()
+	e.repaint()
+	if e.OnScrollChange != nil {
+		e.OnScrollChange()
+	}
 }
 
 func (e *Editor) revealOnSheet(column int) {
@@ -157,15 +164,12 @@ func (e *Editor) revealOnSheet(column int) {
 	e.sizePage()
 }
 
-func (e *Editor) pageWheel(ev ui.InputEvent) bool {
+func (e *Editor) pageWheel(ev ui.ScrollEvent) bool {
 	if ev.DY > -3 && ev.DY < 3 {
 		return ev.DX != 0 || ev.DY != 0
 	}
 	p := &e.pages
-	now := ev.Time
-	if now.IsZero() {
-		now = time.Now()
-	}
+	now := e.now()
 	if !p.lastWheel.IsZero() && now.Sub(p.lastWheel) >= 0 && now.Sub(p.lastWheel) < 280*time.Millisecond {
 		return true
 	}
@@ -195,7 +199,7 @@ func (e *Editor) drawPage(p *ui.Painter, bounds ui.Rect, focused bool, theme *ui
 	clip.Y += bounds.Y
 	p.Shadow(sheet, 0, 0, 3, 12, 0, theme.Text.Alpha(.15))
 	p.Fill(sheet, theme.Surface, 0)
-	p.Stroke(sheet, theme.TextMuted.Alpha(.48), 0, 1)
+	p.Border(sheet, theme.TextMuted.Alpha(.48), 1, 0)
 	label := ui.Shape(strconv.Itoa(page.current+1), ui.Font{Size: 10})
 	width := float32(0)
 	for _, glyph := range label {
@@ -224,43 +228,57 @@ func (e *Editor) drawPage(p *ui.Painter, bounds ui.Rect, focused bool, theme *ui
 	p.Clip(clip, 0, func() { e.draw(p, bounds, focused, theme) })
 }
 
-func (e *Editor) pageButtons(c *ui.Context, disabled bool) {
+func (e *Editor) pageButtons(disabled func() bool) {
+	e.ensureSignals()
+	c := ui.Current()
+	size := c.Size()
 	p := &e.pages
-	margin := float32(0)
-	if w, h := e.geometry.Width, e.geometry.Height; w >= 480 && h >= 360 {
-		margin = 20
-	}
-	edge := max(0, margin-10)
 	for _, dir := range []int{-1, 1} {
+		d := dir
 		label, arrow := "前のページ", "›"
-		if dir > 0 {
+		if d > 0 {
 			label, arrow = "次のページ", "‹"
 		}
 		if p.vertical {
 			arrow = "⌃"
-			if dir > 0 {
+			if d > 0 {
 				arrow = "⌄"
 			}
 		}
-		button := ui.Button(c.Key(label), arrow).Label(label).Tooltip(label).Absolute().Radius(7).
-			Disabled(disabled || p.current+dir < 0 || p.current+dir >= len(p.starts)-1)
+		edgeAttr := s.Dynamic(func() s.Attr {
+			sz := size.Get()
+			margin := float32(0)
+			if sz.Width >= 480 && sz.Height >= 360 {
+				margin = 20
+			}
+			edge := max(0, margin-10)
+			if p.vertical {
+				if d < 0 {
+					return s.Top(edge)
+				}
+				return s.Bottom(edge)
+			}
+			if d < 0 {
+				return s.Right(edge)
+			}
+			return s.Left(edge)
+		})
+		var posStyle s.Attr
 		if p.vertical {
-			button.Width(46).Height(20).LeftPercent(50).Translate(-23, 0)
-			if dir < 0 {
-				button.Top(edge)
-			} else {
-				button.Bottom(edge)
-			}
+			posStyle = s.Of(s.Position(s.Absolute), s.Radius(7), s.Width(46), s.Height(20), s.Left(s.Percent(50)), s.Translate(-23, 0), edgeAttr)
 		} else {
-			button.Width(20).Height(46).TopPercent(50).Translate(0, -23)
-			if dir < 0 {
-				button.Right(edge)
-			} else {
-				button.Left(edge)
-			}
+			posStyle = s.Of(s.Position(s.Absolute), s.Radius(7), s.Width(20), s.Height(46), s.Top(s.Percent(50)), s.Translate(0, -23), edgeAttr)
 		}
-		if button.Clicked() {
-			e.setPage(p.current + dir)
-		}
+		ui.Button(arrow).Key(label).Label(label).Tooltip(label).Style(posStyle).
+			Disabled(func() bool {
+				if disabled != nil && disabled() {
+					return true
+				}
+				pg := e.pageSig.Get()
+				return pg[0]+d < 0 || pg[0]+d >= pg[1]
+			}).
+			OnClick(func() {
+				e.setPage(p.current + d)
+			})
 	}
 }

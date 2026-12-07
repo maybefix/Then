@@ -85,7 +85,7 @@ func newSessionHarness(t *testing.T, mode portalMode, fx sessionFixture) *portal
 	h.app.addTab("", document.File{})
 	h.app.applyStartupState()
 	h.app.startPortal()
-	h.view = ui.NewTester(h.app.view, mode.width, mode.height)
+	h.view = ui.NewTester(h.app.view, float32(mode.width), float32(mode.height))
 	h.view.SetScale(mode.scale)
 	h.view.UseScreenReader()
 	h.view.Frame()
@@ -144,7 +144,7 @@ func (h *portalHarness) captureSession(state string) {
 		"narrow-horizontal/restored": true}[h.mode.name+"/"+state] {
 		return
 	}
-	h.view.Move(0, 0)
+	h.view.MoveTo(ui.Point{X: 0, Y: 0})
 	h.view.Frame()
 	f, err := os.Create(filepath.Join(dir, "go-session-"+h.mode.name+"-"+state+".png"))
 	if err != nil {

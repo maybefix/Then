@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/brand"
 	"thennative/internal/document"
@@ -130,6 +131,7 @@ func (a *application) leavePortal() {
 	if a.active != nil {
 		a.active.editor.Focus()
 	}
+	a.bumpAll()
 }
 
 // enterProject opens the scope and reuses its in-session tabs or an explicitly requested manuscript.
@@ -226,6 +228,7 @@ func (a *application) openWorkspace(path string) {
 		return
 	}
 	a.busy = true
+	a.bumpAll()
 	go func() {
 		project, err := a.readWorkspace(path)
 		var inspection document.FolderInspection
@@ -248,6 +251,7 @@ func (a *application) openWorkspace(path string) {
 			default:
 				a.askToImport(project)
 			}
+			a.bumpAll()
 		})
 	}()
 }
@@ -269,11 +273,13 @@ func (a *application) askToImport(project *document.Project) {
 		return
 	}
 	a.choice = importChoice{open: true, source: project, known: libraries[0]}
+	a.bumpModals()
 }
 
 func (a *application) chooseImport(option string) {
 	choice := a.choice
 	a.choice.open = false
+	a.bumpModals()
 	switch option {
 	case "known":
 		a.runImport(choice.source.Path, choice.known.Path)
@@ -297,17 +303,20 @@ func (a *application) pickFolder(title, defaultPath string, done func(string)) {
 		return
 	}
 	a.busy = true
+	a.bumpAll()
 	go func() {
 		paths, err := a.showOpenDialog(mygo.OpenDialogOptions{Parent: a.window, Title: title, DefaultPath: defaultPath, Directory: true})
 		a.postFileResult(func() {
 			a.busy = false
 			if err != nil {
 				a.showToast("フォルダを選べませんでした • " + err.Error())
+				a.bumpAll()
 				return
 			}
 			if len(paths) != 0 {
 				done(paths[0])
 			}
+			a.bumpAll()
 		})
 	}()
 }
@@ -318,6 +327,7 @@ func (a *application) runImport(source, library string) {
 	}
 	a.busy = true
 	a.showToast("作品を取り込んでいます…")
+	a.bumpAll()
 	go func() {
 		report, err := a.importProject(source, library)
 		libraryName := document.LibraryName(library)
@@ -325,12 +335,14 @@ func (a *application) runImport(source, library string) {
 			a.busy, a.toast = false, ""
 			if err != nil {
 				a.importResult = importFailure(err)
+				a.bumpAll()
 				return
 			}
 			a.rememberImport(source, report, libraryName)
 			a.importResult = importResult{open: true, title: importDoneTitle, source: source, project: report.ProjectPath,
 				message: fmt.Sprintf("「%s」をライブラリに取り込みました（%dファイル・チェックポイント%d件）。", report.Name, report.FileCount, report.CheckpointCount),
 				detail:  strings.Join(append([]string{"元のフォルダはそのまま残っています: " + source}, report.Warnings...), "\n")}
+			a.bumpAll()
 		})
 	}()
 }
@@ -356,6 +368,7 @@ func (a *application) importProject(source, library string) (document.ImportRepo
 func (a *application) finishImportResult(reveal bool) {
 	result := a.importResult
 	a.importResult = importResult{}
+	a.bumpModals()
 	if result.failed || result.project == "" {
 		return
 	}
@@ -365,7 +378,10 @@ func (a *application) finishImportResult(reveal bool) {
 	a.openWorkspace(result.project)
 }
 
-func (a *application) showToast(message string) { a.toast, a.toastAction = message, nil }
+func (a *application) showToast(message string) {
+	a.toast, a.toastAction = message, nil
+	a.bumpModals()
+}
 
 // openSetup shows the library setup with the given works plus the history's
 // works outside any library.
@@ -383,6 +399,7 @@ func (a *application) openSetup(candidates []setupRow) {
 	}
 	a.setup = &librarySetup{name: defaultLibraryName, parent: parent, rows: rows, phase: "edit"}
 	a.toast = ""
+	a.bumpAll()
 }
 
 func (a *application) outsideRecords() []setupRow {
@@ -400,6 +417,7 @@ func (a *application) closeSetup() {
 	if a.portal == nil && a.active != nil {
 		a.active.editor.Focus()
 	}
+	a.bumpAll()
 }
 
 func (s *librarySetup) selected() []int {
@@ -425,6 +443,7 @@ func (a *application) runSetup() {
 	name := strings.TrimSpace(s.name)
 	if name == "" || s.parent == "" {
 		s.err = "ライブラリ名と作成する場所を指定してください。"
+		a.bumpScreen()
 		return
 	}
 	s.err, s.phase = "", "running"
@@ -433,6 +452,7 @@ func (a *application) runSetup() {
 		s.rows[i].state = "waiting"
 	}
 	a.busy = true
+	a.bumpAll()
 	parent := s.parent
 	go func() {
 		library, err := a.createLibrary(parent, name)
@@ -443,12 +463,13 @@ func (a *application) runSetup() {
 				for _, i := range selected {
 					s.rows[i].state = ""
 				}
+				a.bumpAll()
 			})
 			return
 		}
 		for _, i := range selected {
 			done := make(chan struct{})
-			a.postFileResult(func() { s.rows[i].state = "running"; close(done) })
+			a.postFileResult(func() { s.rows[i].state = "running"; a.bumpAll(); close(done) })
 			<-done
 			report, err := a.importProject(s.rows[i].path, library)
 			done = make(chan struct{})
@@ -462,6 +483,7 @@ func (a *application) runSetup() {
 					s.rows[i].state, s.rows[i].warnings = "done", len(report.Warnings)
 					a.rememberImport(s.rows[i].path, report, name)
 				}
+				a.bumpAll()
 				close(done)
 			})
 			<-done
@@ -469,6 +491,7 @@ func (a *application) runSetup() {
 		a.postFileResult(func() {
 			a.busy = false
 			s.libraryPath, s.phase = library, "finished"
+			a.bumpAll()
 		})
 	}()
 }
@@ -488,6 +511,7 @@ func (a *application) openLibraryFromSetup(path string) {
 func (a *application) openExistingLibraryFromSetup() {
 	s := a.setup
 	s.err = ""
+	a.bumpScreen()
 	a.pickFolder("ライブラリのフォルダを選ぶ", "", func(path string) {
 		inspection, err := document.InspectFolder(path)
 		if err != nil || inspection.Kind != "library" {
@@ -501,6 +525,7 @@ func (a *application) openExistingLibraryFromSetup() {
 func (a *application) addSetupCandidate() {
 	s := a.setup
 	s.err = ""
+	a.bumpScreen()
 	a.pickFolder("取り込む作品のフォルダを選ぶ", "", func(path string) {
 		if slices.ContainsFunc(s.rows, func(r setupRow) bool { return samePath(r.path, path) }) {
 			return
@@ -525,6 +550,7 @@ func (a *application) continueFromPortal() {
 		return
 	}
 	a.busy = true
+	a.bumpAll()
 	go func() {
 		project, err := a.readWorkspace(path)
 		a.postFileResult(func() {
@@ -538,6 +564,7 @@ func (a *application) continueFromPortal() {
 			default:
 				a.enterProject(project, a.state.LastFilePath, false)
 			}
+			a.bumpAll()
 		})
 	}()
 }
@@ -545,6 +572,7 @@ func (a *application) continueFromPortal() {
 func (a *application) openFromPortal(path string) {
 	if a.portal != nil {
 		a.portal.alert = nil
+		a.bumpScreen()
 	}
 	if path != "" {
 		a.openWorkspace(path)
@@ -564,19 +592,21 @@ func (a *application) clearHistory() {
 	a.state.LastWorkspacePath, a.state.LastFilePath, a.state.RecentWorkspaces = "", "", nil
 	a.portal.alert = nil
 	a.saveState()
+	a.bumpScreen()
 }
 
 type portalPalette struct {
-	page, band, card, cardHover, border, strong, soft, warning ui.Color
+	page, band, card, cardHover, border, strong, soft, warning style.Color
 }
 
-func portalColors(c *ui.Context) portalPalette {
+func portalColors() portalPalette {
+	c := ui.Current()
 	if c.Theme().Dark {
-		return portalPalette{ui.Hex("#1b2024"), ui.Hex("#1f2529"), ui.Hex("#22292e"), ui.Hex("#2b3237"),
-			ui.Hex("#394248"), ui.Hex("#566168"), ui.Hex("#2f383e"), ui.Hex("#d8a13a")}
+		return portalPalette{style.Hex("#1b2024"), style.Hex("#1f2529"), style.Hex("#22292e"), style.Hex("#2b3237"),
+			style.Hex("#394248"), style.Hex("#566168"), style.Hex("#2f383e"), style.Hex("#d8a13a")}
 	}
-	return portalPalette{ui.Hex("#f3f5f8"), ui.Hex("#ffffff"), ui.Hex("#ffffff"), ui.Hex("#edf0f4"),
-		ui.Hex("#dce1e8"), ui.Hex("#bcc5d1"), ui.Hex("#e4e9f0"), ui.Hex("#d8a13a")}
+	return portalPalette{style.Hex("#f3f5f8"), style.Hex("#ffffff"), style.Hex("#ffffff"), style.Hex("#edf0f4"),
+		style.Hex("#dce1e8"), style.Hex("#bcc5d1"), style.Hex("#e4e9f0"), style.Hex("#d8a13a")}
 }
 
 func formatLastOpened(at, now time.Time) string {
@@ -594,49 +624,51 @@ func formatLastOpened(at, now time.Time) string {
 	return fmt.Sprintf("%d/%d", at.Month(), at.Day())
 }
 
-func (a *application) portalView(c *ui.Context) {
-	t, p := c.Theme(), portalColors(c)
-	width, height := c.Size()
+func (a *application) portalView() {
+	c := ui.Current()
+	p := portalColors()
+	sz := c.Size().Get()
+	width, height := sz.Width, sz.Height
 	narrow := width < portalNarrowWidth
-	title := c.TitleBar()
-	root := ui.Column(c.Key("startup portal")).Fill().Background(p.page).Label("Then 起動ポータル")
+	title := c.TitleBar().Get()
+	root := ui.Column().Key("startup portal").Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(p.page)).Label("Then 起動ポータル")
 	if font := a.startPageFont(); font != "" {
-		root.Font(font)
+		root.Style(style.Font(font))
 	}
 	root.Children(func() {
-		ui.Row(c).Height(portalHeaderHeight).Shrink(0).Padding(0, title.Right+16, 0, title.Left+16).Gap(12).
-			Background(p.band).BorderColor(p.border).BorderWidth(0, 0, 1, 0).AlignItems(ui.Center).DragWindow().Children(func() {
-			ui.Box(c).Size(24, 24).AlignItems(ui.Center).Justify(ui.Center).Role(ui.RoleNone).Children(func() { panelIcon(c, "menu", 17, t.TextMuted) })
+		ui.Row().Style(style.Height(portalHeaderHeight), style.NoShrink(true), style.Padding(0, title.Right+16, 0, title.Left+16), style.Gap(12), style.Background(p.band), style.BorderColor(p.border), style.Align(style.Center), style.BorderWidth(0, 0, 1, 0)).DragWindow().Children(func() {
+			ui.Box().Style(style.Width(24), style.Height(24), style.Align(style.Center), style.Justify(style.Center)).Role(ui.RoleNone).Children(func() { panelIcon("menu", 17, style.Palette.TextMuted) })
 			// Then Serif has tall ascent (1100/1000) and "Then" has no descenders;
 			// nudge the wordmark down so its ink sits vertically centered in the 44 DIP header bar.
-			ui.Text(c, "Then").Font(brand.WordmarkFont).FontSize(24).FontWeight(400).Italic().LineHeight(1).Margin(6, 0, 0, 0).Role(ui.RoleNone)
+			ui.Text("Then").Style(style.Font(brand.WordmarkFont), style.FontSize(24), style.FontWeight(400), style.Italic(true), style.LineHeight(1), style.Margin(6, 0, 0, 0)).Role(ui.RoleNone)
 		})
 		if narrow {
-			main := ui.Scroll(c.Key("portal main")).Grow(1).MinHeight(0).FillWidth()
+			main := ui.ScrollView().Key("portal main").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill))
 			main.Children(func() {
-				ui.Column(c).FillWidth().Padding(30, 24).Gap(34).Children(func() {
-					a.portalIntro(c, p, 0, 0)
-					a.portalRecent(c, p, false)
+				ui.Column().Style(style.Width(style.Fill), style.Padding(30, 24), style.Gap(34)).Children(func() {
+					a.portalIntro(p, 0, 0)
+					a.portalRecent(p, false)
 				})
 			})
 		} else {
 			// Keep the left brand/action column fixed while the right recent list scrolls independently.
 			bodyHeight := max(0, height-portalHeaderHeight-portalFooterHeight)
-			ui.Column(c.Key("portal main")).Grow(1).MinHeight(0).FillWidth().AlignItems(ui.Center).Clip().Children(func() {
-				ui.Row(c).Fill().MaxWidth(1040).Padding(0, 52).Gap(48).AlignItems(ui.Stretch).Children(func() {
+			ui.Column().Key("portal main").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill), style.Align(style.Center), style.Overflow(style.Clip)).Children(func() {
+				ui.Row().Style(style.Width(style.Fill), style.Height(style.Fill), style.MaxWidth(1040), style.Padding(0, 52), style.Gap(48), style.Align(style.Stretch)).Children(func() {
 					inner := min(width, 1040) - 104 - 48
-					a.portalIntro(c, p, max(250, inner*.85/2.1), bodyHeight)
-					a.portalRecent(c, p, true)
+					a.portalIntro(p, max(250, inner*.85/2.1), bodyHeight)
+					a.portalRecent(p, true)
 				})
 			})
 		}
-		a.portalFooter(c, p, narrow)
+		a.portalFooter(p, narrow)
 	})
 }
 
-func (a *application) portalIntro(c *ui.Context, p portalPalette, width, bodyHeight float32) {
+func (a *application) portalIntro(p portalPalette, width, bodyHeight float32) {
+	c := ui.Current()
 	t := c.Theme()
-	intro := ui.Column(c).Gap(20).Shrink(0)
+	intro := ui.Column().Style(style.Gap(20), style.NoShrink(true))
 	if width > 0 {
 		topPad := float32(48)
 		bottomPad := float32(42)
@@ -645,21 +677,21 @@ func (a *application) portalIntro(c *ui.Context, p portalPalette, width, bodyHei
 			topPad = min(topPad, pad)
 			bottomPad = min(bottomPad, pad)
 		}
-		intro.Width(width).FillHeight().Padding(topPad, 0, bottomPad).Justify(ui.Center)
+		intro.Style(style.Width(width), style.Height(style.Fill), style.Padding(topPad, 0, bottomPad), style.Justify(style.Center))
 	} else {
-		intro.FillWidth()
+		intro.Style(style.Width(style.Fill))
 	}
 	intro.Children(func() {
-		ui.Image(c, brand.LogoSVG()).Size(58, 58).Role(ui.RoleNone)
-		ui.Text(c, "執筆するライブラリか作品を選んでください。").FontSize(23).FontWeight(600).LineHeight(1.55).MaxWidth(330).Role(ui.RoleHeading)
+		ui.Image(brand.LogoSVG()).Style(style.Width(58), style.Height(58)).Role(ui.RoleNone)
+		ui.Text("執筆するライブラリか作品を選んでください。").Style(style.FontSize(23), style.FontWeight(600), style.LineHeight(1.55), style.MaxWidth(330)).Role(ui.RoleHeading)
 		if alert := a.portal.alert; alert != nil {
-			ui.Column(c).Gap(4).Padding(10, 12).Background(p.soft).BorderColor(t.Warning).BorderWidth(0, 0, 0, 3).Role(ui.RoleAlert).
+			ui.Column().Style(style.Gap(4), style.Padding(10, 12), style.Background(p.soft), style.BorderColor(style.Palette.Warning), style.BorderWidth(0, 0, 0, 3)).Role(ui.RoleAlert).
 				Label(alert.message + "\n" + alert.path).Children(func() {
-				ui.Text(c, alert.message).FontSize(12).FontWeight(600)
-				ui.Text(c, alert.path).FontSize(12).TextColor(t.TextMuted).SingleLine().Ellipsis("…").Tooltip(alert.path).MinWidth(0)
+				ui.Text(alert.message).Style(style.FontSize(12), style.FontWeight(600))
+				ui.Text(alert.path).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0)).Tooltip(alert.path)
 			})
 		}
-		ui.Column(c).Gap(8).FillWidth().Children(func() {
+		ui.Column().Style(style.Gap(8), style.Width(style.Fill)).Children(func() {
 			last := ""
 			for _, r := range a.state.RecentWorkspaces {
 				if samePath(r.Path, a.state.LastWorkspacePath) {
@@ -670,142 +702,144 @@ func (a *application) portalIntro(c *ui.Context, p portalPalette, width, bodyHei
 			if last != "" {
 				label += " " + last
 			}
-			primary := portalAction(c, p, "pen", label, a.state.LastWorkspacePath == "" || a.busy, true).MinHeight(64)
+			primary := portalAction(p, "pen", label, a.state.LastWorkspacePath == "" || a.busy, true).Style(style.MinHeight(64))
 			primary.Children(func() {
-				ink := ui.Hex("#ffffff")
+				ink := style.Hex("#ffffff")
 				if t.Dark {
-					ink = ui.Hex("#172033")
+					ink = style.Hex("#172033")
 				}
-				panelIcon(c, "pen", 17, ink)
-				ui.Column(c).Gap(2).Children(func() {
-					ui.Text(c, "前回の執筆を続ける").FontSize(14).FontWeight(700).TextColor(ink)
+				panelIcon("pen", 17, ink)
+				ui.Column().Style(style.Gap(2)).Children(func() {
+					ui.Text("前回の執筆を続ける").Style(style.FontSize(14), style.FontWeight(700), style.TextColor(ink))
 					if last != "" {
-						ui.Text(c, last).FontSize(12).TextColor(ink.Alpha(.78))
+						ui.Text(last).Style(style.FontSize(12), style.TextColor(ink.Alpha(.78)))
 					}
 				})
 			})
-			if primary.Clicked() {
+			primary.OnClick(func() {
 				a.continueFromPortal()
-			}
+			})
 			for _, item := range []struct{ icon, label string }{{"file-plus", "新しい原稿を始める"}, {"folder", "フォルダを開く"}} {
-				button := portalAction(c, p, item.icon, item.label, a.busy, false)
+				it := item
+				button := portalAction(p, it.icon, it.label, a.busy, false)
 				button.Children(func() {
-					panelIcon(c, item.icon, 17, t.Text)
-					ui.Text(c, item.label).FontSize(14)
+					panelIcon(it.icon, 17, style.Palette.Text)
+					ui.Text(it.label).Style(style.FontSize(14))
 				})
-				if button.Clicked() {
-					if item.icon == "folder" {
+				button.OnClick(func() {
+					if it.icon == "folder" {
 						a.openFromPortal("")
 					} else {
 						a.newDocumentFromPortal()
 					}
-				}
+				})
 			}
-			migrate := portalAction(c, p, "swap", "Tauri 版から引き継ぐ…", a.busy, false)
+			migrate := portalAction(p, "swap", "Tauri 版から引き継ぐ…", a.busy, false)
 			migrate.Children(func() {
-				panelIcon(c, "swap", 17, t.TextMuted)
-				ui.Text(c, "Tauri 版から引き継ぐ…").FontSize(13).TextColor(t.TextMuted)
+				panelIcon("swap", 17, style.Palette.TextMuted)
+				ui.Text("Tauri 版から引き継ぐ…").Style(style.FontSize(13), style.TextColor(style.Palette.TextMuted))
 			})
-			if migrate.Clicked() {
+			migrate.OnClick(func() {
 				a.openTauriMigration(false)
-			}
+			})
 		})
 	})
 }
 
-func portalAction(c *ui.Context, p portalPalette, icon, label string, disabled, primary bool) ui.Element {
-	t := c.Theme()
-	button := ui.ButtonBase(c).Role(ui.RoleButton).Label(label).FillWidth().MinHeight(42).Padding(9, 12).Gap(10).
-		AlignItems(ui.Center).Justify(ui.Start).Radius(6).Border(1, p.border).Background(p.card).Disabled(disabled)
-	switch {
-	case primary:
-		button.Background(t.Accent).Border(1, t.Accent)
-	case button.Hovered() && !disabled:
-		button.Background(p.cardHover).Border(1, p.strong)
+func portalAction(p portalPalette, icon, label string, disabled, primary bool) ui.Element {
+	button := ui.ButtonBase().Role(ui.RoleButton).Label(label).Style(
+		style.Width(style.Fill), style.MinHeight(42), style.Padding(9, 12), style.Gap(10),
+		style.Align(style.Center), style.Justify(style.Start), style.Radius(6),
+		style.BorderWidth(1), style.BorderColor(p.border), style.Background(p.card),
+	).Disabled(disabled)
+	if primary {
+		button.Style(style.Background(style.Palette.Accent), style.BorderWidth(1), style.BorderColor(style.Palette.Accent))
+	} else if !disabled {
+		button.Style(style.Hover(style.Background(p.cardHover), style.BorderColor(p.strong)))
 	}
 	if disabled {
-		button.Opacity(.45)
+		button.Style(style.Opacity(float32(.45)))
 	}
 	return button
 }
 
-func (a *application) portalRecent(c *ui.Context, p portalPalette, fill bool) {
-	t := c.Theme()
+func (a *application) portalRecent(p portalPalette, fill bool) {
 	recent := a.sortedRecent()
-	column := ui.Column(c).Gap(16).MinWidth(0).Justify(ui.Start)
+	column := ui.Column().Style(style.Gap(16), style.MinWidth(0), style.Justify(style.Start))
 	if fill {
-		column.Grow(1).FillHeight().MinHeight(0).Padding(48, 0, 0)
+		column.Style(style.Grow(1), style.Height(style.Fill), style.MinHeight(0), style.Padding(48, 0, 0))
 	} else {
-		column.FillWidth()
+		column.Style(style.Width(style.Fill))
 	}
 	renderItems := func() {
 		now := a.now()
 		for _, r := range recent {
+			rec := r
 			kind := "取り込みが必要"
-			if r.Library != nil {
-				kind = r.Library.Name
-				if r.Library.Role == "root" {
+			if rec.Library != nil {
+				kind = rec.Library.Name
+				if rec.Library.Role == "root" {
 					kind = "ライブラリ"
 				}
 			}
-			when := formatLastOpened(time.UnixMilli(r.LastOpenedAt), now)
-			last := samePath(r.Path, a.state.LastWorkspacePath)
-			label := r.Name
+			when := formatLastOpened(time.UnixMilli(rec.LastOpenedAt), now)
+			last := samePath(rec.Path, a.state.LastWorkspacePath)
+			label := rec.Name
 			if last {
 				label += " 前回"
 			}
-			item := ui.ButtonBase(c.Key("recent "+r.Path)).Role(ui.RoleButton).Label(label+" "+kind+" "+r.Path+" "+when).
-				FillWidth().Padding(11, 12).Gap(12).AlignItems(ui.Center).Radius(6).Border(1, p.border).Background(p.card).
-				Disabled(a.busy).Tooltip(r.Path)
-			if item.Hovered() {
-				item.Background(p.cardHover).Border(1, p.strong)
-			}
+			item := ui.ButtonBase().Key("recent "+rec.Path).Role(ui.RoleButton).Label(label+" "+kind+" "+rec.Path+" "+when).
+				Style(
+					style.Width(style.Fill), style.Padding(11, 12), style.Gap(12), style.Align(style.Center),
+					style.Radius(6), style.BorderWidth(1), style.BorderColor(p.border), style.Background(p.card),
+					style.Hover(style.Background(p.cardHover), style.BorderColor(p.strong)),
+				).
+				Disabled(a.busy).Tooltip(rec.Path)
 			item.Children(func() {
-				ui.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
-					ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, r.Name).FontSize(15).FontWeight(700).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
-						ui.Box(c).Grow(1)
+				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(6)).Children(func() {
+					ui.Row().Style(style.Gap(12), style.Align(style.Center)).Children(func() {
+						ui.Text(rec.Name).Style(style.FontSize(15), style.FontWeight(700), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
+						ui.Box().Style(style.Grow(1))
 						if last {
-							ui.Text(c, "前回").FontSize(10).Padding(2, 6).Radius(999).Background(p.soft).TextColor(t.TextMuted)
+							ui.Text("前回").Style(style.FontSize(10), style.Padding(2, 6), style.Radius(999), style.Background(p.soft), style.TextColor(style.Palette.TextMuted))
 						}
-						badge := ui.Text(c, kind).FontSize(10).Padding(1, 6).Radius(4).Border(1, p.strong).TextColor(t.TextMuted).Shrink(0)
-						if r.Library == nil {
-							badge.Border(1, p.warning).TextColor(p.warning)
+						badge := ui.Text(kind).Style(style.FontSize(10), style.Padding(1, 6), style.Radius(4), style.BorderWidth(1), style.BorderColor(p.strong), style.TextColor(style.Palette.TextMuted), style.NoShrink(true))
+						if rec.Library == nil {
+							badge.Style(style.BorderWidth(1), style.BorderColor(p.warning), style.TextColor(p.warning))
 						}
 					})
-					ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, r.Path).FontSize(11).TextColor(t.TextMuted).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0).Grow(1)
-						ui.Text(c, when).FontSize(11).TextColor(t.TextMuted).Shrink(0)
+					ui.Row().Style(style.Gap(12), style.Align(style.Center)).Children(func() {
+						ui.Text(rec.Path).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0), style.Grow(1))
+						ui.Text(when).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.NoShrink(true))
 					})
 				})
-				panelIcon(c, "arrow", 17, t.Text)
+				panelIcon("arrow", 17, style.Palette.Text)
 			})
-			if item.Clicked() {
-				a.openFromPortal(r.Path)
-			}
+			item.OnClick(func() {
+				a.openFromPortal(rec.Path)
+			})
 		}
 	}
 	column.Children(func() {
-		ui.Row(c).Gap(16).AlignItems(ui.End).Shrink(0).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-				ui.Text(c, "最近のライブラリ・プロジェクト").FontSize(17).FontWeight(600).Role(ui.RoleHeading)
-				ui.Text(c, "選択すると、そのまま執筆画面へ移動します").FontSize(12).TextColor(t.TextMuted).Margin(5, 0, 0)
+		ui.Row().Style(style.Gap(16), style.Align(style.End), style.NoShrink(true)).Children(func() {
+			ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
+				ui.Text("最近のライブラリ・プロジェクト").Style(style.FontSize(17), style.FontWeight(600)).Role(ui.RoleHeading)
+				ui.Text("選択すると、そのまま執筆画面へ移動します").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.Margin(5, 0, 0))
 			})
 			if len(recent) > 0 {
-				clear := ui.ButtonBase(c).Role(ui.RoleButton).Label("履歴を消去").Padding(6, 9).Radius(6).Border(1, p.border).
-					Background(p.card).Disabled(a.busy).Children(func() { ui.Text(c, "履歴を消去").FontSize(12).TextColor(t.TextMuted) })
-				if clear.Clicked() {
+				clear := ui.ButtonBase().Role(ui.RoleButton).Label("履歴を消去").Style(style.Padding(6, 9), style.Radius(6), style.BorderWidth(1), style.BorderColor(p.border), style.Background(p.card)).Disabled(a.busy).Children(func() { ui.Text("履歴を消去").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted)) })
+				clear.OnClick(func() {
 					a.clearHistory()
-				}
+				})
 			}
 		})
 		if len(recent) == 0 {
-			ui.Text(c, "最近開いたライブラリや作品はありません。").FontSize(12).TextColor(t.TextMuted).Padding(18, 0)
+			ui.Text("最近開いたライブラリや作品はありません。").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.Padding(18, 0))
 			return
 		}
 		if fill {
-			ui.Scroll(c.Key("portal recent scroll")).Grow(1).MinHeight(0).FillWidth().Margin(0, -12, 0, 0).ScrollbarAxes(false, true).Children(func() {
-				ui.Column(c).FillWidth().Gap(16).Padding(0, 12, 42, 0).Children(renderItems)
+			ui.ScrollView().Key("portal recent scroll").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill), style.Margin(0, -12, 0, 0)).ScrollbarAxes(false, true).Children(func() {
+				ui.Column().Style(style.Width(style.Fill), style.Gap(16), style.Padding(0, 12, 42, 0)).Children(renderItems)
 			})
 			return
 		}
@@ -813,53 +847,49 @@ func (a *application) portalRecent(c *ui.Context, p portalPalette, fill bool) {
 	})
 }
 
-func (a *application) portalFooter(c *ui.Context, p portalPalette, narrow bool) {
-	t := c.Theme()
-	footer := ui.Column(c).Shrink(0).Padding(0, 16).Background(p.band).BorderColor(p.border).BorderWidth(1, 0, 0, 0).Justify(ui.Center)
+func (a *application) portalFooter(p portalPalette, narrow bool) {
+	footer := ui.Column().Style(style.NoShrink(true), style.Padding(0, 16), style.Background(p.band), style.BorderColor(p.border), style.Justify(style.Center), style.BorderWidth(1, 0, 0, 0))
 	if narrow {
-		footer.Padding(10, 16).Gap(12)
+		footer.Style(style.Padding(10, 16), style.Gap(12))
 	} else {
-		footer.Height(portalFooterHeight)
+		footer.Style(style.Height(portalFooterHeight))
 	}
 	settingsButton := func() {
 		for _, item := range []struct{ icon, label string }{{"settings", "設定"}, {"", "ヘルプ"}} {
-			button := ui.ButtonBase(c).Role(ui.RoleButton).Label(item.label).Padding(6, 9).Gap(7).AlignItems(ui.Center).
-				Radius(6).Border(1, p.border).Background(p.card).MinHeight(36.8)
-			if button.Hovered() {
-				button.Background(p.cardHover).Border(1, p.strong)
-			}
+			it := item
+			button := ui.ButtonBase().Role(ui.RoleButton).Label(it.label).Style(
+				style.Padding(6, 9), style.Gap(7), style.Align(style.Center), style.Radius(6),
+				style.BorderWidth(1), style.BorderColor(p.border), style.Background(p.card), style.MinHeight(36.8),
+				style.Hover(style.Background(p.cardHover), style.BorderColor(p.strong)),
+			)
 			button.Children(func() {
-				if item.icon != "" {
-					panelIcon(c, item.icon, 17, t.Text)
+				if it.icon != "" {
+					panelIcon(it.icon, 17, style.Palette.Text)
 				}
-				ui.Text(c, item.label).FontSize(16)
+				ui.Text(it.label).Style(style.FontSize(16))
 			})
-			if button.Clicked() {
-				if item.icon != "" {
+			button.OnClick(func() {
+				if it.icon != "" {
 					a.leavePortal()
 					a.openSettings()
 				} else {
-					a.helpOpen = true
+					a.openHelp()
 				}
-			}
-			ui.Box(c).Grow(1)
+			})
+			ui.Box().Style(style.Grow(1))
 		}
 	}
 	skip := func() {
-		before := a.state.SkipStartupPortal
-		ui.Checkbox(c, &a.state.SkipStartupPortal, "次回から前回のライブラリ・作品を直接開く").FontSize(12)
-		if a.state.SkipStartupPortal != before {
-			a.saveState()
-		}
+		ui.Checkbox(bindField(&a.state.SkipStartupPortal, a.saveState), "次回から前回のライブラリ・作品を直接開く").Style(style.FontSize(12))
 	}
 	footer.Children(func() {
-		ui.Row(c).AlignItems(ui.Center).Gap(12).Children(func() {
+		ui.Row().Style(style.Align(style.Center), style.Gap(12)).Children(func() {
 			settingsButton()
 			if !narrow {
 				skip()
-				ui.Box(c).Grow(1)
+				ui.Box().Style(style.Grow(1))
 			}
-			ui.Text(c, appDisplayVersion()).FontSize(11).TextColor(t.TextMuted)
+			ui.Text(appDisplayVersion()).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 		})
 		if narrow {
 			skip()
@@ -867,63 +897,81 @@ func (a *application) portalFooter(c *ui.Context, p portalPalette, narrow bool) 
 	})
 }
 
-func (a *application) setupView(c *ui.Context) {
+func (a *application) setupView() {
+	c := ui.Current()
 	s := a.setup
-	t, p := c.Theme(), portalColors(c)
-	width, height := c.Size()
+	p := portalColors()
+	size := c.Size()
+	title := c.TitleBar()
 	edit := s.phase == "edit"
-	ui.Column(c.Key("library setup")).Fill().Background(p.page).Label("ライブラリの準備").Children(func() {
-		title := c.TitleBar()
-		ui.Box(c).Absolute().Top(0).Left(title.Left).Right(title.Right).Height(36).DragWindow().ZIndex(1)
-		ui.Scroll(c.Key("setup scroll")).Grow(1).MinHeight(0).FillWidth().Children(func() {
+	nameSig := bindField(&s.name)
+	selectedCountSig := ui.NewSignal(len(s.selected()))
+	ui.Column().Key("library setup").Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(p.page)).Label("ライブラリの準備").Children(func() {
+		ui.Box().Style(
+			style.Position(style.Absolute), style.Top(0),
+			style.Left(func() float32 { return title.Get().Left }),
+			style.Right(func() float32 { return title.Get().Right }),
+			style.Height(36), style.ZIndex(1),
+		).DragWindow()
+		ui.ScrollView().Key("setup scroll").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill)).Children(func() {
 			// As Tauri's grid, the panel is centred inside padding 48 16 24.
-			ui.Column(c).FillWidth().MinHeight(height).Padding(48, 16, 24).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-				ui.Column(c).Width(min(640, width-32)).Gap(22).Children(func() {
-					ui.Column(c).Gap(8).Children(func() {
-						ui.Text(c, "はじめに").FontSize(12).FontWeight(700).TextColor(t.Accent)
-						ui.Text(c, "ライブラリを準備します").FontSize(26).FontWeight(650).Role(ui.RoleHeading)
-						ui.Text(c, "作品はライブラリの中で管理します。最初に一度だけ、ライブラリを作る場所を決めてください。 これまでの作品は、ライブラリの中へコピーして取り込みます。").
-							FontSize(14).LineHeight(1.8).TextColor(t.TextMuted)
+			ui.Column().Style(
+				style.Width(style.Fill),
+				style.MinHeight(func() float32 { return size.Get().Height }),
+				style.Align(style.Center), style.Justify(style.Center),
+				style.Padding(48, 16, 24),
+			).Children(func() {
+				ui.Column().Style(
+					style.Width(func() float32 { return min(640, max(0, size.Get().Width-32)) }),
+					style.Gap(22),
+				).Children(func() {
+					ui.Column().Style(style.Gap(8)).Children(func() {
+						ui.Text("はじめに").Style(style.FontSize(12), style.FontWeight(700), style.TextColor(style.Palette.Accent))
+						ui.Text("ライブラリを準備します").Style(style.FontSize(26), style.FontWeight(650)).Role(ui.RoleHeading)
+						ui.Text("作品はライブラリの中で管理します。最初に一度だけ、ライブラリを作る場所を決めてください。 これまでの作品は、ライブラリの中へコピーして取り込みます。").
+							Style(style.FontSize(14), style.LineHeight(1.8), style.TextColor(style.Palette.TextMuted))
 					})
-					ui.Column(c).Gap(14).Children(func() {
-						ui.Column(c).Gap(6).Children(func() {
-							ui.Text(c, "ライブラリ名").FontSize(12).TextColor(t.TextMuted).Role(ui.RoleNone)
-							ui.TextInput(c, &s.name).Label("ライブラリ名").Height(34).FontSize(14).Disabled(!edit)
+					ui.Column().Style(style.Gap(14)).Children(func() {
+						ui.Column().Style(style.Gap(6)).Children(func() {
+							ui.Text("ライブラリ名").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted)).Role(ui.RoleNone)
+							ui.TextInput(nameSig).Label("ライブラリ名").Style(style.Height(34), style.FontSize(14)).Disabled(!edit)
 						})
-						ui.Column(c).Gap(6).Children(func() {
-							ui.Text(c, "作成する場所").FontSize(12).TextColor(t.TextMuted)
-							ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+						ui.Column().Style(style.Gap(6)).Children(func() {
+							ui.Text("作成する場所").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+							ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 								path := cmpOr(s.parent, "…")
-								ui.Text(c, path).FontSize(13).SingleLine().Ellipsis("…").Tooltip(path).Grow(1).MinWidth(0).
-									Padding(8, 10).Radius(6).Border(1, p.border).Label("作成する場所 " + path)
-								if setupButton(c, p, "変更…", !edit || a.busy, false).Clicked() {
+								ui.Text(path).Style(style.FontSize(13), style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.MinWidth(0), style.Padding(8, 10), style.Radius(6), style.BorderWidth(1), style.BorderColor(p.border)).Tooltip(path).
+									Label("作成する場所 " + path)
+								setupButton(p, "変更…", !edit || a.busy, false).OnClick(func() {
 									a.pickFolder("ライブラリを作る場所を選ぶ", s.parent, func(path string) { s.parent = path })
-								}
+								})
 							})
-							if preview := s.preview(); preview != "" {
-								ui.Text(c, "新しいフォルダ "+preview+" を作ります。").FontSize(12).TextColor(t.TextMuted)
-							}
+							ui.Show(func() bool { return s.parent != "" && strings.TrimSpace(nameSig.Get()) != "" }, func() {
+								ui.Text(func() string {
+									return "新しいフォルダ " + filepath.Join(s.parent, strings.TrimSpace(nameSig.Get())) + " を作ります。"
+								}).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+							})
 						})
 					})
-					ui.Column(c).Gap(8).Children(func() {
-						ui.Row(c).Gap(10).AlignItems(ui.End).Children(func() {
-							ui.Text(c, "取り込む作品").FontSize(12).FontWeight(600)
-							ui.Text(c, "元のフォルダは変更しません").FontSize(12).TextColor(t.TextMuted)
+					ui.Column().Style(style.Gap(8)).Children(func() {
+						ui.Row().Style(style.Gap(10), style.Align(style.End)).Children(func() {
+							ui.Text("取り込む作品").Style(style.FontSize(12), style.FontWeight(600))
+							ui.Text("元のフォルダは変更しません").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 						})
 						if len(s.rows) == 0 {
-							ui.Text(c, "取り込む作品はありません。空のライブラリから始めることもできます。").FontSize(12).TextColor(t.TextMuted)
+							ui.Text("取り込む作品はありません。空のライブラリから始めることもできます。").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 						}
-						ui.Column(c).Radius(6).Border(1, p.border).Clip().Children(func() {
+						ui.Column().Style(style.Radius(6), style.BorderWidth(1), style.BorderColor(p.border), style.Overflow(style.Clip)).Children(func() {
 							for i := range s.rows {
-								a.setupRowView(c, p, i, edit)
+								a.setupRowView(p, i, edit, selectedCountSig)
 							}
 						})
-						if edit && setupButton(c, p, "＋ ほかの作品フォルダを追加…", a.busy, false).AlignSelf(ui.Start).Clicked() {
-							a.addSetupCandidate()
+						if edit {
+							setupButton(p, "＋ ほかの作品フォルダを追加…", a.busy, false).Style(style.AlignSelf(style.Start)).OnClick(a.addSetupCandidate)
 						}
 					})
 					if s.err != "" {
-						ui.Text(c, s.err).FontSize(13).LineHeight(1.6).TextColor(t.Danger).Role(ui.RoleAlert)
+						ui.Text(s.err).Style(style.FontSize(13), style.LineHeight(1.6), style.TextColor(style.Palette.Danger)).Role(ui.RoleAlert)
 					}
 					failed := slices.IndexFunc(s.rows, func(r setupRow) bool { return r.state == "failed" }) >= 0
 					if s.phase == "finished" && failed {
@@ -933,38 +981,42 @@ func (a *application) setupView(c *ui.Context) {
 								count++
 							}
 						}
-						ui.Text(c, fmt.Sprintf(setupFailedRowsTemplate, count)).FontSize(13).LineHeight(1.6).TextColor(t.Danger).Role(ui.RoleAlert)
+						ui.Textf(setupFailedRowsTemplate, count).Style(style.FontSize(13), style.LineHeight(1.6), style.TextColor(style.Palette.Danger)).Role(ui.RoleAlert)
 					}
-					ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Justify(ui.End).Children(func() {
+					ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Wrap(true), style.Justify(style.End)).Children(func() {
 						switch s.phase {
 						case "edit":
-							link := ui.ButtonBase(c).Role(ui.RoleButton).Label("作成済みのライブラリを開く…").MinHeight(32).Padding(0, 12).
-								Radius(6).Disabled(a.busy).Children(func() { ui.Text(c, "作成済みのライブラリを開く…").FontSize(13).TextColor(t.TextMuted) })
-							if link.Clicked() {
+							link := ui.ButtonBase().Role(ui.RoleButton).Label("作成済みのライブラリを開く…").Style(style.MinHeight(32), style.Padding(0, 12), style.Radius(6)).Disabled(a.busy).Children(func() {
+								ui.Text("作成済みのライブラリを開く…").Style(style.FontSize(13), style.TextColor(style.Palette.TextMuted))
+							})
+							link.OnClick(func() {
 								a.openExistingLibraryFromSetup()
-							}
-							migLink := ui.ButtonBase(c).Role(ui.RoleButton).Label("Tauri 版から引き継ぐ…").MinHeight(32).Padding(0, 12).
-								Radius(6).Disabled(a.busy).Children(func() { ui.Text(c, "Tauri 版から引き継ぐ…").FontSize(13).TextColor(t.TextMuted) })
-							if migLink.Clicked() {
+							})
+							migLink := ui.ButtonBase().Role(ui.RoleButton).Label("Tauri 版から引き継ぐ…").Style(style.MinHeight(32), style.Padding(0, 12), style.Radius(6)).Disabled(a.busy).Children(func() {
+								ui.Text("Tauri 版から引き継ぐ…").Style(style.FontSize(13), style.TextColor(style.Palette.TextMuted))
+							})
+							migLink.OnClick(func() {
 								a.openTauriMigration(false)
-							}
-							ui.Box(c).Grow(1)
-							if setupButton(c, p, "あとで", a.busy, false).Clicked() {
+							})
+							ui.Box().Style(style.Grow(1))
+							setupButton(p, "あとで", a.busy, false).OnClick(func() {
 								a.closeSetup()
-							}
-							label := "ライブラリを作成"
-							if n := len(s.selected()); n > 0 {
-								label = fmt.Sprintf("作成して%d件を取り込む", n)
-							}
-							if setupButton(c, p, label, a.busy, true).Clicked() {
-								a.runSetup()
-							}
+							})
+							ui.Dynamic(func() {
+								label := "ライブラリを作成"
+								if n := selectedCountSig.Get(); n > 0 {
+									label = fmt.Sprintf("作成して%d件を取り込む", n)
+								}
+								setupButton(p, label, a.busy, true).OnClick(func() {
+									a.runSetup()
+								})
+							})
 						case "running":
-							ui.Text(c, "作成しています…").FontSize(13).TextColor(t.TextMuted)
+							ui.Text("作成しています…").Style(style.FontSize(13), style.TextColor(style.Palette.TextMuted))
 						case "finished":
-							if setupButton(c, p, "ライブラリを開く", false, true).Clicked() {
+							setupButton(p, "ライブラリを開く", false, true).OnClick(func() {
 								a.openLibraryFromSetup(s.libraryPath)
-							}
+							})
 						}
 					})
 				})
@@ -973,171 +1025,192 @@ func (a *application) setupView(c *ui.Context) {
 	})
 }
 
-func (a *application) setupRowView(c *ui.Context, p portalPalette, i int, edit bool) {
-	t := c.Theme()
+func (a *application) setupRowView(p portalPalette, i int, edit bool, selectedCountSig *ui.Signal[int]) {
 	row := &a.setup.rows[i]
 	status := map[string]string{"waiting": "待機中", "running": "コピーして検証中…", "done": "完了", "failed": "失敗"}[row.state]
 	if row.state == "done" && row.warnings > 0 {
 		status = fmt.Sprintf("完了（注意 %d件）", row.warnings)
 	}
-	line := ui.Column(c.Key("setup row "+row.path)).Padding(8, 10).Gap(4)
+	line := ui.Column().Key("setup row "+row.path).Style(style.Padding(8, 10), style.Gap(4))
 	if i > 0 {
-		line.BorderColor(p.border).BorderWidth(1, 0, 0, 0)
+		line.Style(style.BorderColor(p.border), style.BorderWidth(1, 0, 0, 0))
 	}
+	selSig := bindField(&row.selected, func() {
+		if a.setup != nil {
+			selectedCountSig.Set(len(a.setup.selected()))
+		}
+	})
 	line.Children(func() {
-		ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
+		ui.Row().Style(style.Gap(12), style.Align(style.Center)).Children(func() {
 			// The whole label toggles the row, as Tauri's <label> does.
-			ui.CheckboxBase(c, &row.selected).Label(row.name + " " + row.path).Disabled(!edit || a.busy).
-				Gap(10).AlignItems(ui.Center).Justify(ui.Start).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-				checked := row.selected
-				ui.Box(c).Size(13, 13).Shrink(0).Radius(3).Border(1, p.strong).Draw(func(painter *ui.Painter, r ui.Rect) {
-					if !checked {
+			ui.CheckboxBase(selSig).Label(row.name+" "+row.path).Disabled(!edit || a.busy).
+				Style(style.Gap(10), style.Align(style.Center), style.Justify(style.Start), style.Grow(1), style.Shrink(1), style.MinWidth(0)).Children(func() {
+				cbBox := ui.Box().Style(style.Width(13), style.Height(13), style.NoShrink(true), style.Radius(3), style.BorderWidth(1), style.BorderColor(p.strong))
+				cbBox.Draw(func(painter *ui.Painter, r ui.Rect) {
+					if !selSig.Peek() {
 						return
 					}
-					painter.Fill(r, t.Accent, 3)
+					painter.Fill(r, style.Palette.Accent, 3)
 					var mark ui.Path
 					mark.MoveTo(r.X+3, r.Y+6.5).LineTo(r.X+5.5, r.Y+9).LineTo(r.X+10, r.Y+3.5)
 					painter.StrokePath(&mark, 1.6, p.page)
 				})
-				ui.Text(c, cmpOr(row.name, filepath.Base(row.path))).FontSize(13).Shrink(0)
-				ui.Text(c, row.path).FontSize(11).TextColor(t.TextMuted).SingleLine().Ellipsis("…").Tooltip(row.path).Shrink(1).MinWidth(0)
+				ui.Effect(func() {
+					_ = selSig.Get()
+					cbBox.Repaint()
+				})
+				ui.Text(cmpOr(row.name, filepath.Base(row.path))).Style(style.FontSize(13), style.NoShrink(true))
+				ui.Text(row.path).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0)).Tooltip(row.path)
 			})
 			if status != "" {
-				ink := t.TextMuted
+				ink := style.Palette.TextMuted
 				switch row.state {
 				case "running":
-					ink = t.Accent
+					ink = style.Palette.Accent
 				case "done":
-					ink = t.Success
+					ink = style.Palette.Success
 				case "failed":
-					ink = t.Danger
+					ink = style.Palette.Danger
 				}
-				ui.Text(c, status).FontSize(12).TextColor(ink).Shrink(0)
+				ui.Text(status).Style(style.FontSize(12), style.TextColor(ink), style.NoShrink(true))
 			}
 		})
 		if row.state == "failed" {
-			ui.Text(c, row.err).FontSize(12).TextColor(t.Danger).Role(ui.RoleAlert)
+			ui.Text(row.err).Style(style.FontSize(12), style.TextColor(style.Palette.Danger)).Role(ui.RoleAlert)
 		}
 	})
 }
 
-func setupButton(c *ui.Context, p portalPalette, label string, disabled, primary bool) ui.Element {
-	t := c.Theme()
-	button := ui.ButtonBase(c).Role(ui.RoleButton).Label(label).MinHeight(32).Padding(0, 12).Radius(6).
-		Border(1, p.strong).AlignItems(ui.Center).Disabled(disabled)
-	ink := t.Text
+func setupButton(p portalPalette, label string, disabled, primary bool) ui.Element {
+	button := ui.ButtonBase().Role(ui.RoleButton).Label(label).Style(
+		style.MinHeight(32), style.Padding(0, 12), style.Radius(6),
+		style.BorderWidth(1), style.BorderColor(p.strong), style.Align(style.Center),
+	).Disabled(disabled)
+	ink := style.Palette.Text
 	if primary {
-		button.Background(t.Accent).Border(1, t.Accent)
+		button.Style(style.Background(style.Palette.Accent), style.BorderWidth(1), style.BorderColor(style.Palette.Accent))
 		ink = p.page
-	} else if button.Hovered() && !disabled {
-		button.Background(p.cardHover)
+	} else if !disabled {
+		button.Style(style.Hover(style.Background(p.cardHover)))
 	}
 	if disabled {
-		button.Opacity(.5)
+		button.Style(style.Opacity(float32(.5)))
 	}
 	return button.Children(func() {
-		text := ui.Text(c, label).FontSize(13).TextColor(ink).Role(ui.RoleNone)
+		text := ui.Text(label).Style(style.FontSize(13), style.TextColor(ink)).Role(ui.RoleNone)
 		if primary {
-			text.FontWeight(600)
+			text.Style(style.FontWeight(600))
 		}
 	})
 }
 
 // libraryDialogs draws the import choice, its result, help and the toast over
 // both the portal and the editor.
-func (a *application) libraryDialogs(c *ui.Context) {
-	t, p := c.Theme(), portalColors(c)
-	width, height := c.Size()
+func (a *application) libraryDialogs() {
+	c := ui.Current()
+	p := portalColors()
+	size := c.Size()
 	dialog := func(key, title string, open *bool, onClose func(), body func()) {
-		ui.DialogBase(c.Key(key), open, func(backdrop, panel ui.Element) {
-			backdrop.Background(ui.Hex("#000000").Alpha(.32))
-			panel.Label(title).Width(440).MaxWidth(max(0, width-32)).MaxHeight(max(0, height-32)).
-				Background(p.band).Border(1, t.Border).Radius(10).Clip().Shadow(0, 12, 32, 0, ui.Hex("#000000").Alpha(.32))
-			ui.Row(c).Padding(10, 14, 10, 14).AlignItems(ui.Center).Background(p.page).BorderColor(t.Border).BorderWidth(0, 0, 1, 0).Children(func() {
-				ui.Text(c, title).Grow(1).FontSize(15).FontWeight(650).Role(ui.RoleHeading)
-				panelButton(c, title+"を閉じる", 28, 28, false).Radius(6).OnClick(onClose).
-					Children(func() { panelIcon(c, "close", 14, t.TextMuted) })
+		openSig := bindDialogOpen(open, onClose)
+		ui.DialogBase(openSig, func(backdrop, panel ui.Element) {
+			backdrop.Style(style.Background(style.Hex("#000000").Alpha(.32)))
+			panel.Key(key).Label(title).Style(
+				style.Width(440),
+				style.MaxWidth(func() float32 { return max(0, size.Get().Width-32) }),
+				style.MaxHeight(func() float32 { return max(0, size.Get().Height-32) }),
+				style.Background(p.band),
+				style.BorderWidth(1), style.BorderColor(style.Palette.Border),
+				style.Radius(10), style.Overflow(style.Clip),
+				style.Shadow(style.BoxShadow{X: 0, Y: 12, Blur: 32, Color: style.Hex("#000000").Alpha(.32)}),
+			)
+			ui.Row().Style(style.Padding(10, 14, 10, 14), style.Align(style.Center), style.Background(p.page), style.BorderColor(style.Palette.Border), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+				ui.Text(title).Style(style.Grow(1), style.FontSize(15), style.FontWeight(650)).Role(ui.RoleHeading)
+				panelButton(title+"を閉じる", 28, 28, false).Style(style.Radius(6)).OnClick(func() { openSig.Set(false) }).
+					Children(func() { panelIcon("close", 14, style.Palette.TextMuted) })
 			})
-			ui.Scroll(c).MinHeight(0).Shrink(1).Children(func() {
-				ui.Column(c).Padding(14).Gap(10).Children(body)
+			ui.ScrollView().Style(style.MinHeight(0), style.Shrink(1)).Children(func() {
+				ui.Column().Style(style.Padding(14), style.Gap(10)).Children(body)
 			})
 		})
 	}
 	if a.choice.open {
 		choice := a.choice
-		dialog("import choice", importChoiceTitle, &a.choice.open, func() { a.choice.open = false }, func() {
-			ui.Text(c, "「"+choice.source.Name+"」はライブラリに入っていません。作品はライブラリの中で開きます。").FontSize(14).LineHeight(1.6)
-			ui.Text(c, "取り込みでは元のフォルダには書き込まず、ライブラリ内へコピーしてから検証します。").FontSize(12).LineHeight(1.6).TextColor(t.TextMuted)
+		dialog("import choice", importChoiceTitle, &a.choice.open, func() {
+			a.choice.open = false
+			a.bumpModals()
+		}, func() {
+			ui.Text("「"+choice.source.Name+"」はライブラリに入っていません。作品はライブラリの中で開きます。").Style(style.FontSize(14), style.LineHeight(1.6))
+			ui.Text("取り込みでは元のフォルダには書き込まず、ライブラリ内へコピーしてから検証します。").Style(style.FontSize(12), style.LineHeight(1.6), style.TextColor(style.Palette.TextMuted))
 			for _, option := range []struct{ id, label, description string }{
 				{"known", "「" + choice.known.Name + "」に取り込む", choice.known.Path},
 				{"other", "別のライブラリに取り込む…", "ライブラリのフォルダを選びます。"},
 				{"setup", "新しいライブラリを作って取り込む…", "ライブラリの準備画面を開きます。"},
 			} {
-				button := ui.ButtonBase(c).Role(ui.RoleButton).Label(option.label).Description(option.description).FillWidth().
-					Padding(10, 12).Radius(6).Border(1, p.strong).Background(p.card).Justify(ui.Start)
-				if button.Hovered() {
-					button.Background(p.cardHover)
-				}
+				opt := option
+				button := ui.ButtonBase().Role(ui.RoleButton).Label(opt.label).Description(opt.description).Style(
+					style.Width(style.Fill), style.Padding(10, 12), style.Radius(6),
+					style.BorderWidth(1), style.BorderColor(p.strong), style.Background(p.card), style.Justify(style.Start),
+					style.Hover(style.Background(p.cardHover)),
+				)
 				button.Children(func() {
-					ui.Column(c).Gap(4).Grow(1).MinWidth(0).Children(func() {
-						ui.Text(c, option.label).FontSize(14).FontWeight(600).Role(ui.RoleNone)
-						ui.Text(c, option.description).FontSize(12).TextColor(t.TextMuted).Role(ui.RoleNone)
+					ui.Column().Style(style.Gap(4), style.Grow(1), style.MinWidth(0)).Children(func() {
+						ui.Text(opt.label).Style(style.FontSize(14), style.FontWeight(600)).Role(ui.RoleNone)
+						ui.Text(opt.description).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted)).Role(ui.RoleNone)
 					})
 				})
-				if button.Clicked() {
-					a.chooseImport(option.id)
-				}
+				button.OnClick(func() {
+					a.chooseImport(opt.id)
+				})
 			}
-			ui.Row(c).Justify(ui.End).Children(func() {
-				if setupButton(c, p, "キャンセル", false, false).AutoFocus().Clicked() {
+			ui.Row().Style(style.Justify(style.End)).Children(func() {
+				setupButton(p, "キャンセル", false, false).AutoFocus().OnClick(func() {
 					a.choice.open = false
-				}
+					a.bumpModals()
+				})
 			})
 		})
 	}
 	if r := &a.importResult; r.open {
 		dialog("import result", r.title, &r.open, func() { a.finishImportResult(false) }, func() {
-			ui.Text(c, r.message).FontSize(14).LineHeight(1.6).Role(ui.RoleAlert)
-			ui.Text(c, r.detail).FontSize(12).LineHeight(1.6).TextColor(t.TextMuted)
-			ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
+			ui.Text(r.message).Style(style.FontSize(14), style.LineHeight(1.6)).Role(ui.RoleAlert)
+			ui.Text(r.detail).Style(style.FontSize(12), style.LineHeight(1.6), style.TextColor(style.Palette.TextMuted))
+			ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
 				if r.failed {
-					if setupButton(c, p, "キャンセル", false, false).Clicked() {
+					setupButton(p, "キャンセル", false, false).OnClick(func() {
 						a.finishImportResult(false)
-					}
-					if setupButton(c, p, "閉じる", false, true).AutoFocus().Clicked() {
+					})
+					setupButton(p, "閉じる", false, true).AutoFocus().OnClick(func() {
 						a.finishImportResult(false)
-					}
+					})
 					return
 				}
-				if setupButton(c, p, "元のフォルダを表示", false, false).Clicked() {
+				setupButton(p, "元のフォルダを表示", false, false).OnClick(func() {
 					a.finishImportResult(true)
-				}
-				if setupButton(c, p, "作品を開く", false, true).AutoFocus().Clicked() {
+				})
+				setupButton(p, "作品を開く", false, true).AutoFocus().OnClick(func() {
 					a.finishImportResult(false)
-				}
+				})
 			})
 		})
-		if !r.open && (r.project != "" || r.failed) {
-			// Closed with Escape or the backdrop.
-			a.importResult.open = true
-			a.finishImportResult(false)
-		}
 	}
 	if a.toast != "" {
-		ui.Row(c.Key("toast")).Absolute().Bottom(42).Left(0).Right(0).Justify(ui.Center).PassThrough().Children(func() {
-			ui.Row(c).Gap(8).Padding(8, 8, 8, 14).Radius(8).Background(p.band).Border(1, t.Border).AlignItems(ui.Center).
-				Shadow(0, 4, 14, 0, ui.Hex("#000000").Alpha(.18)).Role(ui.RoleStatus).Label(a.toast).Children(func() {
-				ui.Text(c, a.toast).FontSize(13)
+		ui.Row().Key("toast").Style(style.Position(style.Absolute), style.Bottom(42), style.Left(0), style.Right(0), style.Justify(style.Center)).PassThrough(true).Children(func() {
+			ui.Row().Style(style.Gap(8), style.Padding(8, 8, 8, 14), style.Radius(8), style.Background(p.band), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Align(style.Center), style.Shadow(style.BoxShadow{X: 0, Y: 4, Blur: 14, Spread: 0, Color: style.Hex("#000000").Alpha(.18)})).Role(ui.RoleStatus).Label(a.toast).Children(func() {
+				ui.Text(a.toast).Style(style.FontSize(13))
 				if action := a.toastAction; action != nil {
-					ui.ButtonBase(c).Label(action.label).Height(24).Padding(0, 8).Radius(4).Border(1, t.Border).Children(func() {
-						ui.Text(c, action.label).FontSize(12).FontWeight(650).Role(ui.RoleNone)
+					ui.ButtonBase().Label(action.label).Style(style.Height(24), style.Padding(0, 8), style.Radius(4), style.BorderWidth(1), style.BorderColor(style.Palette.Border)).Children(func() {
+						ui.Text(action.label).Style(style.FontSize(12), style.FontWeight(650)).Role(ui.RoleNone)
 					}).OnClick(func() {
 						a.toast, a.toastAction = "", nil
+						a.bumpModals()
 						action.run()
 					})
 				}
-				panelButton(c, "通知を閉じる", 22, 22, false).Radius(4).OnClick(func() { a.toast, a.toastAction = "", nil }).
-					Children(func() { panelIcon(c, "close", 12, t.TextMuted) })
+				panelButton("通知を閉じる", 22, 22, false).Style(style.Radius(4)).OnClick(func() {
+					a.toast, a.toastAction = "", nil
+					a.bumpModals()
+				}).
+					Children(func() { panelIcon("close", 12, style.Palette.TextMuted) })
 			})
 		})
 	}

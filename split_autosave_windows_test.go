@@ -47,7 +47,7 @@ func (h *portalHarness) treeRow(path string) ui.AccessInfo {
 // checking that no other panel covers it.
 func (h *portalHarness) treeMenu(path, item string) {
 	h.t.Helper()
-	tree, ok := h.view.Access("作品内のファイル")
+	tree, ok := h.view.AccessNamed("作品内のファイル")
 	if !ok {
 		h.t.Fatal("no tree")
 	}
@@ -60,14 +60,14 @@ func (h *portalHarness) treeMenu(path, item string) {
 		if r.Y < box.Y {
 			dy = -28
 		}
-		h.view.Scroll(box.X+box.W/2, box.Y+box.H/2, 0, dy)
+		h.view.Scroll(ui.Point{X: box.X + box.W/2, Y: box.Y + box.H/2}, 0, dy)
 		h.view.Frame()
 	}
 	r := h.treeRow(path).Bounds
-	if search, ok := h.view.Access(searchPanelTitle); ok && h.app.panels.search.status == panelOpen && overlaps(search.Bounds, r) {
+	if search, ok := h.view.AccessNamed(searchPanelTitle); ok && h.app.panels.search.status == panelOpen && overlaps(search.Bounds, r) {
 		h.t.Fatalf("the search panel covers the row %q", path)
 	}
-	h.view.RightClickAt(r.X+r.W/2, r.Y+r.H/2)
+	h.view.RightClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	if err := h.view.ChooseMenuItem(item); err != nil {
 		h.t.Fatalf("%s %s: %v (menu %v)", path, item, err, h.view.Menu())
 	}
@@ -87,7 +87,7 @@ func (h *portalHarness) tabMenu(name string) []string {
 	if !ok {
 		h.t.Fatalf("no tab %q", name)
 	}
-	h.view.RightClickAt(tab.Bounds.X+tab.Bounds.W/2, tab.Bounds.Y+tab.Bounds.H/2)
+	h.view.RightClickAt(ui.Point{X: tab.Bounds.X + tab.Bounds.W/2, Y: tab.Bounds.Y + tab.Bounds.H/2})
 	return h.view.Menu()
 }
 
@@ -113,13 +113,13 @@ func (h *portalHarness) editors() []ui.AccessInfo {
 // closePrompt presses the choice dialog's 「閉じる」.
 func (h *portalHarness) closePrompt() {
 	h.t.Helper()
-	dialog, ok := h.view.Access(h.app.prompt.title)
+	dialog, ok := h.view.AccessNamed(h.app.prompt.title)
 	if !ok {
 		h.t.Fatalf("no dialog %q", h.app.prompt.title)
 	}
 	for _, item := range h.view.AccessAll() {
 		if item.Role == ui.RoleButton && item.Name == "閉じる" && overlaps(item.Bounds, dialog.Bounds) {
-			h.view.ClickAt(item.Bounds.X+item.Bounds.W/2, item.Bounds.Y+item.Bounds.H/2)
+			h.view.ClickAt(ui.Point{X: item.Bounds.X + item.Bounds.W/2, Y: item.Bounds.Y + item.Bounds.H/2})
 			h.view.Frame()
 			return
 		}
@@ -135,7 +135,7 @@ func (h *portalHarness) workCapture(state string) {
 		"standard-vertical/conflict": true, "standard-vertical/recovery": true}[h.mode.name+"/"+state] {
 		return
 	}
-	h.view.Move(0, 0)
+	h.view.MoveTo(ui.Point{X: 0, Y: 0})
 	h.view.Frame()
 	f, err := os.Create(filepath.Join(dir, "go-"+state+"-"+h.mode.name+".png"))
 	if err != nil {
@@ -255,7 +255,7 @@ func TestDocumentSplit(t *testing.T) {
 					right = field.Bounds
 				}
 			}
-			h.view.ClickAt(right.X+right.W/2, right.Y+right.H/2)
+			h.view.ClickAt(ui.Point{X: right.X + right.W/2, Y: right.Y + right.H/2})
 			h.view.Frame()
 			h.view.Frame()
 			if h.app.active != first || h.app.besideTab() != third || !h.app.split.activeRight {
@@ -279,7 +279,7 @@ func TestDocumentSplit(t *testing.T) {
 				t.Fatalf("swap: %+v width %v", h.app.split, h.app.paneWidth())
 			}
 			divider := h.box("ペインの幅")
-			h.view.ClickAt(divider.X+divider.W/2, divider.Y+divider.H/2)
+			h.view.ClickAt(ui.Point{X: divider.X + divider.W/2, Y: divider.Y + divider.H/2})
 			h.view.Key(0, ui.KeyRight)
 			h.view.Frame()
 			if h.app.paneWidth() != 65 {
@@ -332,13 +332,21 @@ func overlaps(a, b ui.Rect) bool {
 	return a.X < b.X+b.W && b.X < a.X+a.W && a.Y < b.Y+b.H && b.Y < a.Y+a.H
 }
 
-type testClock struct{ now time.Time }
+type testClock struct {
+	now time.Time
+	app *application
+}
 
-func (c *testClock) get() time.Time          { return c.now }
-func (c *testClock) advance(d time.Duration) { c.now = c.now.Add(d) }
+func (c *testClock) get() time.Time { return c.now }
+func (c *testClock) advance(d time.Duration) {
+	c.now = c.now.Add(d)
+	if c.app != nil {
+		c.app.onWake()
+	}
+}
 
 func enableAutosave(h *portalHarness, root string) *testClock {
-	clock := &testClock{portalNow}
+	clock := &testClock{now: portalNow, app: h.app}
 	h.app.clock = clock.get
 	h.app.autosaveDelay = autosaveDelay
 	if root != "" {
@@ -552,6 +560,7 @@ func TestRecoveryAfterUnfinishedRun(t *testing.T) {
 			h := startSessionWork(t, mode, fx)
 			enableAutosave(h, root)
 			h.app.recoveryItems = h.app.recovery.scan()
+			h.app.bumpModals()
 			h.view.Frame()
 			if got := recoveryDirs(t, root); !reflect.DeepEqual(got, []string{"111x1-tab1", "111x1-tab2", "111x1-tab3", "222x2-tab1"}) {
 				t.Fatalf("after the scan: %v", got)
@@ -612,7 +621,7 @@ func TestRecoveryAfterUnfinishedRun(t *testing.T) {
 				t.Fatalf("after the answers: %v", got)
 			}
 			// The restored edit stays unsaved until the next edit, as in Tauri.
-			clock := &testClock{portalNow.Add(time.Second)}
+			clock := &testClock{now: portalNow.Add(time.Second), app: h.app}
 			h.app.clock = clock.get
 			h.view.Frame()
 			if tab.save.autosaving || !tab.editor.Dirty() {

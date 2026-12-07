@@ -311,7 +311,7 @@ func TestTauriMigrationSettingsEntryRollbackAndNarrowPalette(t *testing.T) {
 		t.Fatalf("file settings lacks migration section: %q", view.Texts())
 	}
 	// Scroll settings pane down so the migration button is visible inside the viewport.
-	view.Scroll(560, 360, 0, 240)
+	view.Scroll(ui.Point{X: 560, Y: 360}, 0, 240)
 	view.Frame()
 	saveMigrationPNG(t, view, "go-settings-file-migration-entry.png")
 

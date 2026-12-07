@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
 	"thennative/internal/editor"
@@ -33,6 +34,7 @@ func (a *application) takeTidyRequests() {
 			scope = "selection"
 		}
 		a.tidy = tidyDialogState{open: true, tab: tab, request: request, indent: true, space: true, scope: scope}
+		a.bumpModals()
 	}
 }
 
@@ -50,7 +52,8 @@ func (s *tidyDialogState) preview() notation.TidyResult {
 	return s.result
 }
 
-func (a *application) tidyDialog(c *ui.Context) {
+func (a *application) tidyDialog() {
+	c := ui.Current()
 	s := &a.tidy
 	if !s.open {
 		return
@@ -59,46 +62,61 @@ func (a *application) tidyDialog(c *ui.Context) {
 		*s = tidyDialogState{}
 		return
 	}
-	t, colors := c.Theme(), portalColors(c)
-	width, height := c.Size()
-	open, done := true, false
-	ui.DialogBase(c.Key("tidy dialog"), &open, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.Hex("#000000").Alpha(.32))
-		panel.Label("原稿を整える").Width(440).MaxWidth(max(0, width-48)).MaxHeight(max(0, height-32)).
-			Background(colors.band).Border(1, t.Border).Radius(10).Clip().Shadow(0, 12, 32, 0, ui.Hex("#000000").Alpha(.32))
-		ui.Row(c).Height(46).Padding(0, 14, 0, 14).AlignItems(ui.Center).Background(colors.page).BorderColor(t.Border).BorderWidth(0, 0, 1, 0).Children(func() {
-			ui.Text(c, "原稿を整える").Grow(1).FontSize(15).FontWeight(650).Role(ui.RoleHeading)
-			closeButton := panelButton(c, "閉じる", 28, 28, false).Radius(6)
-			closeButton.Children(func() { panelIcon(c, "close", 14, t.TextMuted) })
-			if closeButton.Clicked() {
-				open = false
-			}
+	colors := portalColors()
+	size := c.Size()
+	closeDialog := func() {
+		tab := s.tab
+		*s = tidyDialogState{}
+		if tab == a.active {
+			tab.editor.Focus()
+		}
+		a.bumpModals()
+	}
+	openSig := bindDialogOpen(&s.open, closeDialog)
+	ui.DialogBase(openSig, func(backdrop, panel ui.Element) {
+		backdrop.Style(style.Background(style.Hex("#000000").Alpha(.32)))
+		panel.Key("tidy dialog").Label("原稿を整える").Style(
+			style.Width(440),
+			style.MaxWidth(func() float32 { return max(0, size.Get().Width-48) }),
+			style.MaxHeight(func() float32 { return max(0, size.Get().Height-32) }),
+			style.Background(colors.band),
+			style.BorderWidth(1), style.BorderColor(style.Palette.Border),
+			style.Radius(10), style.Overflow(style.Clip),
+			style.Shadow(style.BoxShadow{X: 0, Y: 12, Blur: 32, Color: style.Hex("#000000").Alpha(.32)}),
+		)
+		ui.Row().Style(style.Height(46), style.Padding(0, 14, 0, 14), style.Align(style.Center), style.Background(colors.page), style.BorderColor(style.Palette.Border), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+			ui.Text("原稿を整える").Style(style.Grow(1), style.FontSize(15), style.FontWeight(650)).Role(ui.RoleHeading)
+			closeButton := panelButton("閉じる", 28, 28, false).Style(style.Radius(6))
+			closeButton.Children(func() { panelIcon("close", 14, style.Palette.TextMuted) })
+			closeButton.OnClick(closeDialog)
 		})
 		result := s.preview()
 		check := func(on *bool, label, count, note string, first bool) {
 			if *on {
 				label += count
 			}
-			ui.Column(c).Gap(3).Children(func() {
-				box := ui.Checkbox(c, on, label).FontSize(13)
+			sig := bindField(on, a.bumpModals)
+			ui.Column().Style(style.Gap(3)).Children(func() {
+				box := ui.Checkbox(sig, label).Style(style.FontSize(13))
 				if first {
 					box.AutoFocus()
 				}
-				ui.Text(c, note).FontSize(11).LineHeight(1.5).TextColor(t.TextMuted).Padding(0, 0, 0, 26)
+				ui.Text(note).Style(style.FontSize(11), style.LineHeight(1.5), style.TextColor(style.Palette.TextMuted), style.Padding(0, 0, 0, 26))
 			})
 		}
-		ui.Column(c).Padding(14).Gap(12).Children(func() {
+		ui.Column().Style(style.Padding(14), style.Gap(12)).Children(func() {
 			check(&s.indent, "段落の頭を字下げする", fmt.Sprintf("（%d行）", result.Indented),
 				"行頭に全角スペースを入れます。字下げ済みの行、「」などの括弧で始まる行、見出し・リスト・配置指示のある行は除きます。", true)
 			check(&s.space, "「！」「？」のあとを一字空ける", fmt.Sprintf("（%dか所）", result.Spaced),
 				"「！？」「！！」のように続くときは最後の記号のあとに入れます。閉じ括弧・句読点・行末の前には入れません。", false)
 			if s.request.Selection {
-				ui.Column(c).Gap(6).Padding(8, 10, 8, 10).Border(1, t.Border).Radius(6).Children(func() {
-					ui.Text(c, "対象").FontSize(12).TextColor(t.TextMuted)
-					ui.RadioGroup(c, func() {
-						ui.Row(c).Gap(18).Children(func() {
-							ui.Radio(c, &s.scope, "selection", "選択範囲の行").FontSize(13)
-							ui.Radio(c, &s.scope, "document", "文書全体").FontSize(13)
+				scopeSig := bindField(&s.scope, a.bumpModals)
+				ui.Column().Style(style.Gap(6), style.Padding(8, 10, 8, 10), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Radius(6)).Children(func() {
+					ui.Text("対象").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+					ui.RadioGroup(func() {
+						ui.Row().Style(style.Gap(18)).Children(func() {
+							ui.Radio(scopeSig, "selection", "選択範囲の行").Style(style.FontSize(13))
+							ui.Radio(scopeSig, "document", "文書全体").Style(style.FontSize(13))
 						})
 					}).Label("対象")
 				})
@@ -108,25 +126,18 @@ func (a *application) tidyDialog(c *ui.Context) {
 			if changes > 0 {
 				summary = fmt.Sprintf("%dか所を整えます。元に戻す（Ctrl+Z）で取り消せます。", changes)
 			}
-			ui.Text(c, summary).FontSize(12).TextColor(t.TextMuted)
-			ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
-				if setupButton(c, colors, "キャンセル", false, false).MinWidth(88).Clicked() {
-					open = false
-				}
-				if setupButton(c, colors, "整える", changes == 0, true).MinWidth(88).Clicked() && changes > 0 {
-					if s.tab == a.active {
-						s.tab.editor.ApplyTidy(s.request.Text, result)
+			ui.Text(summary).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+			ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
+				setupButton(colors, "キャンセル", false, false).Style(style.MinWidth(88)).OnClick(closeDialog)
+				setupButton(colors, "整える", changes == 0, true).Style(style.MinWidth(88)).OnClick(func() {
+					if changes > 0 {
+						if s.tab == a.active {
+							s.tab.editor.ApplyTidy(s.request.Text, result)
+						}
+						closeDialog()
 					}
-					done = true
-				}
+				})
 			})
 		})
 	})
-	if done || !open {
-		tab := s.tab
-		*s = tidyDialogState{}
-		if tab == a.active {
-			tab.editor.Focus()
-		}
-	}
 }

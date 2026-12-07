@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/editor"
 )
@@ -13,7 +14,7 @@ type notationDialogState struct {
 	request editor.NotationRequest
 	reading string
 	err     string
-	field   ui.Handle
+	focus   bool
 }
 
 var directionOptions = []struct{ value, label, description string }{
@@ -29,13 +30,13 @@ func (a *application) takeNotationRequests() {
 		if !ok || a.notation.open {
 			continue
 		}
-		a.notation = notationDialogState{open: true, tab: tab, request: request, reading: request.Reading}
-		// Then's reading field selects its text on focus.
-		a.notation.field.SelectAll()
+		a.notation = notationDialogState{open: true, tab: tab, request: request, reading: request.Reading, focus: true}
+		a.bumpModals()
 	}
 }
 
-func (a *application) notationDialog(c *ui.Context) {
+func (a *application) notationDialog() {
+	c := ui.Current()
 	s := &a.notation
 	if !s.open {
 		return
@@ -44,91 +45,111 @@ func (a *application) notationDialog(c *ui.Context) {
 		*s = notationDialogState{}
 		return
 	}
-	t, colors := c.Theme(), portalColors(c)
-	width, height := c.Size()
+	colors := portalColors()
+	size := c.Size()
 	title, label := "ルビ", "ルビを追加"
 	if s.request.Direction {
 		title, label = "行指示", "行指示を選択"
 	}
-	open, done := true, false
-	ui.DialogBase(c.Key("notation dialog"), &open, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.Hex("#000000").Alpha(.32))
-		panel.Label(label).Width(440).MaxWidth(max(0, width-48)).MaxHeight(max(0, height-32)).
-			Background(colors.band).Border(1, t.Border).Radius(10).Clip().Shadow(0, 12, 32, 0, ui.Hex("#000000").Alpha(.32))
-		ui.Row(c).Height(46).Padding(0, 14, 0, 14).AlignItems(ui.Center).Background(colors.page).BorderColor(t.Border).BorderWidth(0, 0, 1, 0).Children(func() {
-			ui.Text(c, title).Grow(1).FontSize(15).FontWeight(650).Role(ui.RoleHeading)
-			closeButton := panelButton(c, "閉じる", 28, 28, false).Radius(6)
-			closeButton.Children(func() { panelIcon(c, "close", 14, t.TextMuted) })
-			if closeButton.Clicked() {
-				open = false
-			}
-		})
-		syntax := func(text string) {
-			ui.Column(c).Padding(7, 9, 7, 9).Border(1, t.Border).Radius(5).Background(ui.Hex("#000000").Alpha(.14)).Children(func() {
-				ui.Text(c, text).FontSize(12).TextColor(t.TextMuted)
-			})
-		}
-		ui.Column(c).Padding(14).Gap(12).Children(func() {
-			if s.request.Direction {
-				for _, option := range directionOptions {
-					choice := ui.ButtonBase(c).Role(ui.RoleButton).Label(option.label).Description(option.description).
-						MinHeight(50).Padding(8, 10, 8, 10).Gap(3).Border(1, t.Border).Radius(6).FillWidth()
-					if choice.Hovered() {
-						choice.Background(colors.cardHover)
-					}
-					choice.Children(func() {
-						ui.Column(c).Gap(3).FillWidth().Children(func() {
-							ui.Text(c, option.label).FontSize(13).FontWeight(700).Role(ui.RoleNone)
-							ui.Text(c, option.description).FontSize(11).TextColor(t.TextMuted).Role(ui.RoleNone)
-						})
-					})
-					if choice.Clicked() && a.notationTarget() {
-						s.tab.editor.ApplyDirection(s.request.From, s.request.To, option.value)
-						done = true
-					}
-				}
-				syntax("[(al:start|center|end)]")
-				ui.Row(c).Justify(ui.End).Children(func() {
-					if setupButton(c, colors, "キャンセル", false, false).MinWidth(88).Clicked() {
-						open = false
-					}
-				})
-			} else {
-				target := s.request.Text
-				ui.Text(c, "対象").FontSize(12).TextColor(t.TextMuted)
-				ui.TextInput(c.Key("ruby target"), &target).Label("対象").ReadOnly(true).FillWidth()
-				ui.Text(c, "ルビ").FontSize(12).TextColor(t.TextMuted)
-				field := ui.TextInput(c.Key("ruby reading"), &s.reading).Label("ルビ").
-					Placeholder("読みを入力").FillWidth().Bind(&s.field)
-				if field.Changed() {
-					s.err = ""
-				}
-				syntax("[本文(rb,ルビ)]")
-				if s.err != "" {
-					ui.Text(c, s.err).FontSize(12).TextColor(t.Danger).Role(ui.RoleAlert)
-				}
-				submit := field.Submitted()
-				ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
-					if setupButton(c, colors, "キャンセル", false, false).MinWidth(88).Clicked() {
-						open = false
-					}
-					if setupButton(c, colors, "反映", false, true).MinWidth(88).Clicked() {
-						submit = true
-					}
-				})
-				if submit && a.notationTarget() {
-					s.err, done = s.tab.editor.ApplyRuby(s.request.From, s.request.To, s.reading)
-				}
-			}
-		})
-	})
-	if done || !open || !s.open {
+	closeDialog := func() {
 		tab := s.tab
 		*s = notationDialogState{}
 		if tab == a.active {
 			tab.editor.Focus()
 		}
+		a.bumpModals()
 	}
+	openSig := bindDialogOpen(&s.open, closeDialog)
+	ui.DialogBase(openSig, func(backdrop, panel ui.Element) {
+		backdrop.Style(style.Background(style.Hex("#000000").Alpha(.32)))
+		panel.Key("notation dialog").Label(label).Style(
+			style.Width(440),
+			style.MaxWidth(func() float32 { return max(0, size.Get().Width-48) }),
+			style.MaxHeight(func() float32 { return max(0, size.Get().Height-32) }),
+			style.Background(colors.band),
+			style.BorderWidth(1), style.BorderColor(style.Palette.Border),
+			style.Radius(10), style.Overflow(style.Clip),
+			style.Shadow(style.BoxShadow{X: 0, Y: 12, Blur: 32, Color: style.Hex("#000000").Alpha(.32)}),
+		)
+		ui.Row().Style(style.Height(46), style.Padding(0, 14, 0, 14), style.Align(style.Center), style.Background(colors.page), style.BorderColor(style.Palette.Border), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+			ui.Text(title).Style(style.Grow(1), style.FontSize(15), style.FontWeight(650)).Role(ui.RoleHeading)
+			closeButton := panelButton("閉じる", 28, 28, false).Style(style.Radius(6))
+			closeButton.Children(func() { panelIcon("close", 14, style.Palette.TextMuted) })
+			closeButton.OnClick(closeDialog)
+		})
+		syntax := func(text string) {
+			ui.Column().Style(style.Padding(7, 9, 7, 9), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Radius(5), style.Background(style.Hex("#000000").Alpha(.14))).Children(func() {
+				ui.Text(text).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+			})
+		}
+		ui.Column().Style(style.Padding(14), style.Gap(12)).Children(func() {
+			if s.request.Direction {
+				for _, option := range directionOptions {
+					opt := option
+					choice := ui.ButtonBase().Role(ui.RoleButton).Label(opt.label).Description(opt.description).
+						Style(
+							style.MinHeight(50), style.Padding(8, 10, 8, 10), style.Gap(3),
+							style.BorderWidth(1), style.BorderColor(style.Palette.Border),
+							style.Radius(6), style.Width(style.Fill),
+							style.Hover(style.Background(colors.cardHover)),
+						)
+					choice.Children(func() {
+						ui.Column().Style(style.Gap(3), style.Width(style.Fill)).Children(func() {
+							ui.Text(opt.label).Style(style.FontSize(13), style.FontWeight(700)).Role(ui.RoleNone)
+							ui.Text(opt.description).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted)).Role(ui.RoleNone)
+						})
+					})
+					choice.OnClick(func() {
+						if a.notationTarget() {
+							s.tab.editor.ApplyDirection(s.request.From, s.request.To, opt.value)
+						}
+						closeDialog()
+					})
+				}
+				syntax("[(al:start|center|end)]")
+				ui.Row().Style(style.Justify(style.End)).Children(func() {
+					setupButton(colors, "キャンセル", false, false).Style(style.MinWidth(88)).OnClick(closeDialog)
+				})
+			} else {
+				targetSig := ui.NewSignal(s.request.Text)
+				errSig := bindField(&s.err)
+				readingSig := bindField(&s.reading, func() {
+					if errSig.Peek() != "" {
+						errSig.Set("")
+					}
+				})
+				submitRuby := func() {
+					if !a.notationTarget() {
+						closeDialog()
+						return
+					}
+					err, done := s.tab.editor.ApplyRuby(s.request.From, s.request.To, s.reading)
+					if done {
+						closeDialog()
+						return
+					}
+					errSig.Set(err)
+				}
+				ui.Text("対象").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+				ui.TextInput(targetSig).ReadOnly(true).Key("ruby target").Label("対象").Style(style.Width(style.Fill))
+				ui.Text("ルビ").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+				field := ui.TextInput(readingSig).Placeholder("読みを入力").OnSubmit(submitRuby)
+				field.Key("ruby reading").Label("ルビ").Style(style.Width(style.Fill)).AutoFocus()
+				if s.focus {
+					s.focus = false
+					field.SetTextSelection(0, len([]rune(s.reading)))
+				}
+				syntax("[本文(rb,ルビ)]")
+				ui.Show(func() bool { return errSig.Get() != "" }, func() {
+					ui.Text(errSig).Style(style.FontSize(12), style.TextColor(style.Palette.Danger)).Role(ui.RoleAlert)
+				})
+				ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
+					setupButton(colors, "キャンセル", false, false).Style(style.MinWidth(88)).OnClick(closeDialog)
+					setupButton(colors, "反映", false, true).Style(style.MinWidth(88)).OnClick(submitRuby)
+				})
+			}
+		})
+	})
 }
 
 // notationTarget switches to the dialog's tab, as Then's dialog acts on

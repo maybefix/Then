@@ -1,9 +1,8 @@
 package main
 
 import (
-	"fmt"
-
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -66,7 +65,7 @@ func toLinearGradient(g *themeLinearGrad) *ui.LinearGradient {
 	}
 	stops := make([]ui.GradientStop, len(g.stops))
 	for i, s := range g.stops {
-		c := ui.Hex(s.color)
+		c := style.Hex(s.color)
 		if s.alpha < 1 {
 			c = c.Alpha(s.alpha)
 		}
@@ -79,7 +78,9 @@ func applyThemeShadow(el ui.Element, s themeShadowSpec) ui.Element {
 	if s.none || s.alpha <= 0 || s.blur <= 0 && s.spread <= 0 {
 		return el
 	}
-	return el.Shadow(s.x, s.y, s.blur, s.spread, ui.Hex(s.color).Alpha(s.alpha))
+	return el.Style(style.Shadow(style.BoxShadow{
+		X: s.x, Y: s.y, Blur: s.blur, Spread: s.spread, Color: style.Hex(s.color).Alpha(s.alpha),
+	}))
 }
 
 func clampButtonRadius(r, height float32) float32 {
@@ -173,13 +174,13 @@ func writingColorsForTheme(themeID, uiFont string) writingPalette {
 	if def.dark {
 		t = ui.DarkTheme()
 	}
-	t.Background, t.Surface = ui.Hex(def.bg), ui.Hex(def.surface)
-	t.SurfaceHover = ui.Hex(def.surfaceHover)
-	t.Text, t.TextMuted = ui.Hex(def.text), ui.Hex(def.textMuted)
-	t.Border, t.Scrollbar = ui.Hex(def.border), ui.Hex(def.scrollbar)
-	t.Accent, t.AccentText = ui.Hex(def.accent), ui.Hex(def.onAccent)
+	t.Background, t.Surface = style.Hex(def.bg), style.Hex(def.surface)
+	t.SurfaceHover = style.Hex(def.surfaceHover)
+	t.Text, t.TextMuted = style.Hex(def.text), style.Hex(def.textMuted)
+	t.Border, t.Scrollbar = style.Hex(def.border), style.Hex(def.scrollbar)
+	t.Accent, t.AccentText = style.Hex(def.accent), style.Hex(def.onAccent)
 	t.AccentHover, t.AccentPressed = t.Accent, t.Accent
-	t.Success, t.Warning, t.Danger = ui.Hex(def.success), ui.Hex(def.warning), ui.Hex(def.danger)
+	t.Success, t.Warning, t.Danger = style.Hex(def.success), style.Hex(def.warning), style.Hex(def.danger)
 	t.Selection, t.Focus = t.Accent.Alpha(.26), t.Accent
 	t.Radius = def.radiusControl
 	if uiFont != "" {
@@ -202,44 +203,44 @@ func writingColorsForTheme(themeID, uiFont string) writingPalette {
 			e.Radius = t.Radius
 		}
 		e.Dark = def.editorDark
-		e.Background = ui.Hex(def.editorBg)
+		e.Background = style.Hex(def.editorBg)
 		e.Surface = e.Background
 		if def.editorText != "" {
-			e.Text = ui.Hex(def.editorText)
+			e.Text = style.Hex(def.editorText)
 		}
 		if def.editorAccent != "" {
-			e.Accent = ui.Hex(def.editorAccent)
+			e.Accent = style.Hex(def.editorAccent)
 			e.AccentHover, e.AccentPressed = e.Accent, e.Accent
 			e.Selection = e.Accent.Alpha(.26)
 			e.Focus = e.Accent
 		}
 		switch def.id {
 		case "night-library-dark":
-			e.TextMuted = ui.Hex("#817667")
-			e.Border = ui.Hex("#ded2be")
-			e.SurfaceHover = ui.Hex("#f7efdf")
-			e.Scrollbar = ui.Hex("#c9bdaa")
+			e.TextMuted = style.Hex("#817667")
+			e.Border = style.Hex("#ded2be")
+			e.SurfaceHover = style.Hex("#f7efdf")
+			e.Scrollbar = style.Hex("#c9bdaa")
 		case "blossom-dark":
-			e.TextMuted = ui.Hex("#776d7a")
-			e.Border = ui.Hex("#e5dce1")
-			e.SurfaceHover = ui.Hex("#f8edf2")
-			e.Scrollbar = ui.Hex("#b9a5b2")
+			e.TextMuted = style.Hex("#776d7a")
+			e.Border = style.Hex("#e5dce1")
+			e.SurfaceHover = style.Hex("#f8edf2")
+			e.Scrollbar = style.Hex("#b9a5b2")
 		case "blossom-light":
-			e.TextMuted = ui.Hex("#bcb8c5")
-			e.Border = ui.Hex("#595966")
-			e.SurfaceHover = ui.Hex("#50505e")
-			e.Scrollbar = ui.Hex("#7d7889")
+			e.TextMuted = style.Hex("#bcb8c5")
+			e.Border = style.Hex("#595966")
+			e.SurfaceHover = style.Hex("#50505e")
+			e.Scrollbar = style.Hex("#7d7889")
 		}
 		editorTheme = &e
 	}
 
 	var topbarTheme *ui.Theme
-	topbarBg := ui.Hex(def.topbarBg)
+	topbarBg := style.Hex(def.topbarBg)
 	if def.topbarGrad != nil || def.topbarText != def.text || def.topbarTextMuted != def.textMuted || def.topbarBg != def.bg {
 		tb := *t
 		tb.Background = topbarBg
-		tb.Text = ui.Hex(def.topbarText)
-		tb.TextMuted = ui.Hex(def.topbarTextMuted)
+		tb.Text = style.Hex(def.topbarText)
+		tb.TextMuted = style.Hex(def.topbarTextMuted)
 		if def.topbarCaptionDark != def.dark || def.topbarGrad != nil {
 			tb.SurfaceHover = tb.Text.Alpha(.14)
 		}
@@ -249,12 +250,12 @@ func writingColorsForTheme(themeID, uiFont string) writingPalette {
 	canvasBgHex, cardBorderWidth, floatingCard := floatingCardThemeSpec(def.id)
 	canvasBg := t.Background
 	if floatingCard && canvasBgHex != "" {
-		canvasBg = ui.Hex(canvasBgHex)
+		canvasBg = style.Hex(canvasBgHex)
 	}
 	sidebarGrad := toLinearGradient(def.sidebarGrad)
 	if def.acrylic != nil {
 		// The wallpaper shows wherever a surface is not glass.
-		canvasBg = ui.Transparent
+		canvasBg = style.Transparent
 		sidebarGrad = &acrylicTransparent
 	}
 
@@ -263,8 +264,8 @@ func writingColorsForTheme(themeID, uiFont string) writingPalette {
 		theme:            t,
 		editor:           editorTheme,
 		topbar:           topbarTheme,
-		tabs:             ui.Hex(def.tabs),
-		status:           ui.Hex(def.status),
+		tabs:             style.Hex(def.tabs),
+		status:           style.Hex(def.status),
 		topbarBg:         topbarBg,
 		topbarGrad:       toLinearGradient(def.topbarGrad),
 		topbarAccentGrad: toLinearGradient(def.topbarAccentGrad),
@@ -272,7 +273,7 @@ func writingColorsForTheme(themeID, uiFont string) writingPalette {
 		editorGrad:       toLinearGradient(def.editorGrad),
 		editorRadial:     def.editorRadial,
 		actionGrad:       toLinearGradient(def.actionGrad),
-		actionText:       ui.Hex(def.actionText),
+		actionText:       style.Hex(def.actionText),
 		captionDark:      def.topbarCaptionDark,
 		editorDark:       def.editorDark,
 		floatingCard:     floatingCard,
@@ -319,12 +320,28 @@ func (a *application) openThemePicker(returnToSettings bool) {
 	}
 	a.returnToSettingsAfterTheme = returnToSettings
 	a.themePickerOpen = true
+	a.bumpModals()
+}
+
+func (a *application) closeThemePicker() {
+	if !a.themePickerOpen {
+		return
+	}
+	a.themePickerOpen = false
+	if a.returnToSettingsAfterTheme {
+		a.returnToSettingsAfterTheme = false
+		a.settingsTab = 0
+		a.settingsOpen = true
+	} else {
+		a.focusManuscript()
+	}
+	a.bumpModals()
 }
 
 // drawThemeSwatch draws a theme preview swatch using clipped child elements so
 // rounded corners clip the left sidebar strip cleanly without poking out, and
 // renders true CSS linear gradients on accent bars.
-func drawThemeSwatch(c *ui.Context, sw themeSwatch, size float32) {
+func drawThemeSwatch(sw themeSwatch, size float32) {
 	sideW := size * 10 / 32
 	barX := size * 15 / 32
 	bar1Y := size * 9 / 32
@@ -333,29 +350,30 @@ func drawThemeSwatch(c *ui.Context, sw themeSwatch, size float32) {
 	bar2W := size * 8 / 32
 	barH := max(float32(3), size*3/32)
 	r := sw.radius
-	ui.Box(c).Size(size, size).Shrink(0).Radius(r).Clip().
-		Background(ui.Hex(sw.bg)).Children(func() {
-		ui.Box(c).Absolute().Left(0).Top(0).Bottom(0).Width(sideW).Background(ui.Hex(sw.side))
-		ui.Box(c).Absolute().Left(barX).Top(bar1Y).Size(bar1W, barH).Radius(2).Background(ui.Hex(sw.bar1))
-		bar2 := ui.Box(c).Absolute().Left(barX).Top(bar2Y).Size(bar2W, barH).Radius(2)
+	ui.Box().Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Radius(r), style.Overflow(style.Clip), style.Background(style.Hex(sw.bg))).Children(func() {
+		ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Bottom(0), style.Width(sideW), style.Background(style.Hex(sw.side)))
+		ui.Box().Style(style.Position(style.Absolute), style.Left(barX), style.Top(bar1Y), style.Width(bar1W), style.Height(barH), style.Radius(2), style.Background(style.Hex(sw.bar1)))
+		bar2 := ui.Box().Style(style.Position(style.Absolute), style.Left(barX), style.Top(bar2Y), style.Width(bar2W), style.Height(barH), style.Radius(2))
 		if grad := toLinearGradient(sw.bar2Grad); grad != nil {
-			bar2.LinearGradient(*grad)
+			bar2.Style(ui.GradientFill(*grad))
 		} else {
-			bar2.Background(ui.Hex(sw.bar2))
+			bar2.Style(style.Background(style.Hex(sw.bar2)))
 		}
 		// Overlay border inside the rounded clip so the border sits crisply above the sidebar strip.
-		ui.Box(c).Absolute().Top(0).Right(0).Bottom(0).Left(0).Radius(r).Border(1, ui.Hex(sw.border))
+		ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Right(0), style.Bottom(0), style.Left(0), style.Radius(r), style.BorderWidth(1), style.BorderColor(style.Hex(sw.border)))
 	})
 }
 
-func (a *application) themePickerView(c *ui.Context) {
+func (a *application) themePickerView() {
+	c := ui.Current()
 	if !a.themePickerOpen {
 		return
 	}
 	t := c.Theme()
 	pal := a.palette
 	selectedID := a.resolvedThemeID(t.Dark)
-	width, height := c.Size()
+	sz := c.Size().Get()
+	width, height := sz.Width, sz.Height
 	panelW := min(float32(900), max(280, width-48))
 	panelH := min(float32(760), max(260, height-56))
 	cols := 3
@@ -368,26 +386,41 @@ func (a *application) themePickerView(c *ui.Context) {
 	modalRadius := min(float32(16), max(pal.def.radiusCard, 0))
 	cardRadius := min(float32(16), max(pal.def.radiusCard, 0))
 
-	ui.DialogBase(c.Key("theme picker dialog"), &a.themePickerOpen, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.Hex("#000000").Alpha(.38))
-		panel.Label("テーマを選択").Size(panelW, panelH).Background(t.Background).Border(1, t.Border).Radius(modalRadius).Clip()
+	openSig := bindDialogOpen(&a.themePickerOpen, func() {
+		if a.returnToSettingsAfterTheme {
+			a.returnToSettingsAfterTheme = false
+			a.settingsTab = 0
+			a.settingsOpen = true
+		} else {
+			a.focusManuscript()
+		}
+		a.bumpModals()
+	})
+	ui.DialogBase(openSig, func(backdrop, panel ui.Element) {
+		backdrop.Style(style.Background(style.Hex("#000000").Alpha(.38)))
+		panel.Key("theme picker dialog").Label("テーマを選択").Style(
+			style.Width(panelW), style.Height(panelH),
+			style.Background(style.Palette.Background),
+			style.BorderWidth(1), style.BorderColor(style.Palette.Border),
+			style.Radius(modalRadius),
+			style.Overflow(style.Clip),
+		)
 		applyThemeShadow(panel, pal.def.shadowModal)
 
 		// Header
-		ui.Row(c).FillWidth().MinHeight(64).Shrink(0).AlignItems(ui.Center).Padding(10, 16).Gap(12).
-			BorderColor(t.Border).BorderWidth(0, 0, 1, 0).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-				ui.Text(c, "テーマを選択").Role(ui.RoleHeading).FontSize(18).FontWeight(650)
-				ui.Text(c, "選択内容はすぐにプレビューされ、自動的に保存されます。").FontSize(11).TextColor(t.TextMuted)
+		ui.Row().Style(style.Width(style.Fill), style.MinHeight(64), style.NoShrink(true), style.Align(style.Center), style.Padding(10, 16), style.Gap(12), style.BorderColor(style.Palette.Border), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+				ui.Text("テーマを選択").Role(ui.RoleHeading).Style(style.FontSize(18), style.FontWeight(650))
+				ui.Text("選択内容はすぐにプレビューされ、自動的に保存されます。").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 			})
-			if chromeButton(c, "×", "テーマ選択を閉じる", 30, 30, false).Clicked() {
-				a.themePickerOpen = false
-			}
+			chromeButton("×", "テーマ選択を閉じる", 30, 30, false).OnClick(func() {
+				a.closeThemePicker()
+			})
 		})
 
 		// Body
-		ui.Scroll(c.Key("theme picker body")).Grow(1).MinHeight(0).FillWidth().ScrollbarAxes(false, true).Children(func() {
-			ui.Column(c).FillWidth().Padding(16).Gap(22).Children(func() {
+		ui.ScrollView().Key("theme picker body").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill)).ScrollbarAxes(false, true).Children(func() {
+			ui.Column().Style(style.Width(style.Fill), style.Padding(16), style.Gap(22)).Children(func() {
 				groups := [...]struct {
 					title string
 					dark  bool
@@ -402,17 +435,17 @@ func (a *application) themePickerView(c *ui.Context) {
 							items = append(items, def)
 						}
 					}
-					ui.Column(c.Key(g.title)).FillWidth().Gap(9).Children(func() {
-						ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
-							ui.Text(c, g.title).Role(ui.RoleHeading).FontSize(13).FontWeight(650)
-							ui.Text(c, fmt.Sprintf("%dテーマ", len(items))).FontSize(10).TextColor(t.TextMuted)
+					ui.Column().Key(g.title).Style(style.Width(style.Fill), style.Gap(9)).Children(func() {
+						ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Justify(style.SpaceBetween)).Children(func() {
+							ui.Text(g.title).Role(ui.RoleHeading).Style(style.FontSize(13), style.FontWeight(650))
+							ui.Textf("%dテーマ", len(items)).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted))
 						})
 						for i := 0; i < len(items); i += cols {
-							ui.Row(c).FillWidth().Gap(8).Children(func() {
+							ui.Row().Style(style.Width(style.Fill), style.Gap(8)).Children(func() {
 								for j := 0; j < cols; j++ {
 									idx := i + j
 									if idx >= len(items) {
-										ui.Box(c).Grow(1).MinWidth(0)
+										ui.Box().Style(style.Grow(1), style.MinWidth(0))
 										continue
 									}
 									def := items[idx]
@@ -421,30 +454,29 @@ func (a *application) themePickerView(c *ui.Context) {
 									if def.dark {
 										cardLabel = def.label + "（ダーク）"
 									}
-									card := ui.ButtonBase(c.Key(def.id)).Role(ui.RoleRadio).Label(cardLabel).
-										AccessSelected(selected).Tooltip(def.label + " — " + def.description).
-										Grow(1).MinWidth(0).Padding(9).Gap(8).AlignItems(ui.Center).Justify(ui.Start).Radius(cardRadius)
-									switch {
-									case selected:
-										card.Background(t.Accent.Alpha(.10)).Border(2, t.Accent)
-									case card.Hovered():
-										card.Background(t.SurfaceHover).Border(1, t.Border)
-									default:
-										card.Background(t.Surface).Border(1, t.Border)
+									card := ui.ButtonBase().Key(def.id).Role(ui.RoleRadio).Label(cardLabel).
+										AccessSelected(selected).Tooltip(def.label+" — "+def.description).
+										Style(style.Grow(1), style.MinWidth(0), style.Padding(9), style.Gap(8), style.Align(style.Center), style.Justify(style.Start), style.Radius(cardRadius))
+									if selected {
+										card.Style(style.Background(style.Palette.Accent.Alpha(.10)), style.BorderWidth(2), style.BorderColor(style.Palette.Accent))
+									} else {
+										card.Style(style.Background(style.Palette.Surface), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Hover(style.Background(style.Palette.SurfaceHover)))
 									}
 									card.Children(func() {
-										drawThemeSwatch(c, def.swatch, 32)
-										ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-											ui.Text(c, def.label).FontSize(12).FontWeight(650).SingleLine().Ellipsis("…")
-											ui.Text(c, def.description).FontSize(10).LineHeight(1.35).TextColor(t.TextMuted)
+										drawThemeSwatch(def.swatch, 32)
+										ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+											ui.Text(def.label).Style(style.FontSize(12), style.FontWeight(650), style.SingleLine(true), style.Ellipsis("…"))
+											ui.Text(def.description).Style(style.FontSize(10), style.LineHeight(1.35), style.TextColor(style.Palette.TextMuted))
 										})
 									})
 									if selected {
 										card.AutoFocus()
 									}
-									if card.Clicked() {
+									card.OnClick(func() {
 										a.theme = def.id
-									}
+										a.bumpApp()
+										a.bumpModals()
+									})
 								}
 							})
 						}
@@ -454,21 +486,10 @@ func (a *application) themePickerView(c *ui.Context) {
 		})
 
 		// Footer
-		ui.Row(c).Height(54).FillWidth().Shrink(0).Justify(ui.End).AlignItems(ui.Center).Padding(0, 16).
-			BorderColor(t.Border).BorderWidth(1, 0, 0, 0).Children(func() {
-			if ui.Button(c, "閉じる").Clicked() {
-				a.themePickerOpen = false
-			}
+		ui.Row().Style(style.Height(54), style.Width(style.Fill), style.NoShrink(true), style.Justify(style.End), style.Align(style.Center), style.Padding(0, 16), style.BorderColor(style.Palette.Border), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+			ui.Button("閉じる").OnClick(func() {
+				a.closeThemePicker()
+			})
 		})
 	})
-
-	if !a.themePickerOpen {
-		if a.returnToSettingsAfterTheme {
-			a.returnToSettingsAfterTheme = false
-			a.settingsTab = 0
-			a.settingsOpen = true
-		} else {
-			a.focusManuscript()
-		}
-	}
 }

@@ -1,38 +1,54 @@
 package main
 
-import "github.com/egoist/mygo/ui"
+import (
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
 
 type panelColors struct {
-	sidebar, strong, border, secondary, faint, accentStrong ui.Color
+	sidebar, strong, border, secondary, faint, accentStrong s.Color
 }
 
-func panelTheme(c *ui.Context) panelColors {
+func panelTheme() panelColors {
+	c := ui.Current()
 	if c.Theme().Dark {
-		return panelColors{ui.Hex("#252c31"), ui.Hex("#2a3136"), ui.Hex("#566168"),
-			ui.Hex("#d9dee1"), ui.Hex("#7f898f"), ui.Hex("#fcfcfc")}
+		return panelColors{s.Hex("#252c31"), s.Hex("#2a3136"), s.Hex("#566168"),
+			s.Hex("#d9dee1"), s.Hex("#7f898f"), s.Hex("#fcfcfc")}
 	}
-	return panelColors{ui.Hex("#f5f7fa"), ui.Hex("#f4f6f9"), ui.Hex("#bcc5d1"),
-		ui.Hex("#3d4b61"), ui.Hex("#929dad"), ui.Hex("#0f2c46")}
+	return panelColors{s.Hex("#f5f7fa"), s.Hex("#f4f6f9"), s.Hex("#bcc5d1"),
+		s.Hex("#3d4b61"), s.Hex("#929dad"), s.Hex("#0f2c46")}
 }
 
-func panelButton(c *ui.Context, label string, width, height float32, disabled bool) ui.Element {
-	return ui.ButtonBase(c).Role(ui.RoleButton).Label(label).Tooltip(label).
-		Size(width, height).Shrink(0).FocusRingOffset(-2).Disabled(disabled).KeepFocus()
+func panelButton(label string, width, height float32, disabled bool) ui.Element {
+	attrs := []s.Attr{s.NoShrink(true)}
+	if width > 0 {
+		attrs = append(attrs, s.Width(width))
+	}
+	if height > 0 {
+		attrs = append(attrs, s.Height(height))
+	}
+	return ui.ButtonBase().Role(ui.RoleButton).Label(label).Tooltip(label).
+		Style(attrs...).FocusRingOffset(-2).Disabled(disabled).KeepFocus()
 }
 
-func panelIcon(c *ui.Context, name string, size float32, ink ui.Color) {
+func panelIcon(name string, size float32, ink s.Color) {
 	if icon := writingIcons[name]; icon != nil {
-		ui.Icon(c, icon).Size(size, size).Shrink(0).TextColor(ink)
+		ui.Icon(icon).Style(s.Width(size), s.Height(size), s.NoShrink(true), s.TextColor(ink))
 		return
 	}
-	ui.Box(c).Size(size, size).Shrink(0).Draw(func(p *ui.Painter, r ui.Rect) {
+	panelIconDraw(name, size, func() s.Color { return ink })
+}
+
+func panelIconDraw(name string, size float32, inkFn func() s.Color) ui.Element {
+	return ui.Box().Style(s.Width(size), s.Height(size), s.NoShrink(true)).Draw(func(p *ui.Painter, r ui.Rect) {
+		ink := inkFn()
 		scale := size / 24
 		var path ui.Path
 		line := func(x0, y0, x1, y1 float32) {
 			path.MoveTo(r.X+x0*scale, r.Y+y0*scale).LineTo(r.X+x1*scale, r.Y+y1*scale)
 		}
 		rect := func(x, y, w, h, radius float32) {
-			p.Stroke(ui.Rect{X: r.X + x*scale, Y: r.Y + y*scale, W: w * scale, H: h * scale}, ink, radius*scale, 1.65*scale)
+			p.Border(ui.Rect{X: r.X + x*scale, Y: r.Y + y*scale, W: w * scale, H: h * scale}, ink, 1.65*scale, radius*scale)
 		}
 		switch name {
 		case "launcher":
@@ -115,16 +131,41 @@ func panelIcon(c *ui.Context, name string, size float32, ink ui.Color) {
 	})
 }
 
-func panelIconButton(c *ui.Context, icon, label string, width, height, radius float32, disabled, active bool) ui.Element {
-	t := c.Theme()
-	button := panelButton(c, label, width, height, disabled).Radius(radius)
-	ink := t.TextMuted
+func panelIconButton(icon, label string, width, height, radius float32, disabled, active bool) ui.Element {
+	ink := s.Palette.TextMuted
+	attrs := []s.Attr{s.Radius(radius)}
 	switch {
 	case disabled:
 		ink = ink.Alpha(.4)
-	case active || button.Hovered() || button.Pressed():
-		ink = t.Text
-		button.Background(t.SurfaceHover)
+		attrs = append(attrs, s.TextColor(ink))
+	case active:
+		ink = s.Palette.Text
+		attrs = append(attrs, s.TextColor(ink), s.Background(s.Palette.SurfaceHover))
+	default:
+		attrs = append(attrs, s.TextColor(ink), styleHoverPressed(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)))
 	}
-	return button.Children(func() { panelIcon(c, icon, 14, ink) })
+	button := panelButton(label, width, height, disabled).Style(attrs...)
+	if svg := writingIcons[icon]; svg != nil {
+		return button.Children(func() {
+			ui.Icon(svg).Style(s.Width(14), s.Height(14), s.NoShrink(true))
+		})
+	}
+	var hot bool
+	var iconEl ui.Element
+	if !disabled && !active {
+		button.OnHover(func(in bool) {
+			hot = in
+			if iconEl.Valid() {
+				iconEl.Repaint()
+			}
+		})
+	}
+	return button.Children(func() {
+		iconEl = panelIconDraw(icon, 14, func() s.Color {
+			if hot {
+				return s.Palette.Text
+			}
+			return ink
+		})
+	})
 }

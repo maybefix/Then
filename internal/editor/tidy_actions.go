@@ -47,6 +47,9 @@ func (e *Editor) RequestTidy() {
 		request.Last = max(request.First, last)
 	}
 	e.tidyRequest = request
+	if e.OnRequest != nil {
+		e.OnRequest()
+	}
 }
 
 // ApplyTidy is the dialog's 整える: before is the text it opened on.
@@ -56,7 +59,7 @@ func (e *Editor) ApplyTidy(before string, result notation.TidyResult) {
 	}
 	current := e.Text().String()
 	if current != before {
-		e.notice = "本文が変わったため、整えませんでした"
+		e.setNotice("本文が変わったため、整えませんでした")
 		return
 	}
 	caret := notation.MapOffset(current, result.Text, e.doc.Caret)
@@ -69,5 +72,5 @@ func (e *Editor) ApplyTidy(before string, result notation.TidyResult) {
 	if result.Spaced > 0 {
 		parts = append(parts, fmt.Sprintf("空き%dか所", result.Spaced))
 	}
-	e.notice = "原稿を整えました（" + strings.Join(parts, "・") + "）"
+	e.setNotice("原稿を整えました（" + strings.Join(parts, "・") + "）")
 }

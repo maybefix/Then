@@ -5,6 +5,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
 	"thennative/internal/vertical"
@@ -89,7 +90,14 @@ func (e *Editor) linkAt(x, y float32) (BodyLink, bool) {
 	return BodyLink{}, false
 }
 
-func (e *Editor) beginLinkPress(ev ui.InputEvent) {
+func (e *Editor) clearSuggest() {
+	if e.links.suggest.open {
+		e.links.suggest = linkSuggest{}
+		e.bumpSuggest()
+	}
+}
+
+func (e *Editor) beginLinkPress(ev ui.PointerEvent) {
 	e.links.press = linkPress{}
 	if e.links.index == nil || e.links.activate == nil || ev.Clicks > 1 ||
 		e.marked != nil || e.SelectedLength() != 0 || ev.Mods&ui.Shift != 0 {
@@ -101,7 +109,7 @@ func (e *Editor) beginLinkPress(ev ui.InputEvent) {
 	}
 }
 
-func (e *Editor) updateLinkPress(ev ui.InputEvent) {
+func (e *Editor) updateLinkPress(ev ui.PointerEvent) {
 	for _, press := range []*linkPress{&e.links.press, &e.linePress} {
 		if math.Abs(float64(ev.X-press.x)) > 3 || math.Abs(float64(ev.Y-press.y)) > 3 {
 			press.valid = false
@@ -113,7 +121,7 @@ func (e *Editor) updateLinkPress(ev ui.InputEvent) {
 // (ProseMirror's selectNodeModifier) selects the whole paragraph, a source
 // line, when such a press is released without dragging; a press on a link
 // opens it instead.
-func (e *Editor) beginLinePress(ev ui.InputEvent) {
+func (e *Editor) beginLinePress(ev ui.PointerEvent) {
 	e.linePress = linkPress{}
 	if ev.Mods&(ui.Ctrl|ui.Super) == 0 || ev.Mods&ui.Shift != 0 {
 		return
@@ -124,10 +132,10 @@ func (e *Editor) beginLinePress(ev ui.InputEvent) {
 }
 
 // finishLinePress selects the pressed line, without its line break.
-func (e *Editor) finishLinePress(ev ui.InputEvent) {
+func (e *Editor) finishLinePress(ev ui.PointerEvent, canceled bool) {
 	press := e.linePress
 	e.linePress = linkPress{}
-	if !press.valid || ev.Canceled {
+	if !press.valid || canceled {
 		return
 	}
 	text := e.Text()
@@ -136,11 +144,11 @@ func (e *Editor) finishLinePress(ev ui.InputEvent) {
 	e.move(vertical.Position{Index: end}, true, false)
 }
 
-func (e *Editor) finishLinkPress(ev ui.InputEvent) {
+func (e *Editor) finishLinkPress(ev ui.PointerEvent, canceled bool) {
 	e.updateLinkPress(ev)
 	press := e.links.press
 	e.links.press = linkPress{}
-	if !press.valid || ev.Canceled || ev.Clicks > 1 || e.SelectedLength() != 0 || e.links.activate == nil {
+	if !press.valid || canceled || ev.Clicks > 1 || e.SelectedLength() != 0 || e.links.activate == nil {
 		return
 	}
 	if link, ok := e.linkAt(ev.X, ev.Y); ok && link == press.link {
@@ -173,6 +181,7 @@ func (e *Editor) armLinkSuggest(insert string) {
 	}
 	if line, from, query, ok := e.linkQuery(); ok && query == "" {
 		e.links.suggest = linkSuggest{open: true, line: line, from: from}
+		e.bumpSuggest()
 	}
 }
 
@@ -200,6 +209,7 @@ func (e *Editor) chooseLinkNote(note document.LinkNote) {
 		return
 	}
 	e.links.suggest = linkSuggest{}
+	e.bumpSuggest()
 	caret := e.doc.Caret
 	after := e.Text().Slice(caret, min(caret+2, e.Text().Len()))
 	value := note.Name
@@ -210,10 +220,11 @@ func (e *Editor) chooseLinkNote(note document.LinkNote) {
 	e.Focus()
 }
 
-func (e *Editor) linkKey(ev ui.InputEvent) bool {
+func (e *Editor) linkKey(ev ui.KeyEvent) bool {
 	if ev.Mods == ui.Cmd && ev.Key == ui.KeyL && e.links.enabled {
 		if line, from, _, ok := e.linkQuery(); ok {
 			e.links.suggest = linkSuggest{open: true, line: line, from: from}
+			e.bumpSuggest()
 		} else {
 			start, end := e.Text().LineRange(e.CaretLine())
 			if !e.namesCounted(e.Text().Slice(start, end)) {
@@ -232,6 +243,7 @@ func (e *Editor) linkKey(ev ui.InputEvent) bool {
 	s := &e.links.suggest
 	if ev.Key == ui.KeyEscape && s.open {
 		*s = linkSuggest{}
+		e.bumpSuggest()
 		return true
 	}
 	if len(notes) == 0 {
@@ -240,8 +252,10 @@ func (e *Editor) linkKey(ev ui.InputEvent) bool {
 	switch ev.Key {
 	case ui.KeyUp:
 		s.active = (s.active + len(notes) - 1) % len(notes)
+		e.bumpSuggest()
 	case ui.KeyDown:
 		s.active = (s.active + 1) % len(notes)
+		e.bumpSuggest()
 	case ui.KeyEnter, ui.KeyTab:
 		e.chooseLinkNote(notes[s.active])
 	default:
@@ -250,13 +264,15 @@ func (e *Editor) linkKey(ev ui.InputEvent) bool {
 	return true
 }
 
-func (e *Editor) linkSuggestions(c *ui.Context, canvas ui.Rect) {
+func (e *Editor) linkSuggestions(canvas ui.Rect) {
+	c := ui.Current()
 	notes := e.suggestions()
 	if len(notes) == 0 {
 		return
 	}
 	const rowHeight, gap = 26, 6
-	w, h := c.Size()
+	sz := c.Size().Get()
+	w, h := sz.Width, sz.Height
 	width := min(float32(240), w-2*gap)
 	// Keep the keyboard-selected option in view with a bounded list.
 	rows := min(len(notes), 6, int((h-2*gap-2)/rowHeight))
@@ -280,24 +296,36 @@ func (e *Editor) linkSuggestions(c *ui.Context, canvas ui.Rect) {
 		}
 	}
 	x, y = max(gap, min(x, w-width-gap)), max(gap, min(y, h-height-gap))
-	t := c.Theme()
+
 	active := e.links.suggest.active
 	first := max(0, active-rows+1)
-	ui.Overlay(c.Key("link suggestions"), func() {
-		ui.Column(c).Absolute().Top(y).Left(x).Size(width, height).
-			Label("ノートの名前").Role(ui.RoleListBox).Background(t.Surface).
-			Radius(5).Border(1, t.Border).Shadow(0, 4, 12, 0, ui.Hex("#000000").Alpha(.24)).
+	ui.Overlay(func() {
+		ui.Column().Key("link suggestions").
+			Label("ノートの名前").Role(ui.RoleListBox).
+			Style(
+				style.Position(style.Absolute), style.Top(y), style.Left(x),
+				style.Width(width), style.Height(height),
+				style.Background(style.Palette.Surface), style.Radius(5),
+				style.BorderWidth(1), style.BorderColor(style.Palette.Border),
+				style.Shadow(style.BoxShadow{X: 0, Y: 4, Blur: 12, Spread: 0, Color: style.Hex("#000000").Alpha(.24)}),
+			).
 			Children(func() {
 				for i := first; i < first+rows; i++ {
 					note := notes[i]
-					option := ui.Row(c.Key(note.Path)).FillWidth().Height(rowHeight).Shrink(0).
-						Padding(0, 7).AlignItems(ui.Center).Label(note.Name).Role(ui.RoleOption)
-					if i == active || option.Hovered() {
-						option.Background(t.SurfaceHover)
+					rowAttrs := []style.Attr{
+						style.Width(style.Fill), style.Height(rowHeight), style.NoShrink(true),
+						style.Padding(0, 7), style.Align(style.Center),
+						style.Hover(style.Background(style.Palette.SurfaceHover)),
 					}
-					option.Children(func() {
-						ui.Text(c, note.Name).SingleLine().Ellipsis("…").MinWidth(0).Role(ui.RoleNone)
-					}).OnClick(func() { e.chooseLinkNote(note) })
+					if i == active {
+						rowAttrs = append(rowAttrs, style.Background(style.Palette.SurfaceHover))
+					}
+					ui.Row().Key(note.Path).
+						Label(note.Name).
+						Style(rowAttrs...).
+						Children(func() {
+							ui.Text(note.Name).Style(style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0)).Role(ui.RoleNone)
+						}).OnClick(func() { e.chooseLinkNote(note) }).Role(ui.RoleOption)
 				}
 			})
 	})

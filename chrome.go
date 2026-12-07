@@ -1,8 +1,11 @@
 package main
 
-import "github.com/egoist/mygo/ui"
+import (
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+	// Shared 24-unit outlines match the equivalent controls in Then's AppIcon.
+)
 
-// Shared 24-unit outlines match the equivalent controls in Then's AppIcon.
 var writingIcons = map[string]*ui.SVG{
 	"menu":       writingIcon("1.8", `<path d="M4 6h16M4 12h16M4 18h16"/>`),
 	"vertical":   writingIcon("1.6", `<path d="M7 4v16M12 4v16M17 4v10"/>`),
@@ -63,22 +66,22 @@ func writingIcon(width, shapes string) *ui.SVG {
 type writingPalette struct {
 	def                     themeDefinition
 	theme, editor, topbar   *ui.Theme
-	tabs, status, topbarBg  ui.Color
+	tabs, status, topbarBg  s.Color
 	topbarGrad, sidebarGrad *ui.LinearGradient
 	topbarAccentGrad        *ui.LinearGradient
 	editorGrad, actionGrad  *ui.LinearGradient
 	editorRadial            *themeRadialGrad
-	actionText              ui.Color
+	actionText              s.Color
 	captionDark, editorDark bool
 	floatingCard            bool
-	canvasBg                ui.Color
+	canvasBg                s.Color
 	cardBorderWidth         float32
 	acrylic                 *themeAcrylicSpec
 	// fluent marks the Fluent themes; backdrop is set while the OS draws
 	// the theme's material behind the window, with the translucent layer
 	// (panels), card (manuscript) and stroke colors (theme_material.go).
 	fluent, backdrop    bool
-	layer, card, stroke ui.Color
+	layer, card, stroke s.Color
 }
 
 func writingColors(dark bool) writingPalette {
@@ -88,24 +91,24 @@ func writingColors(dark bool) writingPalette {
 	return writingColorsForTheme("default", "")
 }
 
-func chromeButton(c *ui.Context, symbol, label string, width, height float32, disabled bool) ui.Element {
-	t := c.Theme()
-	button := ui.ButtonBase(c).Role(ui.RoleButton).Label(label).Tooltip(label).
-		Size(width, height).Radius(4).FocusRingOffset(-2).Disabled(disabled)
-	ink := t.TextMuted
-	if button.Hovered() || button.Pressed() {
-		button.Background(t.SurfaceHover)
-		ink = t.Text
-	}
+func chromeButton(symbol, label string, width, height float32, disabled bool) ui.Element {
+	button := ui.ButtonBase().Role(ui.RoleButton).Label(label).Tooltip(label).
+		FocusRingOffset(-2).Disabled(disabled).
+		Style(
+			s.Width(width), s.Height(height), s.Radius(4),
+			s.TextColor(s.Palette.TextMuted),
+			s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)),
+			s.Pressed(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)),
+		)
 	return button.Children(func() {
 		if icon := writingIcons[symbol]; icon != nil {
 			size := float32(16)
 			if symbol == "plus" {
 				size = 20
 			}
-			ui.Icon(c, icon).Size(size, size).TextColor(ink)
+			ui.Icon(icon).Style(s.Width(size), s.Height(size))
 		} else {
-			ui.Text(c, symbol).FontSize(15).TextColor(ink).Role(ui.RoleNone)
+			ui.Text(symbol).Style(s.FontSize(15)).Role(ui.RoleNone)
 		}
 	})
 }

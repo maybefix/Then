@@ -97,22 +97,22 @@ func TestCanvasReferenceCardsAndNoteFileCards(t *testing.T) {
 
 	// Verify all cards render and capture PNG for visual inspection.
 	for _, label := range []string{"地図.png", "海図.pdf", "年表メモ.txt", "欠損.png", "登場人物", "開いているノート", "01-港"} {
-		if _, ok := h.view.Access(label); !ok {
+		if _, ok := h.view.AccessNamed(label); !ok {
 			t.Errorf("card %q missing", label)
 		}
 	}
 	writeExtrasShot(t, "canvas-refs-and-notes", h.view.Image())
 
 	// 1. Edit a closed note file card inline and verify BOM/CRLF/frontmatter preservation.
-	noteCard, _ := h.view.Access("登場人物")
+	noteCard, _ := h.view.AccessNamed("登場人物")
 	h.view.Advance(time.Second)
-	h.view.ClickAt(noteCard.Bounds.X+noteCard.Bounds.W/2, noteCard.Bounds.Y+noteCard.Bounds.H/2)
-	h.view.ClickAt(noteCard.Bounds.X+noteCard.Bounds.W/2, noteCard.Bounds.Y+noteCard.Bounds.H/2)
+	h.view.ClickAt(ui.Point{X: noteCard.Bounds.X + noteCard.Bounds.W/2, Y: noteCard.Bounds.Y + noteCard.Bounds.H/2})
+	h.view.ClickAt(ui.Point{X: noteCard.Bounds.X + noteCard.Bounds.W/2, Y: noteCard.Bounds.Y + noteCard.Bounds.H/2})
 	h.view.Frame()
 	if h.app.home.view.editing != "f-note" {
 		t.Fatalf("note card did not enter edit: %q", h.app.home.view.editing)
 	}
-	if _, ok := h.view.Access("ノートの本文"); !ok {
+	if _, ok := h.view.AccessNamed("ノートの本文"); !ok {
 		t.Fatal("note body textarea missing")
 	}
 	h.app.home.view.draft = "灯台守のメモを書き換えました。\n二行目。"
@@ -128,15 +128,15 @@ func TestCanvasReferenceCardsAndNoteFileCards(t *testing.T) {
 	}
 
 	// 2. Edit a manuscript file card's synopsis inline and verify BOM/CRLF/body/unknown frontmatter stay intact.
-	msCard, _ := h.view.Access("01-港")
+	msCard, _ := h.view.AccessNamed("01-港")
 	h.view.Advance(time.Second)
-	h.view.ClickAt(msCard.Bounds.X+msCard.Bounds.W/2, msCard.Bounds.Y+msCard.Bounds.H/2)
-	h.view.ClickAt(msCard.Bounds.X+msCard.Bounds.W/2, msCard.Bounds.Y+msCard.Bounds.H/2)
+	h.view.ClickAt(ui.Point{X: msCard.Bounds.X + msCard.Bounds.W/2, Y: msCard.Bounds.Y + msCard.Bounds.H/2})
+	h.view.ClickAt(ui.Point{X: msCard.Bounds.X + msCard.Bounds.W/2, Y: msCard.Bounds.Y + msCard.Bounds.H/2})
 	h.view.Frame()
 	if h.app.home.view.editing != "f-ms" {
 		t.Fatalf("manuscript card did not enter synopsis edit: %q", h.app.home.view.editing)
 	}
-	if _, ok := h.view.Access("概要"); !ok {
+	if _, ok := h.view.AccessNamed("概要"); !ok {
 		t.Fatal("manuscript synopsis textarea missing")
 	}
 	h.app.home.view.draft = "新しい港の概要"
@@ -171,10 +171,10 @@ func TestCanvasReferenceCardsAndNoteFileCards(t *testing.T) {
 	}
 
 	// 4. Double-clicking a note card that is already open in a tab jumps to that tab.
-	openCard, _ := h.view.Access("開いているノート")
+	openCard, _ := h.view.AccessNamed("開いているノート")
 	h.view.Advance(time.Second)
-	h.view.ClickAt(openCard.Bounds.X+openCard.Bounds.W/2, openCard.Bounds.Y+openCard.Bounds.H/2)
-	h.view.ClickAt(openCard.Bounds.X+openCard.Bounds.W/2, openCard.Bounds.Y+openCard.Bounds.H/2)
+	h.view.ClickAt(ui.Point{X: openCard.Bounds.X + openCard.Bounds.W/2, Y: openCard.Bounds.Y + openCard.Bounds.H/2})
+	h.view.ClickAt(ui.Point{X: openCard.Bounds.X + openCard.Bounds.W/2, Y: openCard.Bounds.Y + openCard.Bounds.H/2})
 	h.settle()
 	if h.app.home.canvas {
 		t.Fatal("double-clicking open-in-tab note did not leave canvas")
@@ -191,23 +191,23 @@ func TestCanvasReferenceCardsAndNoteFileCards(t *testing.T) {
 	detached.updateIdeas(true)
 	view := ui.NewTester(detached.detachedBoardView, 960, 680)
 	view.Frame()
-	addBtn, ok := view.Access("資料を追加")
+	addBtn, ok := view.AccessNamed("資料を追加")
 	if !ok {
 		t.Fatal("detached window missing 資料を追加 button")
 	}
-	view.ClickAt(addBtn.Bounds.X+addBtn.Bounds.W/2, addBtn.Bounds.Y+addBtn.Bounds.H/2)
+	view.ClickAt(ui.Point{X: addBtn.Bounds.X + addBtn.Bounds.W/2, Y: addBtn.Bounds.Y + addBtn.Bounds.H/2})
 	view.Frame()
-	if _, ok := view.Access("資料を検索"); !ok {
+	if _, ok := view.AccessNamed("資料を検索"); !ok {
 		t.Fatal("detached insert popover search input missing")
 	}
 	writeExtrasShot(t, "canvas-detached-insert", view.Image())
 	// Insert a reference from the popover.
-	refBtn, ok := view.Access("年表メモ.txt")
+	refBtn, ok := view.AccessNamed("年表メモ.txt")
 	if !ok {
 		t.Fatal("年表メモ.txt missing in insert popover")
 	}
 	prevLen := len(detached.home.board.Cards)
-	view.ClickAt(refBtn.Bounds.X+refBtn.Bounds.W/2, refBtn.Bounds.Y+refBtn.Bounds.H/2)
+	view.ClickAt(ui.Point{X: refBtn.Bounds.X + refBtn.Bounds.W/2, Y: refBtn.Bounds.Y + refBtn.Bounds.H/2})
 	view.Frame()
 	if len(detached.home.board.Cards) != prevLen+1 {
 		t.Fatalf("popover did not insert reference: %d -> %d", prevLen, len(detached.home.board.Cards))

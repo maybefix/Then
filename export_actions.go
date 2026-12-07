@@ -408,6 +408,7 @@ func (a *application) openExportStudio() {
 	s.syncNumInputsFromLayout()
 	a.exportStudio = s
 	a.recomputeSubmissionPreview()
+	a.bumpApp()
 }
 
 func (a *application) closeExportStudio() {
@@ -424,6 +425,7 @@ func (a *application) closeExportStudio() {
 	exportProtocol.setCover(s.sessionID, nil)
 	exportProtocol.setAllowedImages(s.sessionID, "", nil)
 	a.exportStudio = nil
+	a.bumpApp()
 }
 
 func (a *application) flushExportFrontMatter(s *exportStudioState) {
@@ -716,20 +718,26 @@ func (a *application) clearExportCoverImage() {
 	}
 	if err := document.ClearExportCoverImage(s.projectPath); err != nil {
 		s.flashLabel(a.now(), err.Error())
+		a.bumpScreen()
 		return
 	}
 	exportProtocol.setCover(s.sessionID, nil)
 	s.coverImage = nil
 	s.coverBitmap = nil
 	s.markPreviewStale()
+	a.bumpScreen()
 }
 
 func (a *application) postExportUpdate(fn func()) {
+	wrapped := func() {
+		fn()
+		a.bumpScreen()
+	}
 	if a.postFileResult != nil {
-		a.postFileResult(fn)
+		a.postFileResult(wrapped)
 		return
 	}
-	fn()
+	wrapped()
 }
 
 func (a *application) runPrintExport(format export.Format) {

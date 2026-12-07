@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
 )
@@ -82,11 +83,13 @@ func (a *application) openCheckpointStudio(id string) {
 	}
 	s.scroll++
 	a.loadStudioCurrent()
+	a.bumpApp()
 }
 
 func (a *application) closeCheckpointStudio() {
 	a.checkpoints.studio = nil
 	a.focusManuscript()
+	a.bumpApp()
 }
 
 // loadStudioCurrent reads the work's manuscripts, taking open tabs' text, as
@@ -200,185 +203,203 @@ func (a *application) studioDiff(selected, target *document.Checkpoint, older bo
 }
 
 type studioColors struct {
-	side, panel, strong, delBg, delInk, insBg, insInk, accent ui.Color
+	side, panel, strong, delBg, delInk, insBg, insInk, accent style.Color
 }
 
-func studioPalette(c *ui.Context) studioColors {
+func studioPalette() studioColors {
+	c := ui.Current()
 	t := c.Theme()
 	if t.Dark {
 		// checkpointStudio.css: hues #3b78e7 and #e8761e at 18% over the panel,
 		// ink half way to the text color.
-		return studioColors{side: ui.Hex("#22292e"), panel: ui.Hex("#1f2529"), strong: ui.Hex("#2b3338"),
-			delBg: ui.Hex("#e8761e").Alpha(.18), delInk: ui.Hex("#f2b98d"), insBg: ui.Hex("#3b78e7").Alpha(.18), insInk: ui.Hex("#9bbaf1"), accent: ui.Hex("#e6e9ed")}
+		return studioColors{side: style.Hex("#22292e"), panel: style.Hex("#1f2529"), strong: style.Hex("#2b3338"),
+			delBg: style.Hex("#e8761e").Alpha(.18), delInk: style.Hex("#f2b98d"), insBg: style.Hex("#3b78e7").Alpha(.18), insInk: style.Hex("#9bbaf1"), accent: style.Hex("#e6e9ed")}
 	}
-	return studioColors{side: ui.Hex("#f7f8fa"), panel: ui.Hex("#ffffff"), strong: ui.Hex("#f0f2f5"),
-		delBg: ui.Hex("#e8761e").Alpha(.18), delInk: ui.Hex("#7f4b28"), insBg: ui.Hex("#3b78e7").Alpha(.18), insInk: ui.Hex("#294c8d"), accent: ui.Hex("#172033")}
+	return studioColors{side: style.Hex("#f7f8fa"), panel: style.Hex("#ffffff"), strong: style.Hex("#f0f2f5"),
+		delBg: style.Hex("#e8761e").Alpha(.18), delInk: style.Hex("#7f4b28"), insBg: style.Hex("#3b78e7").Alpha(.18), insInk: style.Hex("#294c8d"), accent: style.Hex("#172033")}
 }
 
-func studioButton(c *ui.Context, label string, primary, disabled bool) ui.Element {
-	t, p := c.Theme(), studioPalette(c)
-	b := ui.ButtonBase(c).Label(label).Height(36).Padding(0, 14).Radius(8).Gap(6).AlignItems(ui.Center).Disabled(disabled)
-	ink := t.Text
-	switch {
-	case primary:
-		b.Background(p.accent)
-		ink = t.Background
-	case b.Hovered():
-		b.Background(t.SurfaceHover).Border(1, t.Border)
-	default:
-		b.Border(1, t.Border)
+func studioButton(label string, primary, disabled bool) ui.Element {
+	p := studioPalette()
+	b := ui.ButtonBase().Label(label).Disabled(disabled).
+		Style(style.Height(36), style.Padding(0, 14), style.Radius(8), style.Gap(6), style.Align(style.Center))
+	ink := style.Palette.Text
+	if primary {
+		b.Style(style.Background(p.accent))
+		ink = style.Palette.Background
+	} else {
+		b.Style(
+			style.BorderWidth(1),
+			style.BorderColor(style.Palette.Border),
+			style.Hover(style.Background(style.Palette.SurfaceHover)),
+		)
 	}
 	return b.Children(func() {
-		ui.Text(c, label).FontSize(13).FontWeight(650).TextColor(ink).SingleLine().Role(ui.RoleNone)
+		ui.Text(label).Style(style.FontSize(13), style.FontWeight(650), style.TextColor(ink), style.SingleLine(true)).Role(ui.RoleNone)
 	})
 }
 
-func (a *application) checkpointStudioView(c *ui.Context, width float32) {
-	s, t, p := a.checkpoints.studio, c.Theme(), studioPalette(c)
-	ui.Column(c.Key("checkpoint studio")).Fill().Label("チェックポイント").Background(t.Background).Children(func() {
-		ui.Row(c).Shrink(0).Padding(6, 24).Gap(16).AlignItems(ui.Center).BorderColor(t.Border).BorderWidth(0, 0, 1, 0).Children(func() {
-			back := ui.ButtonBase(c).Label("本文へ戻る").Height(44).Padding(0, 12, 0, 6).Radius(8).Gap(6).AlignItems(ui.Center)
-			if back.Hovered() {
-				back.Background(t.SurfaceHover)
-			}
+func (a *application) checkpointStudioView(width float32) {
+	s, p := a.checkpoints.studio, studioPalette()
+	ui.Column().Key("checkpoint studio").Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.Palette.Background)).Label("チェックポイント").Children(func() {
+		ui.Row().Style(style.NoShrink(true), style.Padding(6, 24), style.Gap(16), style.Align(style.Center), style.BorderColor(style.Palette.Border), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+			back := ui.ButtonBase().Label("本文へ戻る").Style(
+				style.Height(44), style.Padding(0, 12, 0, 6), style.Radius(8), style.Gap(6), style.Align(style.Center),
+				style.Hover(style.Background(style.Palette.SurfaceHover)),
+			)
 			back.Children(func() {
-				ui.Text(c, "‹").FontSize(18).TextColor(t.TextMuted).Role(ui.RoleNone)
-				ui.Text(c, "本文へ戻る").FontSize(14).TextColor(t.TextMuted).Role(ui.RoleNone)
+				ui.Text("‹").Style(style.FontSize(18), style.TextColor(style.Palette.TextMuted)).Role(ui.RoleNone)
+				ui.Text("本文へ戻る").Style(style.FontSize(14), style.TextColor(style.Palette.TextMuted)).Role(ui.RoleNone)
 			}).OnClick(a.closeCheckpointStudio)
-			ui.Text(c, "チェックポイント").FontSize(17).FontWeight(700).Role(ui.RoleHeading)
+			ui.Text("チェックポイント").Style(style.FontSize(17), style.FontWeight(700)).Role(ui.RoleHeading)
 		})
 		if a.checkpointWork() == "" {
-			ui.Column(c).Grow(1).Gap(12).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-				ui.Text(c, "チェックポイント").FontSize(20).FontWeight(700)
-				ui.Text(c, "プロジェクトを開くと、保存点を確認・復元できます。").FontSize(14).TextColor(t.TextMuted)
-				studioButton(c, "本文へ戻る", true, false).OnClick(a.closeCheckpointStudio)
+			ui.Column().Style(style.Grow(1), style.Gap(12), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+				ui.Text("チェックポイント").Style(style.FontSize(20), style.FontWeight(700))
+				ui.Text("プロジェクトを開くと、保存点を確認・復元できます。").Style(style.FontSize(14), style.TextColor(style.Palette.TextMuted))
+				studioButton("本文へ戻る", true, false).OnClick(a.closeCheckpointStudio)
 			})
 			return
 		}
 		if width > 820 {
-			ui.Row(c).Grow(1).MinHeight(0).Children(func() {
-				ui.Column(c.Key("side")).Width(300).Shrink(0).FillHeight().Padding(20, 16, 0).Gap(16).Background(p.side).
-					BorderColor(t.Border).BorderWidth(0, 1, 0, 0).Clip().Children(func() { a.studioSide(c, true) })
-				ui.Scroll(c.Key(fmt.Sprint("main", s.scroll))).Grow(1).MinWidth(0).FillHeight().Children(func() { a.studioMain(c) })
+			ui.Row().Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+				ui.Column().Key("side").Style(style.Width(300), style.NoShrink(true), style.Height(style.Fill), style.Gap(16), style.Background(p.side), style.BorderColor(style.Palette.
+					Border), style.Overflow(style.Clip), style.BorderWidth(0, 1, 0, 0), style.Padding(20, 16, 0)).
+					Children(func() { a.studioSide(true) })
+				ui.ScrollView().Key(fmt.Sprint("main", s.scroll)).Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill)).Children(func() { a.studioMain() })
 			})
 			return
 		}
-		ui.Scroll(c.Key(fmt.Sprint("stack", s.scroll))).Grow(1).MinHeight(0).Children(func() {
-			ui.Column(c.Key("side")).FillWidth().Padding(20, 16, 20).Gap(16).Background(p.side).
-				BorderColor(t.Border).BorderWidth(0, 0, 1, 0).Children(func() { a.studioSide(c, false) })
-			a.studioMain(c)
+		ui.ScrollView().Key(fmt.Sprint("stack", s.scroll)).Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+			ui.Column().Key("side").Style(style.Width(style.Fill), style.Gap(16), style.Background(p.side), style.BorderColor(style.Palette.
+				Border), style.BorderWidth(0, 0, 1, 0), style.Padding(20, 16, 20)).
+				Children(func() { a.studioSide(false) })
+			a.studioMain()
 		})
 	})
-	a.studioDialog(c)
+	a.studioDialog()
 }
 
-func (a *application) studioSide(c *ui.Context, scroll bool) {
-	s, t, p := a.checkpoints.studio, c.Theme(), studioPalette(c)
+func (a *application) studioSide(scroll bool) {
+	s, p := a.checkpoints.studio, studioPalette()
 	list := a.checkpoints.list
 	selected, _, _, _ := a.studioTarget()
-	ui.Row(c).Padding(0, 4).AlignItems(ui.End).Children(func() {
-		ui.Text(c, "保存点").FontSize(15).FontWeight(700).Grow(1).Role(ui.RoleHeading)
-		ui.Text(c, fmt.Sprintf("%d件", len(list))).FontSize(12).TextColor(t.TextMuted)
+	ui.Row().Style(style.Padding(0, 4), style.Align(style.End)).Children(func() {
+		ui.Text("保存点").Style(style.FontSize(15), style.FontWeight(700), style.Grow(1)).Role(ui.RoleHeading)
+		ui.Textf("%d件", len(list)).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 	})
-	ui.Column(c).Padding(12).Gap(10).Radius(10).Background(p.panel).Border(1, t.Border).Children(func() {
-		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).Size(12, 12).Radius(6).Border(2, p.accent).Shrink(0)
-			ui.Column(c).Gap(2).MinWidth(0).Children(func() {
-				ui.Text(c, "現在のプロジェクト").FontSize(13).FontWeight(700)
+	ui.Column().Style(style.Padding(12), style.Gap(10), style.Radius(10), style.Background(p.panel), style.BorderWidth(1), style.BorderColor(style.Palette.Border)).Children(func() {
+		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
+			ui.Box().Style(style.Width(12), style.Height(12), style.Radius(6), style.BorderWidth(2), style.BorderColor(p.accent), style.NoShrink(true))
+			ui.Column().Style(style.Gap(2), style.MinWidth(0)).Children(func() {
+				ui.Text("現在のプロジェクト").Style(style.FontSize(13), style.FontWeight(700))
 				meta := fmt.Sprintf("%dファイル", len(s.current))
 				if total, ok := a.projectVisibleLength(); ok {
 					meta = fmt.Sprintf("%dファイル · %s字", len(a.project.TextFiles()), formatCount(total))
 				}
-				ui.Text(c, meta).FontSize(12).TextColor(t.TextMuted)
+				ui.Text(meta).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 			})
 		})
 		if s.creating {
-			ui.Text(c, "保存点の名前").FontSize(12).TextColor(t.TextMuted)
-			input := ui.TextInput(c, &s.draft).Label("保存点の名前").Placeholder("例：第2稿に入る前").Height(32).AutoFocus()
-			if input.Submitted() {
+			ui.Text("保存点の名前").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+			input := ui.TextInput(bindField(&s.draft)).Placeholder("例：第2稿に入る前").OnSubmit(func() {
 				a.studioCreate()
-			}
-			ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
-				studioButton(c, "やめる", false, false).OnClick(func() { s.creating = false })
-				studioButton(c, "保存する", true, false).OnClick(a.studioCreate)
+			})
+			input.Label("保存点の名前").Style(style.Height(32)).AutoFocus()
+			ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
+				studioButton("やめる", false, false).OnClick(func() { s.creating = false; a.bumpScreen() })
+				studioButton("保存する", true, false).OnClick(a.studioCreate)
 			})
 		} else {
-			studioButton(c, "＋ 今の状態を保存点にする", false, false).FillWidth().OnClick(func() { s.creating, s.draft = true, "" })
+			studioButton("＋ 今の状態を保存点にする", false, false).Style(style.Width(style.Fill)).OnClick(func() {
+				s.creating, s.draft = true, ""
+				a.bumpScreen()
+			})
 		}
 	})
-	ui.TextInput(c, &s.query).Label("名前・メモで絞り込む").Placeholder("名前・メモで絞り込む").Height(32)
+	querySig := bindField(&s.query)
+	ui.TextInput(querySig).Placeholder("名前・メモで絞り込む").Label("名前・メモで絞り込む").Style(style.Height(32))
 	auto := 0
 	for _, cp := range list {
 		if isShelter(cp) {
 			auto++
 		}
 	}
-	ui.Checkbox(c, &s.showAuto, fmt.Sprintf("自動退避も表示（%d件）", auto)).FontSize(12)
-	needle := strings.ToLower(strings.TrimSpace(s.query))
+	showAutoSig := bindField(&s.showAuto)
+	ui.Checkbox(showAutoSig, fmt.Sprintf("自動退避も表示（%d件）", auto)).Style(style.FontSize(12))
 	type group struct {
 		label string
 		items []document.Checkpoint
 	}
-	var groups []group
-	for _, cp := range list {
-		if !s.showAuto && isShelter(cp) && (selected == nil || cp.ID != selected.ID) {
-			continue
-		}
-		if needle != "" && !strings.Contains(strings.ToLower(cp.Label+"\n"+cp.Memo), needle) {
-			continue
-		}
-		label := a.dayLabel(cp.CreatedAt)
-		if n := len(groups); n > 0 && groups[n-1].label == label {
-			groups[n-1].items = append(groups[n-1].items, cp)
-		} else {
-			groups = append(groups, group{label, []document.Checkpoint{cp}})
-		}
-	}
 	body := func() {
-		for _, g := range groups {
-			ui.Text(c.Key("day "+g.label), g.label).FontSize(11).FontWeight(700).TextColor(t.TextMuted).Padding(8, 4, 2)
-			for _, cp := range g.items {
-				on := selected != nil && cp.ID == selected.ID
-				b := ui.ButtonBase(c.Key(cp.ID)).Label(cp.Label).Selected(on).FillWidth().Padding(8, 10).Radius(8).Gap(10).AlignItems(ui.Start).Justify(ui.Start)
-				if on {
-					b.Background(p.panel).Border(1.5, t.Text)
-				} else if b.Hovered() {
-					b.Background(t.SurfaceHover)
+		ui.Dynamic(func() {
+			needle := strings.ToLower(strings.TrimSpace(querySig.Get()))
+			showAuto := showAutoSig.Get()
+			var groups []group
+			for _, cp := range list {
+				if !showAuto && isShelter(cp) && (selected == nil || cp.ID != selected.ID) {
+					continue
 				}
-				b.Children(func() {
-					dot := p.accent
-					if isShelter(cp) {
-						dot = t.TextMuted
+				if needle != "" && !strings.Contains(strings.ToLower(cp.Label+"\n"+cp.Memo), needle) {
+					continue
+				}
+				label := a.dayLabel(cp.CreatedAt)
+				if n := len(groups); n > 0 && groups[n-1].label == label {
+					groups[n-1].items = append(groups[n-1].items, cp)
+				} else {
+					groups = append(groups, group{label, []document.Checkpoint{cp}})
+				}
+			}
+			for _, g := range groups {
+				ui.Text(g.label).Key("day "+g.label).Style(style.FontSize(11), style.FontWeight(700), style.TextColor(style.Palette.TextMuted), style.Padding(8, 4, 2))
+				for _, cp := range g.items {
+					cp := cp
+					on := selected != nil && cp.ID == selected.ID
+					b := ui.ButtonBase().Key(cp.ID).Label(cp.Label).Selected(on).Style(style.Width(style.Fill), style.Padding(8, 10), style.Radius(8), style.Gap(10), style.Align(style.Start), style.Justify(style.Start))
+					if on {
+						b.Style(style.Background(p.panel), style.BorderWidth(1.5), style.BorderColor(style.Palette.Text))
+					} else {
+						b.Style(style.Hover(style.Background(style.Palette.SurfaceHover)))
 					}
-					ui.Box(c).Size(8, 8).Radius(4).Background(dot).Shrink(0).Margin(5, 0, 0)
-					ui.Column(c).Gap(2).MinWidth(0).Grow(1).Children(func() {
-						ui.Text(c, cp.Label).FontSize(13).FontWeight(650).TextColor(t.Text).SingleLine().Ellipsis("…").Role(ui.RoleNone)
-						meta := fmt.Sprintf("%s · %dファイル", clock(cp.CreatedAt), cp.FileCount)
-						if !isShelter(cp) {
-							meta += " · " + formatCount(cp.TotalVisibleTextLength) + "字"
+					b.Children(func() {
+						dot := p.accent
+						if isShelter(cp) {
+							dot = style.Palette.TextMuted
 						}
-						ui.Text(c, meta).FontSize(11).TextColor(t.TextMuted).Role(ui.RoleNone)
-						if cp.Memo != "" && !isShelter(cp) {
-							ui.Text(c, cp.Memo).FontSize(11).TextColor(t.TextMuted).SingleLine().Ellipsis("…").Role(ui.RoleNone)
-						}
+						ui.Box().Style(style.Width(8), style.Height(8), style.Radius(4), style.Background(dot), style.NoShrink(true), style.Margin(5, 0, 0))
+						ui.Column().Style(style.Gap(2), style.MinWidth(0), style.Grow(1)).Children(func() {
+							ui.Text(cp.Label).Style(style.FontSize(13), style.FontWeight(650), style.TextColor(style.Palette.Text), style.SingleLine(true), style.Ellipsis("…")).Role(ui.RoleNone)
+							meta := fmt.Sprintf("%s · %dファイル", clock(cp.CreatedAt), cp.FileCount)
+							if !isShelter(cp) {
+								meta += " · " + formatCount(cp.TotalVisibleTextLength) + "字"
+							}
+							ui.Text(meta).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted)).Role(ui.RoleNone)
+							if cp.Memo != "" && !isShelter(cp) {
+								ui.Text(cp.Memo).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Ellipsis("…")).Role(ui.RoleNone)
+							}
+						})
+					}).OnClick(func() {
+						s.selected, s.compare = cp.ID, "current"
+						s.scroll++
+						a.bumpScreen()
 					})
-				}).OnClick(func() { s.selected, s.compare = cp.ID, "current"; s.scroll++ })
+				}
 			}
-		}
-		if len(groups) == 0 {
-			text := "保存点はまだありません"
-			if len(list) > 0 {
-				text = "一致する保存点はありません"
+			if len(groups) == 0 {
+				text := "保存点はまだありません"
+				if len(list) > 0 {
+					text = "一致する保存点はありません"
+				}
+				ui.Text(text).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.Padding(8, 4))
 			}
-			ui.Text(c, text).FontSize(12).TextColor(t.TextMuted).Padding(8, 4)
-		}
+		})
 	}
 	if scroll {
-		ui.Scroll(c.Key("groups")).Grow(1).MinHeight(0).Role(ui.RoleNavigation).Label("保存点の一覧").Children(func() {
-			ui.Column(c).FillWidth().Gap(2).Padding(0, 0, 20).Children(body)
+		ui.ScrollView().Key("groups").Style(style.Grow(1), style.MinHeight(0)).Role(ui.RoleNavigation).Label("保存点の一覧").Children(func() {
+			ui.Column().Style(style.Width(style.Fill), style.Gap(2), style.Padding(0, 0, 20)).Children(body)
 		})
 	} else {
-		ui.Column(c.Key("groups")).FillWidth().Gap(2).Role(ui.RoleNavigation).Label("保存点の一覧").Children(body)
+		ui.Column().Key("groups").Style(style.Width(style.Fill), style.Gap(2)).Role(ui.RoleNavigation).Label("保存点の一覧").Children(body)
 	}
 }
 
@@ -391,45 +412,49 @@ func (a *application) studioCreate() {
 	if id := a.createCheckpoint(label, ""); id != "" {
 		s.selected, s.compare, s.creating, s.draft, s.banner = id, "current", false, "", ""
 		a.loadStudioCurrent()
+		a.bumpScreen()
 	}
 }
 
-func (a *application) studioMain(c *ui.Context) {
-	s, t := a.checkpoints.studio, c.Theme()
+func (a *application) studioMain() {
+	s := a.checkpoints.studio
 	selected, prev, target, older := a.studioTarget()
-	ui.Column(c.Key("main")).FillWidth().MaxWidth(980).AlignSelf(ui.Center).Padding(24, 28, 40).Gap(20).Children(func() {
+	ui.Column().Key("main").Style(style.Width(style.Fill), style.MaxWidth(980), style.AlignSelf(style.Center), style.Gap(20), style.Padding(24, 28, 40)).Children(func() {
 		if s.banner != "" {
-			ui.Row(c).Padding(10, 12, 10, 16).Gap(12).Radius(10).Background(ui.Hex("#3b78e7").Alpha(.12)).AlignItems(ui.Center).Role(ui.RoleStatus).Children(func() {
-				ui.Text(c, s.banner).FontSize(14).Grow(1).MinWidth(0)
-				studioButton(c, "閉じる", false, false).OnClick(func() { s.banner = "" })
+			ui.Row().Style(style.Padding(10, 12, 10, 16), style.Gap(12), style.Radius(10), style.Background(style.Hex("#3b78e7").Alpha(.12)), style.Align(style.Center)).Role(ui.RoleStatus).Children(func() {
+				ui.Text(s.banner).Style(style.FontSize(14), style.Grow(1), style.MinWidth(0))
+				studioButton("閉じる", false, false).OnClick(func() { s.banner = ""; a.bumpScreen() })
 			})
 		}
 		if selected == nil {
-			ui.Text(c, "保存点はまだありません。左の「今の状態を保存点にする」から作れます。").FontSize(14).TextColor(t.TextMuted).Padding(40, 0)
+			ui.Text("保存点はまだありません。左の「今の状態を保存点にする」から作れます。").Style(style.FontSize(14), style.TextColor(style.Palette.TextMuted), style.Padding(40, 0))
 			return
 		}
 		cp := *selected
-		ui.Row(c).Gap(16).AlignItems(ui.Start).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
-				ui.Text(c, cp.Label).FontSize(22).FontWeight(700).Role(ui.RoleHeading)
-				ui.Text(c, fmt.Sprintf("%s · %dファイル · %s字", stamp(cp.CreatedAt), cp.FileCount, formatCount(cp.TotalVisibleTextLength))).FontSize(13).TextColor(t.TextMuted)
+		ui.Row().Style(style.Gap(16), style.Align(style.Start)).Children(func() {
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(6)).Children(func() {
+				ui.Text(cp.Label).Style(style.FontSize(22), style.FontWeight(700)).Role(ui.RoleHeading)
+				ui.Textf("%s · %dファイル · %s字", stamp(cp.CreatedAt), cp.FileCount, formatCount(cp.TotalVisibleTextLength)).Style(style.FontSize(13), style.TextColor(style.Palette.TextMuted))
 				if cp.Memo != "" {
-					ui.Text(c, cp.Memo).FontSize(14).LineHeight(1.7)
+					ui.Text(cp.Memo).Style(style.FontSize(14), style.LineHeight(1.7))
 				}
 				if isShelter(cp) {
-					ui.Text(c, "復元を実行する直前に、自動で作られた保存点です。").FontSize(13).TextColor(t.TextMuted)
+					ui.Text("復元を実行する直前に、自動で作られた保存点です。").Style(style.FontSize(13), style.TextColor(style.Palette.TextMuted))
 				}
 			})
-			ui.Row(c).Gap(8).Shrink(0).Children(func() {
-				studioButton(c, "↺ この時点に戻す", true, false).Label("この時点に戻す").OnClick(func() { s.confirm = &studioConfirm{scope: "all"} })
+			ui.Row().Style(style.Gap(8), style.NoShrink(true)).Children(func() {
+				studioButton("↺ この時点に戻す", true, false).Label("この時点に戻す").OnClick(func() {
+					s.confirm = &studioConfirm{scope: "all"}
+					a.bumpScreen()
+				})
 				if !isShelter(cp) {
-					chromeButton(c, "…", "その他の操作", 36, 36, false).PopoverMenuButton(func(m *ui.Menu) {
-						if m.Item("名前とメモを編集").Chosen() {
+					chromeButton("…", "その他の操作", 36, 36, false).PopoverMenuButton(func(m *ui.Menu) {
+						m.Item("名前とメモを編集").OnClick(func() {
 							a.askCheckpointDetails(cp)
-						}
-						if m.Item("この保存点を削除").Chosen() {
+						})
+						m.Item("この保存点を削除").OnClick(func() {
 							a.askDeleteCheckpoint(cp)
-						}
+						})
 					})
 				}
 			})
@@ -450,35 +475,45 @@ func (a *application) studioMain(c *ui.Context) {
 			effective = "current"
 		}
 		choice := options[slices.Index(values, effective)]
-		ui.Row(c).Gap(16).Padding(12, 14).Radius(12).Background(studioPalette(c).strong).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "比較先").FontSize(13).TextColor(t.TextMuted).Shrink(0)
-			ui.Select(c, &choice, options).Label("比較先").Height(36).MinWidth(0).Shrink(1).MaxWidth(420)
-			ui.Box(c).Grow(1)
-			ui.Row(c).Shrink(0).Radius(8).Border(1, t.Border).Clip().Role(ui.RoleGroup).Label("差分の表示方法").Children(func() {
+		choiceSig := ui.NewSignal(choice)
+		ui.Row().Style(style.Gap(16), style.Padding(12, 14), style.Radius(12), style.Background(studioPalette().strong), style.Align(style.Center)).Children(func() {
+			ui.Text("比較先").Style(style.FontSize(13), style.TextColor(style.Palette.TextMuted), style.NoShrink(true))
+			ui.Select(choiceSig, options).Label("比較先").Style(style.Height(36), style.MinWidth(0), style.Shrink(1), style.MaxWidth(420)).
+				OnChange(func() {
+					if idx := slices.Index(options, choiceSig.Peek()); idx >= 0 && values[idx] != effective {
+						s.compare = values[idx]
+						s.scroll++
+						a.bumpScreen()
+					}
+				})
+			ui.Box().Style(style.Grow(1))
+			ui.Row().Style(style.NoShrink(true), style.Radius(8), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Overflow(style.Clip)).Role(ui.RoleGroup).Label("差分の表示方法").Children(func() {
 				for _, mode := range []struct {
 					label string
 					side  bool
 				}{{"変わった所だけ", false}, {"左右に並べる", true}} {
-					b := ui.ButtonBase(c.Key(mode.label)).Label(mode.label).Selected(s.side == mode.side).Height(34).Padding(0, 12)
+					mode := mode
+					b := ui.ButtonBase().Key(mode.label).Label(mode.label).Selected(s.side == mode.side).Style(style.Height(34), style.Padding(0, 12))
 					if s.side == mode.side {
-						b.Background(t.SurfaceHover)
+						b.Style(style.Background(style.Palette.SurfaceHover))
 					}
-					b.Children(func() { ui.Text(c, mode.label).FontSize(13).TextColor(t.Text).Role(ui.RoleNone) }).OnClick(func() { s.side = mode.side })
+					b.Children(func() {
+						ui.Text(mode.label).Style(style.FontSize(13), style.TextColor(style.Palette.Text)).Role(ui.RoleNone)
+					}).OnClick(func() {
+						s.side = mode.side
+						a.bumpScreen()
+					})
 				}
 			})
 		})
-		if next := values[slices.Index(options, choice)]; next != effective {
-			s.compare = next
-			s.scroll++
-		}
-		a.studioComparison(c, cp, target, older)
+		a.studioComparison(cp, target, older)
 	})
 }
 
 type studioLabels struct{ oldLabel, newLabel, oldSide, newSide string }
 
-func (a *application) studioComparison(c *ui.Context, cp document.Checkpoint, target *document.Checkpoint, older bool) {
-	s, t, p := a.checkpoints.studio, c.Theme(), studioPalette(c)
+func (a *application) studioComparison(cp document.Checkpoint, target *document.Checkpoint, older bool) {
+	s, p := a.checkpoints.studio, studioPalette()
 	labels := studioLabels{"この保存点（" + stamp(cp.CreatedAt) + "）", "現在のプロジェクト", "保存点", "現在"}
 	if target != nil && older {
 		labels = studioLabels{target.Label + "（" + stamp(target.CreatedAt) + "）", "この保存点（" + stamp(cp.CreatedAt) + "）", "比較先", "この保存点"}
@@ -486,22 +521,28 @@ func (a *application) studioComparison(c *ui.Context, cp document.Checkpoint, ta
 		labels = studioLabels{"この保存点（" + stamp(cp.CreatedAt) + "）", target.Label + "（" + stamp(target.CreatedAt) + "）", "この保存点", "比較先"}
 	}
 	d := a.studioDiff(&cp, target, older)
-	ui.Row(c).Gap(16).AlignItems(ui.End).Children(func() {
+	ui.Row().Style(style.Gap(16), style.Align(style.End)).Children(func() {
 		summary := d.Summary
 		if d.Empty {
 			summary = "変更はありません"
 		}
-		ui.Text(c, summary).FontSize(16).FontWeight(700).MinWidth(0).Shrink(1)
-		ui.Text(c, labels.oldLabel+" → "+labels.newLabel).FontSize(12).TextColor(t.TextMuted).MinWidth(0).Shrink(1)
-		a.studioStats(c, d.Plus, d.Minus, "字")
+		ui.Text(summary).Style(style.FontSize(16), style.FontWeight(700), style.MinWidth(0), style.Shrink(1))
+		ui.Text(labels.oldLabel+" → "+labels.newLabel).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.MinWidth(0), style.Shrink(1))
+		a.studioStats(d.Plus, d.Minus, "字")
 	})
 	if target == nil && len(s.unavailable) > 0 {
-		ui.Text(c, fmt.Sprintf("読み込めなかった現在のファイル%d件は比較から外しています。", len(s.unavailable))).FontSize(13).TextColor(t.Warning)
+		ui.Textf("読み込めなかった現在のファイル%d件は比較から外しています。", len(s.unavailable)).Style(style.FontSize(13), style.TextColor(style.Palette.Warning))
 	}
 	if !d.Empty {
-		ui.Row(c).Gap(16).Children(func() {
-			ui.RichText(c, ui.Span{Text: "消えた文", Strikethrough: true, Background: p.delBg, Color: p.delInk}, ui.Span{Text: labels.oldSide + "にだけある"}).FontSize(12)
-			ui.RichText(c, ui.Span{Text: "加わった文", Background: p.insBg, Color: p.insInk}, ui.Span{Text: labels.newSide + "にだけある"}).FontSize(12)
+		ui.Row().Style(style.Gap(16)).Children(func() {
+			ui.RichText(func() {
+				ui.Text("消えた文").Style(style.Strikethrough(true), style.Background(p.delBg), style.TextColor(p.delInk))
+				ui.Text(labels.oldSide + "にだけある")
+			}).Style(style.FontSize(12))
+			ui.RichText(func() {
+				ui.Text("加わった文").Style(style.Background(p.insBg), style.TextColor(p.insInk))
+				ui.Text(labels.newSide + "にだけある")
+			}).Style(style.FontSize(12))
 		})
 	}
 	snapshotIsOld := target == nil || !older
@@ -512,34 +553,34 @@ func (a *application) studioComparison(c *ui.Context, cp document.Checkpoint, ta
 		}
 	}
 	_ = added
-	ui.Column(c).Gap(12).FillWidth().Children(func() {
+	ui.Column().Style(style.Gap(12), style.Width(style.Fill)).Children(func() {
 		for i, f := range d.Files {
-			a.studioFileCard(c.Key(f.Key), f, i, labels, cp, snapshotIsOld, target == nil)
+			a.studioFileCard(f, i, labels, cp, snapshotIsOld, target == nil)
 		}
 		if len(d.OrderChanges) > 0 {
-			a.studioOrderCard(c.Key("order"), d.OrderChanges, len(d.Files), labels)
+			a.studioOrderCard(d.OrderChanges, len(d.Files), labels)
 		}
 		if !d.Empty && d.UnchangedCount > 0 {
-			ui.Text(c, fmt.Sprintf("✓ 変更のないファイル %d件は省略しています", d.UnchangedCount)).FontSize(13).TextColor(t.TextMuted)
+			ui.Textf("✓ 変更のないファイル %d件は省略しています", d.UnchangedCount).Style(style.FontSize(13), style.TextColor(style.Palette.TextMuted))
 		}
 		if d.Empty {
-			ui.Text(c, "比較先と同じ内容です。戻しても何も変わりません。").FontSize(14).TextColor(t.TextMuted).Padding(24, 0)
+			ui.Text("比較先と同じ内容です。戻しても何も変わりません。").Style(style.FontSize(14), style.TextColor(style.Palette.TextMuted), style.Padding(24, 0))
 		}
-		ui.Text(c, "戻すときは、直前の状態を「"+shelterLabel+"」として自動で保存します。").FontSize(12).TextColor(t.TextMuted)
+		ui.Text("戻すときは、直前の状態を「"+shelterLabel+"」として自動で保存します。").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 	})
 }
 
-func (a *application) studioStats(c *ui.Context, plus, minus int, unit string) {
-	p := studioPalette(c)
+func (a *application) studioStats(plus, minus int, unit string) {
+	p := studioPalette()
 	if plus == 0 && minus == 0 {
 		return
 	}
-	ui.Row(c).Gap(8).Shrink(0).Children(func() {
+	ui.Row().Style(style.Gap(8), style.NoShrink(true)).Children(func() {
 		if plus > 0 {
-			ui.Text(c, "+"+formatCount(plus)+unit).FontSize(13).FontWeight(650).TextColor(p.insInk)
+			ui.Text("+"+formatCount(plus)+unit).Style(style.FontSize(13), style.FontWeight(650), style.TextColor(p.insInk))
 		}
 		if minus > 0 {
-			ui.Text(c, "−"+formatCount(minus)+unit).FontSize(13).FontWeight(650).TextColor(p.delInk)
+			ui.Text("−"+formatCount(minus)+unit).Style(style.FontSize(13), style.FontWeight(650), style.TextColor(p.delInk))
 		}
 	})
 }
@@ -554,24 +595,25 @@ func (a *application) cardOpen(key string, index int) bool {
 
 var diffKindLabels = map[string]string{"changed": "変更", "added": "追加", "removed": "削除", "relocated": "移動"}
 
-func (a *application) studioFileCard(c *ui.Context, f document.FileDiff, index int, labels studioLabels, cp document.Checkpoint, snapshotIsOld, againstCurrent bool) {
-	s, t, p := a.checkpoints.studio, c.Theme(), studioPalette(c)
+func (a *application) studioFileCard(f document.FileDiff, index int, labels studioLabels, cp document.Checkpoint, snapshotIsOld, againstCurrent bool) {
+	s, p := a.checkpoints.studio, studioPalette()
 	open := a.cardOpen(f.Key, index)
-	ui.Column(c).FillWidth().Radius(10).Border(1, t.Border).Background(p.panel).Clip().Children(func() {
-		ui.Row(c).Padding(6, 12, 6, 6).Gap(10).AlignItems(ui.Center).Children(func() {
-			toggle := ui.ButtonBase(c).Label(f.Name).Expanded(open).Grow(1).MinWidth(0).Height(36).Padding(0, 8).Gap(8).Radius(6).AlignItems(ui.Center).Justify(ui.Start)
-			if toggle.Hovered() {
-				toggle.Background(t.SurfaceHover)
-			}
+	ui.Column().Key("file:"+f.Key).Style(style.Width(style.Fill), style.Radius(10), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Background(p.panel), style.Overflow(style.Clip)).Children(func() {
+		ui.Row().Style(style.Padding(6, 12, 6, 6), style.Gap(10), style.Align(style.Center)).Children(func() {
+			toggle := ui.ButtonBase().Label(f.Name).Expanded(open).Style(
+				style.Grow(1), style.MinWidth(0), style.Height(36), style.Padding(0, 8), style.Gap(8),
+				style.Radius(6), style.Align(style.Center), style.Justify(style.Start),
+				style.Hover(style.Background(style.Palette.SurfaceHover)),
+			)
 			toggle.Children(func() {
 				mark := "›"
 				if open {
 					mark = "⌄"
 				}
-				ui.Text(c, mark).FontSize(14).Width(14).TextColor(t.TextMuted).Role(ui.RoleNone)
-				ui.Text(c, f.Name).FontSize(14).FontWeight(700).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Role(ui.RoleNone)
+				ui.Text(mark).Style(style.FontSize(14), style.Width(14), style.TextColor(style.Palette.TextMuted)).Role(ui.RoleNone)
+				ui.Text(f.Name).Style(style.FontSize(14), style.FontWeight(700), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1)).Role(ui.RoleNone)
 				if f.Folder != "" {
-					ui.Text(c, f.Folder).FontSize(12).TextColor(t.TextMuted).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Role(ui.RoleNone)
+					ui.Text(f.Folder).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1)).Role(ui.RoleNone)
 				}
 				badge := f.RelocationLabel
 				if badge == "" {
@@ -581,9 +623,9 @@ func (a *application) studioFileCard(c *ui.Context, f document.FileDiff, index i
 				if f.Kind == "added" {
 					bg = p.insBg
 				}
-				ui.Text(c, badge).FontSize(11).FontWeight(650).Padding(2, 8).Radius(10).Background(bg).Shrink(0).Role(ui.RoleNone)
-			}).OnClick(func() { s.open[f.Key] = !open })
-			a.studioStats(c, f.Plus, f.Minus, "")
+				ui.Text(badge).Style(style.FontSize(11), style.FontWeight(650), style.Padding(2, 8), style.Radius(10), style.Background(bg), style.NoShrink(true)).Role(ui.RoleNone)
+			}).OnClick(func() { s.open[f.Key] = !open; a.bumpScreen() })
+			a.studioStats(f.Plus, f.Minus, "")
 			// 「このファイルだけ戻す」 restores the checkpoint's side of the pair.
 			file := f.Old
 			if !snapshotIsOld {
@@ -598,27 +640,29 @@ func (a *application) studioFileCard(c *ui.Context, f document.FileDiff, index i
 				}
 				rel, err := document.RelativeStoredPath(a.checkpointWork(), file.Path)
 				if err == nil {
-					studioButton(c, "このファイルだけ戻す", false, false).OnClick(func() {
-						s.confirm = &studioConfirm{scope: "file", rel: rel, name: file.Name, relocatedFrom: relocated}
+					fileName := file.Name
+					studioButton("このファイルだけ戻す", false, false).OnClick(func() {
+						s.confirm = &studioConfirm{scope: "file", rel: rel, name: fileName, relocatedFrom: relocated}
+						a.bumpScreen()
 					})
 				}
 			}
 		})
 		if open {
-			a.studioFileBody(c, f, labels)
+			a.studioFileBody(f, labels)
 		}
 	})
 }
 
-func (a *application) segmentSpans(c *ui.Context, segments []document.Segment, keep byte) []ui.Span {
-	p := studioPalette(c)
+func (a *application) segmentSpans(segments []document.Segment, keep byte) []ui.Span {
+	p := studioPalette()
 	var spans []ui.Span
 	for _, seg := range segments {
 		switch {
 		case seg.Kind == 'd' && keep != 'a':
-			spans = append(spans, ui.Span{Text: seg.Text, Strikethrough: true, Background: p.delBg, Color: p.delInk})
+			spans = append(spans, ui.Span{Text: seg.Text, Style: style.Of(style.Strikethrough(true), style.Background(p.delBg), style.TextColor(p.delInk))})
 		case seg.Kind == 'a' && keep != 'd':
-			spans = append(spans, ui.Span{Text: seg.Text, Background: p.insBg, Color: p.insInk, Underline: true})
+			spans = append(spans, ui.Span{Text: seg.Text, Style: style.Of(style.Background(p.insBg), style.TextColor(p.insInk), style.Underline(true))})
 		case seg.Kind == 's':
 			spans = append(spans, ui.Span{Text: seg.Text})
 		}
@@ -629,26 +673,28 @@ func (a *application) segmentSpans(c *ui.Context, segments []document.Segment, k
 	return spans
 }
 
-func (a *application) prose(c *ui.Context, spans []ui.Span) ui.Element {
-	return ui.RichText(c, spans...).Font(a.settings.family).FontSize(16).LineHeight(2).Grow(1).MinWidth(0)
+func (a *application) prose(spans []ui.Span) ui.Element {
+	return ui.Spans(spans).Style(style.Font(a.settings.family), style.FontSize(16), style.LineHeight(2), style.Grow(1), style.MinWidth(0))
 }
 
-func (a *application) studioFileBody(c *ui.Context, f document.FileDiff, labels studioLabels) {
-	s, t, p := a.checkpoints.studio, c.Theme(), studioPalette(c)
+func (a *application) studioFileBody(f document.FileDiff, labels studioLabels) {
+	s, p := a.checkpoints.studio, studioPalette()
 	rows := f.Rows
 	if !s.all[f.Key] && len(rows) > studioMaxRows {
 		rows = rows[:studioMaxRows]
 	}
-	divider := func(e ui.Element) ui.Element { return e.BorderColor(t.Border).BorderWidth(1, 0, 0, 0) }
+	divider := func(e ui.Element) ui.Element {
+		return e.Style(style.BorderColor(style.Palette.Border), style.BorderWidth(1, 0, 0, 0))
+	}
 	lineNo := func(n int, width float32) {
-		ui.Text(c, strconv.Itoa(n)).FontSize(12).TextColor(t.TextMuted).Width(width).Shrink(0).TextAlign(ui.End).Padding(6, 14, 0, 0)
+		ui.Text(strconv.Itoa(n)).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.Width(width), style.NoShrink(true), style.TextAlign(style.End), style.Padding(6, 14, 0, 0))
 	}
 	if f.Kind == "relocated" && f.Old != nil && f.New != nil {
-		divider(ui.Column(c).Padding(14, 20).Gap(6)).Children(func() {
-			ui.Text(c, labels.oldLabel).FontSize(12).TextColor(t.TextMuted)
-			ui.Text(c, f.Old.Path).FontSize(14)
-			ui.Text(c, labels.newLabel).FontSize(12).TextColor(t.TextMuted)
-			ui.Text(c, f.New.Path).FontSize(14)
+		divider(ui.Column().Style(style.Padding(14, 20), style.Gap(6))).Children(func() {
+			ui.Text(labels.oldLabel).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+			ui.Text(f.Old.Path).Style(style.FontSize(14))
+			ui.Text(labels.newLabel).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+			ui.Text(f.New.Path).Style(style.FontSize(14))
 		})
 	}
 	if f.Kind == "added" || f.Kind == "removed" {
@@ -656,55 +702,55 @@ func (a *application) studioFileBody(c *ui.Context, f document.FileDiff, labels 
 		if f.Kind == "removed" {
 			source, note = f.Old, fmt.Sprintf("%sにはないファイルです（−%s字）", labels.newSide, formatCount(f.Minus))
 		}
-		divider(ui.Text(c, note).FontSize(13).TextColor(t.TextMuted).Padding(14, 20))
+		divider(ui.Text(note).Style(style.FontSize(13), style.TextColor(style.Palette.TextMuted), style.Padding(14, 20)))
 		if source != nil {
 			for _, para := range document.LeadingParagraphs(source.Text, 3) {
 				kind := byte('a')
 				if f.Kind == "removed" {
 					kind = 'd'
 				}
-				divider(ui.Row(c.Key(para.Line)).Padding(14, 24, 16, 0)).Children(func() {
+				divider(ui.Row().Key(para.Line).Style(style.Padding(14, 24, 16, 0))).Children(func() {
 					lineNo(para.Line, 52)
-					a.prose(c, a.segmentSpans(c, []document.Segment{{Kind: kind, Text: para.Text}}, 0))
+					a.prose(a.segmentSpans([]document.Segment{{Kind: kind, Text: para.Text}}, 0))
 				})
 			}
 		}
 	}
 	if len(rows) > 0 && s.side {
-		divider(ui.Row(c).Background(p.strong)).Children(func() {
-			ui.Text(c, labels.oldLabel).FontSize(12).FontWeight(700).Grow(1).Basis(0).Padding(8, 18).BorderColor(t.Border).BorderWidth(0, 1, 0, 0)
-			ui.Text(c, labels.newLabel).FontSize(12).FontWeight(700).Grow(1).Basis(0).Padding(8, 18)
+		divider(ui.Row().Style(style.Background(p.strong))).Children(func() {
+			ui.Text(labels.oldLabel).Style(style.FontSize(12), style.FontWeight(700), style.Grow(1), style.Basis(0), style.Padding(8, 18), style.BorderColor(style.Palette.Border), style.BorderWidth(0, 1, 0, 0))
+			ui.Text(labels.newLabel).Style(style.FontSize(12), style.FontWeight(700), style.Grow(1), style.Basis(0), style.Padding(8, 18))
 		})
 	}
 	for _, row := range rows {
 		segments := document.RowSegments(row)
-		ui.Column(c.Key(fmt.Sprint(row.OldLine, ":", row.NewLine))).FillWidth().Children(func() {
+		ui.Column().Key(fmt.Sprint(row.OldLine, ":", row.NewLine)).Style(style.Width(style.Fill)).Children(func() {
 			if row.GapBefore > 0 {
-				divider(ui.Text(c, fmt.Sprintf("⋯ %d段落 変更なし", row.GapBefore)).FontSize(12).TextColor(t.TextMuted).Padding(6, 20).Background(p.strong).FillWidth())
+				divider(ui.Textf("⋯ %d段落 変更なし", row.GapBefore).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.Padding(6, 20), style.Background(p.strong), style.Width(style.Fill)))
 			}
 			if !s.side {
 				line := row.NewLine
 				if !row.HasNew {
 					line = row.OldLine
 				}
-				divider(ui.Row(c).Padding(14, 24, 16, 0)).Children(func() {
+				divider(ui.Row().Style(style.Padding(14, 24, 16, 0))).Children(func() {
 					lineNo(line, 52)
-					a.prose(c, a.segmentSpans(c, segments, 0))
+					a.prose(a.segmentSpans(segments, 0))
 				})
 				return
 			}
-			divider(ui.Row(c)).Children(func() {
+			divider(ui.Row()).Children(func() {
 				col := func(has bool, n int, keep byte, missing string, border bool) {
-					e := ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(4).Padding(14, 18, 16)
+					e := ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(4), style.Padding(14, 18, 16))
 					if border {
-						e.BorderColor(t.Border).BorderWidth(0, 1, 0, 0)
+						e.Style(style.BorderColor(style.Palette.Border), style.BorderWidth(0, 1, 0, 0))
 					}
 					e.Children(func() {
 						if has {
-							ui.Text(c, strconv.Itoa(n)).FontSize(12).TextColor(t.TextMuted)
-							a.prose(c, a.segmentSpans(c, segments, keep))
+							ui.Text(strconv.Itoa(n)).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+							a.prose(a.segmentSpans(segments, keep))
 						} else {
-							ui.Text(c, missing).FontSize(13).TextColor(t.TextMuted)
+							ui.Text(missing).Style(style.FontSize(13), style.TextColor(style.Palette.TextMuted))
 						}
 					})
 				}
@@ -714,56 +760,64 @@ func (a *application) studioFileBody(c *ui.Context, f document.FileDiff, labels 
 		})
 	}
 	if len(f.Rows) > len(rows) {
-		divider(ui.Row(c).Padding(10, 20).Gap(12).AlignItems(ui.Center)).Children(func() {
-			ui.Text(c, fmt.Sprintf("ほかに %d 段落の変更があります", len(f.Rows)-len(rows))).FontSize(13).Grow(1)
-			studioButton(c, "すべて表示", false, false).OnClick(func() { s.all[f.Key] = true })
+		divider(ui.Row().Style(style.Padding(10, 20), style.Gap(12), style.Align(style.Center))).Children(func() {
+			ui.Textf("ほかに %d 段落の変更があります", len(f.Rows)-len(rows)).Style(style.FontSize(13), style.Grow(1))
+			studioButton("すべて表示", false, false).OnClick(func() { s.all[f.Key] = true; a.bumpScreen() })
 		})
 	}
 	if f.Kind == "changed" && len(f.Rows) == 0 {
-		divider(ui.Text(c, "空行だけが変わっています。").FontSize(13).TextColor(t.TextMuted).Padding(14, 20))
+		divider(ui.Text("空行だけが変わっています。").Style(style.FontSize(13), style.TextColor(style.Palette.TextMuted), style.Padding(14, 20)))
 	}
 }
 
-func (a *application) studioOrderCard(c *ui.Context, changes []document.OrderChange, index int, labels studioLabels) {
-	s, t, p := a.checkpoints.studio, c.Theme(), studioPalette(c)
+func (a *application) studioOrderCard(changes []document.OrderChange, index int, labels studioLabels) {
+	s, p := a.checkpoints.studio, studioPalette()
 	open := a.cardOpen("order", index)
-	ui.Column(c).FillWidth().Radius(10).Border(1, t.Border).Background(p.panel).Clip().Children(func() {
-		ui.Row(c).Padding(6, 12, 6, 6).Gap(10).AlignItems(ui.Center).Children(func() {
-			toggle := ui.ButtonBase(c).Label("フォルダの並び順").Expanded(open).Grow(1).MinWidth(0).Height(36).Padding(0, 8).Gap(8).Radius(6).AlignItems(ui.Center).Justify(ui.Start)
+	ui.Column().Key("order").Style(style.Width(style.Fill), style.Radius(10), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Background(p.panel), style.Overflow(style.Clip)).Children(func() {
+		ui.Row().Style(style.Padding(6, 12, 6, 6), style.Gap(10), style.Align(style.Center)).Children(func() {
+			toggle := ui.ButtonBase().Label("フォルダの並び順").Expanded(open).Style(
+				style.Grow(1), style.MinWidth(0), style.Height(36), style.Padding(0, 8), style.Gap(8),
+				style.Radius(6), style.Align(style.Center), style.Justify(style.Start),
+				style.Hover(style.Background(style.Palette.SurfaceHover)),
+			)
 			toggle.Children(func() {
 				mark := "›"
 				if open {
 					mark = "⌄"
 				}
-				ui.Text(c, mark).FontSize(14).Width(14).TextColor(t.TextMuted).Role(ui.RoleNone)
-				ui.Text(c, "フォルダの並び順").FontSize(14).FontWeight(700).Role(ui.RoleNone)
-				ui.Text(c, "並び順").FontSize(11).FontWeight(650).Padding(2, 8).Radius(10).Background(p.strong).Role(ui.RoleNone)
-			}).OnClick(func() { s.open["order"] = !open })
-			studioButton(c, "並び順だけ戻す", false, false).OnClick(func() { s.confirm = &studioConfirm{scope: "order"} })
+				ui.Text(mark).Style(style.FontSize(14), style.Width(14), style.TextColor(style.Palette.TextMuted)).Role(ui.RoleNone)
+				ui.Text("フォルダの並び順").Style(style.FontSize(14), style.FontWeight(700)).Role(ui.RoleNone)
+				ui.Text("並び順").Style(style.FontSize(11), style.FontWeight(650), style.Padding(2, 8), style.Radius(10), style.Background(p.strong)).Role(ui.RoleNone)
+			}).OnClick(func() { s.open["order"] = !open; a.bumpScreen() })
+			studioButton("並び順だけ戻す", false, false).OnClick(func() {
+				s.confirm = &studioConfirm{scope: "order"}
+				a.bumpScreen()
+			})
 		})
 		if !open {
 			return
 		}
 		for _, change := range changes {
-			ui.Column(c.Key(change.Folder)).Padding(14, 20).Gap(6).BorderColor(t.Border).BorderWidth(1, 0, 0, 0).Children(func() {
+			ui.Column().Key(change.Folder).Style(style.Padding(14, 20), style.Gap(6), style.BorderColor(style.Palette.Border), style.BorderWidth(1, 0, 0, 0)).Children(func() {
 				if len(changes) > 1 {
 					folder := change.Folder
 					if folder == "" {
 						folder = "プロジェクト直下"
 					}
-					ui.Text(c, folder).FontSize(12).FontWeight(700)
+					ui.Text(folder).Style(style.FontSize(12), style.FontWeight(700))
 				}
-				ui.Text(c, labels.oldLabel).FontSize(12).TextColor(t.TextMuted)
-				ui.Text(c, strings.Join(change.Before, " → ")).FontSize(14)
-				ui.Text(c, labels.newLabel).FontSize(12).TextColor(t.TextMuted)
-				ui.Text(c, strings.Join(change.After, " → ")).FontSize(14)
+				ui.Text(labels.oldLabel).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+				ui.Text(strings.Join(change.Before, " → ")).Style(style.FontSize(14))
+				ui.Text(labels.newLabel).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+				ui.Text(strings.Join(change.After, " → ")).Style(style.FontSize(14))
 			})
 		}
 	})
 }
 
 // studioDialog is the screen's own question before a restore.
-func (a *application) studioDialog(c *ui.Context) {
+func (a *application) studioDialog() {
+	c := ui.Current()
 	s := a.checkpoints.studio
 	if s == nil || s.confirm == nil {
 		return
@@ -773,7 +827,7 @@ func (a *application) studioDialog(c *ui.Context) {
 		s.confirm = nil
 		return
 	}
-	cp, q, t := *selected, *s.confirm, c.Theme()
+	cp, q := *selected, *s.confirm
 	at := stamp(cp.CreatedAt)
 	title, body := "", ""
 	switch q.scope {
@@ -793,102 +847,115 @@ func (a *application) studioDialog(c *ui.Context) {
 	default:
 		title, body = "「"+q.name+"」だけ戻す", "このファイルの本文を "+at+" の状態に戻します。ほかのファイルはそのままです。"
 	}
-	width, _ := c.Size()
-	open := true
-	run := false
-	ui.DialogBase(c.Key("checkpoint confirm"), &open, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.Hex("#000000").Alpha(.32))
-		panel.Label(title).Width(460).MaxWidth(max(0, width-32)).Padding(24).Gap(14).Radius(14).Background(studioPalette(c).panel).
-			Shadow(0, 24, 60, 0, ui.Hex("#000000").Alpha(.2))
-		ui.Text(c, title).FontSize(18).FontWeight(700).Role(ui.RoleHeading)
-		ui.Text(c, body).FontSize(14).LineHeight(1.8)
-		ui.Text(c, "今の状態は「"+shelterLabel+"」として自動で保存されるので、あとから元に戻せます。").FontSize(13).LineHeight(1.7).
-			Padding(10, 12).Radius(8).Background(studioPalette(c).strong).TextColor(t.TextMuted)
-		ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
-			studioButton(c, "キャンセル", false, false).OnClick(func() { open = false })
-			if studioButton(c, "戻す", true, false).AutoFocus().Clicked() {
-				run = true
-			}
-		})
+	width := c.Size().Get().Width
+	openSig := ui.NewSignal(true)
+	ui.Watch(openSig.Get, func(v, _ bool) {
+		if !v && s.confirm != nil {
+			s.confirm = nil
+			a.bumpScreen()
+		}
 	})
-	if !open {
+	runRestore := func() {
 		s.confirm = nil
-		return
-	}
-	if !run {
-		return
-	}
-	s.confirm = nil
-	ok := false
-	switch q.scope {
-	case "all":
-		ok = a.restoreCheckpoint(cp, true)
-	case "order":
-		ok = a.restoreCheckpointOrder(cp)
-	default:
-		ok = a.restoreCheckpointFile(cp, q.rel, q.relocatedFrom)
-	}
-	if ok {
-		what := "「" + q.name + "」を戻しました。"
+		ok := false
 		switch q.scope {
 		case "all":
-			what = "「" + cp.Label + "」の時点に戻しました。"
+			ok = a.restoreCheckpoint(cp, true)
 		case "order":
-			what = "フォルダの並び順を戻しました。"
+			ok = a.restoreCheckpointOrder(cp)
+		default:
+			ok = a.restoreCheckpointFile(cp, q.rel, q.relocatedFrom)
 		}
-		s.banner = what + "直前の状態は「" + shelterLabel + "」として保存してあります。"
-		s.selected = cp.ID
-		a.loadStudioCurrent()
+		if ok {
+			what := "「" + q.name + "」を戻しました。"
+			switch q.scope {
+			case "all":
+				what = "「" + cp.Label + "」の時点に戻しました。"
+			case "order":
+				what = "フォルダの並び順を戻しました。"
+			}
+			s.banner = what + "直前の状態は「" + shelterLabel + "」として保存してあります。"
+			s.selected = cp.ID
+			a.loadStudioCurrent()
+		}
+		a.bumpAll()
 	}
+	ui.DialogBase(openSig, func(backdrop, panel ui.Element) {
+		backdrop.Style(style.Background(style.Hex("#000000").Alpha(.32)))
+		panel.Key("checkpoint confirm").Label(title).Style(
+			style.Width(460), style.MaxWidth(max(0, width-32)),
+			style.Padding(24), style.Gap(14), style.Radius(14),
+			style.Background(studioPalette().panel),
+			style.Shadow(style.BoxShadow{Y: 24, Blur: 60, Color: style.Hex("#000000").Alpha(.2)}),
+		)
+		ui.Text(title).Style(style.FontSize(18), style.FontWeight(700)).Role(ui.RoleHeading)
+		ui.Text(body).Style(style.FontSize(14), style.LineHeight(1.8))
+		ui.Text("今の状態は「"+shelterLabel+"」として自動で保存されるので、あとから元に戻せます。").Style(style.FontSize(13), style.LineHeight(1.7), style.Padding(10, 12), style.Radius(8), style.Background(studioPalette().strong), style.TextColor(style.Palette.
+			TextMuted))
+		ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
+			studioButton("キャンセル", false, false).OnClick(func() {
+				s.confirm = nil
+				a.bumpScreen()
+			})
+			studioButton("戻す", true, false).AutoFocus().OnClick(runRestore)
+		})
+	})
 }
 
 // checkpointDetailsDialog is 「名前とメモを編集」.
-func (a *application) checkpointDetailsDialog(c *ui.Context) {
+func (a *application) checkpointDetailsDialog() {
+	c := ui.Current()
 	e := a.checkpoints.edit
 	if e == nil {
 		return
 	}
-	t, colors := c.Theme(), portalColors(c)
-	width, _ := c.Size()
-	open, save := true, false
-	ui.DialogBase(c.Key("checkpoint details"), &open, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.Hex("#000000").Alpha(.32))
-		panel.Label("名前とメモを編集").Width(440).MaxWidth(max(0, width-32)).Background(colors.band).Border(1, t.Border).Radius(10).Clip().
-			Shadow(0, 12, 32, 0, ui.Hex("#000000").Alpha(.32))
-		ui.Text(c, "名前とメモを編集").FontSize(15).FontWeight(650).Padding(10, 14).Background(colors.page).FillWidth().
-			BorderColor(t.Border).BorderWidth(0, 0, 1, 0).Role(ui.RoleHeading)
-		ui.Column(c).Padding(14).Gap(8).Children(func() {
-			ui.Text(c, "名前").FontSize(13)
-			if ui.TextInput(c, &e.label).Label("名前").Placeholder("例：第2稿に入る前").Height(32).AutoFocus().Submitted() {
-				save = true
-			}
-			ui.Text(c, "メモ").FontSize(13)
-			ui.TextArea(c, &e.memo).Label("メモ").Placeholder("例: 終盤の分岐前。会話のテンポを試す").Height(96)
-			ui.Row(c).Gap(8).Justify(ui.End).Padding(6, 0, 0).Children(func() {
-				if setupButton(c, colors, "キャンセル", false, false).MinWidth(88).Clicked() {
-					open = false
-				}
-				if setupButton(c, colors, "変更", false, true).MinWidth(88).Clicked() {
-					save = true
-				}
+	colors := portalColors()
+	width := c.Size().Get().Width
+	openSig := ui.NewSignal(true)
+	ui.Watch(openSig.Get, func(v, _ bool) {
+		if !v && a.checkpoints.edit == e {
+			a.checkpoints.edit = nil
+			a.bumpModals()
+		}
+	})
+	ui.DialogBase(openSig, func(backdrop, panel ui.Element) {
+		backdrop.Style(style.Background(style.Hex("#000000").Alpha(.32)))
+		panel.Key("checkpoint details").Label("名前とメモを編集").Style(
+			style.Width(440), style.MaxWidth(max(0, width-32)),
+			style.Background(colors.band), style.BorderWidth(1), style.BorderColor(style.Palette.Border),
+			style.Radius(10), style.Overflow(style.Clip),
+			style.Shadow(style.BoxShadow{Y: 12, Blur: 32, Color: style.Hex("#000000").Alpha(.32)}),
+		)
+		ui.Text("名前とメモを編集").Style(style.FontSize(15), style.FontWeight(650), style.Padding(10, 14), style.Background(colors.page), style.Width(style.Fill), style.BorderColor(style.Palette.
+			Border), style.BorderWidth(0, 0, 1, 0)).Role(ui.RoleHeading)
+		ui.Column().Style(style.Padding(14), style.Gap(8)).Children(func() {
+			ui.Text("名前").Style(style.FontSize(13))
+			ui.TextInput(bindField(&e.label)).Placeholder("例：第2稿に入る前").OnSubmit(func() {
+				a.saveCheckpointDetails()
+			}).Label("名前").Style(style.Height(32)).AutoFocus()
+
+			ui.Text("メモ").Style(style.FontSize(13))
+			ui.TextArea(bindField(&e.memo)).Placeholder("例: 終盤の分岐前。会話のテンポを試す").Label("メモ").Style(style.Height(96))
+			ui.Row().Style(style.Gap(8), style.Justify(style.End), style.Padding(6, 0, 0)).Children(func() {
+				setupButton(colors, "キャンセル", false, false).Style(style.MinWidth(88)).OnClick(func() {
+					a.checkpoints.edit = nil
+					a.bumpModals()
+				})
+				setupButton(colors, "変更", false, true).Style(style.MinWidth(88)).OnClick(func() {
+					a.saveCheckpointDetails()
+				})
 			})
 		})
 	})
-	switch {
-	case save:
-		a.saveCheckpointDetails()
-	case !open:
-		a.checkpoints.edit = nil
-	}
 }
 
 // --- the files panel's section (WorkspaceSidebar's renderSnapshotSection) ----
 
-func (a *application) checkpointSection(c *ui.Context, disabled bool) {
+func (a *application) checkpointSection(disabled bool) {
 	if a.checkpointWork() == "" || !a.state.settingBool("showCheckpointSection", true) {
 		return
 	}
-	t, colors := c.Theme(), panelTheme(c)
+	colors := panelTheme()
 	collapsed := a.state.settingBool("checkpointSectionCollapsed", false)
 	list := a.checkpoints.list
 	var manual, shelters []document.Checkpoint
@@ -903,72 +970,85 @@ func (a *application) checkpointSection(c *ui.Context, disabled bool) {
 	}
 	allManual := len(manual)
 	manual = manual[:min(5, len(manual))]
-	padding := []float32{7, 10, 9}
+	padBottom := float32(9)
 	if collapsed {
-		padding = []float32{7, 10}
+		padBottom = 7
 	}
-	ui.Column(c.Key("checkpoint dock")).Shrink(0).MaxHeight(260).Padding(padding...).BorderColor(t.Border).BorderWidth(1, 0, 0, 0).
+	ui.Column().Key("checkpoint dock").Style(style.NoShrink(true), style.MaxHeight(260), style.BorderColor(style.Palette.Border), style.BorderWidth(1, 0, 0, 0), style.Padding(7, 10, padBottom)).
 		Role(ui.RoleGroup).Label("スナップショット").Children(func() {
-		headerPad := []float32{0, 1, 5}
+		headerPadBottom := float32(5)
 		if collapsed {
-			headerPad = []float32{0, 1, 0}
+			headerPadBottom = 0
 		}
-		ui.Row(c).MinHeight(28).Padding(headerPad...).Gap(8).AlignItems(ui.Center).Children(func() {
+		ui.Row().Style(style.MinHeight(28), style.Gap(8), style.Align(style.Center), style.Padding(0, 1, headerPadBottom)).Children(func() {
 			chevron := "chevronDown"
 			if collapsed {
 				chevron = "chevronRight"
 			}
-			toggle := ui.ButtonBase(c).Label("チェックポイント").Expanded(!collapsed).Grow(1).MinWidth(0).Height(24).Gap(6).AlignItems(ui.Center).Justify(ui.Start)
-			ink := t.TextMuted
-			if toggle.Hovered() {
-				ink = t.Text
+			toggleHovered := ui.NewSignal(false)
+			toggle := ui.ButtonBase().Label("チェックポイント").Expanded(!collapsed).
+				Style(style.Grow(1), style.MinWidth(0), style.Height(24), style.Gap(6), style.Align(style.Center), style.Justify(style.Start)).
+				OnHover(toggleHovered.Set)
+			ink := func() style.Color {
+				if toggleHovered.Get() {
+					return style.Palette.Text
+				}
+				return style.Palette.TextMuted
 			}
 			toggle.Children(func() {
-				ui.Icon(c, writingIcons[chevron]).Size(11, 11).Shrink(0).TextColor(ink)
-				ui.Text(c, "チェックポイント").FontSize(12).FontWeight(700).TextColor(ink).SingleLine().Role(ui.RoleNone)
+				ui.Icon(writingIcons[chevron]).Style(style.Width(11), style.Height(11), style.NoShrink(true), style.TextColor(ink))
+				ui.Text("チェックポイント").Style(style.FontSize(12), style.FontWeight(700), style.TextColor(ink), style.SingleLine(true)).Role(ui.RoleNone)
 			}).OnClick(func() {
 				a.state.setSettingBool("checkpointSectionCollapsed", !collapsed)
 				a.saveState()
+				a.bumpPanels()
 			})
 			plusSize := float32(13)
 			if collapsed {
 				plusSize = 12
 			}
-			addBtn := ui.ButtonBase(c).Role(ui.RoleButton).
+			addHovered := ui.NewSignal(false)
+			addBtn := ui.ButtonBase().Role(ui.RoleButton).
 				Label("今の状態を保存点にする（Ctrl+Shift+S）").Tooltip("今の状態を保存点にする（Ctrl+Shift+S）").
-				Size(22, 22).Radius(5).AlignItems(ui.Center).Justify(ui.Center).FocusRingOffset(-2).Disabled(disabled)
-			addInk := t.TextMuted
-			if disabled {
-				addInk = addInk.Alpha(.45)
-			} else if addBtn.Hovered() || addBtn.Pressed() {
-				addBtn.Background(t.SurfaceHover)
-				addInk = t.Text
+				Style(style.Width(22), style.Height(22), style.Radius(5), style.Align(style.Center), style.Justify(style.Center)).
+				FocusRingOffset(-2).Disabled(disabled)
+			if !disabled {
+				addBtn.Style(styleHoverPressed(style.Background(style.Palette.SurfaceHover))).OnHover(addHovered.Set)
+			}
+			addInk := func() style.Color {
+				if disabled {
+					return style.Palette.TextMuted.Alpha(.45)
+				}
+				if addHovered.Get() {
+					return style.Palette.Text
+				}
+				return style.Palette.TextMuted
 			}
 			addBtn.Children(func() {
-				ui.Icon(c, writingIcons["plus"]).Size(plusSize, plusSize).Shrink(0).TextColor(addInk)
+				ui.Icon(writingIcons["plus"]).Style(style.Width(plusSize), style.Height(plusSize), style.NoShrink(true), style.TextColor(addInk))
 			}).OnClick(a.quickCheckpoint)
 		})
 		if collapsed {
 			return
 		}
-		ui.Scroll(c.Key("checkpoint list")).MinHeight(0).Shrink(1).Children(func() {
-			ui.Column(c).FillWidth().Gap(2).Padding(1, 1, 4).Children(func() {
+		ui.ScrollView().Key("checkpoint list").Style(style.MinHeight(0), style.Shrink(1)).Children(func() {
+			ui.Column().Style(style.Width(style.Fill), style.Gap(2), style.Padding(1, 1, 4)).Children(func() {
 				if len(manual) == 0 && len(shelters) == 0 {
-					ui.Text(c, "チェックポイントはまだありません").FontSize(11).TextColor(colors.faint).Padding(4, 6)
+					ui.Text("チェックポイントはまだありません").Style(style.FontSize(11), style.TextColor(colors.faint), style.Padding(4, 6))
 					return
 				}
 				if len(manual) == 0 {
-					ui.Text(c, "手動チェックポイントはまだありません").FontSize(11).TextColor(colors.faint).Padding(4, 6)
+					ui.Text("手動チェックポイントはまだありません").Style(style.FontSize(11), style.TextColor(colors.faint), style.Padding(4, 6))
 				}
 				for _, cp := range manual {
-					a.checkpointItem(c.Key(cp.ID), cp, disabled)
+					a.checkpointItem(cp, disabled)
 				}
 				label := "チェックポイント画面で見る"
 				if allManual > len(manual) {
 					label = fmt.Sprintf("すべて見る（%d件）", len(list))
 				}
-				ui.ButtonBase(c).Label(label).Padding(2, 6).Radius(4).Margin(4, 0, 0).AlignSelf(ui.Start).Disabled(disabled).Children(func() {
-					ui.Text(c, label).FontSize(11).TextColor(t.TextMuted).Role(ui.RoleNone)
+				ui.ButtonBase().Label(label).Style(style.Padding(2, 6), style.Radius(4), style.AlignSelf(style.Start), style.Margin(4, 0, 0)).Disabled(disabled).Children(func() {
+					ui.Text(label).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted)).Role(ui.RoleNone)
 				}).OnClick(func() { a.openCheckpointStudio("") })
 				if len(shelters) > 0 {
 					s := &a.checkpoints
@@ -976,14 +1056,14 @@ func (a *application) checkpointSection(c *ui.Context, disabled bool) {
 					if s.shelterOpen {
 						chevron = "chevronDown"
 					}
-					ui.ButtonBase(c).Label(shelterLabel).Expanded(s.shelterOpen).Height(24).Gap(6).AlignItems(ui.Center).Justify(ui.Start).Children(func() {
-						ui.Icon(c, writingIcons[chevron]).Size(11, 11).Shrink(0).TextColor(t.TextMuted)
-						ui.Text(c, shelterLabel).FontSize(11).TextColor(t.TextMuted).SingleLine().Role(ui.RoleNone)
-						ui.Text(c, fmt.Sprintf("%d件", len(shelters))).FontSize(11).TextColor(colors.faint).SingleLine().Role(ui.RoleNone)
-					}).OnClick(func() { s.shelterOpen = !s.shelterOpen })
+					ui.ButtonBase().Label(shelterLabel).Expanded(s.shelterOpen).Style(style.Height(24), style.Gap(6), style.Align(style.Center), style.Justify(style.Start)).Children(func() {
+						ui.Icon(writingIcons[chevron]).Style(style.Width(11), style.Height(11), style.NoShrink(true), style.TextColor(style.Palette.TextMuted))
+						ui.Text(shelterLabel).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.SingleLine(true)).Role(ui.RoleNone)
+						ui.Textf("%d件", len(shelters)).Style(style.FontSize(11), style.TextColor(colors.faint), style.SingleLine(true)).Role(ui.RoleNone)
+					}).OnClick(func() { s.shelterOpen = !s.shelterOpen; a.bumpPanels() })
 					if s.shelterOpen {
 						for _, cp := range shelters {
-							a.checkpointItem(c.Key(cp.ID), cp, disabled)
+							a.checkpointItem(cp, disabled)
 						}
 					}
 				}
@@ -992,27 +1072,32 @@ func (a *application) checkpointSection(c *ui.Context, disabled bool) {
 	})
 }
 
-func (a *application) checkpointItem(c *ui.Context, cp document.Checkpoint, disabled bool) {
-	t, colors := c.Theme(), panelTheme(c)
+func (a *application) checkpointItem(cp document.Checkpoint, disabled bool) {
+	colors := panelTheme()
 	tooltip := cp.Label
 	if cp.Memo != "" {
 		tooltip += "\n" + cp.Memo
 	}
-	ui.Row(c).FillWidth().Gap(4).Padding(1, 0, 1, 6).Radius(5).AlignItems(ui.Center).Children(func() {
-		body := ui.ButtonBase(c).Label(cp.Label).Tooltip(tooltip + "\nクリックで変更を見る").Grow(1).MinWidth(0).Height(22).Gap(6).AlignItems(ui.Center).Justify(ui.Start).Disabled(disabled)
-		ink := t.TextMuted
-		if body.Hovered() {
-			ink = t.Text
+	ui.Row().Key("cp:"+cp.ID).Style(style.Width(style.Fill), style.Gap(4), style.Padding(1, 0, 1, 6), style.Radius(5), style.Align(style.Center)).Children(func() {
+		bodyHovered := ui.NewSignal(false)
+		body := ui.ButtonBase().Label(cp.Label).Tooltip(tooltip+"\nクリックで変更を見る").
+			Style(style.Grow(1), style.MinWidth(0), style.Height(22), style.Gap(6), style.Align(style.Center), style.Justify(style.Start)).
+			Disabled(disabled).OnHover(bodyHovered.Set)
+		ink := func() style.Color {
+			if bodyHovered.Get() {
+				return style.Palette.Text
+			}
+			return style.Palette.TextMuted
 		}
 		body.Children(func() {
-			ui.Text(c, cp.Label).FontSize(12).FontWeight(700).TextColor(ink).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Role(ui.RoleNone)
+			ui.Text(cp.Label).Style(style.FontSize(12), style.FontWeight(700), style.TextColor(ink), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1)).Role(ui.RoleNone)
 			if isShelter(cp) {
-				ui.Text(c, "退避").FontSize(10).Padding(0, 4).Radius(3).Background(colors.strong).TextColor(t.TextMuted).Shrink(0).Role(ui.RoleNone)
+				ui.Text("退避").Style(style.FontSize(10), style.Padding(0, 4), style.Radius(3), style.Background(colors.strong), style.TextColor(style.Palette.TextMuted), style.NoShrink(true)).Role(ui.RoleNone)
 			}
-			ui.Box(c).Grow(1)
-			ui.Text(c, a.checkpointAge(cp.CreatedAt)).FontSize(10).TextColor(colors.faint).SingleLine().Shrink(0).Role(ui.RoleNone)
+			ui.Box().Style(style.Grow(1))
+			ui.Text(a.checkpointAge(cp.CreatedAt)).Style(style.FontSize(10), style.TextColor(colors.faint), style.SingleLine(true), style.NoShrink(true)).Role(ui.RoleNone)
 		}).OnClick(func() { a.openCheckpointStudio(cp.ID) })
-		chromeButton(c, "･･･", cp.Label+"のメニュー", 22, 20, disabled).PopoverMenuButton(func(m *ui.Menu) {
+		chromeButton("･･･", cp.Label+"のメニュー", 22, 20, disabled).PopoverMenuButton(func(m *ui.Menu) {
 			t := msTime(cp.CreatedAt)
 			m.Item(fmt.Sprintf("作成日時　%04d-%02d-%02d %02d:%02d", t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute())).Disabled(true)
 			// Tauri counts the spaces as the countWhitespace setting says.
@@ -1027,36 +1112,55 @@ func (a *application) checkpointItem(c *ui.Context, cp document.Checkpoint, disa
 			}
 			m.Item("メモ　" + memo).Disabled(true)
 			m.Separator()
-			if m.Item("変更を見る").Chosen() {
+			m.Item("変更を見る").OnClick(func() {
 				a.openCheckpointStudio(cp.ID)
+			})
+			if cp.Reason == document.CheckpointManual {
+				m.Item("名前とメモを編集").OnClick(func() {
+					a.askCheckpointDetails(cp)
+				})
 			}
-			if cp.Reason == document.CheckpointManual && m.Item("名前とメモを編集").Chosen() {
-				a.askCheckpointDetails(cp)
-			}
-			if m.Item("この時点に戻す").Chosen() {
+			m.Item("この時点に戻す").OnClick(func() {
 				a.askRestoreCheckpoint(cp)
-			}
-			if cp.Reason == document.CheckpointManual && m.Item("削除").Chosen() {
-				a.askDeleteCheckpoint(cp)
+			})
+			if cp.Reason == document.CheckpointManual {
+				m.Item("削除").OnClick(func() {
+					a.askDeleteCheckpoint(cp)
+				})
 			}
 		})
 	})
 }
 
 // checkpointStatus is the status bar's CheckpointStatus.
-func (a *application) checkpointStatus(c *ui.Context) {
+func (a *application) checkpointStatus() {
 	if !a.showCheckpointStatus() {
 		return
 	}
-	t := c.Theme()
-	label, tooltip, latest := a.checkpointStatusLabel()
-	b := ui.ButtonBase(c.Key("checkpoint status")).Label(label).Tooltip(tooltip).Height(20).Padding(0, 6).Radius(4).Shrink(0)
-	if b.Hovered() {
-		b.Background(t.SurfaceHover)
-	}
+
+	b := ui.ButtonBase().Key("checkpoint status").
+		Label(func() string {
+			_ = a.ui.status.Get()
+			label, _, _ := a.checkpointStatusLabel()
+			return label
+		}).
+		Tooltip(func() string {
+			_ = a.ui.status.Get()
+			_, tooltip, _ := a.checkpointStatusLabel()
+			return tooltip
+		}).
+		Style(
+			style.Height(20), style.Padding(0, 6), style.Radius(4), style.NoShrink(true),
+			style.Hover(style.Background(style.Palette.SurfaceHover)),
+		)
 	b.Children(func() {
-		ui.Text(c, label).FontSize(11).TextColor(t.TextMuted).SingleLine().Role(ui.RoleNone)
+		ui.Text(func() string {
+			_ = a.ui.status.Get()
+			label, _, _ := a.checkpointStatusLabel()
+			return label
+		}).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.SingleLine(true)).Role(ui.RoleNone)
 	}).OnClick(func() {
+		_, _, latest := a.checkpointStatusLabel()
 		if latest == nil {
 			a.quickCheckpoint()
 		} else {

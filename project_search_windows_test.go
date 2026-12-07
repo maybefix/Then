@@ -76,7 +76,7 @@ func TestProjectSearchComparison(t *testing.T) {
 			// which the checkpoint tests cover.
 			app.state.setSettingBool("showCheckpointSection", false)
 			original := app.addTab(body, file)
-			view := ui.NewTester(app.view, mode.width, mode.height)
+			view := ui.NewTester(app.view, float32(mode.width), float32(mode.height))
 			view.SetScale(mode.scale)
 			view.UseScreenReader()
 			click := func(label string) {
@@ -173,7 +173,7 @@ func TestProjectSearchComparison(t *testing.T) {
 				t.Fatalf("first result: %+v", first)
 			}
 			if dir := os.Getenv("THEN_PROJECT_SEARCH_SCREENSHOTS"); dir != "" {
-				view.Move(0, 0)
+				view.MoveTo(ui.Point{X: 0, Y: 0})
 				f, err := os.Create(filepath.Join(dir, "go-project-search-"+mode.name+"-results.png"))
 				if err != nil {
 					t.Fatal(err)
@@ -212,13 +212,13 @@ func TestProjectSearchComparison(t *testing.T) {
 			jump := func(path, label, selection string, tabs int) {
 				t.Helper()
 				scrollX, scrollY := panel.X+panel.W/2, panel.Y+panel.H-40
-				view.Scroll(scrollX, scrollY, 0, -1000)
+				view.Scroll(ui.Point{X: scrollX, Y: scrollY}, 0, -1000)
 				for attempt := 0; attempt < 8; attempt++ {
 					item, ok := result(path, label)
 					b := item.Bounds
 					y := b.Y + b.H/2
 					if ok && y >= panel.Y+178 && y < panel.Y+panel.H-12 {
-						view.ClickAt(b.X+b.W/2, y)
+						view.ClickAt(ui.Point{X: b.X + b.W/2, Y: y})
 						settle()
 						if app.active.file.Path != filepath.Join(root, path) || len(app.tabs) != tabs ||
 							selected(app.active) != selection || !view.Focused(mode.body) {
@@ -227,7 +227,7 @@ func TestProjectSearchComparison(t *testing.T) {
 						}
 						return
 					}
-					view.Scroll(scrollX, scrollY, 0, 82)
+					view.Scroll(ui.Point{X: scrollX, Y: scrollY}, 0, 82)
 				}
 				t.Fatalf("could not reach %s in %q", label, path)
 			}
@@ -309,7 +309,7 @@ func TestProjectSearchComparison(t *testing.T) {
 			target := filepath.Join(root, nested)
 			tree.reveal(target)
 			b := tree.row(target).Bounds
-			view.ClickAt(b.X+b.W/2, b.Y+b.H/2)
+			view.ClickAt(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
 			settle()
 			if app.active != second || !view.Focused(mode.body) || len(app.tabs) != 2 {
 				t.Fatal("tree navigation no longer selects and focuses the existing tab")

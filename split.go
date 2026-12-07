@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
 	"thennative/internal/editor"
@@ -123,6 +124,7 @@ func (a *application) showTabBeside(tab *manuscriptTab) {
 	}
 	a.split = &documentSplit{scope: a.splitScope(), other: tab, activeRight: right}
 	current.editor.Focus()
+	a.bumpApp()
 }
 
 func (a *application) applyMirrorSettings(tab *manuscriptTab) {
@@ -164,6 +166,7 @@ func (a *application) openSameFileSplit(tab *manuscriptTab) {
 	}
 	a.applyMirrorSettings(tab)
 	tab.editor.Focus()
+	a.bumpApp()
 }
 
 // swapSameFileFocus promotes the passive mirror pane of a same-file split to
@@ -181,6 +184,8 @@ func (a *application) swapSameFileFocus() {
 	a.split.activeRight = !a.split.activeRight
 	tab.editor.SetPassive(false)
 	a.split.mirror.SetPassive(true)
+	a.wireEditor(tab)
+	a.bumpApp()
 }
 
 func (a *application) swapDocumentPanes() {
@@ -191,6 +196,7 @@ func (a *application) swapDocumentPanes() {
 	// Each document keeps its width when the panes trade sides.
 	a.leftPaneWidth = 100 - a.paneWidth()
 	a.active.editor.Focus()
+	a.bumpApp()
 }
 
 // openTabBeside is the tab menu's 「隣のペインで開く」 and 「左右に分割」.
@@ -259,6 +265,7 @@ func (a *application) closeDocumentSplit() {
 	if a.active != nil {
 		a.active.editor.Focus()
 	}
+	a.bumpApp()
 }
 
 // canSplit is the tab menu's condition for 「左右に分割」 on the active tab.
@@ -290,7 +297,7 @@ type splitPaneView struct {
 type splitPaneKey struct{ ed *editor.Editor }
 
 // documentPanes draws the active editor, or both panes of a split.
-func (a *application) documentPanes(c *ui.Context, tab *manuscriptTab, width float32) {
+func (a *application) documentPanes(tab *manuscriptTab, width float32) {
 	a.activePaneInset, a.activePaneWidth = 0, width
 	if a.active != nil {
 		tab = a.active
@@ -303,7 +310,7 @@ func (a *application) documentPanes(c *ui.Context, tab *manuscriptTab, width flo
 	if (beside == nil && !sameFile) || a.focusMode {
 		tab.editor.SetPassive(false)
 		a.applyTabSettings(tab)
-		a.writingEditor(c, tab)
+		a.writingEditor(tab)
 		return
 	}
 	activePane := splitPaneView{tab: tab, ed: tab.editor, active: true, sameFile: sameFile}
@@ -323,53 +330,97 @@ func (a *application) documentPanes(c *ui.Context, tab *manuscriptTab, width flo
 	} else {
 		a.activePaneWidth = width - leftWidth
 	}
-	t := c.Theme()
-	ui.Row(c.Key("document panes")).Fill().Children(func() {
+
+	ui.Row().Key("document panes").Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 		for i, pane := range []splitPaneView{left, right} {
-			column := ui.Column(c.Key(splitPaneKey{pane.ed})).FillHeight().MinWidth(0).Clip()
+			attrs := []style.Attr{style.Height(style.Fill), style.MinWidth(0), style.Overflow(style.Clip)}
 			if i == 0 {
-				column.Width(leftWidth).Shrink(0)
+				attrs = append(attrs, style.Width(leftWidth), style.NoShrink(true))
 			} else {
-				column.Grow(1).BorderColor(t.Border).BorderWidth(0, 0, 0, 1)
+				attrs = append(attrs, style.Grow(1), style.BorderColor(style.Palette.Border), style.BorderWidth(0, 0, 0, 1))
 			}
-			column.Children(func() { a.documentPane(c, pane) })
+			ui.Column().Key(splitPaneKey{pane.ed}).Style(attrs...).Children(func() { a.documentPane(pane) })
 		}
 	})
-	divider := ui.Box(c.Key("pane divider")).Absolute().Left(leftWidth - 4).Top(0).Width(8).FillHeight().
-		ZIndex(2).Role(ui.RoleSplitter).Label("ペインの幅").Value(strconv.Itoa(int(math.Round(a.paneWidth())))).
-		Cursor(ui.CursorResizeEW).Focusable().Disabled(a.busy)
-	if divider.Hovered() || divider.Focused() || divider.Pressed() {
-		divider.Draw(func(p *ui.Painter, r ui.Rect) {
-			p.Fill(ui.Rect{X: r.X + 3, Y: r.Y, W: 2, H: r.H}, t.Accent, 0)
+	var draggingDivider bool
+	var dragStartX float32
+	var dragStartPct float64
+	var dividerEl ui.Element
+	dividerFocused := false
+	divider := ui.Box().Key("pane divider").
+		Role(ui.RoleSplitter).Label("ペインの幅").Value(strconv.Itoa(int(math.Round(a.paneWidth())))).
+		Focusable().Disabled(a.busy).
+		Style(
+			style.Position(style.Absolute), style.Left(leftWidth-4), style.Top(0),
+			style.Width(8), style.Height(style.Fill), style.ZIndex(2), style.Cursor(style.CursorResizeEW),
+		).
+		Ref(&dividerEl).
+		OnFocus(func(f bool) {
+			dividerFocused = f
+			if dividerEl.Valid() {
+				dividerEl.Repaint()
+			}
+		}).
+		OnPointer(func(ev ui.PointerEvent) {
+			switch ev.Kind {
+			case ui.PointerPress:
+				if ev.Button != 0 {
+					return
+				}
+				if ev.Clicks == 2 {
+					a.leftPaneWidth = 50
+					a.bumpApp()
+					return
+				}
+				draggingDivider = true
+				dragStartX = ev.Window.X
+				dragStartPct = a.paneWidth()
+			case ui.PointerMove:
+				if draggingDivider && width > 0 {
+					dx := ev.Window.X - dragStartX
+					a.setPaneWidth(dragStartPct + float64(dx/width*100))
+					a.bumpApp()
+				}
+			case ui.PointerRelease, ui.PointerCancel:
+				draggingDivider = false
+			}
+		}).
+		Draw(func(p *ui.Painter, r ui.Rect) {
+			if p.Hovered() || p.Pressed() || dividerFocused {
+				p.Fill(ui.Rect{X: r.X + 3, Y: r.Y, W: 2, H: r.H}, style.Palette.Accent, 0)
+			}
 		})
-	}
-	if dx, _, pressed := divider.Dragged(); pressed && dx != 0 && width > 0 {
-		a.setPaneWidth(a.paneWidth() + float64(dx/width*100))
-	}
-	if divider.DoubleClicked() {
-		a.leftPaneWidth = 50
-	}
-	divider.OnShortcut(0, ui.KeyLeft, func() { a.setPaneWidth(a.paneWidth() - 5) })
-	divider.OnShortcut(0, ui.KeyRight, func() { a.setPaneWidth(a.paneWidth() + 5) })
+	divider.OnShortcut(0, ui.KeyLeft, func() { a.setPaneWidth(a.paneWidth() - 5); a.bumpApp() })
+	divider.OnShortcut(0, ui.KeyRight, func() { a.setPaneWidth(a.paneWidth() + 5); a.bumpApp() })
 	// Focusing the other pane makes it the active one (Tauri's onFocusCapture on the pane).
-	if a.sameFileSplit() {
-		if a.split.mirror.GainedFocus() && !a.busy {
-			a.swapSameFileFocus()
+	if a.sameFileSplit() && a.split.mirror != nil {
+		a.split.mirror.OnFocusChange = func(focused bool) {
+			if focused && !a.busy && a.sameFileSplit() {
+				a.swapSameFileFocus()
+				a.bumpApp()
+			}
 		}
-	} else if beside != nil && a.besideTab() == beside && beside.editor.GainedFocus() && !a.busy {
-		a.selectTab(beside)
+	} else if beside != nil && beside.editor != nil {
+		bTab := beside
+		bTab.editor.OnFocusChange = func(focused bool) {
+			if focused && !a.busy && a.besideTab() == bTab {
+				a.selectTab(bTab)
+				a.bumpApp()
+			}
+		}
 	}
 }
 
-func (a *application) documentPane(c *ui.Context, pane splitPaneView) {
-	t := c.Theme()
-	header := ui.Row(c).Height(paneHeaderHeight).Shrink(0).Padding(0, 6).AlignItems(ui.Center).
-		Background(portalColors(c).band).BorderColor(t.Border).BorderWidth(0, 0, 1, 0)
-	ink := t.TextMuted
+func (a *application) documentPane(pane splitPaneView) {
+	header := ui.Row().Style(
+		style.Height(paneHeaderHeight), style.NoShrink(true), style.Padding(0, 6), style.Align(style.Center),
+		style.Background(portalColors().band), style.BorderColor(style.Palette.Border), style.BorderWidth(0, 0, 1, 0),
+	)
+	ink := style.Palette.TextMuted
 	if pane.active {
-		ink = t.Text
+		ink = style.Palette.Text
 		header.Draw(func(p *ui.Painter, r ui.Rect) {
-			p.Fill(ui.Rect{X: r.X, Y: r.Y + r.H - 2, W: r.W, H: 2}, t.Accent, 0)
+			p.Fill(ui.Rect{X: r.X, Y: r.Y + r.H - 2, W: r.W, H: 2}, style.Palette.Accent, 0)
 		})
 	}
 	header.Children(func() {
@@ -378,44 +429,46 @@ func (a *application) documentPane(c *ui.Context, pane splitPaneView) {
 		if path == "" {
 			path = name
 		}
-		title := ui.ButtonBase(c).Role(ui.RoleButton).Label(name).Tooltip(path).Grow(1).Shrink(1).MinWidth(0).
-			Height(22).Padding(0, 8).Gap(6).AlignItems(ui.Center).FocusRingOffset(-2).Disabled(a.busy)
-		if title.Hovered() {
-			title.Background(t.SurfaceHover)
-		}
-		title.Children(func() {
-			ui.Text(c, name).FontSize(11.5).TextColor(ink).Grow(1).MinWidth(0).SingleLine().Ellipsis("…")
-			if pane.sameFile {
-				ui.Text(c, "同一ファイル").FontSize(10).Padding(1, 5).Radius(4).Background(t.SurfaceHover).TextColor(t.TextMuted).Shrink(0)
-			}
-		})
-		if title.Clicked() {
-			if pane.active {
-				pane.ed.Focus()
-			} else if pane.sameFile {
-				a.swapSameFileFocus()
-				a.active.editor.Focus()
-			} else {
-				a.selectTab(pane.tab)
-			}
-		}
+		ui.ButtonBase().Role(ui.RoleButton).Label(name).Tooltip(path).
+			FocusRingOffset(-2).Disabled(a.busy).
+			Style(
+				style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Height(22),
+				style.Padding(0, 8), style.Gap(6), style.Align(style.Center),
+				style.Hover(style.Background(style.Palette.SurfaceHover)),
+			).
+			Children(func() {
+				ui.Text(name).Style(style.FontSize(11.5), style.TextColor(ink), style.Grow(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
+				if pane.sameFile {
+					ui.Text("同一ファイル").Style(style.FontSize(10), style.Padding(1, 5), style.Radius(4), style.Background(style.Palette.SurfaceHover), style.TextColor(style.Palette.TextMuted), style.NoShrink(true))
+				}
+			}).
+			OnClick(func() {
+				if pane.active {
+					pane.ed.Focus()
+				} else if pane.sameFile {
+					a.swapSameFileFocus()
+					a.active.editor.Focus()
+					a.bumpApp()
+				} else {
+					a.selectTab(pane.tab)
+					a.bumpApp()
+				}
+			})
 		if pane.active {
-			swap := panelButton(c, "左右のペインを入れ替える", 26, 22, a.busy).Radius(4)
-			if swap.Hovered() {
-				swap.Background(t.SurfaceHover)
-			}
-			swap.Children(func() { panelIcon(c, "swap", 14, ink) })
-			if swap.Clicked() {
-				a.swapDocumentPanes()
-			}
-			closeSplit := panelButton(c, "分割表示を解除", 26, 22, a.busy).Radius(4)
-			if closeSplit.Hovered() {
-				closeSplit.Background(t.SurfaceHover)
-			}
-			closeSplit.Children(func() { ui.Text(c, "×").FontSize(13).TextColor(ink) })
-			if closeSplit.Clicked() {
-				a.closeDocumentSplit()
-			}
+			panelButton("左右のペインを入れ替える", 26, 22, a.busy).
+				Style(style.Radius(4), style.Hover(style.Background(style.Palette.SurfaceHover))).
+				Children(func() { panelIcon("swap", 14, ink) }).
+				OnClick(func() {
+					a.swapDocumentPanes()
+					a.bumpApp()
+				})
+			panelButton("分割表示を解除", 26, 22, a.busy).
+				Style(style.Radius(4), style.Hover(style.Background(style.Palette.SurfaceHover))).
+				Children(func() { ui.Text("×").Style(style.FontSize(13), style.TextColor(ink)) }).
+				OnClick(func() {
+					a.closeDocumentSplit()
+					a.bumpApp()
+				})
 		}
 	})
 	pane.ed.SetPassive(!pane.active)
@@ -424,7 +477,7 @@ func (a *application) documentPane(c *ui.Context, pane splitPaneView) {
 	} else {
 		a.applyTabSettings(pane.tab)
 	}
-	a.writingEditorInstance(c, pane.tab, pane.ed)
+	a.writingEditorInstance(pane.tab, pane.ed)
 }
 
 // paneHeaderOffset keeps the find popover below the pane header of a split or continuous mode.

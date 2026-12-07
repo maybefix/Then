@@ -6,97 +6,101 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/export"
 )
 
-func (a *application) exportStudioView(c *ui.Context, width float32) {
+func (a *application) exportStudioView(width float32) {
 	s := a.exportStudio
 	if s == nil {
 		return
 	}
 	a.tickExportFrontMatterSave()
 
-	t := c.Theme()
 	narrow := width <= 1100
 	compact := width <= 620
 
-	ui.Box(c.Key("export studio root")).Fill().Background(t.Surface).Children(func() {
-		ui.Column(c.Key("export studio col")).Fill().Children(func() {
-			a.exportTopbarView(c, s, narrow, compact)
+	ui.Box().Key("export studio root").Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.Palette.Surface)).Children(func() {
+		ui.Column().Key("export studio col").Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+			a.exportTopbarView(s, narrow, compact)
 			if narrow {
-				a.exportMobileTabsView(c, s)
+				a.exportMobileTabsView(s)
 			}
-			ui.Row(c.Key("export layout")).Grow(1).MinHeight(0).FillWidth().Clip().Children(func() {
+			ui.Row().Key("export layout").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill), style.Overflow(style.Clip)).Children(func() {
 				if !narrow || s.mobileTab == "files" {
-					a.exportSourceSelectorView(c, s, narrow)
+					a.exportSourceSelectorView(s, narrow)
 				}
 				if !narrow || s.mobileTab == "preview" {
 					if s.purpose == "submission" {
-						a.exportSubmissionMainView(c, s)
+						a.exportSubmissionMainView(s)
 					} else {
-						a.exportPrintMainView(c, s)
+						a.exportPrintMainView(s)
 					}
 				}
 				if !narrow || s.mobileTab == "settings" {
 					if s.purpose == "submission" {
-						a.exportSubmissionSettingsView(c, s, narrow)
+						a.exportSubmissionSettingsView(s, narrow)
 					} else {
-						a.exportPrintSettingsView(c, s, narrow)
+						a.exportPrintSettingsView(s, narrow)
 					}
 				}
 			})
 		})
 
 		if s.viewState == "pdf-generating" {
-			a.exportProgressOverlayView(c, s)
+			a.exportProgressOverlayView(s)
 		} else if s.viewState == "pdf-complete" && s.completed != nil {
-			a.exportCompleteOverlayView(c, s)
+			a.exportCompleteOverlayView(s)
 		}
 	})
 }
 
-func (a *application) exportTopbarView(c *ui.Context, s *exportStudioState, narrow, compact bool) {
-	t := c.Theme()
+func (a *application) exportTopbarView(s *exportStudioState, narrow, compact bool) {
 	padL := float32(20)
 	padR := float32(16)
 	if compact {
 		padL, padR = 12, 12
 	}
-	ui.Row(c.Key("export topbar")).FillWidth().MinHeight(52).Shrink(0).
-		Padding(6, padR, 6, padL).Gap(12).AlignItems(ui.Center).
-		Background(t.Surface).BorderColor(t.Border).BorderWidth(0, 0, 1, 0).Children(func() {
+	ui.Row().Key("export topbar").Style(style.Width(style.Fill), style.MinHeight(52), style.NoShrink(true), style.Padding(6, padR, 6, padL), style.Gap(12), style.Align(style.Center), style.Background(style.Palette.
+		Surface), style.BorderColor(style.Palette.
+		Border), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 		// Back button.
-		backBtn := ui.ButtonBase(c.Key("export back")).Role(ui.RoleButton).Label("本文へ戻る").
-			Height(34).Padding(0, 10, 0, 6).Gap(4).Radius(8).AlignItems(ui.Center).Shrink(0)
-		if backBtn.Hovered() || backBtn.Pressed() {
-			backBtn.Background(t.SurfaceHover)
-		}
+		backBtn := ui.ButtonBase().Key("export back").Role(ui.RoleButton).Label("本文へ戻る").
+			Style(
+				style.Height(34), style.Padding(0, 10, 0, 6), style.Gap(4), style.Radius(8), style.Align(style.Center), style.NoShrink(true),
+				styleHoverPressed(style.Background(style.Palette.SurfaceHover)),
+			)
 		backBtn.Children(func() {
 			if icon := writingIcons["back"]; icon != nil {
-				ui.Icon(c, icon).Size(16, 16).TextColor(t.Text)
+				ui.Icon(icon).Style(style.Width(16), style.Height(16), style.TextColor(style.Palette.Text))
 			}
-			ui.Text(c, "本文へ戻る").FontSize(13).TextColor(t.Text).SingleLine().Role(ui.RoleNone)
+			ui.Text("本文へ戻る").Style(style.FontSize(13), style.TextColor(style.Palette.Text), style.SingleLine(true)).Role(ui.RoleNone)
 		})
-		if backBtn.Clicked() {
+		backBtn.OnClick(func() {
 			a.closeExportStudio()
 			a.focusManuscript()
-		}
+			a.bumpApp()
+		})
 
 		if !compact {
-			ui.Text(c, "書き出し").FontSize(16).FontWeight(700).TextColor(t.Text).Shrink(0)
+			ui.Text("書き出し").Style(style.FontSize(16), style.FontWeight(700), style.TextColor(style.Palette.Text), style.NoShrink(true))
 		}
 
 		// Purpose segmented control.
-		exportSegmented(c.Key("export purpose"), s.busy || s.subBusy, []exportSegItem{
-			{label: "印刷・文書", active: s.purpose == "print", onClick: func() { s.purpose = "print" }},
+		exportSegmented(s.busy || s.subBusy, []exportSegItem{
+			{label: "印刷・文書", active: s.purpose == "print", onClick: func() {
+				s.purpose = "print"
+				a.bumpScreen()
+			}},
 			{label: "投稿用テキスト", active: s.purpose == "submission", onClick: func() {
 				s.purpose = "submission"
 				a.recomputeSubmissionPreview()
+				a.bumpScreen()
 			}},
-		})
+		}).Key("export purpose seg")
 
-		ui.Box(c).Grow(1).MinWidth(0)
+		ui.Box().Style(style.Grow(1), style.MinWidth(0))
 
 		if !narrow {
 			statusText, tone := s.currentStatusText(a.now())
@@ -117,137 +121,130 @@ func (a *application) exportTopbarView(c *ui.Context, s *exportStudioState, narr
 					tone = ""
 				}
 			}
-			ink := t.TextMuted
+			ink := style.Palette.TextMuted
 			if tone == "ok" {
-				ink = t.Success
+				ink = style.Palette.Success
 			} else if tone == "error" {
-				ink = t.Danger
+				ink = style.Palette.Danger
 			}
-			ui.Text(c, statusText).FontSize(12).TextColor(ink).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
+			ui.Text(statusText).Style(style.FontSize(12), style.TextColor(ink), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
 		}
 
 		// Right action buttons.
-		ui.Row(c.Key("export actions")).Gap(8).AlignItems(ui.Center).Shrink(0).Children(func() {
+		ui.Row().Key("export actions").Style(style.Gap(8), style.Align(style.Center), style.NoShrink(true)).Children(func() {
 			if s.purpose == "print" {
 				includedCount, _ := s.includedStats()
-				moreBtn := ui.ButtonBase(c.Key("export more")).Role(ui.RoleButton).Label("その他の操作").
-					Size(36, 36).Radius(8).AlignItems(ui.Center).Justify(ui.Center).
-					Border(1, t.Border).Background(t.Surface)
-				if moreBtn.Hovered() || moreBtn.Pressed() {
-					moreBtn.Background(t.SurfaceHover)
-				}
+				moreBtn := ui.ButtonBase().Key("export more").Role(ui.RoleButton).Label("その他の操作").
+					Style(
+						style.Width(36), style.Height(36), style.Radius(8), style.Align(style.Center), style.Justify(style.Center),
+						style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Background(style.Palette.Surface),
+						styleHoverPressed(style.Background(style.Palette.SurfaceHover)),
+					)
 				moreBtn.Children(func() {
 					if icon := writingIcons["idea-more"]; icon != nil {
-						ui.Icon(c, icon).Size(16, 16).TextColor(t.Text)
+						ui.Icon(icon).Style(style.Width(16), style.Height(16), style.TextColor(style.Palette.Text))
 					}
 				})
 				moreBtn.PopoverMenuButton(func(m *ui.Menu) {
-					if m.Item("DOCXで書き出す").Disabled(includedCount == 0 || s.busy).Chosen() {
+					m.Item("DOCXで書き出す").Disabled(includedCount == 0 || s.busy).OnClick(func() {
 						a.runPrintExport(export.FormatDOCX)
-					}
+						a.bumpScreen()
+					})
 					m.Separator()
-					if m.Item("今の設定をプリセットに保存…").Chosen() {
+					m.Item("今の設定をプリセットに保存…").OnClick(func() {
 						s.presetFormOpen = true
 						s.mobileTab = "settings"
-					}
+						a.bumpScreen()
+					})
 				})
 
-				exportPrimaryButton(c.Key("export pdf btn"), "PDFを書き出す", includedCount == 0 || s.busy, func() {
+				exportPrimaryButton("PDFを書き出す", includedCount == 0 || s.busy, func() {
 					a.runPrintExport(export.FormatPDF)
-				})
+					a.bumpScreen()
+				}).Key("export pdf btn")
 			} else {
 				copyLabel := "クリップボードへコピー"
 				saveLabel := "テキストファイルに保存"
 				if s.subBusy {
 					saveLabel = "保存中…"
 				}
-				exportLineButton(c.Key("sub copy btn"), copyLabel, s.subResult == nil || s.subBusy, func() {
+				exportLineButton(copyLabel, s.subResult == nil || s.subBusy, func() {
 					a.copySubmissionToClipboard()
-				})
-				exportPrimaryButton(c.Key("sub save btn"), saveLabel, s.subResult == nil || s.subBusy, func() {
+					a.bumpScreen()
+				}).Key("export sub copy")
+				exportPrimaryButton(saveLabel, s.subResult == nil || s.subBusy, func() {
 					a.saveSubmissionToFile()
-				})
+					a.bumpScreen()
+				}).Key("export sub save")
 			}
 		})
 	})
 }
 
-func (a *application) exportMobileTabsView(c *ui.Context, s *exportStudioState) {
-	ui.Row(c.Key("export mobile tabs")).FillWidth().Padding(8, 16, 0, 16).Shrink(0).Children(func() {
-		exportSegmentedFullWidth(c.Key("export tab seg"), false, []exportSegItem{
-			{label: "ファイル", active: s.mobileTab == "files", onClick: func() { s.mobileTab = "files" }},
-			{label: "プレビュー", active: s.mobileTab == "preview", onClick: func() { s.mobileTab = "preview" }},
-			{label: "設定", active: s.mobileTab == "settings", onClick: func() { s.mobileTab = "settings" }},
-		})
+func (a *application) exportMobileTabsView(s *exportStudioState) {
+	ui.Row().Key("export mobile tabs").Style(style.Width(style.Fill), style.Padding(8, 16, 0, 16), style.NoShrink(true)).Children(func() {
+		exportSegmentedFullWidth(false, []exportSegItem{
+			{label: "ファイル", active: s.mobileTab == "files", onClick: func() { s.mobileTab = "files"; a.bumpScreen() }},
+			{label: "プレビュー", active: s.mobileTab == "preview", onClick: func() { s.mobileTab = "preview"; a.bumpScreen() }},
+			{label: "設定", active: s.mobileTab == "settings", onClick: func() { s.mobileTab = "settings"; a.bumpScreen() }},
+		}).Key("export mobile seg")
 	})
 }
 
-func (a *application) exportSourceSelectorView(c *ui.Context, s *exportStudioState, narrow bool) {
-	t := c.Theme()
+func (a *application) exportSourceSelectorView(s *exportStudioState, narrow bool) {
 	includedCount, _ := s.includedStats()
-	col := ui.Column(c.Key("export files col")).FillHeight().MinHeight(0).
-		Background(t.SurfaceHover.Alpha(.38)).
-		BorderColor(t.Border).BorderWidth(0, 1, 0, 0)
+	col := ui.Column().Key("export files col").Style(style.Height(style.Fill), style.MinHeight(0), style.Background(style.Palette.
+		SurfaceHover.Alpha(.38)), style.BorderColor(style.Palette.
+		Border), style.BorderWidth(0, 1, 0, 0))
 	if narrow {
-		col.Grow(1).MinWidth(0).BorderWidth(0)
+		col.Style(style.Grow(1), style.MinWidth(0), style.BorderWidth(0))
 	} else {
-		col.Width(300).Shrink(0)
+		col.Style(style.Width(300), style.Shrink(0))
 	}
 	col.Children(func() {
 		// Heading.
-		ui.Column(c.Key("export files head")).FillWidth().Padding(14, 14, 10, 14).Gap(8).
-			BorderColor(t.Border).BorderWidth(0, 0, 1, 0).Shrink(0).Children(func() {
-			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
-				ui.Text(c, "出力対象ファイル").FontSize(13).FontWeight(700).TextColor(t.Text)
-				ui.Box(c).Grow(1)
-				ui.Text(c, fmt.Sprintf("%d / %d", includedCount, len(s.sources))).FontSize(12).TextColor(t.TextMuted)
+		ui.Column().Key("export files head").Style(style.Width(style.Fill), style.Padding(14, 14, 10, 14), style.Gap(8), style.BorderColor(style.Palette.
+			Border), style.NoShrink(true), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+			ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(8)).Children(func() {
+				ui.Text("出力対象ファイル").Style(style.FontSize(13), style.FontWeight(700), style.TextColor(style.Palette.Text))
+				ui.Box().Style(style.Grow(1))
+				ui.Textf("%d / %d", includedCount, len(s.sources)).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 			})
-			ui.Row(c).FillWidth().Gap(6).Children(func() {
-				exportSmallButton(c.Key("sel all"), "すべて選択", includedCount == len(s.sources), func() {
+			ui.Row().Style(style.Width(style.Fill), style.Gap(6)).Children(func() {
+				exportSmallButton("すべて選択", includedCount == len(s.sources), func() {
 					for i := range s.sources {
 						s.sources[i].Enabled = true
 					}
 					s.markPreviewStale()
 					a.recomputeSubmissionPreview()
-				})
-				exportSmallButton(c.Key("sel none"), "すべて解除", includedCount == 0, func() {
+					a.bumpScreen()
+				}).Key("export select all")
+				exportSmallButton("すべて解除", includedCount == 0, func() {
 					for i := range s.sources {
 						s.sources[i].Enabled = false
 					}
 					s.markPreviewStale()
 					a.recomputeSubmissionPreview()
-				})
+					a.bumpScreen()
+				}).Key("export select none")
 			})
 		})
 
 		// Scrollable source list.
-		var dropDragID, dropTargetID string
-		var dropBeforePos bool
-		var swapA, swapB int = -1, -1
-		ui.Scroll(c.Key("export files scroll")).Grow(1).MinHeight(0).FillWidth().Children(func() {
-			ui.Column(c).FillWidth().Padding(10, 10, 16, 10).Gap(8).Children(func() {
+		ui.ScrollView().Key("export files scroll").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill)).Children(func() {
+			ui.Column().Style(style.Width(style.Fill), style.Padding(10, 10, 16, 10), style.Gap(8)).Children(func() {
 				for i := range s.sources {
-					if dID, tID, before, ok := a.exportSourceRowView(c, s, i, &swapA, &swapB); ok {
-						dropDragID, dropTargetID, dropBeforePos = dID, tID, before
-					}
+					a.exportSourceRowView(s, i)
 				}
 			})
 		})
-		if dropDragID != "" && dropTargetID != "" {
-			a.moveExportSourceByID(dropDragID, dropTargetID, dropBeforePos)
-		} else if swapA >= 0 && swapB >= 0 && swapA < len(s.sources) && swapB < len(s.sources) {
-			s.sources[swapA], s.sources[swapB] = s.sources[swapB], s.sources[swapA]
-			s.reindexSources()
-			s.markPreviewStale()
-			a.recomputeSubmissionPreview()
-		}
 
 		// Footer.
-		ui.Row(c.Key("export files foot")).FillWidth().Padding(8, 14).AlignItems(ui.Center).
-			BorderColor(t.Border).BorderWidth(1, 0, 0, 0).Shrink(0).Children(func() {
-			ui.Text(c, fmt.Sprintf("出力 %d / 全 %d ファイル", includedCount, len(s.sources))).FontSize(11).TextColor(t.TextMuted)
-			ui.Box(c).Grow(1)
-			ui.Text(c, "連結順 = 上から").FontSize(11).TextColor(t.TextMuted)
+		ui.Row().Key("export files foot").Style(style.Width(style.Fill), style.Padding(8, 14), style.Align(style.Center), style.BorderColor(style.Palette.
+			Border), style.NoShrink(true), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+			ui.Textf("出力 %d / 全 %d ファイル", includedCount, len(s.sources)).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
+			ui.Box().Style(style.Grow(1))
+			ui.Text("連結順 = 上から").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 		})
 	})
 }
@@ -284,94 +281,146 @@ type exportSourceDrag struct {
 	id string
 }
 
-func (a *application) exportSourceRowView(c *ui.Context, s *exportStudioState, index int, swapA, swapB *int) (dropDragID, dropTargetID string, dropBeforePos, dropped bool) {
-	t := c.Theme()
+func (a *application) exportSourceRowView(s *exportStudioState, index int) {
 	src := &s.sources[index]
 	srcID := src.ID
-	rowBg := t.Surface
+	srcPath := src.Path
+	rowBg := style.Palette.Surface
 	if !src.Enabled {
-		rowBg = t.Surface.Alpha(.55)
+		rowBg = style.Palette.Surface.Alpha(.55)
 	}
-	row := ui.Column(c.Key("src-"+srcID)).Role(ui.RoleGroup).Label(src.DisplayName).
-		FillWidth().Padding(8, 10).Gap(6).
-		Radius(8).Background(rowBg).Border(1, t.Border)
+	dragging := ui.NewSignal(false)
+	row := ui.Column().Key("src-"+srcID).Role(ui.RoleGroup).Label(src.DisplayName).
+		Style(
+			style.Width(style.Fill), style.Padding(8, 10), style.Gap(6), style.Radius(8),
+			style.Background(rowBg), style.BorderWidth(1), style.BorderColor(style.Palette.Border),
+			style.Opacity(func() float32 {
+				if dragging.Get() {
+					return 0.45
+				}
+				return 1
+			}),
+		)
 	if !s.busy && !s.subBusy {
-		row.Drag(exportSourceDrag{id: srcID})
+		row.Drag(exportSourceDrag{id: srcID}).OnDragging(dragging.Set)
 	}
-	if row.Dragging() {
-		row.Opacity(.45)
-	}
-	dropBefore := func() bool {
-		_, y, _ := row.PointerPosition()
-		if h := row.LayoutBounds().H; h > 0 {
-			return y < h/2
+	var overState int // 0 = none, 1 = before, 2 = after
+	dropBeforeAt := func(at ui.Point) bool {
+		r := row.LayoutBounds()
+		y := at.Y - r.Y
+		if r.H > 0 {
+			return y < r.H/2
 		}
 		return y < 30
 	}
-	if drag, ok := ui.DragOver[exportSourceDrag](row); ok && drag.id != srcID {
-		before := dropBefore()
-		accent := t.Accent
-		row.Draw(func(p *ui.Painter, r ui.Rect) {
-			y := r.Y + r.H + 3
-			if before {
-				y = r.Y - 5
+	row.OnDragOver(func(drag exportSourceDrag, over bool) {
+		if !over || drag.id == srcID {
+			if overState != 0 {
+				overState = 0
+				row.Repaint()
 			}
-			p.Fill(ui.Rect{X: r.X + 4, Y: y, W: max(0, r.W-8), H: 2}, accent, 1)
-		})
-	}
-	if drag, ok := ui.Drop[exportSourceDrag](row); ok && drag.id != srcID {
-		dropDragID, dropTargetID, dropBeforePos, dropped = drag.id, srcID, dropBefore(), true
-	}
+		}
+	}).OnDragMove(func(drag exportSourceDrag, at ui.Point) {
+		if drag.id != srcID {
+			next := 2
+			if dropBeforeAt(at) {
+				next = 1
+			}
+			if next != overState {
+				overState = next
+				row.Repaint()
+			}
+		}
+	}).OnDrop(func(drag exportSourceDrag, at ui.Point) {
+		overState = 0
+		row.Repaint()
+		if drag.id != srcID {
+			a.moveExportSourceByID(drag.id, srcID, dropBeforeAt(at))
+			a.bumpScreen()
+		}
+	})
+	row.Draw(func(p *ui.Painter, r ui.Rect) {
+		if overState == 0 {
+			return
+		}
+		y := r.Y + r.H + 3
+		if overState == 1 {
+			y = r.Y - 5
+		}
+		p.Fill(ui.Rect{X: r.X + 4, Y: y, W: max(0, r.W-8), H: 2}, style.Palette.Accent, 1)
+	})
 
 	row.Children(func() {
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(6).Children(func() {
-			ui.Text(c, "⋮⋮").FontSize(12).TextColor(t.TextMuted).Shrink(0).
+		ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(6)).Children(func() {
+			ui.Text("⋮⋮").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.NoShrink(true)).
 				Tooltip("ドラッグまたは ▲▼ で並べ替え").Role(ui.RoleNone)
-			checked := src.Enabled
-			if ui.Checkbox(c.Key("cb-"+srcID), &checked, "").Label(src.DisplayName + "を出力に含める").Changed() {
-				src.Enabled = checked
-				s.markPreviewStale()
-				a.recomputeSubmissionPreview()
-			}
-			nameBtn := ui.ButtonBase(c.Key("open-"+srcID)).Role(ui.RoleButton).Label(src.DisplayName).Tooltip(src.Path).
-				Grow(1).MinWidth(0).Height(24).AlignItems(ui.Center).Justify(ui.Start).Padding(0, 2)
-			nameBtn.Children(func() {
-				ink := t.Text
-				if !src.Enabled {
-					ink = t.TextMuted
+			checkedSig := ui.NewSignal(src.Enabled)
+			ui.Checkbox(checkedSig, "").Key("cb-" + srcID).Label(src.DisplayName + "を出力に含める").OnChange(func() {
+				if index < len(s.sources) && s.sources[index].ID == srcID {
+					s.sources[index].Enabled = checkedSig.Peek()
+					s.markPreviewStale()
+					a.recomputeSubmissionPreview()
+					a.bumpScreen()
 				}
-				ui.Text(c, src.DisplayName).FontSize(13).TextColor(ink).SingleLine().Ellipsis("…").Role(ui.RoleNone)
 			})
-			if nameBtn.Clicked() && src.Path != "" {
-				a.openExportSourceFile(src.Path)
-			}
+			nameBtn := ui.ButtonBase().Key("open-"+srcID).Role(ui.RoleButton).Label(src.DisplayName).Tooltip(srcPath).
+				Style(style.Grow(1), style.MinWidth(0), style.Height(24), style.Align(style.Center), style.Justify(style.Start), style.Padding(0, 2))
+			nameBtn.Children(func() {
+				ink := style.Palette.Text
+				if !src.Enabled {
+					ink = style.Palette.TextMuted
+				}
+				ui.Text(src.DisplayName).Style(style.FontSize(13), style.TextColor(ink), style.SingleLine(true), style.Ellipsis("…")).Role(ui.RoleNone)
+			})
+			nameBtn.OnClick(func() {
+				if srcPath != "" {
+					a.openExportSourceFile(srcPath)
+					a.bumpApp()
+				}
+			})
 
 			// Extension badge.
-			ui.Box(c).Padding(1, 5).Radius(4).Background(t.SurfaceHover).Shrink(0).Children(func() {
-				ui.Text(c, strings.ToUpper(src.Extension)).FontSize(10).FontWeight(600).TextColor(t.TextMuted)
+			ui.Box().Style(style.Padding(1, 5), style.Radius(4), style.Background(style.Palette.SurfaceHover), style.NoShrink(true)).Children(func() {
+				ui.Text(strings.ToUpper(src.Extension)).Style(style.FontSize(10), style.FontWeight(600), style.TextColor(style.Palette.TextMuted))
 			})
 
 			// Move up / down buttons.
-			exportTinyIconButton(c.Key("up-"+srcID), "▲", "上へ移動", index == 0, func() {
-				*swapA, *swapB = index-1, index
-			})
-			exportTinyIconButton(c.Key("dn-"+srcID), "▼", "下へ移動", index == len(s.sources)-1, func() {
-				*swapA, *swapB = index+1, index
-			})
+			exportTinyIconButton("▲", "上へ移動", index == 0, func() {
+				if index > 0 && index < len(s.sources) {
+					s.sources[index-1], s.sources[index] = s.sources[index], s.sources[index-1]
+					s.reindexSources()
+					s.markPreviewStale()
+					a.recomputeSubmissionPreview()
+					a.bumpScreen()
+				}
+			}).Key("up-" + srcID)
+			exportTinyIconButton("▼", "下へ移動", index == len(s.sources)-1, func() {
+				if index >= 0 && index+1 < len(s.sources) {
+					s.sources[index], s.sources[index+1] = s.sources[index+1], s.sources[index]
+					s.reindexSources()
+					s.markPreviewStale()
+					a.recomputeSubmissionPreview()
+					a.bumpScreen()
+				}
+			}).Key("down-" + srcID)
 		})
 
 		// Meta row: char count + start mode (print only).
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
-			ui.Text(c, fmt.Sprintf("%s字", formatIntComma(src.Chars))).FontSize(11).TextColor(t.TextMuted)
-			ui.Box(c).Grow(1)
+		ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(8)).Children(func() {
+			ui.Textf("%s字", formatIntComma(src.Chars)).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
+			ui.Box().Style(style.Grow(1))
 			if s.purpose == "print" {
-				ui.Text(c, "開始").FontSize(11).TextColor(t.TextMuted)
-				curLabel := startModeToLabel(src.StartMode)
-				if ui.Select(c.Key("start-"+src.ID), &curLabel, startModeLabelList).
-					Label(src.DisplayName + "の開始位置").Width(122).Height(26).FontSize(11).Changed() {
-					src.StartMode = labelToStartMode(curLabel)
-					s.markPreviewStale()
-				}
+				ui.Text("開始").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
+				curSig := ui.NewSignal(startModeToLabel(src.StartMode))
+				ui.Select(curSig, startModeLabelList).Key("start-"+srcID).
+					Label(src.DisplayName+"の開始位置").Style(style.Width(122), style.Height(26), style.FontSize(11)).
+					OnChange(func() {
+						if index < len(s.sources) && s.sources[index].ID == srcID {
+							s.sources[index].StartMode = labelToStartMode(curSig.Peek())
+							s.markPreviewStale()
+							a.bumpScreen()
+						}
+					})
 			}
 		})
 
@@ -381,60 +430,60 @@ func (a *application) exportSourceRowView(c *ui.Context, s *exportStudioState, i
 			if src.FrontMatterIssue == "unclosed" {
 				msg = "閉じの---がなく、先頭のプロパティも本文として出力されます"
 			}
-			ui.Box(c).FillWidth().Padding(5, 8).Radius(6).Background(t.Warning.Alpha(.14)).Children(func() {
-				ui.Text(c, msg).FontSize(11).LineHeight(1.45).TextColor(t.Warning)
+			ui.Box().Style(style.Width(style.Fill), style.Padding(5, 8), style.Radius(6), style.Background(style.Palette.Warning.Alpha(.14))).Children(func() {
+				ui.Text(msg).Style(style.FontSize(11), style.LineHeight(1.45), style.TextColor(style.Palette.Warning))
 			})
 		}
 	})
-	return dropDragID, dropTargetID, dropBeforePos, dropped
 }
 
-func (a *application) exportPrintMainView(c *ui.Context, s *exportStudioState) {
-	t := c.Theme()
+func (a *application) exportPrintMainView(s *exportStudioState) {
 	includedCount, _ := s.includedStats()
 
-	ui.Column(c.Key("export print main")).Grow(1).MinWidth(0).MinHeight(0).FillHeight().
-		Background(t.Background).Children(func() {
+	ui.Column().Key("export print main").Style(style.Grow(1), style.MinWidth(0), style.MinHeight(0), style.Height(style.Fill), style.Background(style.Palette.
+		Background)).Children(func() {
 		// Main bar.
-		ui.Row(c.Key("export main bar")).FillWidth().MinHeight(52).Shrink(0).
-			Padding(6, 16).Gap(10).AlignItems(ui.Center).
-			Background(t.Surface).BorderColor(t.Border).BorderWidth(0, 0, 1, 0).Children(func() {
-			ui.Text(c, "プレビュー").FontSize(14).FontWeight(700).TextColor(t.Text)
+		ui.Row().Key("export main bar").Style(style.Width(style.Fill), style.MinHeight(52), style.NoShrink(true), style.Padding(6, 16), style.Gap(10), style.Align(style.Center), style.Background(style.Palette.
+			Surface), style.BorderColor(style.Palette.
+			Border), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+			ui.Text("プレビュー").Style(style.FontSize(14), style.FontWeight(700), style.TextColor(style.Palette.Text))
 			layoutName := s.layout.Name
 			if layoutName == "" {
 				layoutName = "カスタム"
 			}
-			ui.Text(c, layoutName).FontSize(12).TextColor(t.TextMuted)
-			ui.Box(c).Grow(1)
+			ui.Text(layoutName).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+			ui.Box().Style(style.Grow(1))
 			if s.previewStale && s.viewState == "preview-ready" {
-				ui.Row(c.Key("export stale")).Padding(3, 4, 3, 12).Gap(10).Radius(10).
-					Background(t.SurfaceHover).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "設定が変わりました").FontSize(12).TextColor(t.TextMuted)
-					exportSmallButton(c.Key("refresh stale"), "プレビューを更新", includedCount == 0, func() {
+				ui.Row().Key("export stale").Style(style.Padding(3, 4, 3, 12), style.Gap(10), style.Radius(10), style.Background(style.Palette.
+					SurfaceHover), style.Align(style.Center)).Children(func() {
+					ui.Text("設定が変わりました").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+					exportSmallButton("プレビューを更新", includedCount == 0, func() {
 						a.refreshExportPreview()
-					})
+						a.bumpScreen()
+					}).Key("export refresh preview")
 				})
 			}
 		})
 
 		// Unavailable images warning banner.
 		if s.viewState == "preview-ready" && len(s.unavailableImages) > 0 {
-			ui.Box(c.Key("export img notice wrap")).FillWidth().Padding(12, 16, 0, 16).Shrink(0).Children(func() {
-				ui.Column(c.Key("export img notice")).FillWidth().
-					Radius(10).Background(t.Warning.Alpha(.14)).Children(func() {
-					ui.Row(c).FillWidth().Padding(6, 6, 6, 14).Gap(12).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, fmt.Sprintf("画像%d件を読み込めません", len(s.unavailableImages))).
-							FontSize(13).TextColor(t.Text).Grow(1)
+			ui.Box().Key("export img notice wrap").Style(style.Width(style.Fill), style.Padding(12, 16, 0, 16), style.NoShrink(true)).Children(func() {
+				ui.Column().Key("export img notice").Style(style.Width(style.Fill), style.Radius(10), style.Background(style.Palette.
+					Warning.Alpha(.14))).Children(func() {
+					ui.Row().Style(style.Width(style.Fill), style.Padding(6, 6, 6, 14), style.Gap(12), style.Align(style.Center)).Children(func() {
+						ui.Textf("画像%d件を読み込めません", len(s.unavailableImages)).
+							Style(style.FontSize(13), style.TextColor(style.Palette.Text), style.Grow(1))
 						toggleLabel := "どの画像か見る"
 						if s.imageListOpen {
 							toggleLabel = "閉じる"
 						}
-						exportSmallButton(c.Key("img list toggle"), toggleLabel, false, func() {
+						exportSmallButton(toggleLabel, false, func() {
 							s.imageListOpen = !s.imageListOpen
-						})
+							a.bumpScreen()
+						}).Key("export img toggle")
 					})
 					if s.imageListOpen {
-						ui.Column(c).FillWidth().Padding(0, 14, 10, 20).Gap(4).Children(func() {
+						ui.Column().Style(style.Width(style.Fill), style.Padding(0, 14, 10, 20), style.Gap(4)).Children(func() {
 							for idx, rawURL := range s.unavailableImages {
 								label := rawURL
 								if s.imageSchemeBase != "" && strings.HasPrefix(label, s.imageSchemeBase) {
@@ -442,7 +491,7 @@ func (a *application) exportPrintMainView(c *ui.Context, s *exportStudioState) {
 										label = unesc
 									}
 								}
-								ui.Text(c.Key("uimg-"+strconv.Itoa(idx)), "• "+label).FontSize(11).LineHeight(1.5).TextColor(t.TextMuted)
+								ui.Text("• "+label).Key("uimg-"+strconv.Itoa(idx)).Style(style.FontSize(11), style.LineHeight(1.5), style.TextColor(style.Palette.TextMuted))
 							}
 						})
 					}
@@ -451,64 +500,65 @@ func (a *application) exportPrintMainView(c *ui.Context, s *exportStudioState) {
 		}
 
 		// Preview stage.
-		ui.Box(c.Key("export stage")).Grow(1).MinHeight(0).FillWidth().Padding(12, 16, 16, 16).Children(func() {
+		ui.Box().Key("export stage").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill), style.Padding(12, 16, 16, 16)).Children(func() {
 			switch s.viewState {
 			case "no-preview":
-				ui.Column(c.Key("ex empty")).Fill().Radius(12).Border(1, t.Border).
-					AlignItems(ui.Center).Justify(ui.Center).Gap(12).Padding(24).Children(func() {
-					ui.Text(c, "まだプレビューがありません").FontSize(15).FontWeight(700).TextColor(t.Text)
-					exportPrimaryButton(c.Key("show preview btn"), "プレビューを表示", includedCount == 0, func() {
+				ui.Column().Key("ex empty").Style(style.Width(style.Fill), style.Height(style.Fill), style.Radius(12), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Align(style.Center), style.Justify(style.Center), style.Gap(12), style.Padding(24)).Children(func() {
+					ui.Text("まだプレビューがありません").Style(style.FontSize(15), style.FontWeight(700), style.TextColor(style.Palette.Text))
+					exportPrimaryButton("プレビューを表示", includedCount == 0, func() {
 						a.refreshExportPreview()
-					})
+						a.bumpScreen()
+					}).Key("export show preview")
 				})
 			case "preview-loading":
-				ui.Column(c.Key("ex loading")).Fill().Radius(12).Border(1, t.Border).
-					AlignItems(ui.Center).Justify(ui.Center).Gap(10).Children(func() {
-					ui.Text(c, "組版しています…").FontSize(15).FontWeight(700).TextColor(t.Text)
+				ui.Column().Key("ex loading").Style(style.Width(style.Fill), style.Height(style.Fill), style.Radius(12), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Align(style.Center), style.Justify(style.Center), style.Gap(10)).Children(func() {
+					ui.Text("組版しています…").Style(style.FontSize(15), style.FontWeight(700), style.TextColor(style.Palette.Text))
 				})
 			case "preview-ready":
 				if s.previewWV != nil {
-					ui.Box(c.Key("ex wv frame")).Fill().Radius(10).Border(1, t.Border).Background(ui.Hex("#ffffff")).Clip().Children(func() {
-						ui.WebView(c, s.previewWV).Fill()
+					ui.Box().Key("ex wv frame").Style(style.Width(style.Fill), style.Height(style.Fill), style.Radius(10), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Background(style.Hex("#ffffff")), style.Overflow(style.Clip)).Children(func() {
+						ui.WebView(s.previewWV).Style(style.Width(style.Fill), style.Height(style.Fill))
 					})
 				} else {
-					a.exportFallbackPreviewCard(c, s)
+					a.exportFallbackPreviewCard(s)
 				}
 			case "preview-error":
-				ui.Column(c.Key("ex error")).Fill().Radius(12).Border(1, t.Danger.Alpha(.5)).
-					AlignItems(ui.Center).Justify(ui.Center).Gap(10).Padding(24).Children(func() {
-					ui.Text(c, s.failureMessage).FontSize(15).FontWeight(700).TextColor(t.Danger)
+				ui.Column().Key("ex error").Style(style.Width(style.Fill), style.Height(style.Fill), style.Radius(12), style.BorderWidth(1), style.BorderColor(style.Palette.Danger.Alpha(.5)), style.Align(style.Center), style.Justify(style.Center), style.Gap(10), style.Padding(24)).Children(func() {
+					ui.Text(s.failureMessage).Style(style.FontSize(15), style.FontWeight(700), style.TextColor(style.Palette.Danger))
 					detailLabel := "詳細を表示"
 					if s.showErrorDetail {
 						detailLabel = "詳細を隠す"
 					}
-					exportSmallButton(c.Key("err detail toggle"), detailLabel, false, func() {
+					exportSmallButton(detailLabel, false, func() {
 						s.showErrorDetail = !s.showErrorDetail
-					})
+						a.bumpScreen()
+					}).Key("export err detail")
 					if s.showErrorDetail {
-						ui.Box(c).FillWidth().MaxWidth(480).Padding(10, 12).Radius(8).Background(t.Surface).Border(1, t.Border).Children(func() {
-							ui.Text(c, fmt.Sprintf("[%s] %s", s.failureKind, s.failureDetail)).FontSize(12).LineHeight(1.5).TextColor(t.Danger)
+						ui.Box().Style(style.Width(style.Fill), style.MaxWidth(480), style.Padding(10, 12), style.Radius(8), style.Background(style.Palette.Surface), style.BorderWidth(1), style.BorderColor(style.Palette.Border)).Children(func() {
+							ui.Textf("[%s] %s", s.failureKind, s.failureDetail).Style(style.FontSize(12), style.LineHeight(1.5), style.TextColor(style.Palette.Danger))
 						})
 					}
-					ui.Row(c).Gap(8).Children(func() {
+					ui.Row().Style(style.Gap(8)).Children(func() {
 						if s.failureSourcePath != "" {
-							exportLineButton(c.Key("err open src"), "該当ファイルを開く", false, func() {
+							exportLineButton("該当ファイルを開く", false, func() {
 								a.openExportSourceFile(s.failureSourcePath)
-							})
+								a.bumpApp()
+							}).Key("export err open")
 						}
-						exportPrimaryButton(c.Key("err retry"), "もう一度試す", includedCount == 0, func() {
+						exportPrimaryButton("もう一度試す", includedCount == 0, func() {
 							a.refreshExportPreview()
-						})
+							a.bumpScreen()
+						}).Key("export err retry")
 					})
 				})
 			default:
 				// pdf-generating / pdf-complete keeps the preview behind the overlay.
 				if s.previewWV != nil {
-					ui.Box(c.Key("ex wv behind")).Fill().Radius(10).Border(1, t.Border).Background(ui.Hex("#ffffff")).Clip().Children(func() {
-						ui.WebView(c, s.previewWV).Fill()
+					ui.Box().Key("ex wv behind").Style(style.Width(style.Fill), style.Height(style.Fill), style.Radius(10), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Background(style.Hex("#ffffff")), style.Overflow(style.Clip)).Children(func() {
+						ui.WebView(s.previewWV).Style(style.Width(style.Fill), style.Height(style.Fill))
 					})
 				} else if s.previewDocToken != "" {
-					a.exportFallbackPreviewCard(c, s)
+					a.exportFallbackPreviewCard(s)
 				}
 			}
 		})
@@ -517,8 +567,7 @@ func (a *application) exportPrintMainView(c *ui.Context, s *exportStudioState) {
 
 // exportFallbackPreviewCard renders a clean print-sheet summary when running
 // without a native WebView (for example, under MyGo Tester).
-func (a *application) exportFallbackPreviewCard(c *ui.Context, s *exportStudioState) {
-	t := c.Theme()
+func (a *application) exportFallbackPreviewCard(s *exportStudioState) {
 	wMm, hMm := export.ResolvePageDimensions(s.layout)
 	dirLabel := "縦書き"
 	if s.layout.Body.WritingMode == export.WritingHorizontal {
@@ -528,33 +577,30 @@ func (a *application) exportFallbackPreviewCard(c *ui.Context, s *exportStudioSt
 	if s.layout.Body.FontFamily == export.FontNotoSans {
 		fontLabel = "源ノ角ゴシック"
 	}
-	ui.Column(c.Key("ex preview fallback")).Fill().Radius(10).Border(1, t.Border).
-		Background(ui.Hex("#f5f4f0")).AlignItems(ui.Center).Justify(ui.Center).Padding(20).Gap(12).Children(func() {
-		ui.Column(c).Width(280).MaxWidth(340).Padding(24).Gap(10).Radius(4).
-			Background(ui.Hex("#ffffff")).Border(1, ui.Hex("#d8d5ce")).Children(func() {
-			ui.Text(c, s.workTitle()).FontSize(16).FontWeight(700).TextColor(ui.Hex("#1a1a1a")).LineHeight(1.4)
+	ui.Column().Key("ex preview fallback").Style(style.Width(style.Fill), style.Height(style.Fill), style.Radius(10), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Background(style.Hex("#f5f4f0")), style.Align(style.Center), style.Justify(style.Center), style.Padding(20), style.Gap(12)).Children(func() {
+		ui.Column().Style(style.Width(280), style.MaxWidth(340), style.Padding(24), style.Gap(10), style.Radius(4), style.Background(style.Hex("#ffffff")), style.BorderWidth(1), style.BorderColor(style.Hex("#d8d5ce"))).Children(func() {
+			ui.Text(s.workTitle()).Style(style.FontSize(16), style.FontWeight(700), style.TextColor(style.Hex("#1a1a1a")), style.LineHeight(1.4))
 			if strings.TrimSpace(s.frontSubtitle) != "" {
-				ui.Text(c, s.frontSubtitle).FontSize(12).TextColor(ui.Hex("#555555")).LineHeight(1.4)
+				ui.Text(s.frontSubtitle).Style(style.FontSize(12), style.TextColor(style.Hex("#555555")), style.LineHeight(1.4))
 			}
 			if strings.TrimSpace(s.frontAuthor) != "" {
-				ui.Text(c, s.frontAuthor).FontSize(12).TextColor(ui.Hex("#444444"))
+				ui.Text(s.frontAuthor).Style(style.FontSize(12), style.TextColor(style.Hex("#444444")))
 			}
-			ui.Box(c).FillWidth().Height(1).Background(ui.Hex("#e6e4de"))
-			ui.Text(c, fmt.Sprintf("Vivliostyle 組版準備完了（推定 %d ページ）", s.previewPageCount)).
-				FontSize(12).FontWeight(600).TextColor(ui.Hex("#2b5d3f"))
-			ui.Text(c, fmt.Sprintf("%s (%s×%smm)・%s・%s %s%s・%d段",
+			ui.Box().Style(style.Width(style.Fill), style.Height(1), style.Background(style.Hex("#e6e4de")))
+			ui.Textf("Vivliostyle 組版準備完了（推定 %d ページ）", s.previewPageCount).
+				Style(style.FontSize(12), style.FontWeight(600), style.TextColor(style.Hex("#2b5d3f")))
+			ui.Textf("%s (%s×%smm)・%s・%s %s%s・%d段",
 				string(s.layout.Page.Size), formatFloatCompact(wMm), formatFloatCompact(hMm),
-				dirLabel, fontLabel, formatFloatCompact(s.layout.Body.FontSize), s.layout.Body.FontSizeUnit, s.layout.Body.Columns)).
-				FontSize(11).LineHeight(1.5).TextColor(ui.Hex("#555555"))
+				dirLabel, fontLabel, formatFloatCompact(s.layout.Body.FontSize), s.layout.Body.FontSizeUnit, s.layout.Body.Columns).
+				Style(style.FontSize(11), style.LineHeight(1.5), style.TextColor(style.Hex("#555555")))
 			if s.layout.FrontMatter.Cover.Enabled || s.layout.FrontMatter.Toc.Enabled {
-				ui.Text(c, "前付け："+exportFrontSummary(s.layout.FrontMatter)).FontSize(11).TextColor(ui.Hex("#555555"))
+				ui.Text("前付け："+exportFrontSummary(s.layout.FrontMatter)).Style(style.FontSize(11), style.TextColor(style.Hex("#555555")))
 			}
 		})
 	})
 }
 
-func (a *application) exportSubmissionMainView(c *ui.Context, s *exportStudioState) {
-	t := c.Theme()
+func (a *application) exportSubmissionMainView(s *exportStudioState) {
 	chars, count := 0, 0
 	if s.subResult != nil {
 		chars, count = s.subResult.Chars, s.subResult.SourceCount
@@ -562,39 +608,40 @@ func (a *application) exportSubmissionMainView(c *ui.Context, s *exportStudioSta
 	summary := fmt.Sprintf("%s・%s字・%dファイル", submissionTargetLabel(s.subOpts.Target), formatIntComma(chars), count)
 	warnCount := s.submissionWarningCount()
 
-	ui.Column(c.Key("export sub main")).Grow(1).MinWidth(0).MinHeight(0).FillHeight().
-		Background(t.Background).Children(func() {
-		ui.Row(c.Key("sub main bar")).FillWidth().MinHeight(52).Shrink(0).
-			Padding(6, 16).Gap(10).AlignItems(ui.Center).
-			Background(t.Surface).BorderColor(t.Border).BorderWidth(0, 0, 1, 0).Children(func() {
-			ui.Text(c, "投稿用テキスト").FontSize(14).FontWeight(700).TextColor(t.Text)
-			ui.Text(c, summary).FontSize(12).TextColor(t.TextMuted)
+	ui.Column().Key("export sub main").Style(style.Grow(1), style.MinWidth(0), style.MinHeight(0), style.Height(style.Fill), style.Background(style.Palette.
+		Background)).Children(func() {
+		ui.Row().Key("sub main bar").Style(style.Width(style.Fill), style.MinHeight(52), style.NoShrink(true), style.Padding(6, 16), style.Gap(10), style.Align(style.Center), style.Background(style.Palette.
+			Surface), style.BorderColor(style.Palette.
+			Border), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+			ui.Text("投稿用テキスト").Style(style.FontSize(14), style.FontWeight(700), style.TextColor(style.Palette.Text))
+			ui.Text(summary).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 		})
 
 		if warnCount > 0 {
-			ui.Box(c.Key("sub warn wrap")).FillWidth().Padding(12, 16, 0, 16).Shrink(0).Children(func() {
-				ui.Column(c.Key("sub warn box")).FillWidth().
-					Radius(10).Background(t.Warning.Alpha(.14)).Children(func() {
-					ui.Row(c).FillWidth().Padding(6, 6, 6, 14).Gap(12).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, fmt.Sprintf("変換の警告が%d件あります。", warnCount)).FontSize(13).TextColor(t.Text).Grow(1)
+			ui.Box().Key("sub warn wrap").Style(style.Width(style.Fill), style.Padding(12, 16, 0, 16), style.NoShrink(true)).Children(func() {
+				ui.Column().Key("sub warn box").Style(style.Width(style.Fill), style.Radius(10), style.Background(style.Palette.
+					Warning.Alpha(.14))).Children(func() {
+					ui.Row().Style(style.Width(style.Fill), style.Padding(6, 6, 6, 14), style.Gap(12), style.Align(style.Center)).Children(func() {
+						ui.Textf("変換の警告が%d件あります。", warnCount).Style(style.FontSize(13), style.TextColor(style.Palette.Text), style.Grow(1))
 						btnLabel := "内容を見る"
 						if s.subWarningsOpen {
 							btnLabel = "閉じる"
 						}
-						exportSmallButton(c.Key("sub warn toggle"), btnLabel, false, func() {
+						exportSmallButton(btnLabel, false, func() {
 							s.subWarningsOpen = !s.subWarningsOpen
-						})
+							a.bumpScreen()
+						}).Key("sub warn toggle")
 					})
 					if s.subWarningsOpen {
-						ui.Scroll(c.Key("sub warn scroll")).FillWidth().MaxHeight(160).Children(func() {
-							ui.Column(c).FillWidth().Padding(0, 14, 10, 18).Gap(4).Children(func() {
+						ui.ScrollView().Key("sub warn scroll").Style(style.Width(style.Fill), style.MaxHeight(160)).Children(func() {
+							ui.Column().Style(style.Width(style.Fill), style.Padding(0, 14, 10, 18), style.Gap(4)).Children(func() {
 								if s.sourceError != "" {
 									for idx, line := range strings.Split(s.sourceError, "\n") {
 										if strings.TrimSpace(line) == "" {
 											continue
 										}
-										ui.Text(c.Key("rwarn-"+strconv.Itoa(idx)), "読み込み失敗: "+line).
-											FontSize(12).LineHeight(1.5).TextColor(t.Text)
+										ui.Text("読み込み失敗: "+line).Key("rwarn-"+strconv.Itoa(idx)).
+											Style(style.FontSize(12), style.LineHeight(1.5), style.TextColor(style.Palette.Text))
 									}
 								}
 								if s.subResult != nil {
@@ -607,24 +654,25 @@ func (a *application) exportSubmissionMainView(c *ui.Context, s *exportStudioSta
 												break
 											}
 										}
-										ui.Row(c.Key("swarn-" + strconv.Itoa(idx))).FillWidth().Gap(4).AlignItems(ui.Center).Children(func() {
+										ui.Row().Key("swarn-"+strconv.Itoa(idx)).Style(style.Width(style.Fill), style.Gap(4), style.Align(style.Center)).Children(func() {
 											if srcPath != "" {
-												link := ui.ButtonBase(c.Key("swarn-open-"+strconv.Itoa(idx))).Role(ui.RoleButton).
-													Label(warn.SourceName).Padding(0, 2)
+												link := ui.ButtonBase().Key("swarn-open-" + strconv.Itoa(idx)).Role(ui.RoleButton).
+													Label(warn.SourceName).Style(style.Padding(0, 2))
 												link.Children(func() {
-													ui.Text(c, warn.SourceName).FontSize(12).FontWeight(600).TextColor(t.Accent).Role(ui.RoleNone)
+													ui.Text(warn.SourceName).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(style.Palette.Accent)).Role(ui.RoleNone)
 												})
-												if link.Clicked() {
+												link.OnClick(func() {
 													a.openExportSourceFile(srcPath)
-												}
+													a.bumpApp()
+												})
 											} else {
-												ui.Text(c, warn.SourceName).FontSize(12).FontWeight(600).TextColor(t.Text)
+												ui.Text(warn.SourceName).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(style.Palette.Text))
 											}
 											loc := ""
 											if warn.Line > 0 {
 												loc = fmt.Sprintf(" %d行", warn.Line)
 											}
-											ui.Text(c, loc+": "+warn.Message).FontSize(12).LineHeight(1.45).TextColor(t.Text).Grow(1).MinWidth(0)
+											ui.Text(loc+": "+warn.Message).Style(style.FontSize(12), style.LineHeight(1.45), style.TextColor(style.Palette.Text), style.Grow(1), style.MinWidth(0))
 										})
 									}
 								}
@@ -635,15 +683,15 @@ func (a *application) exportSubmissionMainView(c *ui.Context, s *exportStudioSta
 			})
 		}
 
-		ui.Box(c.Key("sub stage")).Grow(1).MinHeight(0).FillWidth().Padding(12, 16, 16, 16).Children(func() {
+		ui.Box().Key("sub stage").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill), style.Padding(12, 16, 16, 16)).Children(func() {
 			if s.subError != "" {
-				ui.Column(c.Key("sub err")).Fill().Radius(12).Border(1, t.Danger.Alpha(.5)).
-					AlignItems(ui.Center).Justify(ui.Center).Gap(10).Padding(24).Children(func() {
-					ui.Text(c, "変換できませんでした").FontSize(15).FontWeight(700).TextColor(t.Danger)
-					ui.Text(c, s.subError).FontSize(13).LineHeight(1.6).TextColor(t.TextMuted)
-					exportPrimaryButton(c.Key("sub retry"), "もう一度試す", false, func() {
+				ui.Column().Key("sub err").Style(style.Width(style.Fill), style.Height(style.Fill), style.Radius(12), style.BorderWidth(1), style.BorderColor(style.Palette.Danger.Alpha(.5)), style.Align(style.Center), style.Justify(style.Center), style.Gap(10), style.Padding(24)).Children(func() {
+					ui.Text("変換できませんでした").Style(style.FontSize(15), style.FontWeight(700), style.TextColor(style.Palette.Danger))
+					ui.Text(s.subError).Style(style.FontSize(13), style.LineHeight(1.6), style.TextColor(style.Palette.TextMuted))
+					exportPrimaryButton("もう一度試す", false, func() {
 						a.recomputeSubmissionPreview()
-					})
+						a.bumpScreen()
+					}).Key("sub err retry")
 				})
 				return
 			}
@@ -651,39 +699,38 @@ func (a *application) exportSubmissionMainView(c *ui.Context, s *exportStudioSta
 			if s.subResult != nil {
 				previewText = s.subResult.Text
 			}
-			ui.TextArea(c.Key("sub preview text"), &previewText).Label("変換後テキスト").
-				ReadOnly(true).Fill().FontSize(13).LineHeight(1.7)
+			ui.TextArea(ui.NewSignal(previewText)).ReadOnly(true).
+				Key("sub preview text").Label("変換後テキスト").
+				Style(style.Width(style.Fill), style.Height(style.Fill), style.FontSize(13), style.LineHeight(1.7))
 		})
 	})
 }
 
-func (a *application) exportPrintSettingsView(c *ui.Context, s *exportStudioState, narrow bool) {
-	t := c.Theme()
-	col := ui.Column(c.Key("export settings col")).FillHeight().MinHeight(0).
-		Background(t.SurfaceHover.Alpha(.38)).
-		BorderColor(t.Border).BorderWidth(0, 0, 0, 1)
+func (a *application) exportPrintSettingsView(s *exportStudioState, narrow bool) {
+	col := ui.Column().Key("export settings col").Style(style.Height(style.Fill), style.MinHeight(0), style.Background(style.Palette.
+		SurfaceHover.Alpha(.38)), style.BorderColor(style.Palette.
+		Border), style.BorderWidth(0, 0, 0, 1))
 	if narrow {
-		col.Grow(1).MinWidth(0).BorderWidth(0)
+		col.Style(style.Grow(1), style.MinWidth(0), style.BorderWidth(0))
 	} else {
-		col.Width(340).Shrink(0)
+		col.Style(style.Width(340), style.Shrink(0))
 	}
 	col.Children(func() {
-		ui.Scroll(c.Key("export settings scroll")).Fill().Children(func() {
-			ui.Column(c).FillWidth().Padding(16, 16, 32, 16).Gap(10).Children(func() {
-				a.exportPresetSelectorView(c, s)
-				a.exportPageCardView(c, s)
-				a.exportBodyCardView(c, s)
-				a.exportHeaderCardView(c, s)
-				a.exportFooterCardView(c, s)
-				a.exportFrontMatterCardView(c, s)
+		ui.ScrollView().Key("export settings scroll").Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+			ui.Column().Style(style.Width(style.Fill), style.Padding(16, 16, 32, 16), style.Gap(10)).Children(func() {
+				a.exportPresetSelectorView(s)
+				a.exportPageCardView(s)
+				a.exportBodyCardView(s)
+				a.exportHeaderCardView(s)
+				a.exportFooterCardView(s)
+				a.exportFrontMatterCardView(s)
 			})
 		})
 	})
 }
 
-func (a *application) exportPresetSelectorView(c *ui.Context, s *exportStudioState) {
-	t := c.Theme()
-	ui.Column(c.Key("export preset")).FillWidth().Gap(8).Padding(0, 2, 6, 2).Children(func() {
+func (a *application) exportPresetSelectorView(s *exportStudioState) {
+	ui.Column().Key("export preset").Style(style.Width(style.Fill), style.Gap(8), style.Padding(0, 2, 6, 2)).Children(func() {
 		curName := s.layout.Name
 		if curName == "" {
 			curName = "カスタム"
@@ -714,57 +761,73 @@ func (a *application) exportPresetSelectorView(c *ui.Context, s *exportStudioSta
 			}
 		}
 
-		ui.Text(c, "プリセット").FontSize(12).TextColor(t.TextMuted)
-		if ui.Select(c.Key("preset select"), &selectedLabel, options).Label("プリセット").FillWidth().Height(34).FontSize(13).Changed() {
-			for i, opt := range options {
-				if opt == selectedLabel {
-					a.applyExportPresetChoice(values[i])
-					break
+		ui.Text("プリセット").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+		selSig := ui.NewSignal(selectedLabel)
+		ui.Select(selSig, options).Key("preset select").Label("プリセット").Style(style.Width(style.Fill), style.Height(34), style.FontSize(13)).
+			OnChange(func() {
+				chosen := selSig.Peek()
+				for i, opt := range options {
+					if opt == chosen {
+						a.applyExportPresetChoice(values[i])
+						a.bumpScreen()
+						break
+					}
 				}
-			}
-		}
+			})
 
 		if strings.HasPrefix(s.presetChoice, "saved:") && !s.presetFormOpen {
 			savedName := strings.TrimPrefix(s.presetChoice, "saved:")
-			ui.Row(c).FillWidth().Justify(ui.End).Children(func() {
-				btn := ui.ButtonBase(c.Key("del preset")).Role(ui.RoleButton).Label("「"+savedName+"」を削除").
-					Height(28).Padding(0, 10).Radius(6).AlignItems(ui.Center)
-				if btn.Hovered() || btn.Pressed() {
-					btn.Background(t.Danger.Alpha(.12))
-				}
+			ui.Row().Style(style.Width(style.Fill), style.Justify(style.End)).Children(func() {
+				btn := ui.ButtonBase().Key("del preset").Role(ui.RoleButton).Label("「"+savedName+"」を削除").
+					Style(
+						style.Height(28), style.Padding(0, 10), style.Radius(6), style.Align(style.Center),
+						styleHoverPressed(style.Background(style.Palette.Danger.Alpha(.12))),
+					)
 				btn.Children(func() {
-					ui.Text(c, "「"+savedName+"」を削除").FontSize(12).TextColor(t.Danger).Role(ui.RoleNone)
+					ui.Text("「"+savedName+"」を削除").Style(style.FontSize(12), style.TextColor(style.Palette.Danger)).Role(ui.RoleNone)
 				})
-				if btn.Clicked() {
+				btn.OnClick(func() {
 					a.deleteExportPreset()
-				}
+					a.bumpScreen()
+				})
 			})
 		}
 
 		if s.presetFormOpen {
-			ui.Column(c.Key("preset form")).FillWidth().Padding(12).Gap(8).
-				Radius(10).Background(t.Surface).Border(1, t.Border).Children(func() {
-				ui.Text(c, "今の設定に名前を付けて保存").FontSize(12).TextColor(t.TextMuted)
-				inp := ui.TextInput(c.Key("preset name input"), &s.presetName).
-					Label("プリセット名").Placeholder("例：文庫用").FillWidth().Height(34).FontSize(13)
-				if inp.Submitted() && strings.TrimSpace(s.presetName) != "" {
-					a.saveExportPreset()
-				}
-				ui.Row(c).FillWidth().Justify(ui.End).Gap(8).Children(func() {
-					exportSmallButton(c.Key("preset cancel"), "やめる", false, func() {
+			ui.Column().Key("preset form").Style(style.Width(style.Fill), style.Padding(12), style.Gap(8), style.Radius(10), style.Background(style.Palette.
+				Surface), style.BorderWidth(1), style.BorderColor(style.Palette.
+				Border)).Children(func() {
+				ui.Text("今の設定に名前を付けて保存").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+				nameSig := bindField(&s.presetName)
+				ui.TextInput(nameSig).
+					Placeholder("例：文庫用").
+					OnSubmit(func() {
+						if strings.TrimSpace(s.presetName) != "" {
+							a.saveExportPreset()
+							a.bumpScreen()
+						}
+					}).
+					Key("preset name input").
+					Label("プリセット名").Style(style.Width(style.Fill), style.Height(34), style.FontSize(13))
+				ui.Row().Style(style.Width(style.Fill), style.Justify(style.End), style.Gap(8)).Children(func() {
+					exportSmallButton("やめる", false, func() {
 						s.presetFormOpen = false
 						s.presetName = ""
-					})
-					saveLabel := "保存する"
-					trimmed := strings.TrimSpace(s.presetName)
-					for _, p := range a.state.ExportPresets {
-						if p.Name == trimmed {
-							saveLabel = "上書き保存する"
-							break
+						a.bumpScreen()
+					}).Key("preset cancel")
+					ui.Dynamic(func() {
+						trimmed := strings.TrimSpace(nameSig.Get())
+						saveLabel := "保存する"
+						for _, p := range a.state.ExportPresets {
+							if p.Name == trimmed {
+								saveLabel = "上書き保存する"
+								break
+							}
 						}
-					}
-					exportPrimarySmallButton(c.Key("preset commit"), saveLabel, trimmed == "", func() {
-						a.saveExportPreset()
+						exportPrimarySmallButton(saveLabel, trimmed == "", func() {
+							a.saveExportPreset()
+							a.bumpScreen()
+						}).Key("preset save")
 					})
 				})
 			})
@@ -772,33 +835,33 @@ func (a *application) exportPresetSelectorView(c *ui.Context, s *exportStudioSta
 	})
 }
 
-func (a *application) exportAccordionCard(c *ui.Context, s *exportStudioState, id, title, summary string, body func()) {
-	t := c.Theme()
+func (a *application) exportAccordionCard(s *exportStudioState, id, title, summary string, body func()) {
 	open := s.openSections[id]
-	ui.Column(c.Key("card-"+id)).FillWidth().Radius(12).Background(t.Surface).Border(1, t.Border).Clip().Children(func() {
-		toggle := ui.ButtonBase(c.Key("toggle-"+id)).Role(ui.RoleButton).Label(title).
-			FillWidth().MinHeight(46).Padding(0, 14, 0, 10).Gap(8).AlignItems(ui.Center)
-		if toggle.Hovered() || toggle.Pressed() {
-			toggle.Background(t.SurfaceHover.Alpha(.6))
-		}
+	ui.Column().Key("card-"+id).Style(style.Width(style.Fill), style.Radius(12), style.Background(style.Palette.Surface), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Overflow(style.Clip)).Children(func() {
+		toggle := ui.ButtonBase().Key("toggle-"+id).Role(ui.RoleButton).Label(title).
+			Style(
+				style.Width(style.Fill), style.MinHeight(46), style.Padding(0, 14, 0, 10), style.Gap(8), style.Align(style.Center),
+				styleHoverPressed(style.Background(style.Palette.SurfaceHover.Alpha(.6))),
+			)
 		toggle.Children(func() {
 			iconKey := "chevronRight"
 			if open {
 				iconKey = "chevronDown"
 			}
 			if icon := writingIcons[iconKey]; icon != nil {
-				ui.Icon(c, icon).Size(14, 14).TextColor(t.TextMuted).Shrink(0)
+				ui.Icon(icon).Style(style.Width(14), style.Height(14), style.TextColor(style.Palette.TextMuted), style.NoShrink(true))
 			}
-			ui.Text(c, title).FontSize(14).FontWeight(700).TextColor(t.Text).Shrink(0).Role(ui.RoleNone)
-			ui.Box(c).Grow(1)
-			ui.Text(c, summary).FontSize(12).TextColor(t.TextMuted).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0).Role(ui.RoleNone)
+			ui.Text(title).Style(style.FontSize(14), style.FontWeight(700), style.TextColor(style.Palette.Text), style.NoShrink(true)).Role(ui.RoleNone)
+			ui.Box().Style(style.Grow(1))
+			ui.Text(summary).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0)).Role(ui.RoleNone)
 		})
-		if toggle.Clicked() {
+		toggle.OnClick(func() {
 			s.openSections[id] = !open
-		}
+			a.bumpScreen()
+		})
 		if open {
-			ui.Column(c.Key("body-"+id)).FillWidth().Padding(14).Gap(10).
-				BorderColor(t.Border).BorderWidth(1, 0, 0, 0).Children(body)
+			ui.Column().Key("body-"+id).Style(style.Width(style.Fill), style.Padding(14), style.Gap(10), style.BorderColor(style.Palette.
+				Border), style.BorderWidth(1, 0, 0, 0)).Children(body)
 		}
 	})
 }
@@ -813,64 +876,66 @@ func (a *application) patchExportLayout(mutate func(l *export.LayoutProfile)) {
 	s.markPreviewStale()
 }
 
-func (a *application) exportPageCardView(c *ui.Context, s *exportStudioState) {
-	t := c.Theme()
+func (a *application) exportPageCardView(s *exportStudioState) {
 	sizeLabel := string(s.layout.Page.Size)
 	if s.layout.Page.Size == export.PageCustom {
 		sizeLabel = "カスタム"
 	}
 	summary := fmt.Sprintf("%s・余白 %smm", sizeLabel, formatFloatCompact(s.layout.Page.MarginTopMm))
 
-	a.exportAccordionCard(c, s, "page", "ページ", summary, func() {
+	a.exportAccordionCard(s, "page", "ページ", summary, func() {
 		sizeOptions := []string{"B6", "A5", "A6", "B5", "A4", "カスタム"}
-		curSize := sizeLabel
-		ui.Text(c, "サイズ").FontSize(12).TextColor(t.TextMuted)
-		if ui.Select(c.Key("page size"), &curSize, sizeOptions).Label("サイズ").FillWidth().Height(34).FontSize(13).Changed() {
-			a.patchExportLayout(func(l *export.LayoutProfile) {
-				if curSize == "カスタム" {
-					w, h := export.ResolvePageDimensions(*l)
-					l.Page.Size = export.PageCustom
-					l.Page.WidthMm = w
-					l.Page.HeightMm = h
-				} else {
-					l.Page.Size = export.PageSize(curSize)
-				}
+		sizeSig := ui.NewSignal(sizeLabel)
+		ui.Text("サイズ").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+		ui.Select(sizeSig, sizeOptions).Key("page size").Label("サイズ").Style(style.Width(style.Fill), style.Height(34), style.FontSize(13)).
+			OnChange(func() {
+				curSize := sizeSig.Peek()
+				a.patchExportLayout(func(l *export.LayoutProfile) {
+					if curSize == "カスタム" {
+						w, h := export.ResolvePageDimensions(*l)
+						l.Page.Size = export.PageCustom
+						l.Page.WidthMm = w
+						l.Page.HeightMm = h
+					} else {
+						l.Page.Size = export.PageSize(curSize)
+					}
+				})
+				s.syncNumInputsFromLayout()
+				a.bumpScreen()
 			})
-			s.syncNumInputsFromLayout()
-		}
 
 		custom := s.layout.Page.Size == export.PageCustom
-		ui.Row(c).FillWidth().Gap(10).Children(func() {
-			a.exportNumField(c, "page w", "幅 mm", &s.nums.widthMm, !custom, func(v float64) {
+		ui.Row().Style(style.Width(style.Fill), style.Gap(10)).Children(func() {
+			a.exportNumField("page w", "幅 mm", &s.nums.widthMm, !custom, func(v float64) {
 				if v > 0 {
 					a.patchExportLayout(func(l *export.LayoutProfile) { l.Page.WidthMm = v })
 				}
 			})
-			a.exportNumField(c, "page h", "高さ mm", &s.nums.heightMm, !custom, func(v float64) {
+			a.exportNumField("page h", "高さ mm", &s.nums.heightMm, !custom, func(v float64) {
 				if v > 0 {
 					a.patchExportLayout(func(l *export.LayoutProfile) { l.Page.HeightMm = v })
 				}
 			})
 		})
 
-		ui.Text(c, "余白 mm").FontSize(12).TextColor(t.TextMuted)
-		ui.Row(c).FillWidth().Gap(6).Children(func() {
-			a.exportNumField(c, "m top", "天", &s.nums.marginTopMm, false, func(v float64) {
+		ui.Text("余白 mm").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+		ui.Row().Style(style.Width(style.Fill), style.Gap(6)).Children(func() {
+			a.exportNumField("m top", "天", &s.nums.marginTopMm, false, func(v float64) {
 				if v >= 0 {
 					a.patchExportLayout(func(l *export.LayoutProfile) { l.Page.MarginTopMm = v })
 				}
 			})
-			a.exportNumField(c, "m bot", "地", &s.nums.marginBottomMm, false, func(v float64) {
+			a.exportNumField("m bot", "地", &s.nums.marginBottomMm, false, func(v float64) {
 				if v >= 0 {
 					a.patchExportLayout(func(l *export.LayoutProfile) { l.Page.MarginBottomMm = v })
 				}
 			})
-			a.exportNumField(c, "m in", "ノド", &s.nums.marginInnerMm, false, func(v float64) {
+			a.exportNumField("m in", "ノド", &s.nums.marginInnerMm, false, func(v float64) {
 				if v >= 0 {
 					a.patchExportLayout(func(l *export.LayoutProfile) { l.Page.MarginInnerMm = v })
 				}
 			})
-			a.exportNumField(c, "m out", "小口", &s.nums.marginOuterMm, false, func(v float64) {
+			a.exportNumField("m out", "小口", &s.nums.marginOuterMm, false, func(v float64) {
 				if v >= 0 {
 					a.patchExportLayout(func(l *export.LayoutProfile) { l.Page.MarginOuterMm = v })
 				}
@@ -879,8 +944,7 @@ func (a *application) exportPageCardView(c *ui.Context, s *exportStudioState) {
 	})
 }
 
-func (a *application) exportBodyCardView(c *ui.Context, s *exportStudioState) {
-	t := c.Theme()
+func (a *application) exportBodyCardView(s *exportStudioState) {
 	dirLabel := "縦書き"
 	if s.layout.Body.WritingMode == export.WritingHorizontal {
 		dirLabel = "横書き"
@@ -891,35 +955,41 @@ func (a *application) exportBodyCardView(c *ui.Context, s *exportStudioState) {
 	}
 	summary := fmt.Sprintf("%s・%s %s%s・%d段", dirLabel, fontShort, formatFloatCompact(s.layout.Body.FontSize), s.layout.Body.FontSizeUnit, s.layout.Body.Columns)
 
-	a.exportAccordionCard(c, s, "body", "本文", summary, func() {
-		ui.Text(c, "組み方向").FontSize(12).TextColor(t.TextMuted)
-		exportSegmented(c.Key("body dir"), false, []exportSegItem{
+	a.exportAccordionCard(s, "body", "本文", summary, func() {
+		ui.Text("組み方向").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+		exportSegmented(false, []exportSegItem{
 			{label: "縦書き", active: s.layout.Body.WritingMode == export.WritingVertical, onClick: func() {
 				a.patchExportLayout(func(l *export.LayoutProfile) { l.Body.WritingMode = export.WritingVertical })
+				a.bumpScreen()
 			}},
 			{label: "横書き", active: s.layout.Body.WritingMode == export.WritingHorizontal, onClick: func() {
 				a.patchExportLayout(func(l *export.LayoutProfile) { l.Body.WritingMode = export.WritingHorizontal })
+				a.bumpScreen()
 			}},
-		})
+		}).Key("body dir seg")
 
-		ui.Text(c, "書体").FontSize(12).TextColor(t.TextMuted)
+		ui.Text("書体").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 		fontOpts := []string{"源ノ明朝（明朝体）", "源ノ角ゴシック（ゴシック体）"}
 		curFont := fontOpts[0]
 		if s.layout.Body.FontFamily == export.FontNotoSans {
 			curFont = fontOpts[1]
 		}
-		if ui.Select(c.Key("body font"), &curFont, fontOpts).Label("書体").FillWidth().Height(34).FontSize(13).Changed() {
-			a.patchExportLayout(func(l *export.LayoutProfile) {
-				if curFont == fontOpts[1] {
-					l.Body.FontFamily = export.FontNotoSans
-				} else {
-					l.Body.FontFamily = export.FontNotoSerif
-				}
+		fontSig := ui.NewSignal(curFont)
+		ui.Select(fontSig, fontOpts).Key("body font").Label("書体").Style(style.Width(style.Fill), style.Height(34), style.FontSize(13)).
+			OnChange(func() {
+				chosen := fontSig.Peek()
+				a.patchExportLayout(func(l *export.LayoutProfile) {
+					if chosen == fontOpts[1] {
+						l.Body.FontFamily = export.FontNotoSans
+					} else {
+						l.Body.FontFamily = export.FontNotoSerif
+					}
+				})
+				a.bumpScreen()
 			})
-		}
 
-		ui.Row(c).FillWidth().Gap(10).Children(func() {
-			a.exportNumField(c, "font sz", "文字サイズ Q", &s.nums.fontSize, false, func(v float64) {
+		ui.Row().Style(style.Width(style.Fill), style.Gap(10)).Children(func() {
+			a.exportNumField("font sz", "文字サイズ Q", &s.nums.fontSize, false, func(v float64) {
 				if v >= 6 {
 					a.patchExportLayout(func(l *export.LayoutProfile) {
 						l.Body.FontSize = v
@@ -927,37 +997,40 @@ func (a *application) exportBodyCardView(c *ui.Context, s *exportStudioState) {
 					})
 				}
 			})
-			a.exportNumField(c, "line h", "行間", &s.nums.lineHeight, false, func(v float64) {
+			a.exportNumField("line h", "行間", &s.nums.lineHeight, false, func(v float64) {
 				if v >= 1 {
 					a.patchExportLayout(func(l *export.LayoutProfile) { l.Body.LineHeight = v })
 				}
 			})
 		})
 
-		ui.Row(c).FillWidth().Gap(10).AlignItems(ui.End).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
-				ui.Text(c, "段組").FontSize(12).TextColor(t.TextMuted)
-				exportSegmented(c.Key("body cols"), false, []exportSegItem{
+		ui.Row().Style(style.Width(style.Fill), style.Gap(10), style.Align(style.End)).Children(func() {
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(6)).Children(func() {
+				ui.Text("段組").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+				exportSegmented(false, []exportSegItem{
 					{label: "1段", active: s.layout.Body.Columns == 1, onClick: func() {
 						a.patchExportLayout(func(l *export.LayoutProfile) { l.Body.Columns = 1 })
+						a.bumpScreen()
 					}},
 					{label: "2段", active: s.layout.Body.Columns == 2, onClick: func() {
 						a.patchExportLayout(func(l *export.LayoutProfile) { l.Body.Columns = 2 })
+						a.bumpScreen()
 					}},
-				})
+				}).Key("body col seg")
 			})
-			a.exportNumField(c, "col gap", "段間 mm", &s.nums.columnGapMm, s.layout.Body.Columns == 1, func(v float64) {
+			a.exportNumField("col gap", "段間 mm", &s.nums.columnGapMm, s.layout.Body.Columns == 1, func(v float64) {
 				if v >= 0 {
 					a.patchExportLayout(func(l *export.LayoutProfile) { l.Body.ColumnGapMm = v })
 				}
 			})
 		})
 
-		captions := s.layout.Body.ShowFigureCaptions()
-		if ui.Checkbox(c.Key("fig cap"), &captions, "図版の説明をキャプションとして印字").Changed() {
-			val := captions
+		capSig := ui.NewSignal(s.layout.Body.ShowFigureCaptions())
+		ui.Checkbox(capSig, "図版の説明をキャプションとして印字").Key("fig cap").OnChange(func() {
+			val := capSig.Peek()
 			a.patchExportLayout(func(l *export.LayoutProfile) { l.Body.FigureCaptions = &val })
-		}
+			a.bumpScreen()
+		})
 	})
 }
 
@@ -969,8 +1042,7 @@ var headerContentOpts = []struct{ val, short, label string }{
 	{"custom", "任意", "任意テキスト"},
 }
 
-func (a *application) exportHeaderCardView(c *ui.Context, s *exportStudioState) {
-	t := c.Theme()
+func (a *application) exportHeaderCardView(s *exportStudioState) {
 	summary := "なし"
 	if s.layout.Header.Enabled && s.layout.Header.Content != "none" {
 		for _, opt := range headerContentOpts {
@@ -991,8 +1063,8 @@ func (a *application) exportHeaderCardView(c *ui.Context, s *exportStudioState) 
 		}
 	}
 
-	a.exportAccordionCard(c, s, "header", "ヘッダー", summary, func() {
-		ui.Text(c, "表示内容").FontSize(12).TextColor(t.TextMuted)
+	a.exportAccordionCard(s, "header", "ヘッダー", summary, func() {
+		ui.Text("表示内容").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 		labels := make([]string, len(headerContentOpts))
 		cur := headerContentOpts[0].label
 		for i, opt := range headerContentOpts {
@@ -1001,38 +1073,54 @@ func (a *application) exportHeaderCardView(c *ui.Context, s *exportStudioState) 
 				cur = opt.label
 			}
 		}
-		if ui.Select(c.Key("hdr content"), &cur, labels).Label("ヘッダー表示内容").FillWidth().Height(34).FontSize(13).Changed() {
-			for _, opt := range headerContentOpts {
-				if opt.label == cur {
-					val := opt.val
-					a.patchExportLayout(func(l *export.LayoutProfile) {
-						l.Header.Content = val
-						l.Header.Enabled = val != "none"
-					})
-					break
+		hdrSig := ui.NewSignal(cur)
+		ui.Select(hdrSig, labels).Key("hdr content").Label("ヘッダー表示内容").Style(style.Width(style.Fill), style.Height(34), style.FontSize(13)).
+			OnChange(func() {
+				chosen := hdrSig.Peek()
+				for _, opt := range headerContentOpts {
+					if opt.label == chosen {
+						val := opt.val
+						a.patchExportLayout(func(l *export.LayoutProfile) {
+							l.Header.Content = val
+							l.Header.Enabled = val != "none"
+						})
+						a.bumpScreen()
+						break
+					}
 				}
-			}
-		}
+			})
 		if s.layout.Header.Content == "custom" {
-			ui.Text(c, "ヘッダーに表示する文字列").FontSize(12).TextColor(t.TextMuted)
-			customText := s.layout.Header.CustomText
-			if ui.TextInput(c.Key("hdr custom"), &customText).Label("ヘッダー文字列").
-				Placeholder("例：作品タイトル・章の名前など").FillWidth().Height(34).FontSize(13).Changed() {
-				a.patchExportLayout(func(l *export.LayoutProfile) { l.Header.CustomText = customText })
-			}
+			ui.Text("ヘッダーに表示する文字列").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+			customSig := ui.NewSignal(s.layout.Header.CustomText)
+			ui.TextInput(customSig).
+				Placeholder("例：作品タイトル・章の名前など").
+				OnChange(func() {
+					val := customSig.Peek()
+					a.patchExportLayout(func(l *export.LayoutProfile) { l.Header.CustomText = val })
+				}).
+				OnSubmit(func() { a.bumpScreen() }).
+				Key("hdr custom").Label("ヘッダー文字列").
+				Style(style.Width(style.Fill), style.Height(34), style.FontSize(13)).
+				OnFocusLeave(func() { a.bumpScreen() })
 		}
-		hTitle := s.layout.Header.HideOnTitlePage
-		if ui.Checkbox(c.Key("hdr hide title"), &hTitle, "章扉では表示しない").Changed() {
-			a.patchExportLayout(func(l *export.LayoutProfile) { l.Header.HideOnTitlePage = hTitle })
-		}
-		hFirst := s.layout.Header.HideOnFirstPage
-		if ui.Checkbox(c.Key("hdr hide first"), &hFirst, "先頭ページでは表示しない").Changed() {
-			a.patchExportLayout(func(l *export.LayoutProfile) { l.Header.HideOnFirstPage = hFirst })
-		}
-		hDiff := s.layout.Header.DifferentOddEven
-		if ui.Checkbox(c.Key("hdr odd even"), &hDiff, "奇数・偶数ページで出し分ける").Changed() {
-			a.patchExportLayout(func(l *export.LayoutProfile) { l.Header.DifferentOddEven = hDiff })
-		}
+		hTitleSig := ui.NewSignal(s.layout.Header.HideOnTitlePage)
+		ui.Checkbox(hTitleSig, "章扉では表示しない").Key("hdr hide title").OnChange(func() {
+			val := hTitleSig.Peek()
+			a.patchExportLayout(func(l *export.LayoutProfile) { l.Header.HideOnTitlePage = val })
+			a.bumpScreen()
+		})
+		hFirstSig := ui.NewSignal(s.layout.Header.HideOnFirstPage)
+		ui.Checkbox(hFirstSig, "先頭ページでは表示しない").Key("hdr hide first").OnChange(func() {
+			val := hFirstSig.Peek()
+			a.patchExportLayout(func(l *export.LayoutProfile) { l.Header.HideOnFirstPage = val })
+			a.bumpScreen()
+		})
+		hDiffSig := ui.NewSignal(s.layout.Header.DifferentOddEven)
+		ui.Checkbox(hDiffSig, "奇数・偶数ページで出し分ける").Key("hdr odd even").OnChange(func() {
+			val := hDiffSig.Peek()
+			a.patchExportLayout(func(l *export.LayoutProfile) { l.Header.DifferentOddEven = val })
+			a.bumpScreen()
+		})
 	})
 }
 
@@ -1050,8 +1138,7 @@ var pageNumPosOpts = []struct{ val, label string }{
 	{"inner", "内側"},
 }
 
-func (a *application) exportFooterCardView(c *ui.Context, s *exportStudioState) {
-	t := c.Theme()
+func (a *application) exportFooterCardView(s *exportStudioState) {
 	summary := "なし"
 	if s.layout.Footer.Enabled && s.layout.Footer.Content != "none" {
 		cLabel := ""
@@ -1081,13 +1168,15 @@ func (a *application) exportFooterCardView(c *ui.Context, s *exportStudioState) 
 		}
 	}
 
-	a.exportAccordionCard(c, s, "footer", "フッター・ノンブル", summary, func() {
-		enabled := s.layout.Footer.Enabled
-		if ui.Checkbox(c.Key("ftr en"), &enabled, "フッターを表示する").Changed() {
-			a.patchExportLayout(func(l *export.LayoutProfile) { l.Footer.Enabled = enabled })
-		}
+	a.exportAccordionCard(s, "footer", "フッター・ノンブル", summary, func() {
+		enSig := ui.NewSignal(s.layout.Footer.Enabled)
+		ui.Checkbox(enSig, "フッターを表示する").Key("ftr en").OnChange(func() {
+			val := enSig.Peek()
+			a.patchExportLayout(func(l *export.LayoutProfile) { l.Footer.Enabled = val })
+			a.bumpScreen()
+		})
 
-		ui.Text(c, "表示内容").FontSize(12).TextColor(t.TextMuted)
+		ui.Text("表示内容").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 		labels := make([]string, len(footerContentOpts))
 		cur := footerContentOpts[0].label
 		for i, opt := range footerContentOpts {
@@ -1096,32 +1185,42 @@ func (a *application) exportFooterCardView(c *ui.Context, s *exportStudioState) 
 				cur = opt.label
 			}
 		}
-		if ui.Select(c.Key("ftr content"), &cur, labels).Label("フッター表示内容").FillWidth().Height(34).FontSize(13).Changed() {
-			for _, opt := range footerContentOpts {
-				if opt.label == cur {
-					val := opt.val
-					a.patchExportLayout(func(l *export.LayoutProfile) { l.Footer.Content = val })
-					break
+		ftrSig := ui.NewSignal(cur)
+		ui.Select(ftrSig, labels).Key("ftr content").Label("フッター表示内容").Style(style.Width(style.Fill), style.Height(34), style.FontSize(13)).
+			OnChange(func() {
+				chosen := ftrSig.Peek()
+				for _, opt := range footerContentOpts {
+					if opt.label == chosen {
+						val := opt.val
+						a.patchExportLayout(func(l *export.LayoutProfile) { l.Footer.Content = val })
+						a.bumpScreen()
+						break
+					}
 				}
-			}
-		}
+			})
 		if s.layout.Footer.Content == "custom" {
-			ui.Text(c, "フッターに表示する文字列").FontSize(12).TextColor(t.TextMuted)
-			customText := s.layout.Footer.CustomText
-			if ui.TextInput(c.Key("ftr custom"), &customText).Label("フッター文字列").
-				Placeholder("例：作品タイトル・発行情報など").FillWidth().Height(34).FontSize(13).Changed() {
-				a.patchExportLayout(func(l *export.LayoutProfile) { l.Footer.CustomText = customText })
-			}
+			ui.Text("フッターに表示する文字列").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+			customSig := ui.NewSignal(s.layout.Footer.CustomText)
+			ui.TextInput(customSig).
+				Placeholder("例：作品タイトル・発行情報など").
+				OnChange(func() {
+					val := customSig.Peek()
+					a.patchExportLayout(func(l *export.LayoutProfile) { l.Footer.CustomText = val })
+				}).
+				OnSubmit(func() { a.bumpScreen() }).
+				Key("ftr custom").Label("フッター文字列").
+				Style(style.Width(style.Fill), style.Height(34), style.FontSize(13)).
+				OnFocusLeave(func() { a.bumpScreen() })
 		}
 
-		ui.Row(c).FillWidth().Gap(10).Children(func() {
-			a.exportNumField(c, "start pg", "開始番号", &s.nums.startPageNumber, false, func(v float64) {
+		ui.Row().Style(style.Width(style.Fill), style.Gap(10)).Children(func() {
+			a.exportNumField("start pg", "開始番号", &s.nums.startPageNumber, false, func(v float64) {
 				if v >= 1 {
 					a.patchExportLayout(func(l *export.LayoutProfile) { l.Footer.StartPageNumber = int(v) })
 				}
 			})
-			ui.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
-				ui.Text(c, "位置").FontSize(12).TextColor(t.TextMuted)
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(6)).Children(func() {
+				ui.Text("位置").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 				posLabels := make([]string, len(pageNumPosOpts))
 				curPos := pageNumPosOpts[0].label
 				for i, opt := range pageNumPosOpts {
@@ -1130,26 +1229,34 @@ func (a *application) exportFooterCardView(c *ui.Context, s *exportStudioState) 
 						curPos = opt.label
 					}
 				}
-				if ui.Select(c.Key("ftr pos"), &curPos, posLabels).Label("ページ番号位置").FillWidth().Height(34).FontSize(13).Changed() {
-					for _, opt := range pageNumPosOpts {
-						if opt.label == curPos {
-							val := opt.val
-							a.patchExportLayout(func(l *export.LayoutProfile) { l.Footer.PageNumberPosition = val })
-							break
+				posSig := ui.NewSignal(curPos)
+				ui.Select(posSig, posLabels).Key("ftr pos").Label("ページ番号位置").Style(style.Width(style.Fill), style.Height(34), style.FontSize(13)).
+					OnChange(func() {
+						chosen := posSig.Peek()
+						for _, opt := range pageNumPosOpts {
+							if opt.label == chosen {
+								val := opt.val
+								a.patchExportLayout(func(l *export.LayoutProfile) { l.Footer.PageNumberPosition = val })
+								a.bumpScreen()
+								break
+							}
 						}
-					}
-				}
+					})
 			})
 		})
 
-		fTitle := s.layout.Footer.HideOnTitlePage
-		if ui.Checkbox(c.Key("ftr hide title"), &fTitle, "章扉では表示しない").Changed() {
-			a.patchExportLayout(func(l *export.LayoutProfile) { l.Footer.HideOnTitlePage = fTitle })
-		}
-		fFirst := s.layout.Footer.HideOnFirstPage
-		if ui.Checkbox(c.Key("ftr hide first"), &fFirst, "先頭ページでは表示しない").Changed() {
-			a.patchExportLayout(func(l *export.LayoutProfile) { l.Footer.HideOnFirstPage = fFirst })
-		}
+		fTitleSig := ui.NewSignal(s.layout.Footer.HideOnTitlePage)
+		ui.Checkbox(fTitleSig, "章扉では表示しない").Key("ftr hide title").OnChange(func() {
+			val := fTitleSig.Peek()
+			a.patchExportLayout(func(l *export.LayoutProfile) { l.Footer.HideOnTitlePage = val })
+			a.bumpScreen()
+		})
+		fFirstSig := ui.NewSignal(s.layout.Footer.HideOnFirstPage)
+		ui.Checkbox(fFirstSig, "先頭ページでは表示しない").Key("ftr hide first").OnChange(func() {
+			val := fFirstSig.Peek()
+			a.patchExportLayout(func(l *export.LayoutProfile) { l.Footer.HideOnFirstPage = val })
+			a.bumpScreen()
+		})
 	})
 }
 
@@ -1188,8 +1295,7 @@ func exportFrontSummary(fm export.FrontMatterLayout) string {
 	return strings.Join(parts, "・")
 }
 
-func (a *application) exportFrontMatterCardView(c *ui.Context, s *exportStudioState) {
-	t := c.Theme()
+func (a *application) exportFrontMatterCardView(s *exportStudioState) {
 	fm := s.layout.FrontMatter
 	summary := exportFrontSummary(fm)
 
@@ -1198,95 +1304,126 @@ func (a *application) exportFrontMatterCardView(c *ui.Context, s *exportStudioSt
 		a.scheduleFrontMatterSave(false, true)
 	}
 
-	a.exportAccordionCard(c, s, "frontmatter", "表紙・目次", summary, func() {
-		ui.Text(c, "作品名").FontSize(12).TextColor(t.TextMuted)
-		if ui.TextInput(c.Key("fm title"), &s.frontTitle).Label("作品名").Placeholder(s.title).FillWidth().Height(34).FontSize(13).Changed() {
-			s.markPreviewStale()
-			a.scheduleFrontMatterSave(true, false)
-		}
+	a.exportAccordionCard(s, "frontmatter", "表紙・目次", summary, func() {
+		ui.Text("作品名").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+		titleSig := bindField(&s.frontTitle)
+		ui.TextInput(titleSig).Placeholder(s.title).
+			OnChange(func() {
+				s.frontTitle = titleSig.Peek()
+				s.markPreviewStale()
+				a.scheduleFrontMatterSave(true, false)
+			}).
+			OnSubmit(func() { a.bumpScreen() }).
+			Key("fm title").Label("作品名").Style(style.Width(style.Fill), style.Height(34), style.FontSize(13)).
+			OnFocusLeave(func() { a.bumpScreen() })
 
-		coverEn := fm.Cover.Enabled
-		if ui.Checkbox(c.Key("fm cover en"), &coverEn, "表紙を付ける").Changed() {
-			patchFM(func(f *export.FrontMatterLayout) { f.Cover.Enabled = coverEn })
-		}
+		coverEnSig := ui.NewSignal(fm.Cover.Enabled)
+		ui.Checkbox(coverEnSig, "表紙を付ける").Key("fm cover en").OnChange(func() {
+			val := coverEnSig.Peek()
+			patchFM(func(f *export.FrontMatterLayout) { f.Cover.Enabled = val })
+			a.bumpScreen()
+		})
 
 		if fm.Cover.Enabled {
-			exportSegmented(c.Key("fm cover kind"), false, []exportSegItem{
+			exportSegmented(false, []exportSegItem{
 				{label: "文字", active: fm.Cover.Kind == "text", onClick: func() {
 					patchFM(func(f *export.FrontMatterLayout) { f.Cover.Kind = "text" })
+					a.bumpScreen()
 				}},
 				{label: "画像", active: fm.Cover.Kind == "image", onClick: func() {
 					patchFM(func(f *export.FrontMatterLayout) { f.Cover.Kind = "image" })
+					a.bumpScreen()
 				}},
-			})
+			}).Key("fm cover kind")
 
 			if fm.Cover.Kind == "image" {
 				if s.coverBitmap != nil {
-					ui.Box(c.Key("cover thumb")).Size(120, 150).Radius(6).Border(1, t.Border).Clip().Children(func() {
-						ui.Image(c, s.coverBitmap).Fill().Fit(ui.ScaleDown).Label("表紙画像")
+					ui.Box().Key("cover thumb").Style(style.Width(120), style.Height(150), style.Radius(6), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Overflow(style.Clip)).Children(func() {
+						ui.Image(s.coverBitmap).Fit(ui.ScaleDown).Style(style.Width(style.Fill), style.Height(style.Fill)).Label("表紙画像")
 					})
 				}
-				ui.Row(c).FillWidth().Gap(8).Children(func() {
+				ui.Row().Style(style.Width(style.Fill), style.Gap(8)).Children(func() {
 					pickLabel := "画像を選ぶ…"
 					if s.coverImage != nil {
 						pickLabel = "画像を差し替える…"
 					}
-					exportSmallButton(c.Key("cover pick"), pickLabel, s.projectPath == "", func() {
+					exportSmallButton(pickLabel, s.projectPath == "", func() {
 						a.chooseExportCoverImage()
-					})
+					}).Key("fm cover pick")
 					if s.coverImage != nil {
-						exportSmallButton(c.Key("cover clear"), "外す", s.projectPath == "", func() {
+						exportSmallButton("外す", s.projectPath == "", func() {
 							a.clearExportCoverImage()
-						})
+							a.bumpScreen()
+						}).Key("fm cover clear")
 					}
 				})
 
-				overlay := fm.Cover.OverlayText
-				if ui.Checkbox(c.Key("fm overlay"), &overlay, "画像の上にタイトルを重ねる").Changed() {
-					patchFM(func(f *export.FrontMatterLayout) { f.Cover.OverlayText = overlay })
-				}
+				overlaySig := ui.NewSignal(fm.Cover.OverlayText)
+				ui.Checkbox(overlaySig, "画像の上にタイトルを重ねる").Key("fm overlay").OnChange(func() {
+					val := overlaySig.Peek()
+					patchFM(func(f *export.FrontMatterLayout) { f.Cover.OverlayText = val })
+					a.bumpScreen()
+				})
 				if fm.Cover.OverlayText {
-					exportSegmented(c.Key("fm color"), false, []exportSegItem{
+					exportSegmented(false, []exportSegItem{
 						{label: "白い文字", active: fm.Cover.TextColor == "light", onClick: func() {
 							patchFM(func(f *export.FrontMatterLayout) { f.Cover.TextColor = "light" })
+							a.bumpScreen()
 						}},
 						{label: "黒い文字", active: fm.Cover.TextColor == "dark", onClick: func() {
 							patchFM(func(f *export.FrontMatterLayout) { f.Cover.TextColor = "dark" })
+							a.bumpScreen()
 						}},
-					})
+					}).Key("fm cover color")
 				}
 			}
 
 			if fm.Cover.Kind == "text" || fm.Cover.OverlayText {
-				ui.Text(c, "副題").FontSize(12).TextColor(t.TextMuted)
-				if ui.TextInput(c.Key("fm sub"), &s.frontSubtitle).Label("副題").FillWidth().Height(34).FontSize(13).Changed() {
-					s.markPreviewStale()
-					a.scheduleFrontMatterSave(true, false)
-				}
-				ui.Text(c, "著者名").FontSize(12).TextColor(t.TextMuted)
-				if ui.TextInput(c.Key("fm auth"), &s.frontAuthor).Label("著者名").FillWidth().Height(34).FontSize(13).Changed() {
-					s.markPreviewStale()
-					a.scheduleFrontMatterSave(true, false)
-				}
-				ui.Row(c).FillWidth().Gap(10).Children(func() {
-					ui.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
-						ui.Text(c, "配置").FontSize(12).TextColor(t.TextMuted)
+				ui.Text("副題").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+				subSig := bindField(&s.frontSubtitle)
+				ui.TextInput(subSig).
+					OnChange(func() {
+						s.frontSubtitle = subSig.Peek()
+						s.markPreviewStale()
+						a.scheduleFrontMatterSave(true, false)
+					}).
+					OnSubmit(func() { a.bumpScreen() }).
+					Key("fm sub").Label("副題").Style(style.Width(style.Fill), style.Height(34), style.FontSize(13)).
+					OnFocusLeave(func() { a.bumpScreen() })
+				ui.Text("著者名").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+				authSig := bindField(&s.frontAuthor)
+				ui.TextInput(authSig).
+					OnChange(func() {
+						s.frontAuthor = authSig.Peek()
+						s.markPreviewStale()
+						a.scheduleFrontMatterSave(true, false)
+					}).
+					OnSubmit(func() { a.bumpScreen() }).
+					Key("fm auth").Label("著者名").Style(style.Width(style.Fill), style.Height(34), style.FontSize(13)).
+					OnFocusLeave(func() { a.bumpScreen() })
+				ui.Row().Style(style.Width(style.Fill), style.Gap(10)).Children(func() {
+					ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(6)).Children(func() {
+						ui.Text("配置").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 						alignOpts := []string{"天地中央", "やや上寄せ"}
 						curAlign := alignOpts[0]
 						if fm.Cover.Align == "upper" {
 							curAlign = alignOpts[1]
 						}
-						if ui.Select(c.Key("fm align"), &curAlign, alignOpts).Label("表紙配置").FillWidth().Height(34).FontSize(13).Changed() {
-							patchFM(func(f *export.FrontMatterLayout) {
-								if curAlign == alignOpts[1] {
-									f.Cover.Align = "upper"
-								} else {
-									f.Cover.Align = "center"
-								}
+						alignSig := ui.NewSignal(curAlign)
+						ui.Select(alignSig, alignOpts).Key("fm align").Label("表紙配置").Style(style.Width(style.Fill), style.Height(34), style.FontSize(13)).
+							OnChange(func() {
+								chosen := alignSig.Peek()
+								patchFM(func(f *export.FrontMatterLayout) {
+									if chosen == alignOpts[1] {
+										f.Cover.Align = "upper"
+									} else {
+										f.Cover.Align = "center"
+									}
+								})
+								a.bumpScreen()
 							})
-						}
 					})
-					a.exportNumField(c, "fm scale", "タイトル倍率", &s.nums.titleScale, false, func(v float64) {
+					a.exportNumField("fm scale", "タイトル倍率", &s.nums.titleScale, false, func(v float64) {
 						if v >= 1 && v <= 5 {
 							patchFM(func(f *export.FrontMatterLayout) { f.Cover.TitleScale = v })
 						}
@@ -1295,14 +1432,16 @@ func (a *application) exportFrontMatterCardView(c *ui.Context, s *exportStudioSt
 			}
 		}
 
-		tocEn := fm.Toc.Enabled
-		if ui.Checkbox(c.Key("fm toc en"), &tocEn, "目次を付ける").Changed() {
-			patchFM(func(f *export.FrontMatterLayout) { f.Toc.Enabled = tocEn })
-		}
+		tocEnSig := ui.NewSignal(fm.Toc.Enabled)
+		ui.Checkbox(tocEnSig, "目次を付ける").Key("fm toc en").OnChange(func() {
+			val := tocEnSig.Peek()
+			patchFM(func(f *export.FrontMatterLayout) { f.Toc.Enabled = val })
+			a.bumpScreen()
+		})
 		if fm.Toc.Enabled {
-			ui.Row(c).FillWidth().Gap(10).Children(func() {
-				ui.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
-					ui.Text(c, "収録範囲").FontSize(12).TextColor(t.TextMuted)
+			ui.Row().Style(style.Width(style.Fill), style.Gap(10)).Children(func() {
+				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(6)).Children(func() {
+					ui.Text("収録範囲").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 					dLabels := make([]string, len(tocDepthOpts))
 					curDepth := tocDepthOpts[0].label
 					for i, opt := range tocDepthOpts {
@@ -1311,63 +1450,75 @@ func (a *application) exportFrontMatterCardView(c *ui.Context, s *exportStudioSt
 							curDepth = opt.label
 						}
 					}
-					if ui.Select(c.Key("fm toc depth"), &curDepth, dLabels).Label("目次収録範囲").FillWidth().Height(34).FontSize(13).Changed() {
-						for _, opt := range tocDepthOpts {
-							if opt.label == curDepth {
-								val := opt.val
-								patchFM(func(f *export.FrontMatterLayout) { f.Toc.Depth = val })
-								break
+					depthSig := ui.NewSignal(curDepth)
+					ui.Select(depthSig, dLabels).Key("fm toc depth").Label("目次収録範囲").Style(style.Width(style.Fill), style.Height(34), style.FontSize(13)).
+						OnChange(func() {
+							chosen := depthSig.Peek()
+							for _, opt := range tocDepthOpts {
+								if opt.label == chosen {
+									val := opt.val
+									patchFM(func(f *export.FrontMatterLayout) { f.Toc.Depth = val })
+									a.bumpScreen()
+									break
+								}
 							}
-						}
-					}
+						})
 				})
-				ui.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
-					ui.Text(c, "目次見出し").FontSize(12).TextColor(t.TextMuted)
-					tocTitle := fm.Toc.Title
-					if ui.TextInput(c.Key("fm toc title"), &tocTitle).Label("目次見出し").FillWidth().Height(34).FontSize(13).Changed() {
-						patchFM(func(f *export.FrontMatterLayout) { f.Toc.Title = tocTitle })
-					}
+				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(6)).Children(func() {
+					ui.Text("目次見出し").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+					tocTitleSig := ui.NewSignal(fm.Toc.Title)
+					ui.TextInput(tocTitleSig).
+						OnChange(func() {
+							val := tocTitleSig.Peek()
+							patchFM(func(f *export.FrontMatterLayout) { f.Toc.Title = val })
+						}).
+						OnSubmit(func() { a.bumpScreen() }).
+						Key("fm toc title").Label("目次見出し").Style(style.Width(style.Fill), style.Height(34), style.FontSize(13)).
+						OnFocusLeave(func() { a.bumpScreen() })
 				})
 			})
 		}
 	})
 }
 
-func (a *application) exportSubmissionSettingsView(c *ui.Context, s *exportStudioState, narrow bool) {
-	t := c.Theme()
-	col := ui.Column(c.Key("export sub settings col")).FillHeight().MinHeight(0).
-		Background(t.SurfaceHover.Alpha(.38)).
-		BorderColor(t.Border).BorderWidth(0, 0, 0, 1)
+func (a *application) exportSubmissionSettingsView(s *exportStudioState, narrow bool) {
+	col := ui.Column().Key("export sub settings col").Style(style.Height(style.Fill), style.MinHeight(0), style.Background(style.Palette.
+		SurfaceHover.Alpha(.38)), style.BorderColor(style.Palette.
+		Border), style.BorderWidth(0, 0, 0, 1))
 	if narrow {
-		col.Grow(1).MinWidth(0).BorderWidth(0)
+		col.Style(style.Grow(1), style.MinWidth(0), style.BorderWidth(0))
 	} else {
-		col.Width(340).Shrink(0)
+		col.Style(style.Width(340), style.Shrink(0))
 	}
 	col.Children(func() {
-		ui.Scroll(c.Key("export sub settings scroll")).Fill().Children(func() {
-			ui.Column(c).FillWidth().Padding(16, 16, 32, 16).Gap(10).Children(func() {
+		ui.ScrollView().Key("export sub settings scroll").Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+			ui.Column().Style(style.Width(style.Fill), style.Padding(16, 16, 32, 16), style.Gap(10)).Children(func() {
 				// Card 1: 記法の変換
-				ui.Column(c.Key("sub card notation")).FillWidth().Padding(14).Gap(10).
-					Radius(12).Background(t.Surface).Border(1, t.Border).Children(func() {
-					ui.Text(c, "記法の変換").FontSize(14).FontWeight(700).TextColor(t.Text)
+				ui.Column().Key("sub card notation").Style(style.Width(style.Fill), style.Padding(14), style.Gap(10), style.Radius(12), style.Background(style.Palette.
+					Surface), style.BorderWidth(1), style.BorderColor(style.Palette.
+					Border)).Children(func() {
+					ui.Text("記法の変換").Style(style.FontSize(14), style.FontWeight(700), style.TextColor(style.Palette.Text))
 
-					ui.Text(c, "投稿先").FontSize(12).TextColor(t.TextMuted)
+					ui.Text("投稿先").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 					targetLabels := []string{"カクヨム", "小説家になろう", "プレーンテキスト"}
-					curTarget := submissionTargetLabel(s.subOpts.Target)
-					if ui.Select(c.Key("sub target"), &curTarget, targetLabels).Label("投稿先").FillWidth().Height(34).FontSize(13).Disabled(s.subBusy).Changed() {
-						a.updateSubmissionOptions(func(o *export.SubmissionOptions) {
-							switch curTarget {
-							case "小説家になろう":
-								o.Target = export.TargetNarou
-							case "プレーンテキスト":
-								o.Target = export.TargetPlain
-							default:
-								o.Target = export.TargetKakuyomu
-							}
+					targetSig := ui.NewSignal(submissionTargetLabel(s.subOpts.Target))
+					ui.Select(targetSig, targetLabels).Key("sub target").Label("投稿先").Style(style.Width(style.Fill), style.Height(34), style.FontSize(13)).Disabled(s.subBusy).
+						OnChange(func() {
+							chosen := targetSig.Peek()
+							a.updateSubmissionOptions(func(o *export.SubmissionOptions) {
+								switch chosen {
+								case "小説家になろう":
+									o.Target = export.TargetNarou
+								case "プレーンテキスト":
+									o.Target = export.TargetPlain
+								default:
+									o.Target = export.TargetKakuyomu
+								}
+							})
+							a.bumpScreen()
 						})
-					}
 
-					ui.Text(c, "見出し").FontSize(12).TextColor(t.TextMuted)
+					ui.Text("見出し").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 					headingLabels := []string{"記号のみ除去", "各ファイルの先頭見出しを除外", "すべて除外"}
 					curHeading := headingLabels[0]
 					switch s.subOpts.HeadingMode {
@@ -1376,44 +1527,53 @@ func (a *application) exportSubmissionSettingsView(c *ui.Context, s *exportStudi
 					case export.HeadingRemoveAll:
 						curHeading = headingLabels[2]
 					}
-					if ui.Select(c.Key("sub heading"), &curHeading, headingLabels).Label("見出し").FillWidth().Height(34).FontSize(13).Disabled(s.subBusy).Changed() {
-						a.updateSubmissionOptions(func(o *export.SubmissionOptions) {
-							switch curHeading {
-							case headingLabels[1]:
-								o.HeadingMode = export.HeadingRemoveFirst
-							case headingLabels[2]:
-								o.HeadingMode = export.HeadingRemoveAll
-							default:
-								o.HeadingMode = export.HeadingKeepText
-							}
+					headingSig := ui.NewSignal(curHeading)
+					ui.Select(headingSig, headingLabels).Key("sub heading").Label("見出し").Style(style.Width(style.Fill), style.Height(34), style.FontSize(13)).Disabled(s.subBusy).
+						OnChange(func() {
+							chosen := headingSig.Peek()
+							a.updateSubmissionOptions(func(o *export.SubmissionOptions) {
+								switch chosen {
+								case headingLabels[1]:
+									o.HeadingMode = export.HeadingRemoveFirst
+								case headingLabels[2]:
+									o.HeadingMode = export.HeadingRemoveAll
+								default:
+									o.HeadingMode = export.HeadingKeepText
+								}
+							})
+							a.bumpScreen()
 						})
-					}
 
 					if s.subOpts.Target == export.TargetNarou {
-						ui.Text(c, "なろうの傍点").FontSize(12).TextColor(t.TextMuted)
+						ui.Text("なろうの傍点").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 						emLabels := []string{"1文字ずつルビ化", "解除"}
 						curEm := emLabels[0]
 						if s.subOpts.NarouEmphasisMode == export.NarouEmphasisPlain {
 							curEm = emLabels[1]
 						}
-						if ui.Select(c.Key("sub narou em"), &curEm, emLabels).Label("なろうの傍点").FillWidth().Height(34).FontSize(13).Disabled(s.subBusy).Changed() {
-							a.updateSubmissionOptions(func(o *export.SubmissionOptions) {
-								if curEm == emLabels[1] {
-									o.NarouEmphasisMode = export.NarouEmphasisPlain
-								} else {
-									o.NarouEmphasisMode = export.NarouEmphasisRubyDots
-								}
+						emSig := ui.NewSignal(curEm)
+						ui.Select(emSig, emLabels).Key("sub narou em").Label("なろうの傍点").Style(style.Width(style.Fill), style.Height(34), style.FontSize(13)).Disabled(s.subBusy).
+							OnChange(func() {
+								chosen := emSig.Peek()
+								a.updateSubmissionOptions(func(o *export.SubmissionOptions) {
+									if chosen == emLabels[1] {
+										o.NarouEmphasisMode = export.NarouEmphasisPlain
+									} else {
+										o.NarouEmphasisMode = export.NarouEmphasisRubyDots
+									}
+								})
+								a.bumpScreen()
 							})
-						}
 					}
 				})
 
 				// Card 2: ファイルの区切り
-				ui.Column(c.Key("sub card sep")).FillWidth().Padding(14).Gap(10).
-					Radius(12).Background(t.Surface).Border(1, t.Border).Children(func() {
-					ui.Text(c, "ファイルの区切り").FontSize(14).FontWeight(700).TextColor(t.Text)
+				ui.Column().Key("sub card sep").Style(style.Width(style.Fill), style.Padding(14), style.Gap(10), style.Radius(12), style.Background(style.Palette.
+					Surface), style.BorderWidth(1), style.BorderColor(style.Palette.
+					Border)).Children(func() {
+					ui.Text("ファイルの区切り").Style(style.FontSize(14), style.FontWeight(700), style.TextColor(style.Palette.Text))
 
-					ui.Text(c, "ファイル間区切り").FontSize(12).TextColor(t.TextMuted)
+					ui.Text("ファイル間区切り").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 					sepLabels := []string{"空行2行", "＊　＊　＊", "任意の文字列"}
 					curSep := sepLabels[0]
 					switch s.subSepMode {
@@ -1422,116 +1582,136 @@ func (a *application) exportSubmissionSettingsView(c *ui.Context, s *exportStudi
 					case "custom":
 						curSep = sepLabels[2]
 					}
-					if ui.Select(c.Key("sub sep mode"), &curSep, sepLabels).Label("ファイル間区切り").FillWidth().Height(34).FontSize(13).Disabled(s.subBusy).Changed() {
-						switch curSep {
-						case sepLabels[0]:
-							s.subSepMode = "blank"
-							a.updateSubmissionOptions(func(o *export.SubmissionOptions) { o.SourceSeparator = exportSepBlank })
-						case sepLabels[1]:
-							s.subSepMode = "stars"
-							a.updateSubmissionOptions(func(o *export.SubmissionOptions) { o.SourceSeparator = exportSepStars })
-						default:
-							s.subSepMode = "custom"
-						}
-					}
+					sepSig := ui.NewSignal(curSep)
+					ui.Select(sepSig, sepLabels).Key("sub sep mode").Label("ファイル間区切り").Style(style.Width(style.Fill), style.Height(34), style.FontSize(13)).Disabled(s.subBusy).
+						OnChange(func() {
+							switch sepSig.Peek() {
+							case sepLabels[0]:
+								s.subSepMode = "blank"
+								a.updateSubmissionOptions(func(o *export.SubmissionOptions) { o.SourceSeparator = exportSepBlank })
+							case sepLabels[1]:
+								s.subSepMode = "stars"
+								a.updateSubmissionOptions(func(o *export.SubmissionOptions) { o.SourceSeparator = exportSepStars })
+							default:
+								s.subSepMode = "custom"
+							}
+							a.bumpScreen()
+						})
 
 					if s.subSepMode == "custom" {
-						ui.Text(c, "区切りの文字列（改行を含めて入力）").FontSize(12).TextColor(t.TextMuted)
-						customSep := s.subOpts.SourceSeparator
-						if ui.TextArea(c.Key("sub sep custom"), &customSep).Label("区切りの文字列").
-							FillWidth().Height(72).FontSize(13).LineHeight(1.5).Disabled(s.subBusy).Changed() {
-							a.updateSubmissionOptions(func(o *export.SubmissionOptions) { o.SourceSeparator = customSep })
-						}
+						ui.Text("区切りの文字列（改行を含めて入力）").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+						customSepSig := ui.NewSignal(s.subOpts.SourceSeparator)
+						ui.TextArea(customSepSig).
+							OnChange(func() {
+								val := customSepSig.Peek()
+								a.updateSubmissionOptions(func(o *export.SubmissionOptions) { o.SourceSeparator = val })
+							}).
+							OnSubmit(func() { a.bumpScreen() }).
+							Key("sub sep custom").Label("区切りの文字列").
+							Style(style.Width(style.Fill), style.Height(72), style.FontSize(13), style.LineHeight(1.5)).
+							Disabled(s.subBusy).
+							OnFocusLeave(func() { a.bumpScreen() })
 					}
 
-					ui.Text(c, "改行コード").FontSize(12).TextColor(t.TextMuted)
+					ui.Text("改行コード").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 					eolLabels := []string{"Windows（CRLF）", "LF"}
 					curEOL := eolLabels[0]
 					if s.subOpts.LineEnding == export.LineEndingLF {
 						curEOL = eolLabels[1]
 					}
-					if ui.Select(c.Key("sub eol"), &curEOL, eolLabels).Label("改行コード").FillWidth().Height(34).FontSize(13).Disabled(s.subBusy).Changed() {
-						a.updateSubmissionOptions(func(o *export.SubmissionOptions) {
-							if curEOL == eolLabels[1] {
-								o.LineEnding = export.LineEndingLF
-							} else {
-								o.LineEnding = export.LineEndingCRLF
-							}
+					eolSig := ui.NewSignal(curEOL)
+					ui.Select(eolSig, eolLabels).Key("sub eol").Label("改行コード").Style(style.Width(style.Fill), style.Height(34), style.FontSize(13)).Disabled(s.subBusy).
+						OnChange(func() {
+							chosen := eolSig.Peek()
+							a.updateSubmissionOptions(func(o *export.SubmissionOptions) {
+								if chosen == eolLabels[1] {
+									o.LineEnding = export.LineEndingLF
+								} else {
+									o.LineEnding = export.LineEndingCRLF
+								}
+							})
+							a.bumpScreen()
 						})
-					}
 				})
 			})
 		})
 	})
 }
 
-func (a *application) exportProgressOverlayView(c *ui.Context, s *exportStudioState) {
-	t := c.Theme()
-	ui.Box(c.Key("export progress overlay")).Absolute().Fill().ZIndex(40).
-		Background(ui.Hex("#141412").Alpha(.38)).AlignItems(ui.Center).Justify(ui.Center).Padding(24).Children(func() {
-		ui.Column(c.Key("export progress dlg")).FillWidth().MaxWidth(460).Padding(24).Gap(12).
-			Radius(14).Background(t.Surface).Border(1, t.Border).Children(func() {
-			ui.Text(c, strings.ToUpper(string(s.activeFormat))+"を書き出しています").
-				FontSize(18).FontWeight(700).TextColor(t.Text)
-			ui.Text(c, s.progressMessage).FontSize(14).LineHeight(1.6).TextColor(t.TextMuted)
+func (a *application) exportProgressOverlayView(s *exportStudioState) {
+	ui.Box().Key("export progress overlay").Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.ZIndex(40), style.Background(style.Hex("#141412").Alpha(.38)), style.Align(style.Center), style.Justify(style.Center), style.Padding(24)).Children(func() {
+		ui.Column().Key("export progress dlg").Style(style.Width(style.Fill), style.MaxWidth(460), style.Padding(24), style.Gap(12), style.Radius(14), style.Background(style.Palette.
+			Surface), style.BorderWidth(1), style.BorderColor(style.Palette.
+			Border)).Children(func() {
+			ui.Text(strings.ToUpper(string(s.activeFormat))+"を書き出しています").
+				Style(style.FontSize(18), style.FontWeight(700), style.TextColor(style.Palette.Text))
+			ui.Text(s.progressMessage).Style(style.FontSize(14), style.LineHeight(1.6), style.TextColor(style.Palette.TextMuted))
 			pct := float32(max(0, min(100, s.progressPercent))) / 100
-			ui.Box(c).FillWidth().Height(6).Radius(3).Background(t.SurfaceHover).Clip().Children(func() {
-				ui.Box(c).Height(6).Width(412 * pct).Background(t.Text)
+			ui.Box().Style(style.Width(style.Fill), style.Height(6), style.Radius(3), style.Background(style.Palette.SurfaceHover), style.Overflow(style.Clip)).Children(func() {
+				ui.Box().Style(style.Height(6), style.Width(412*pct), style.Background(style.Palette.Text))
 			})
-			ui.Row(c).FillWidth().Children(func() {
-				ui.Text(c, fmt.Sprintf("%d / %d ページ", s.progressCurrent, s.progressTotal)).FontSize(12).TextColor(t.TextMuted)
-				ui.Box(c).Grow(1)
-				ui.Text(c, fmt.Sprintf("%d%%", s.progressPercent)).FontSize(12).TextColor(t.TextMuted)
+			ui.Row().Style(style.Width(style.Fill)).Children(func() {
+				ui.Textf("%d / %d ページ", s.progressCurrent, s.progressTotal).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+				ui.Box().Style(style.Grow(1))
+				ui.Textf("%d%%", s.progressPercent).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 			})
 		})
 	})
 }
 
-func (a *application) exportCompleteOverlayView(c *ui.Context, s *exportStudioState) {
-	t := c.Theme()
+func (a *application) exportCompleteOverlayView(s *exportStudioState) {
 	comp := s.completed
 	includedCount, _ := s.includedStats()
-	ui.Box(c.Key("export complete overlay")).Absolute().Fill().ZIndex(40).
-		Background(ui.Hex("#141412").Alpha(.38)).AlignItems(ui.Center).Justify(ui.Center).Padding(24).Children(func() {
-		ui.Column(c.Key("export complete dlg")).FillWidth().MaxWidth(460).Padding(24).Gap(12).
-			Radius(14).Background(t.Surface).Border(1, t.Border).Children(func() {
-			ui.Text(c, strings.ToUpper(string(comp.format))+"を書き出しました").
-				FontSize(18).FontWeight(700).TextColor(t.Text)
-			ui.Text(c, fmt.Sprintf("%dファイル・全%dページを連結しました。", includedCount, comp.pageCount)).
-				FontSize(14).LineHeight(1.6).TextColor(t.TextMuted)
-			ui.Text(c, comp.name).FontSize(12).LineHeight(1.5).TextColor(t.TextMuted)
-			ui.Row(c).FillWidth().Justify(ui.End).Gap(8).Margin(6, 0, 0, 0).Children(func() {
-				exportSmallButton(c.Key("comp close"), "閉じる", false, func() {
+	ui.Box().Key("export complete overlay").Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.ZIndex(40), style.Background(style.Hex("#141412").Alpha(.38)), style.Align(style.Center), style.Justify(style.Center), style.Padding(24)).Children(func() {
+		ui.Column().Key("export complete dlg").Style(style.Width(style.Fill), style.MaxWidth(460), style.Padding(24), style.Gap(12), style.Radius(14), style.Background(style.Palette.
+			Surface), style.BorderWidth(1), style.BorderColor(style.Palette.
+			Border)).Children(func() {
+			ui.Text(strings.ToUpper(string(comp.format))+"を書き出しました").
+				Style(style.FontSize(18), style.FontWeight(700), style.TextColor(style.Palette.Text))
+			ui.Textf("%dファイル・全%dページを連結しました。", includedCount, comp.pageCount).
+				Style(style.FontSize(14), style.LineHeight(1.6), style.TextColor(style.Palette.TextMuted))
+			ui.Text(comp.name).Style(style.FontSize(12), style.LineHeight(1.5), style.TextColor(style.Palette.TextMuted))
+			ui.Row().Style(style.Width(style.Fill), style.Justify(style.End), style.Gap(8), style.Margin(6, 0, 0, 0)).Children(func() {
+				exportSmallButton("閉じる", false, func() {
 					a.closeExportStudio()
 					a.focusManuscript()
-				})
-				exportLineButton(c.Key("comp back"), "書き出し画面に戻る", false, func() {
+					a.bumpApp()
+				}).Key("export done close")
+				exportLineButton("書き出し画面に戻る", false, func() {
 					s.completed = nil
 					if s.previewDocToken != "" {
 						s.viewState = "preview-ready"
 					} else {
 						s.viewState = "no-preview"
 					}
-				})
-				exportPrimarySmallButton(c.Key("comp open"), "保存先を開く", false, func() {
+					a.bumpScreen()
+				}).Key("export done back")
+				exportPrimarySmallButton("保存先を開く", false, func() {
 					if a.revealFolder != nil && comp.path != "" {
 						a.revealFolder(comp.path)
 					}
-				})
+				}).Key("export done reveal")
 			})
 		})
 	})
 }
 
-func (a *application) exportNumField(c *ui.Context, key, label string, buf *string, disabled bool, apply func(float64)) {
-	t := c.Theme()
-	ui.Column(c.Key("nf-" + key)).Grow(1).MinWidth(0).Gap(5).Children(func() {
-		ui.Text(c, label).FontSize(11).TextColor(t.TextMuted).SingleLine()
-		if ui.TextInput(c.Key("nfi-"+key), buf).Label(label).FillWidth().Height(34).FontSize(13).Disabled(disabled).Changed() {
-			if v, err := strconv.ParseFloat(strings.TrimSpace(*buf), 64); err == nil {
-				apply(v)
-			}
-		}
+func (a *application) exportNumField(key, label string, buf *string, disabled bool, apply func(float64)) {
+	ui.Column().Key("nf-"+key).Style(style.Grow(1), style.MinWidth(0), style.Gap(5)).Children(func() {
+		ui.Text(label).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.SingleLine(true))
+		sig := bindField(buf)
+		ui.TextInput(sig).
+			OnChange(func() {
+				*buf = sig.Peek()
+				if v, err := strconv.ParseFloat(strings.TrimSpace(*buf), 64); err == nil {
+					apply(v)
+				}
+			}).
+			OnSubmit(func() { a.bumpScreen() }).
+			Key("nfi-"+key).Label(label).
+			Style(style.Width(style.Fill), style.Height(34), style.FontSize(13)).
+			Disabled(disabled).
+			OnFocusLeave(func() { a.bumpScreen() })
 	})
 }
 
@@ -1541,135 +1721,148 @@ type exportSegItem struct {
 	onClick func()
 }
 
-func exportSegmented(c *ui.Context, disabled bool, items []exportSegItem) {
-	exportSegmentedImpl(c, disabled, false, items)
+func exportSegmented(disabled bool, items []exportSegItem) ui.Element {
+	return exportSegmentedImpl(disabled, false, items)
 }
 
-func exportSegmentedFullWidth(c *ui.Context, disabled bool, items []exportSegItem) {
-	exportSegmentedImpl(c, disabled, true, items)
+func exportSegmentedFullWidth(disabled bool, items []exportSegItem) ui.Element {
+	return exportSegmentedImpl(disabled, true, items)
 }
 
-func exportSegmentedImpl(c *ui.Context, disabled, fullWidth bool, items []exportSegItem) {
-	t := c.Theme()
-	row := ui.Row(c).Padding(2).Gap(2).Radius(8).Background(t.SurfaceHover).Border(1, t.Border).Shrink(0)
+func exportSegmentedImpl(disabled, fullWidth bool, items []exportSegItem) ui.Element {
+	row := ui.Row().Style(style.Padding(2), style.Gap(2), style.Radius(8), style.Background(style.Palette.SurfaceHover), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.NoShrink(true))
 	if fullWidth {
-		row.FillWidth()
+		row.Style(style.Width(style.Fill))
 	}
-	row.Children(func() {
+	return row.Children(func() {
 		for idx, item := range items {
 			it := item
-			btn := ui.ButtonBase(c.Key("seg-"+strconv.Itoa(idx))).Role(ui.RoleButton).Label(it.label).
-				Height(28).Padding(0, 10).Radius(6).AlignItems(ui.Center).Justify(ui.Center).Disabled(disabled)
+			hovered := ui.NewSignal(false)
+			btn := ui.ButtonBase().Key("seg-"+strconv.Itoa(idx)).Role(ui.RoleButton).Label(it.label).
+				Style(style.Height(28), style.Padding(0, 10), style.Radius(6), style.Align(style.Center), style.Justify(style.Center)).
+				Disabled(disabled).OnHover(hovered.Set)
 			if fullWidth {
-				btn.Grow(1).Basis(0)
+				btn.Style(style.Grow(1), style.Basis(0))
 			}
-			ink := t.TextMuted
 			if it.active {
-				btn.Background(t.Surface).Border(1, t.Border)
-				ink = t.Text
-			} else if btn.Hovered() {
-				ink = t.Text
+				btn.Style(style.Background(style.Palette.Surface), style.BorderWidth(1), style.BorderColor(style.Palette.Border))
+			}
+			ink := func() style.Color {
+				if it.active || hovered.Get() {
+					return style.Palette.Text
+				}
+				return style.Palette.TextMuted
 			}
 			btn.Children(func() {
 				w := 400
 				if it.active {
 					w = 600
 				}
-				ui.Text(c, it.label).FontSize(12).FontWeight(w).TextColor(ink).SingleLine().Role(ui.RoleNone)
+				ui.Text(it.label).Style(style.FontSize(12), style.FontWeight(style.Weight(w)), style.TextColor(ink), style.SingleLine(true)).Role(ui.RoleNone)
 			})
-			if btn.Clicked() && !disabled {
-				it.onClick()
-			}
+			btn.OnClick(func() {
+				if !disabled && it.onClick != nil {
+					it.onClick()
+				}
+			})
 		}
 	})
 }
 
-func exportPrimaryButton(c *ui.Context, label string, disabled bool, onClick func()) {
-	t, p := c.Theme(), studioPalette(c)
-	btn := ui.ButtonBase(c).Role(ui.RoleButton).Label(label).
-		Height(36).Padding(0, 14).Radius(9).AlignItems(ui.Center).Justify(ui.Center).
-		Background(p.accent).Disabled(disabled).Shrink(0)
+func exportPrimaryButton(label string, disabled bool, onClick func()) ui.Element {
+	p := studioPalette()
+	btn := ui.ButtonBase().Role(ui.RoleButton).Label(label).
+		Style(style.Height(36), style.Padding(0, 14), style.Radius(9), style.Align(style.Center), style.Justify(style.Center), style.Background(p.accent), style.NoShrink(true)).Disabled(disabled)
 	if disabled {
-		btn.Opacity(.45)
-	} else if btn.Hovered() || btn.Pressed() {
-		btn.Background(p.accent.Alpha(.88))
+		btn.Style(style.Opacity(float32(.45)))
+	} else {
+		btn.Style(styleHoverPressed(style.Background(p.accent.Alpha(.88))))
 	}
 	btn.Children(func() {
-		ui.Text(c, label).FontSize(13).FontWeight(600).TextColor(t.Background).SingleLine().Role(ui.RoleNone)
+		ui.Text(label).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(style.Palette.Background), style.SingleLine(true)).Role(ui.RoleNone)
 	})
-	if btn.Clicked() && !disabled {
-		onClick()
-	}
+	return btn.OnClick(func() {
+		if !disabled && onClick != nil {
+			onClick()
+		}
+	})
 }
 
-func exportPrimarySmallButton(c *ui.Context, label string, disabled bool, onClick func()) {
-	t, p := c.Theme(), studioPalette(c)
-	btn := ui.ButtonBase(c).Role(ui.RoleButton).Label(label).
-		Height(32).Padding(0, 12).Radius(8).AlignItems(ui.Center).Justify(ui.Center).
-		Background(p.accent).Disabled(disabled).Shrink(0)
+func exportPrimarySmallButton(label string, disabled bool, onClick func()) ui.Element {
+	p := studioPalette()
+	btn := ui.ButtonBase().Role(ui.RoleButton).Label(label).
+		Style(style.Height(32), style.Padding(0, 12), style.Radius(8), style.Align(style.Center), style.Justify(style.Center), style.Background(p.accent), style.NoShrink(true)).Disabled(disabled)
 	if disabled {
-		btn.Opacity(.45)
-	} else if btn.Hovered() || btn.Pressed() {
-		btn.Background(p.accent.Alpha(.88))
+		btn.Style(style.Opacity(float32(.45)))
+	} else {
+		btn.Style(styleHoverPressed(style.Background(p.accent.Alpha(.88))))
 	}
 	btn.Children(func() {
-		ui.Text(c, label).FontSize(12).FontWeight(600).TextColor(t.Background).SingleLine().Role(ui.RoleNone)
+		ui.Text(label).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(style.Palette.Background), style.SingleLine(true)).Role(ui.RoleNone)
 	})
-	if btn.Clicked() && !disabled {
-		onClick()
-	}
+	return btn.OnClick(func() {
+		if !disabled && onClick != nil {
+			onClick()
+		}
+	})
 }
 
-func exportLineButton(c *ui.Context, label string, disabled bool, onClick func()) {
-	t := c.Theme()
-	btn := ui.ButtonBase(c).Role(ui.RoleButton).Label(label).
-		Height(36).Padding(0, 12).Radius(9).AlignItems(ui.Center).Justify(ui.Center).
-		Background(t.Surface).Border(1, t.Border).Disabled(disabled).Shrink(0)
+func exportLineButton(label string, disabled bool, onClick func()) ui.Element {
+	btn := ui.ButtonBase().Role(ui.RoleButton).Label(label).
+		Style(style.Height(36), style.Padding(0, 12), style.Radius(9), style.Align(style.Center), style.Justify(style.Center), style.Background(style.Palette.
+			Surface), style.BorderWidth(1), style.BorderColor(style.Palette.
+			Border), style.NoShrink(true)).Disabled(disabled)
 	if disabled {
-		btn.Opacity(.45)
-	} else if btn.Hovered() || btn.Pressed() {
-		btn.Background(t.SurfaceHover)
+		btn.Style(style.Opacity(float32(.45)))
+	} else {
+		btn.Style(styleHoverPressed(style.Background(style.Palette.SurfaceHover)))
 	}
 	btn.Children(func() {
-		ui.Text(c, label).FontSize(13).TextColor(t.Text).SingleLine().Role(ui.RoleNone)
+		ui.Text(label).Style(style.FontSize(13), style.TextColor(style.Palette.Text), style.SingleLine(true)).Role(ui.RoleNone)
 	})
-	if btn.Clicked() && !disabled {
-		onClick()
-	}
+	return btn.OnClick(func() {
+		if !disabled && onClick != nil {
+			onClick()
+		}
+	})
 }
 
-func exportSmallButton(c *ui.Context, label string, disabled bool, onClick func()) {
-	t := c.Theme()
-	btn := ui.ButtonBase(c).Role(ui.RoleButton).Label(label).
-		Height(28).Padding(0, 10).Radius(7).AlignItems(ui.Center).Justify(ui.Center).
-		Background(t.Surface).Border(1, t.Border).Disabled(disabled).Shrink(0)
+func exportSmallButton(label string, disabled bool, onClick func()) ui.Element {
+	btn := ui.ButtonBase().Role(ui.RoleButton).Label(label).
+		Style(style.Height(28), style.Padding(0, 10), style.Radius(7), style.Align(style.Center), style.Justify(style.Center), style.Background(style.Palette.
+			Surface), style.BorderWidth(1), style.BorderColor(style.Palette.
+			Border), style.NoShrink(true)).Disabled(disabled)
 	if disabled {
-		btn.Opacity(.45)
-	} else if btn.Hovered() || btn.Pressed() {
-		btn.Background(t.SurfaceHover)
+		btn.Style(style.Opacity(float32(.45)))
+	} else {
+		btn.Style(styleHoverPressed(style.Background(style.Palette.SurfaceHover)))
 	}
 	btn.Children(func() {
-		ui.Text(c, label).FontSize(12).TextColor(t.Text).SingleLine().Role(ui.RoleNone)
+		ui.Text(label).Style(style.FontSize(12), style.TextColor(style.Palette.Text), style.SingleLine(true)).Role(ui.RoleNone)
 	})
-	if btn.Clicked() && !disabled {
-		onClick()
-	}
+	return btn.OnClick(func() {
+		if !disabled && onClick != nil {
+			onClick()
+		}
+	})
 }
 
-func exportTinyIconButton(c *ui.Context, glyph, label string, disabled bool, onClick func()) {
-	t := c.Theme()
-	btn := ui.ButtonBase(c).Role(ui.RoleButton).Label(label).Tooltip(label).
-		Size(22, 22).Radius(5).AlignItems(ui.Center).Justify(ui.Center).
-		Border(1, t.Border).Background(t.Surface).Disabled(disabled).Shrink(0)
+func exportTinyIconButton(glyph, label string, disabled bool, onClick func()) ui.Element {
+	btn := ui.ButtonBase().Role(ui.RoleButton).Label(label).Tooltip(label).
+		Style(style.Width(22), style.Height(22), style.Radius(5), style.Align(style.Center), style.Justify(style.Center), style.BorderWidth(1), style.BorderColor(style.Palette.
+			Border), style.Background(style.Palette.
+			Surface), style.NoShrink(true)).Disabled(disabled)
 	if disabled {
-		btn.Opacity(.35)
-	} else if btn.Hovered() || btn.Pressed() {
-		btn.Background(t.SurfaceHover)
+		btn.Style(style.Opacity(float32(.35)))
+	} else {
+		btn.Style(styleHoverPressed(style.Background(style.Palette.SurfaceHover)))
 	}
 	btn.Children(func() {
-		ui.Text(c, glyph).FontSize(9).TextColor(t.TextMuted).Role(ui.RoleNone)
+		ui.Text(glyph).Style(style.FontSize(9), style.TextColor(style.Palette.TextMuted)).Role(ui.RoleNone)
 	})
-	if btn.Clicked() && !disabled {
-		onClick()
-	}
+	return btn.OnClick(func() {
+		if !disabled && onClick != nil {
+			onClick()
+		}
+	})
 }

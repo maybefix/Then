@@ -3,6 +3,7 @@ package main
 import (
 	"slices"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
 	"thennative/internal/editor"
@@ -87,78 +88,84 @@ func (a *application) openAdjacentManuscriptStep(delta int) {
 	}
 }
 
-func (a *application) adjacentLinksOverlay(c *ui.Context, tab *manuscriptTab, ed *editor.Editor) {
-	if !a.settings.adjacentLinks || tab == nil || ed == nil || a.isNoteTab(tab) {
-		return
-	}
-	prev, next, hasPrev, hasNext := a.adjacentManuscripts(tab.file.Path)
-	if !hasPrev && !hasNext {
-		return
-	}
-	atStart, atEnd := ed.EdgeVisibility()
-	showPrev := hasPrev && atStart
-	showNext := hasNext && atEnd
-	if !showPrev && !showNext {
-		return
-	}
-	horizontal := tab.settings.horizontal
-	if showPrev {
-		a.adjacentLinkPill(c, tab, prev, false, horizontal)
-	}
-	if showNext {
-		a.adjacentLinkPill(c, tab, next, true, horizontal)
-	}
+func (a *application) adjacentLinksOverlay(tab *manuscriptTab, ed *editor.Editor) {
+	ui.Dynamic(func() {
+		_ = a.ui.adjLinks.Get()
+		if !a.settings.adjacentLinks || tab == nil || ed == nil || a.isNoteTab(tab) {
+			return
+		}
+		prev, next, hasPrev, hasNext := a.adjacentManuscripts(tab.file.Path)
+		if !hasPrev && !hasNext {
+			return
+		}
+		atStart, atEnd := ed.EdgeVisibility()
+		showPrev := hasPrev && atStart
+		showNext := hasNext && atEnd
+		if !showPrev && !showNext {
+			return
+		}
+		horizontal := tab.settings.horizontal
+		if showPrev {
+			a.adjacentLinkPill(tab, prev, false, horizontal)
+		}
+		if showNext {
+			a.adjacentLinkPill(tab, next, true, horizontal)
+		}
+	})
 }
 
-func (a *application) adjacentLinkPill(c *ui.Context, tab *manuscriptTab, entry document.ProjectEntry, isNext, horizontal bool) {
-	t := c.Theme()
+func (a *application) adjacentLinkPill(tab *manuscriptTab, entry document.ProjectEntry, isNext, horizontal bool) {
 	prefix, key, hint := "前の原稿", "adjacent prev", "Alt+PageUp"
 	if isNext {
 		prefix, key, hint = "次の原稿", "adjacent next", "Alt+PageDown"
 	}
 	label := prefix + "：" + entry.Name
-	btn := ui.ButtonBase(c.Key(key)).Role(ui.RoleButton).
-		Label(label).Tooltip(prefix+"を開く："+entry.Name+"（"+hint+"）").
-		Absolute().ZIndex(3).Height(26).MaxWidth(260).Padding(0, 10).Gap(5).Radius(13).
-		AlignItems(ui.Center).Border(1, t.Border.Alpha(.85)).
-		FocusRingOffset(-2).Disabled(a.busy)
+	attrs := []s.Attr{
+		s.Position(s.Absolute), s.ZIndex(3), s.Height(26), s.MaxWidth(260),
+		s.Padding(0, 10), s.Gap(5), s.Radius(13), s.Align(s.Center),
+		s.BorderWidth(1), s.BorderColor(s.Palette.Border.Alpha(.85)),
+		s.Background(s.Palette.Surface.Alpha(.88)),
+		s.TextColor(s.Palette.TextMuted),
+		styleHoverPressed(
+			s.Background(s.Palette.SurfaceHover),
+			s.BorderColor(s.Palette.Accent.Alpha(.55)),
+			s.TextColor(s.Palette.Text),
+		),
+	}
 	if horizontal {
-		btn.Right(18)
+		attrs = append(attrs, s.Right(18))
 		if isNext {
-			btn.Bottom(12)
+			attrs = append(attrs, s.Bottom(12))
 		} else {
-			btn.Top(10)
+			attrs = append(attrs, s.Top(10))
 		}
 	} else {
-		btn.Bottom(18)
+		attrs = append(attrs, s.Bottom(18))
 		if isNext {
-			btn.Left(14)
+			attrs = append(attrs, s.Left(14))
 		} else {
-			btn.Right(14)
+			attrs = append(attrs, s.Right(14))
 		}
 	}
-	ink := t.TextMuted
-	if btn.Hovered() || btn.Pressed() {
-		btn.Background(t.SurfaceHover).Border(1, t.Accent.Alpha(.55))
-		ink = t.Text
-	} else {
-		btn.Background(t.Surface.Alpha(.88))
-	}
-	btn.Children(func() {
-		// Vertical text flows right-to-left: previous is on the right (›), next on the left (‹).
-		// Horizontal text flows top-to-bottom: previous leads with ‹, next ends with ›.
-		leadingArrow := (!horizontal && isNext) || (horizontal && !isNext)
-		if leadingArrow {
-			ui.Text(c, "‹").FontSize(13).TextColor(ink).Shrink(0).Role(ui.RoleNone)
-		}
-		ui.Text(c, prefix).FontSize(10.5).TextColor(t.TextMuted).Shrink(0).Role(ui.RoleNone)
-		ui.Text(c, entry.Name).FontSize(11.5).FontWeight(550).TextColor(ink).
-			Shrink(1).MinWidth(0).SingleLine().Ellipsis("…").Role(ui.RoleNone)
-		if !leadingArrow {
-			ui.Text(c, "›").FontSize(13).TextColor(ink).Shrink(0).Role(ui.RoleNone)
-		}
-	})
-	if btn.Clicked() {
-		a.openAdjacentManuscript(tab, entry.Path)
-	}
+	ui.ButtonBase().Key(key).Role(ui.RoleButton).
+		Label(label).Tooltip(prefix + "を開く：" + entry.Name + "（" + hint + "）").
+		FocusRingOffset(-2).Disabled(a.busy).
+		Style(attrs...).
+		Children(func() {
+			// Vertical text flows right-to-left: previous is on the right (›), next on the left (‹).
+			// Horizontal text flows top-to-bottom: previous leads with ‹, next ends with ›.
+			leadingArrow := (!horizontal && isNext) || (horizontal && !isNext)
+			if leadingArrow {
+				ui.Text("‹").Style(s.FontSize(13), s.NoShrink(true)).Role(ui.RoleNone)
+			}
+			ui.Text(prefix).Style(s.FontSize(10.5), s.TextColor(s.Palette.TextMuted), s.NoShrink(true)).Role(ui.RoleNone)
+			ui.Text(entry.Name).Style(s.FontSize(11.5), s.FontWeight(550), s.Shrink(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…")).Role(ui.RoleNone)
+			if !leadingArrow {
+				ui.Text("›").Style(s.FontSize(13), s.NoShrink(true)).Role(ui.RoleNone)
+			}
+		}).
+		OnClick(func() {
+			a.openAdjacentManuscript(tab, entry.Path)
+			a.bumpApp()
+		})
 }

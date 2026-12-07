@@ -4,16 +4,37 @@ import (
 	"errors"
 	"unicode/utf8"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
 	"thennative/internal/editor"
 )
 
-func (a *application) writingEditor(c *ui.Context, tab *manuscriptTab) {
-	a.writingEditorInstance(c, tab, tab.editor)
+func (a *application) syncEditorLinks() {
+	index := a.links.index
+	apply := func(tab *manuscriptTab, ed *editor.Editor) {
+		if tab == nil || ed == nil {
+			return
+		}
+		file, indexed := index.File(tab.file.Path)
+		enabled := a.project != nil && tab.file.Path != "" && within(tab.file.Path, a.project.Path) && (index == nil || indexed)
+		ed.SetLinks(enabled, file.Note, index, func(link editor.BodyLink) {
+			a.activateBodyLink(tab, link)
+		})
+	}
+	for _, tab := range a.allTrackedTabs() {
+		apply(tab, tab.editor)
+	}
+	if a.sameFileSplit() && a.split != nil && a.split.mirror != nil {
+		apply(a.active, a.split.mirror)
+	}
 }
 
-func (a *application) writingEditorInstance(c *ui.Context, tab *manuscriptTab, ed *editor.Editor) {
+func (a *application) writingEditor(tab *manuscriptTab) {
+	a.writingEditorInstance(tab, tab.editor)
+}
+
+func (a *application) writingEditorInstance(tab *manuscriptTab, ed *editor.Editor) {
 	index := a.links.index
 	file, indexed := index.File(tab.file.Path)
 	enabled := a.project != nil && tab.file.Path != "" && within(tab.file.Path, a.project.Path) && (index == nil || indexed)
@@ -42,29 +63,32 @@ func (a *application) writingEditorInstance(c *ui.Context, tab *manuscriptTab, e
 		ed.SetScrollbarInset(0)
 	}
 	drawEditor := func() {
-		ui.Box(c.Key("editor surface")).Grow(1).MinWidth(0).MinHeight(0).Fill().Children(func() {
-			ui.Column(c.Key("editor main")).Grow(1).MinWidth(0).MinHeight(0).Fill().Children(func() {
-				ed.WritingView(c, a.busy)
+		ui.Box().Key("editor surface").Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			ui.Column().Key("editor main").Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+				ed.WritingViewBound(func() bool {
+					_ = a.ui.app.Get()
+					return a.busy
+				})
 			})
-			a.adjacentLinksOverlay(c, tab, ed)
+			a.adjacentLinksOverlay(tab, ed)
 		})
 	}
 	if a.palette.backdrop {
 		// The manuscript card (app.go) is the translucent layer over the
 		// window's material; with no card, the editor fills its own area.
 		ed.SetTransparentBackground(true)
-		box := ui.Column(c.Key(ed)).Grow(1).MinWidth(0).MinHeight(0).Fill()
+		attrs := []s.Attr{s.Grow(1), s.MinWidth(0), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill)}
 		if a.focusMode || !a.palette.floatingCard {
-			box.Background(a.palette.card)
+			attrs = append(attrs, s.Background(a.palette.card))
 		}
-		box.Children(drawEditor)
+		ui.Column().Key(ed).Style(attrs...).Children(drawEditor)
 		return
 	}
 	if a.palette.acrylicOn() {
 		// Acrylic: the manuscript card is frosted glass (app.go); in focus
 		// mode, with no card, the editor frosts its own area.
 		ed.SetTransparentBackground(true)
-		box := ui.Column(c.Key(ed)).Grow(1).MinWidth(0).MinHeight(0).Fill()
+		box := ui.Column().Key(ed).Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill))
 		if a.focusMode || !a.palette.floatingCard {
 			box.Material(a.palette.cardMaterial())
 		}
@@ -75,23 +99,23 @@ func (a *application) writingEditorInstance(c *ui.Context, tab *manuscriptTab, e
 		// Gradient themes (Promise, Flat, Bronze, Moss, Violet, Rose) paint a
 		// diagonal linear gradient + optional radial glow behind the manuscript.
 		ed.SetTransparentBackground(true)
-		container := ui.Box(c.Key(ed)).Grow(1).MinWidth(0).MinHeight(0).Fill().LinearGradient(*a.palette.editorGrad)
+		container := ui.Box().Key(ed).Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill), ui.GradientFill(*a.palette.editorGrad))
 		container.Children(func() {
 			if rg := a.palette.editorRadial; rg != nil {
-				glow := ui.Hex(rg.color).Alpha(rg.alpha)
-				ui.Box(c.Key("editor radial")).Absolute().Top(0).Right(0).Bottom(0).Left(0).ZIndex(0).RadialGradient(ui.RadialGradient{
+				glow := s.Hex(rg.color).Alpha(rg.alpha)
+				ui.Box().Key("editor radial").Style(s.Position(s.Absolute), s.Top(0), s.Right(0), s.Bottom(0), s.Left(0), s.ZIndex(0), ui.GradientFill(ui.RadialGradient{
 					Center: ui.Point{X: rg.cx, Y: rg.cy},
 					Stops: []ui.GradientStop{
 						{Color: glow, At: 0},
-						{Color: ui.Transparent, At: rg.radiusFrac},
+						{Color: s.Transparent, At: rg.radiusFrac},
 					},
-				})
+				}))
 			}
 			// Keep the manuscript view above the absolute radial layer so clicks,
 			// focus, keyboard navigation, and wheel scrolling always hit the editor.
-			ui.Column(c.Key("editor foreground")).Grow(1).MinWidth(0).MinHeight(0).Fill().ZIndex(1).Children(func() {
+			ui.Column().Key("editor foreground").Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill), s.ZIndex(1)).Children(func() {
 				if a.editorTheme != nil {
-					ui.Themed(c.Key("editor theme"), a.editorTheme).Grow(1).MinWidth(0).MinHeight(0).Fill().Background(ui.Transparent).Children(drawEditor)
+					ui.Themed(a.editorTheme).Key("editor theme").Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Transparent)).Children(drawEditor)
 				} else {
 					drawEditor()
 				}
@@ -101,10 +125,10 @@ func (a *application) writingEditorInstance(c *ui.Context, tab *manuscriptTab, e
 	}
 	ed.SetTransparentBackground(false)
 	if a.editorTheme != nil {
-		ui.Themed(c.Key(ed), a.editorTheme).Grow(1).MinWidth(0).MinHeight(0).Fill().Background(a.editorTheme.Background).Children(drawEditor)
+		ui.Themed(a.editorTheme).Key(ed).Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill), s.Background(a.editorTheme.Background)).Children(drawEditor)
 		return
 	}
-	ui.Column(c.Key(ed)).Grow(1).MinWidth(0).MinHeight(0).Fill().Children(drawEditor)
+	ui.Column().Key(ed).Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill)).Children(drawEditor)
 }
 
 func (a *application) activateBodyLink(tab *manuscriptTab, link editor.BodyLink) {
@@ -196,6 +220,7 @@ func (a *application) undoLinkOnDisk(path, before, after, target string) {
 		a.postFileResult(func() {
 			a.busy = false
 			a.links.refresh = true
+			a.updateLinkIndex()
 			a.invalidateTreeData()
 			a.projectSearch.invalidateDisk()
 			a.showToast(message)

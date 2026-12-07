@@ -43,7 +43,7 @@ func TestProjectReplaceComparison(t *testing.T) {
 				showOpenDialog: func(mygo.OpenDialogOptions) ([]string, error) { return []string{root}, nil }}
 			app.settings.family, app.settings.horizontal, app.settings.typewriter = "MS Mincho", mode.horizontal, false
 			original := app.addTab(body, file)
-			view := ui.NewTester(app.view, mode.width, mode.height)
+			view := ui.NewTester(app.view, float32(mode.width), float32(mode.height))
 			view.SetScale(mode.scale)
 			view.UseScreenReader()
 			click := func(label string) {
@@ -98,7 +98,7 @@ func TestProjectReplaceComparison(t *testing.T) {
 			capture := func(state string) {
 				t.Helper()
 				if dir := os.Getenv("THEN_PROJECT_REPLACE_SCREENSHOTS"); dir != "" {
-					view.Move(0, 0)
+					view.MoveTo(ui.Point{X: 0, Y: 0})
 					f, err := os.Create(filepath.Join(dir, "go-project-replace-"+mode.name+"-"+state+".png"))
 					if err != nil {
 						t.Fatal(err)

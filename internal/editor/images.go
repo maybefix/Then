@@ -8,6 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/notation"
 )
@@ -29,6 +30,8 @@ type imageHover struct {
 	since    time.Time
 	revision uint64
 	hit      imageHit
+	ready    bool
+	cancel   func()
 }
 
 type imageHit struct {
@@ -133,43 +136,75 @@ func union(a, b ui.Rect) ui.Rect {
 	return ui.Rect{X: x, Y: y, W: max(a.X+a.W, b.X+b.W) - x, H: max(a.Y+a.H, b.Y+b.H) - y}
 }
 
-// imagePreview is Then's ImageHoverPreview: 250 ms after the pointer rests on
-// an image notation, the picture floats beside it with its alt text and
-// source. Typing or moving away hides it.
-func (e *Editor) imagePreview(c *ui.Context, canvas ui.Element, disabled bool) {
+func (e *Editor) clearImageHover() {
 	h := &e.images
-	x, y, inside := canvas.PointerPosition()
-	var hit imageHit
-	found := false
-	if inside && canvas.Hovered() && !disabled && e.marked == nil {
-		hit, found = e.imageAt(x, y)
+	if h.cancel != nil {
+		h.cancel()
+		h.cancel = nil
 	}
-	if h.revision != e.Revision() {
-		// Typing hides the preview until the pointer rests again.
-		h.key, h.revision = "", e.Revision()
+	wasReady := h.ready
+	h.key = ""
+	h.ready = false
+	if wasReady {
+		e.bumpImagePreview()
 	}
-	if !found {
-		h.key = ""
+}
+
+func (e *Editor) handleImagePointerMove(x, y float32, disabled bool) {
+	if disabled || e.marked != nil {
+		e.clearImageHover()
 		return
 	}
-	key := hit.Src + "|" + string(rune(hit.From))
-	if key != h.key {
-		h.key, h.since, h.hit = key, c.Now(), hit
+	hit, found := e.imageAt(x, y)
+	if !found {
+		e.clearImageHover()
+		return
 	}
-	if wait := 250*time.Millisecond - c.Now().Sub(h.since); wait > 0 {
-		c.After(wait)
+	h := &e.images
+	key := hit.Src + "|" + string(rune(hit.From))
+	if key == h.key && h.revision == e.Revision() {
+		return
+	}
+	if h.cancel != nil {
+		h.cancel()
+		h.cancel = nil
+	}
+	wasReady := h.ready
+	h.key, h.since, h.hit, h.revision, h.ready = key, e.now(), hit, e.Revision(), false
+	if wasReady {
+		e.bumpImagePreview()
+	}
+	if e.ctx != nil {
+		expectedKey := key
+		expectedRev := h.revision
+		h.cancel = e.ctx.After(250*time.Millisecond, func() {
+			if e.images.key == expectedKey && e.images.revision == expectedRev && e.marked == nil {
+				e.images.ready = true
+				e.images.cancel = nil
+				e.bumpImagePreview()
+			}
+		})
+	}
+}
+
+// renderImagePreview shows Then's ImageHoverPreview once the pointer has rested
+// on an image notation for 250 ms.
+func (e *Editor) renderImagePreview(canvas ui.Element) {
+	h := &e.images
+	if !h.ready || h.key == "" || h.revision != e.Revision() {
 		return
 	}
 	bounds := canvas.Bounds()
 	anchor := h.hit.rect
 	anchor.X += bounds.X
 	anchor.Y += bounds.Y
-	e.drawImagePreview(c, anchor, h.hit.ImageSpan)
+	e.drawImagePreview(anchor, h.hit.ImageSpan)
 }
 
-func (e *Editor) drawImagePreview(c *ui.Context, anchor ui.Rect, span notation.ImageSpan) {
-	t := c.Theme()
-	width, height := c.Size()
+func (e *Editor) drawImagePreview(anchor ui.Rect, span notation.ImageSpan) {
+	c := ui.Current()
+	sz := c.Size().Get()
+	width, height := sz.Width, sz.Height
 	const gap, maxW, maxH = float32(8), float32(348), float32(280)
 	path, _ := resolveImage(span.Src, e.images.document)
 	var bitmap *ui.Bitmap
@@ -187,7 +222,14 @@ func (e *Editor) drawImagePreview(c *ui.Context, anchor ui.Rect, span notation.I
 			message = "画像を読み込めませんでした"
 		case bitmap == nil:
 			message = "読み込み中…"
-			c.After(100 * time.Millisecond)
+			expectedKey := e.images.key
+			expectedRev := e.images.revision
+			cancel := c.After(100*time.Millisecond, func() {
+				if e.images.ready && e.images.key == expectedKey && e.images.revision == expectedRev {
+					e.bumpImagePreview()
+				}
+			})
+			ui.OnCleanup(cancel)
 		}
 	}
 	var imageW, imageH float32
@@ -216,25 +258,31 @@ func (e *Editor) drawImagePreview(c *ui.Context, anchor ui.Rect, span notation.I
 			above, bottom = true, height-anchor.Y+gap
 		}
 	}
-	ui.Overlay(c.Key("image preview"), func() {
-		panel := ui.Column(c).Absolute().Left(left).Width(panelW).Gap(6).Padding(6).Label("画像のプレビュー").Role(ui.RoleTooltip).
-			Background(t.Surface).Border(1, t.Border).Radius(5).Shadow(0, 16, 34, 0, ui.Hex("#000000").Alpha(.32))
-		if above {
-			panel.Bottom(bottom)
-		} else {
-			panel.Top(top)
+	ui.Overlay(func() {
+		attrs := []style.Attr{
+			style.Position(style.Absolute), style.Left(left), style.Width(panelW),
+			style.Gap(6), style.Padding(6),
+			style.Background(style.Palette.Surface), style.BorderWidth(1), style.BorderColor(style.Palette.Border),
+			style.Radius(5), style.Shadow(style.BoxShadow{X: 0, Y: 16, Blur: 34, Spread: 0, Color: style.Hex("#000000").Alpha(.32)}),
 		}
-		panel.Children(func() {
-			if bitmap != nil {
-				ui.Image(c, bitmap).Size(imageW, imageH).AlignSelf(ui.Center).Label(span.Alt)
-			}
-			if message != "" {
-				ui.Text(c, message).FontSize(11).TextColor(t.TextMuted)
-			}
-			if strings.TrimSpace(span.Alt) != "" {
-				ui.Text(c, span.Alt).FontSize(11).AlignSelf(ui.Center)
-			}
-			ui.Text(c, span.Src).FontSize(11).TextColor(t.TextMuted).SingleLine().Ellipsis("…").MinWidth(0)
-		})
+		if above {
+			attrs = append(attrs, style.Bottom(bottom))
+		} else {
+			attrs = append(attrs, style.Top(top))
+		}
+		ui.Column().Key("image preview").Label("画像のプレビュー").Role(ui.RoleTooltip).
+			Style(attrs...).
+			Children(func() {
+				if bitmap != nil {
+					ui.Image(bitmap).Style(style.Width(imageW), style.Height(imageH), style.AlignSelf(style.Center)).Label(span.Alt)
+				}
+				if message != "" {
+					ui.Text(message).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
+				}
+				if strings.TrimSpace(span.Alt) != "" {
+					ui.Text(span.Alt).Style(style.FontSize(11), style.AlignSelf(style.Center))
+				}
+				ui.Text(span.Src).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
+			})
 	})
 }

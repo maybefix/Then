@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestStartupPortalFixedLeftAndScrollableRecentList(t *testing.T) {
@@ -74,7 +76,7 @@ func TestStartupPortalFixedLeftAndScrollableRecentList(t *testing.T) {
 	scrollX := recentHeadingBefore.X + recentHeadingBefore.W/2
 	scrollY := firstCardBefore.Y + 80
 	for i := 0; i < 16; i++ {
-		h.view.Scroll(scrollX, scrollY, 0, 60)
+		h.view.Scroll(ui.Point{X: scrollX, Y: scrollY}, 0, 60)
 		h.view.Frame()
 	}
 
@@ -105,7 +107,7 @@ func TestStartupPortalFixedLeftAndScrollableRecentList(t *testing.T) {
 	}
 
 	// Clicking the scrolled-in 12th workspace opens it.
-	h.view.ClickAt(lastCardAfter.X+lastCardAfter.W/2, lastCardAfter.Y+lastCardAfter.H/2)
+	h.view.ClickAt(ui.Point{X: lastCardAfter.X + lastCardAfter.W/2, Y: lastCardAfter.Y + lastCardAfter.H/2})
 	h.settle()
 	if h.app.portalOpen() {
 		t.Fatal("clicking 12th workspace did not leave portal")

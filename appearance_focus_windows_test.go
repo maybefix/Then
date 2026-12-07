@@ -71,7 +71,7 @@ func TestBodySettingsMeasurePx(t *testing.T) {
 	if !ok {
 		t.Fatal("horizontal measure slider missing")
 	}
-	view.ClickAt(hSlider.X+hSlider.W*0.25, hSlider.Y+hSlider.H/2)
+	view.ClickAt(ui.Point{X: hSlider.X + hSlider.W*0.25, Y: hSlider.Y + hSlider.H/2})
 	if app.settings.verticalWidth != 75 {
 		t.Fatalf("changing horizontal slider affected verticalWidth = %v", app.settings.verticalWidth)
 	}
@@ -85,7 +85,7 @@ func TestBodySettingsMeasurePx(t *testing.T) {
 	if !ok {
 		t.Fatal("vertical measure slider missing")
 	}
-	view.ClickAt(vSlider.X+vSlider.W*0.85, vSlider.Y+vSlider.H/2)
+	view.ClickAt(ui.Point{X: vSlider.X + vSlider.W*0.85, Y: vSlider.Y + vSlider.H/2})
 	if app.settings.horizontalWidth != updatedH {
 		t.Fatalf("changing vertical slider affected horizontalWidth = %v (want %v)", app.settings.horizontalWidth, updatedH)
 	}
@@ -192,7 +192,7 @@ func TestAppearanceSettingsAndThemePicker(t *testing.T) {
 		t.Helper()
 		for _, node := range view.AccessAll() {
 			if node.Name == label && node.Value != "" {
-				view.ClickAt(node.Bounds.X+node.Bounds.W/2, node.Bounds.Y+node.Bounds.H/2)
+				view.ClickAt(ui.Point{X: node.Bounds.X + node.Bounds.W/2, Y: node.Bounds.Y + node.Bounds.H/2})
 				if err := view.Click(option); err != nil {
 					t.Fatalf("select %q option %q: %v", label, option, err)
 				}
@@ -237,7 +237,7 @@ func TestAppearanceSettingsAndThemePicker(t *testing.T) {
 		if b, ok := view.Find("Night Library（ダーク）"); ok && b.Y >= 120 && b.Y+b.H <= 580 {
 			break
 		}
-		view.Scroll(480, 340, 0, 140)
+		view.Scroll(ui.Point{X: 480, Y: 340}, 0, 140)
 	}
 	if err := view.Click("Night Library（ダーク）"); err != nil {
 		t.Fatal(err)
@@ -312,14 +312,14 @@ func TestFocusModeAndNativeFullscreen(t *testing.T) {
 	saveAppearancePNG(t, view, "go-focus-mode.png")
 
 	// Hover bottom strip reveals status bar.
-	view.Move(480, 678)
+	view.MoveTo(ui.Point{X: 480, Y: 678})
 	view.Frame()
 	if _, ok := view.Find("保存済み"); !ok {
 		t.Fatal("bottom hover strip did not reveal statusbar")
 	}
 	saveAppearancePNG(t, view, "go-focus-mode-hover-bottom.png")
 	// Move away hides status bar again.
-	view.Move(480, 340)
+	view.MoveTo(ui.Point{X: 480, Y: 340})
 	view.Frame()
 	if _, ok := view.Find("保存済み"); ok {
 		t.Fatal("statusbar stayed visible after leaving bottom edge")
@@ -336,6 +336,7 @@ func TestFocusModeAndNativeFullscreen(t *testing.T) {
 
 	// Enable native fullscreen setting and verify label + hook calls.
 	app.focusNativeFullscreen = true
+	app.refreshUI()
 	view.Frame()
 	if err := view.Click("エディタを完全フルスクリーン表示"); err != nil {
 		t.Fatal(err)
@@ -415,13 +416,14 @@ func TestThemeGradientsShadowsAndCaptionButtons(t *testing.T) {
 		if b, ok := view.Find("Default（ダーク）"); ok && b.Y >= 120 && b.Y+b.H <= 600 {
 			break
 		}
-		view.Scroll(480, 340, 0, 140)
+		view.Scroll(ui.Point{X: 480, Y: 340}, 0, 140)
 	}
 	saveAppearancePNG(t, view, "go-theme-picker-swatches-rounded.png")
 	view.Key(0, ui.KeyEscape)
 
 	// 2. Promise Light: linear+radial editor gradient, topbar gradient, sidebar gradient, pill radius, light right-end caption.
 	app.theme = "promise-light"
+	app.refreshUI()
 	view.Frame()
 	if app.palette.topbarGrad == nil || app.palette.editorGrad == nil || app.palette.editorRadial == nil || app.palette.sidebarGrad == nil {
 		t.Fatalf("promise-light missing gradients: topbar=%v editor=%v radial=%v sidebar=%v",
@@ -438,6 +440,7 @@ func TestThemeGradientsShadowsAndCaptionButtons(t *testing.T) {
 
 	// 3. Air Light: gradient topbar with dark blue right end -> captionDark=true!
 	app.theme = "air-light"
+	app.refreshUI()
 	view.Frame()
 	last = calls[len(calls)-1]
 	if last.darkApp || !last.captionDark {
@@ -447,6 +450,7 @@ func TestThemeGradientsShadowsAndCaptionButtons(t *testing.T) {
 
 	// 4. Night Library Dark in focus mode (not native fullscreen): caption sits over cream paper -> captionDark flips to false!
 	app.theme = "night-library-dark"
+	app.refreshUI()
 	view.Frame()
 	last = calls[len(calls)-1]
 	if !last.darkApp || !last.captionDark {
@@ -493,7 +497,7 @@ func TestTopbarModeSwitcher(t *testing.T) {
 		if !ok {
 			t.Fatalf("menu item %q not found", label)
 		}
-		h.view.ClickAt(item.Bounds.X+item.Bounds.W/2, item.Bounds.Y+item.Bounds.H/2)
+		h.view.ClickAt(ui.Point{X: item.Bounds.X + item.Bounds.W/2, Y: item.Bounds.Y + item.Bounds.H/2})
 		h.view.Frame()
 	}
 
@@ -769,7 +773,7 @@ func TestThemeRevisionsContrastGradientsAndRetirements(t *testing.T) {
 	h.app.snapPanel(&h.app.panels.properties, snapLeftBottom)
 	h.app.openPanel(&h.app.panels.search)
 	h.app.snapPanel(&h.app.panels.search, snapRight)
-	h.view.SetSize(1200, 720)
+	h.view.Resize(1200, 720)
 	h.view.Frame()
 
 	for _, tc := range []struct {
@@ -797,7 +801,7 @@ func TestThemeRevisionsContrastGradientsAndRetirements(t *testing.T) {
 		if b, ok := h.view.Find("Orchestrating（ダーク）"); ok && b.Y >= 120 && b.Y+b.H <= 640 {
 			break
 		}
-		h.view.Scroll(600, 360, 0, 140)
+		h.view.Scroll(ui.Point{X: 600, Y: 360}, 0, 140)
 	}
 	h.view.Frame()
 	saveAppearancePNG(t, h.view, "07-theme-picker-dark.png")

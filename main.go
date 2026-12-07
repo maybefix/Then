@@ -56,7 +56,12 @@ func main() {
 			}
 			a.fonts = append(a.fonts, f.Name)
 		}
-		a.postFileResult = func(apply func()) { a.window.Update(apply) }
+		a.postFileResult = func(apply func()) {
+			a.window.Update(func() {
+				apply()
+				a.bumpAll()
+			})
+		}
 		state, err := loadAppState(a.statePath)
 		a.state = state
 		a.addTab(text, file)
@@ -102,7 +107,11 @@ func main() {
 				detached.window.Close()
 			}
 		})
-		a.wake = func(d time.Duration) { time.AfterFunc(d, a.window.Invalidate) }
+		a.wake = func(d time.Duration) {
+			time.AfterFunc(d, func() {
+				a.window.Update(a.onWake)
+			})
+		}
 	})
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)

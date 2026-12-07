@@ -28,7 +28,7 @@ func (h *portalHarness) auxCapture(state string) {
 		"narrow-horizontal/properties": true, "narrow-horizontal/yaml": true}[h.mode.name+"/"+state] {
 		return
 	}
-	h.view.Move(0, 0)
+	h.view.MoveTo(ui.Point{X: 0, Y: 0})
 	h.view.Frame()
 	f, err := os.Create(filepath.Join(dir, "go-aux-"+state+"-"+h.mode.name+".png"))
 	if err != nil {
@@ -60,7 +60,7 @@ func (h *portalHarness) panelBox(title string) ui.Rect {
 }
 
 // field focuses a text field by its name and types into it.
-func (h *portalHarness) typeInto(role ui.Role, name, text string) {
+func (h *portalHarness) typeInto(role ui.AccessRole, name, text string) {
 	h.t.Helper()
 	h.clickRole(role, name)
 	h.view.Frame()
@@ -436,8 +436,9 @@ func TestCheckpointPanelCountsSpaces(t *testing.T) {
 		}
 		h.click(cp.Label + "のメニュー")
 		h.view.Frame()
-		if menu := h.view.Menu(); !strings.Contains(strings.Join(menu, "\n"), fmt.Sprintf("規模　%d 原稿 / %s字", cp.FileCount, formatCount(want))) {
-			t.Fatalf("countWhitespace %v: menu %q", countWhitespace, menu)
+		wantRow := fmt.Sprintf("規模　%d 原稿 / %s字", cp.FileCount, formatCount(want))
+		if !h.view.HasText(wantRow) {
+			t.Fatalf("countWhitespace %v: missing %q in %q", countWhitespace, wantRow, h.view.Texts())
 		}
 	}
 }

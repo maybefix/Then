@@ -34,17 +34,17 @@ func TestTreeHeadingDragMove(t *testing.T) {
 		t.Helper()
 		x, y := source.X+source.W/2, source.Y+source.H/2
 		dx, dy := destination.X+destination.W/2, destination.Y+destination.H*fraction
-		h.view.Press(x, y)
+		h.view.Press(ui.Point{X: x, Y: y}, 0)
 		for n := 1; n <= 8; n++ {
 			ratio := float32(n) / 8
-			h.view.Move(x+(dx-x)*ratio, y+(dy-y)*ratio)
+			h.view.MoveTo(ui.Point{X: x + (dx-x)*ratio, Y: y + (dy-y)*ratio})
 			h.view.Frame()
 		}
 		if shot != "" {
 			captureMove := h.view.Image()
 			writeTaskShot(t, shot, captureMove)
 		}
-		h.view.Release(dx, dy)
+		h.view.Release(ui.Point{X: dx, Y: dy})
 		h.view.Frame()
 		h.settle()
 	}

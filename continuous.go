@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
 	"thennative/internal/editor"
@@ -177,6 +178,7 @@ func (a *application) openContinuousMode(folder string) {
 	if a.continuous.view != nil {
 		a.continuous.view.Focus()
 	}
+	a.bumpApp()
 }
 
 func (a *application) closeContinuousMode() {
@@ -202,6 +204,7 @@ func (a *application) closeContinuousMode() {
 	c.sections = nil
 	c.signature = ""
 	c.quickFind = continuousQuickFindState{}
+	a.bumpApp()
 }
 
 func (a *application) openContinuousSectionAsTab(index int) {
@@ -221,6 +224,7 @@ func (a *application) openContinuousSectionAsTab(index int) {
 	if tab != nil {
 		a.selectTab(tab)
 	}
+	a.bumpApp()
 }
 
 func (a *application) handleContinuousFolderClick(folder string) bool {
@@ -236,6 +240,9 @@ func (a *application) handleContinuousFolderClick(folder string) bool {
 		a.continuous.folder = target
 		a.continuous.signature = ""
 		a.syncContinuousSections()
+		a.syncContinuousSectionSettings()
+		a.bumpScreen()
+		a.bumpStatus()
 	}
 	return true
 }
@@ -250,6 +257,8 @@ func (a *application) handleContinuousFileClick(path string) bool {
 			if a.continuous.view != nil {
 				a.continuous.view.JumpToSection(i, true)
 			}
+			a.bumpScreen()
+			a.bumpStatus()
 			return true
 		}
 	}
@@ -365,6 +374,8 @@ func (a *application) syncContinuousSections() {
 	c.view.OnActiveChange = func(index int) {
 		if index >= 0 && index < len(c.sections) {
 			c.activePath = c.sections[index].path
+			a.bumpScreen()
+			a.bumpStatus()
 		}
 	}
 	c.view.OnOpenSingle = func(index int) {
@@ -373,59 +384,11 @@ func (a *application) syncContinuousSections() {
 	c.view.SetSections(viewSections, activeIdx)
 }
 
-func (a *application) continuousTotalCharacters() int {
-	s := a.settings
-	total := 0
-	for _, sec := range a.continuous.sections {
-		if sec.tab != nil {
-			total += sec.tab.characters(s.countWhitespace, s.countCode)
-		}
-	}
-	return total
-}
-
-func (a *application) continuousView(c *ui.Context, width float32) {
-	a.syncContinuousSections()
-	t := c.Theme()
+func (a *application) syncContinuousSectionSettings() {
 	cv := a.continuous.view
-	if len(a.continuous.sections) == 0 || cv == nil {
-		folderName := a.corkboardFolderName(a.continuous.folder)
-		emptyBody := func() {
-			ui.Column(c).Grow(1).FillWidth().AlignItems(ui.Center).Justify(ui.Center).Gap(8).Padding(24).Children(func() {
-				ui.Text(c, "このフォルダに原稿がありません").FontSize(14).FontWeight(600).TextColor(t.Text)
-				ui.Text(c, "ファイル・見出しパネルから別のフォルダを選ぶか、本文モードで原稿を作成してください。").
-					FontSize(12).TextColor(t.TextMuted)
-			})
-		}
-		if !a.focusMode && a.palette.floatingCard {
-			cardRadius := a.palette.def.radiusCard
-			ui.Column(c.Key("continuous empty stage")).Fill().Padding(8).Background(a.palette.canvasBg).Children(func() {
-				cardShell := ui.Column(c.Key("continuous empty card shadow")).Grow(1).MinHeight(0).FillWidth().
-					Radius(cardRadius).Background(t.Surface)
-				applyThemeShadow(cardShell, a.palette.def.shadowCard)
-				if a.palette.cardBorderWidth > 0 {
-					cardShell.Border(a.palette.cardBorderWidth, t.Border)
-				}
-				cardShell.Children(func() {
-					ui.Column(c.Key("continuous empty card")).Grow(1).MinHeight(0).FillWidth().
-						Radius(cardRadius).Clip().Children(func() {
-						a.continuousHeaderBar(c, folderName, nil, true)
-						emptyBody()
-					})
-				})
-			})
-			return
-		}
-		ui.Column(c.Key("continuous empty")).Fill().Background(t.Background).Children(func() {
-			if !a.focusMode {
-				a.continuousHeaderBar(c, folderName, nil, false)
-			}
-			emptyBody()
-		})
+	if cv == nil || len(a.continuous.sections) == 0 {
 		return
 	}
-
-	// Apply writing settings, links, images, and plugin selection commands to every section.
 	scale := a.uiScale()
 	cmds := a.pluginSelectionCommands()
 	var pluginItems []editor.PluginMenuItem
@@ -457,131 +420,208 @@ func (a *application) continuousView(c *ui.Context, width float32) {
 	} else {
 		cv.SetScrollbarInset(0)
 	}
+}
 
-	activeSec := a.continuousActiveSection()
-	folderName := a.corkboardFolderName(a.continuous.folder)
-
-	drawCanvas := func() {
-		if a.palette.editorGrad != nil {
-			cv.SetTransparentBackground(true)
-			container := ui.Box(c.Key("continuous grad")).Grow(1).MinWidth(0).MinHeight(0).Fill().LinearGradient(*a.palette.editorGrad)
-			container.Children(func() {
-				if rg := a.palette.editorRadial; rg != nil {
-					glow := ui.Hex(rg.color).Alpha(rg.alpha)
-					ui.Box(c.Key("continuous radial")).Absolute().Top(0).Right(0).Bottom(0).Left(0).ZIndex(0).RadialGradient(ui.RadialGradient{
-						Center: ui.Point{X: rg.cx, Y: rg.cy},
-						Stops: []ui.GradientStop{
-							{Color: glow, At: 0},
-							{Color: ui.Transparent, At: rg.radiusFrac},
-						},
-					})
-				}
-				ui.Column(c.Key("continuous fg")).Grow(1).MinWidth(0).MinHeight(0).Fill().ZIndex(1).Children(func() {
-					if a.editorTheme != nil {
-						ui.Themed(c.Key("continuous theme"), a.editorTheme).Grow(1).MinWidth(0).MinHeight(0).Fill().Background(ui.Transparent).Children(func() {
-							cv.WritingView(c, a.busy)
-						})
-					} else {
-						cv.WritingView(c, a.busy)
-					}
-				})
-			})
-			return
+func (a *application) continuousTotalCharacters() int {
+	s := a.settings
+	total := 0
+	for _, sec := range a.continuous.sections {
+		if sec.tab != nil {
+			total += sec.tab.characters(s.countWhitespace, s.countCode)
 		}
-		cv.SetTransparentBackground(false)
-		if a.editorTheme != nil {
-			ui.Themed(c.Key("continuous theme"), a.editorTheme).Grow(1).MinWidth(0).MinHeight(0).Fill().Background(a.editorTheme.Background).Children(func() {
-				cv.WritingView(c, a.busy)
-			})
-			return
-		}
-		ui.Column(c.Key("continuous editor")).Grow(1).MinWidth(0).MinHeight(0).Fill().Children(func() {
-			cv.WritingView(c, a.busy)
-		})
 	}
+	return total
+}
 
-	ui.Column(c.Key("continuous mode")).Fill().Children(func() {
-		if !a.focusMode && a.palette.floatingCard {
-			cardRadius := a.palette.def.radiusCard
-			cardBg := t.Surface
-			if a.palette.editor != nil {
-				cardBg = a.palette.editor.Background
+func (a *application) continuousView(width float32) {
+	a.syncContinuousSections()
+	a.syncContinuousSectionSettings()
+
+	type continuousSyncRev struct {
+		app, screen uint64
+	}
+	ui.Watch(func() continuousSyncRev {
+		return continuousSyncRev{app: a.ui.app.Get(), screen: a.ui.screen.Get()}
+	}, func(_, _ continuousSyncRev) {
+		if a.continuous.open {
+			a.syncContinuousSections()
+			a.syncContinuousSectionSettings()
+		}
+	})
+
+	ui.DynamicOn(func() bool {
+		_ = a.ui.screen.Get()
+		return len(a.continuous.sections) == 0 || a.continuous.view == nil
+	}, func(empty bool) {
+		if empty {
+			emptyBody := func() {
+				ui.Column().Style(style.Grow(1), style.Width(style.Fill), style.Align(style.Center), style.Justify(style.Center), style.Gap(8), style.Padding(24)).Children(func() {
+					ui.Text("このフォルダに原稿がありません").Style(style.FontSize(14), style.FontWeight(600), style.TextColor(style.Palette.Text))
+					ui.Text("ファイル・見出しパネルから別のフォルダを選ぶか、本文モードで原稿を作成してください。").
+						Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+				})
 			}
-			ui.Column(c.Key("continuous stage")).Grow(1).MinHeight(0).FillWidth().
-				Padding(8).Background(a.palette.canvasBg).Children(func() {
-				cardShell := ui.Column(c.Key("continuous card shadow")).Grow(1).MinHeight(0).FillWidth().
-					Radius(cardRadius).Background(cardBg)
-				applyThemeShadow(cardShell, a.palette.def.shadowCard)
-				if a.palette.cardBorderWidth > 0 {
-					cardShell.Border(a.palette.cardBorderWidth, t.Border)
+			if !a.focusMode && a.palette.floatingCard {
+				cardRadius := a.palette.def.radiusCard
+				ui.Column().Key("continuous empty stage").Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(8), style.Background(a.palette.canvasBg)).Children(func() {
+					cardShell := ui.Column().Key("continuous empty card shadow").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill), style.Radius(cardRadius), style.Background(style.Palette.
+						Surface))
+					applyThemeShadow(cardShell, a.palette.def.shadowCard)
+					if a.palette.cardBorderWidth > 0 {
+						cardShell.Style(style.BorderWidth(a.palette.cardBorderWidth), style.BorderColor(style.Palette.Border))
+					}
+					cardShell.Children(func() {
+						ui.Column().Key("continuous empty card").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill), style.Radius(cardRadius), style.Overflow(style.Clip)).Children(func() {
+							a.continuousHeaderBar(true)
+							emptyBody()
+						})
+					})
+				})
+				return
+			}
+			ui.Column().Key("continuous empty").Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.Palette.Background)).Children(func() {
+				if !a.focusMode {
+					a.continuousHeaderBar(false)
 				}
-				cardShell.Children(func() {
-					ui.Column(c.Key("continuous card")).Grow(1).MinHeight(0).FillWidth().
-						Radius(cardRadius).Clip().Children(func() {
+				emptyBody()
+			})
+			return
+		}
+
+		cv := a.continuous.view
+		a.syncContinuousSectionSettings()
+		busyFn := func() bool {
+			_ = a.ui.app.Get()
+			return a.busy
+		}
+
+		drawCanvas := func() {
+			if a.palette.editorGrad != nil {
+				cv.SetTransparentBackground(true)
+				container := ui.Box().Key("continuous grad").Style(style.Grow(1), style.MinWidth(0), style.MinHeight(0), style.Width(style.Fill), style.Height(style.Fill), ui.GradientFill(*a.palette.editorGrad))
+				container.Children(func() {
+					if rg := a.palette.editorRadial; rg != nil {
+						glow := style.Hex(rg.color).Alpha(rg.alpha)
+						ui.Box().Key("continuous radial").Style(style.Position(style.Absolute), style.Top(0), style.Right(0), style.Bottom(0), style.Left(0), style.ZIndex(0), ui.GradientFill(ui.RadialGradient{
+							Center: ui.Point{X: rg.cx, Y: rg.cy},
+							Stops: []ui.GradientStop{
+								{Color: glow, At: 0},
+								{Color: style.Transparent, At: rg.radiusFrac},
+							},
+						}))
+					}
+					ui.Column().Key("continuous fg").Style(style.Grow(1), style.MinWidth(0), style.MinHeight(0), style.Width(style.Fill), style.Height(style.Fill), style.ZIndex(1)).Children(func() {
 						if a.editorTheme != nil {
-							ui.Themed(c.Key("continuous header theme"), a.editorTheme).FillWidth().Shrink(0).Children(func() {
-								a.continuousHeaderBar(c, folderName, activeSec, true)
+							ui.Themed(a.editorTheme).Key("continuous theme").Style(style.Grow(1), style.MinWidth(0), style.MinHeight(0), style.Width(style.Fill), style.Height(style.Fill), style.Background(style.Transparent)).Children(func() {
+								cv.WritingViewBound(busyFn)
 							})
 						} else {
-							a.continuousHeaderBar(c, folderName, activeSec, true)
+							cv.WritingViewBound(busyFn)
 						}
-						drawCanvas()
 					})
 				})
-			})
-		} else {
-			if !a.focusMode {
-				a.continuousHeaderBar(c, folderName, activeSec, false)
+				return
 			}
-			ui.Column(c.Key("continuous body")).Grow(1).MinHeight(0).FillWidth().Clip().Children(drawCanvas)
+			cv.SetTransparentBackground(false)
+			if a.editorTheme != nil {
+				ui.Themed(a.editorTheme).Key("continuous theme").Style(style.Grow(1), style.MinWidth(0), style.MinHeight(0), style.Width(style.Fill), style.Height(style.Fill), style.Background(a.editorTheme.Background)).Children(func() {
+					cv.WritingViewBound(busyFn)
+				})
+				return
+			}
+			ui.Column().Key("continuous editor").Style(style.Grow(1), style.MinWidth(0), style.MinHeight(0), style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+				cv.WritingViewBound(busyFn)
+			})
 		}
+
+		ui.Column().Key("continuous mode").Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+			if !a.focusMode && a.palette.floatingCard {
+				cardRadius := a.palette.def.radiusCard
+				cardBg := style.Palette.Surface
+				if a.palette.editor != nil {
+					cardBg = a.palette.editor.Background
+				}
+				ui.Column().Key("continuous stage").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill), style.Padding(8), style.Background(a.palette.canvasBg)).Children(func() {
+					cardShell := ui.Column().Key("continuous card shadow").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill), style.Radius(cardRadius), style.Background(cardBg))
+					applyThemeShadow(cardShell, a.palette.def.shadowCard)
+					if a.palette.cardBorderWidth > 0 {
+						cardShell.Style(style.BorderWidth(a.palette.cardBorderWidth), style.BorderColor(style.Palette.Border))
+					}
+					cardShell.Children(func() {
+						ui.Column().Key("continuous card").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill), style.Radius(cardRadius), style.Overflow(style.Clip)).Children(func() {
+							if a.editorTheme != nil {
+								ui.Themed(a.editorTheme).Key("continuous header theme").Style(style.Width(style.Fill), style.NoShrink(true)).Children(func() {
+									a.continuousHeaderBar(true)
+								})
+							} else {
+								a.continuousHeaderBar(true)
+							}
+							drawCanvas()
+						})
+					})
+				})
+			} else {
+				if !a.focusMode {
+					a.continuousHeaderBar(false)
+				}
+				ui.Column().Key("continuous body").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill), style.Overflow(style.Clip)).Children(drawCanvas)
+			}
+		})
 	})
 }
 
-func (a *application) continuousHeaderBar(c *ui.Context, folderName string, active *continuousSection, inCard bool) {
-	t := c.Theme()
+func (a *application) continuousHeaderBar(inCard bool) {
 	height, padX := float32(32), float32(12)
-	bg := portalColors(c).band
+	bg := portalColors().band
 	if inCard {
 		height = 34
 		if a.palette.def.radiusCard >= 12 {
 			padX = 16
 		}
 		if a.palette.editorGrad != nil {
-			bg = ui.Transparent
+			bg = style.Transparent
 		} else if a.palette.editor != nil {
 			bg = a.palette.editor.Background
 		} else {
-			bg = t.Surface
+			bg = style.Palette.Surface
 		}
 	}
-	ui.Row(c.Key("continuous header")).Height(height).FillWidth().Shrink(0).Padding(0, padX).Gap(8).
-		AlignItems(ui.Center).Background(bg).
-		BorderColor(t.Border).BorderWidth(0, 0, 1, 0).Children(func() {
-		ui.Text(c, "連続編集").FontSize(11).FontWeight(650).TextColor(t.Accent).Shrink(0)
-		ui.Text(c, fmt.Sprintf("%s（%dファイル）", folderName, len(a.continuous.sections))).
-			FontSize(12).FontWeight(600).TextColor(t.Text).Shrink(1).MinWidth(0).SingleLine().Ellipsis("…")
-		if active != nil {
-			ui.Text(c, "編集中："+active.name).FontSize(11).TextColor(t.TextMuted).
-				Padding(1, 7).Radius(4).Background(t.Surface).Border(1, t.Border).
-				Shrink(1).MinWidth(0).SingleLine().Ellipsis("…")
-		}
-		ui.Box(c).Grow(1)
-		if active != nil {
-			singleBtn := ui.ButtonBase(c.Key("continuous open single")).Role(ui.RoleButton).
-				Label("単独タブで開く").Tooltip("現在編集中のファイルを本文モードの単独タブで開く").
-				Height(22).Padding(0, 8).Radius(4).Border(1, t.Border).Background(t.Surface).
-				AlignItems(ui.Center).Disabled(a.busy)
-			if singleBtn.Hovered() {
-				singleBtn.Background(t.SurfaceHover)
+	ui.Row().Key("continuous header").Style(style.Height(height), style.Width(style.Fill), style.NoShrink(true), style.Padding(0, padX), style.Gap(8), style.Align(style.Center), style.Background(bg), style.BorderColor(style.Palette.
+		Border), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+		ui.Dynamic(func() {
+			_ = a.ui.screen.Get()
+			_ = a.ui.app.Get()
+			folderName := a.corkboardFolderName(a.continuous.folder)
+			active := a.continuousActiveSection()
+			ui.Text("連続編集").Style(style.FontSize(11), style.FontWeight(650), style.TextColor(style.Palette.Accent), style.NoShrink(true))
+			ui.Textf("%s（%dファイル）", folderName, len(a.continuous.sections)).
+				Style(style.FontSize(12), style.FontWeight(600), style.TextColor(style.Palette.Text), style.Shrink(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
+			if active != nil {
+				ui.Text("編集中："+active.name).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.Padding(1, 7), style.Radius(4), style.Background(style.Palette.
+					Surface), style.BorderWidth(1), style.BorderColor(style.Palette.
+					Border), style.Shrink(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
 			}
-			singleBtn.Children(func() {
-				ui.Text(c, "単独タブで開く").FontSize(11).TextColor(t.Text).SingleLine().Role(ui.RoleNone)
-			})
-			if singleBtn.Clicked() && a.continuous.view != nil {
-				a.openContinuousSectionAsTab(a.continuous.view.ActiveIndex())
+			ui.Box().Style(style.Grow(1))
+			if active != nil {
+				ui.ButtonBase().Key("continuous open single").Role(ui.RoleButton).
+					Label("単独タブで開く").Tooltip("現在編集中のファイルを本文モードの単独タブで開く").
+					Disabled(a.busy).
+					Style(
+						style.Height(22), style.Padding(0, 8), style.Radius(4),
+						style.BorderWidth(1), style.BorderColor(style.Palette.Border),
+						style.Background(style.Palette.Surface), style.Align(style.Center),
+						style.Hover(style.Background(style.Palette.SurfaceHover)),
+					).
+					Children(func() {
+						ui.Text("単独タブで開く").Style(style.FontSize(11), style.TextColor(style.Palette.Text), style.SingleLine(true)).Role(ui.RoleNone)
+					}).
+					OnClick(func() {
+						if a.continuous.view != nil {
+							a.openContinuousSectionAsTab(a.continuous.view.ActiveIndex())
+						}
+					})
 			}
-		}
+		})
 	})
 }
 
@@ -685,50 +725,64 @@ func (a *application) replaceContinuousQuickFind(all bool) {
 	}
 }
 
-func (a *application) continuousQuickFindView(c *ui.Context, disabled bool) {
+func (a *application) continuousQuickFindView(disabled bool) {
 	s := &a.quickFind
-	a.updateContinuousQuickFind(document.SearchOptions{IncludeComments: a.searchOptions.IncludeComments}, 1000)
-	qf := &a.continuous.quickFind
-	t := c.Theme()
-	n := len(qf.matches)
-	unavailable := disabled || n == 0
-	ui.Row(c).Height(34).AlignItems(ui.Center).Children(func() {
-		s.field(c, "連続表示内を検索", disabled).Height(34).Padding(0, 14).FontSize(14).
-			OnSubmit(func() { a.moveContinuousQuickFind(1) }).
-			OnShortcut(ui.Shift, ui.KeyEnter, func() { a.moveContinuousQuickFind(-1) })
-		ui.Row(c).Width(54).Shrink(0).Justify(ui.Center).Children(func() {
-			if s.query != "" {
-				count := "0/0"
-				if n > 0 {
-					count = fmt.Sprintf("%d/%d", qf.activeIndex+1, n)
+	ui.Row().Style(style.Height(34), style.Align(style.Center)).Children(func() {
+		s.field("連続表示内を検索", disabled, a.bumpModals).
+			OnSubmit(func() { a.moveContinuousQuickFind(1); a.bumpModals() }).
+			Style(style.Height(34), style.Padding(0, 14), style.FontSize(14)).
+			OnShortcut(ui.Shift, ui.KeyEnter, func() { a.moveContinuousQuickFind(-1); a.bumpModals() })
+		ui.Dynamic(func() {
+			_ = a.ui.modals.Get()
+			a.updateContinuousQuickFind(document.SearchOptions{IncludeComments: a.searchOptions.IncludeComments}, 1000)
+			qf := &a.continuous.quickFind
+			n := len(qf.matches)
+			unavailable := disabled || n == 0
+			ui.Row().Style(style.Width(54), style.NoShrink(true), style.Justify(style.Center)).Children(func() {
+				if s.query != "" {
+					count := "0/0"
+					if n > 0 {
+						count = fmt.Sprintf("%d/%d", qf.activeIndex+1, n)
+					}
+					ui.Text(count).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.SingleLine(true))
 				}
-				ui.Text(c, count).FontSize(12).TextColor(t.TextMuted).SingleLine()
+			})
+			findButton("↑", "前の一致", 34, 34, 16, unavailable, true, false).
+				OnClick(func() { a.moveContinuousQuickFind(-1); a.bumpModals() })
+			findButton("↓", "次の一致", 34, 34, 16, unavailable, true, false).
+				OnClick(func() { a.moveContinuousQuickFind(1); a.bumpModals() })
+			findButton("//", "コメントを含む", 34, 34, 16, disabled, true, a.searchOptions.IncludeComments).
+				Checked(a.searchOptions.IncludeComments).OnClick(func() { a.searchOptions.IncludeComments = !a.searchOptions.IncludeComments; a.bumpModals() })
+			label := "置換を表示"
+			if s.showReplace {
+				label = "置換を隠す"
 			}
+			findButton("≡", label, 34, 34, 16, disabled, true, s.showReplace).Expanded(s.showReplace).
+				OnClick(func() { s.showReplace = !s.showReplace; a.bumpModals() })
 		})
-		findButton(c, "↑", "前の一致", 34, 34, 16, unavailable, true, false).
-			OnClick(func() { a.moveContinuousQuickFind(-1) })
-		findButton(c, "↓", "次の一致", 34, 34, 16, unavailable, true, false).
-			OnClick(func() { a.moveContinuousQuickFind(1) })
-		findButton(c, "//", "コメントを含む", 34, 34, 16, disabled, true, a.searchOptions.IncludeComments).
-			Checked(a.searchOptions.IncludeComments).OnClick(func() { a.searchOptions.IncludeComments = !a.searchOptions.IncludeComments })
-		label := "置換を表示"
-		if s.showReplace {
-			label = "置換を隠す"
+	})
+	ui.Row().Style(style.Height(34)).Children(func() {
+		findButton("×", "検索を閉じる", 34, 34, 16, disabled, true, false).OnClick(func() { a.closeQuickFind(); a.bumpModals() })
+	})
+	ui.DynamicOn(func() bool {
+		_ = a.ui.modals.Get()
+		return s.showReplace
+	}, func(show bool) {
+		if !show {
+			return
 		}
-		findButton(c, "≡", label, 34, 34, 16, disabled, true, s.showReplace).Expanded(s.showReplace).
-			OnClick(func() { s.showReplace = !s.showReplace })
-	})
-	ui.Row(c).Height(34).Children(func() {
-		findButton(c, "×", "検索を閉じる", 34, 34, 16, disabled, true, false).OnClick(a.closeQuickFind)
-	})
-	if s.showReplace {
-		ui.Row(c).Height(46).AlignItems(ui.Center).BorderColor(t.Border).BorderWidth(1, 0, 0, 0).Children(func() {
-			ui.TextInputBase(c, &s.replacement).Label("置換先").Placeholder("置換").FontSize(14).
-				Height(34).Padding(0, 14).Grow(1).MinWidth(0).FocusRing(false).Disabled(disabled)
-			findButton(c, "置換", "一件置換", 72, 34, 12, unavailable, true, false).
-				OnClick(func() { a.replaceContinuousQuickFind(false) })
-			findButton(c, "すべて", "すべて置換", 72, 34, 12, unavailable, true, false).
-				OnClick(func() { a.replaceContinuousQuickFind(true) })
+		ui.Row().Style(style.Height(46), style.Align(style.Center), style.BorderColor(style.Palette.Border), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+			ui.TextInputBase(bindFieldSynced(&s.replacement, a.ui.modals)).Placeholder("置換").Label("置換先").
+				FocusRing(false).Disabled(disabled).
+				Style(style.FontSize(14), style.Height(34), style.Padding(0, 14), style.Grow(1), style.MinWidth(0))
+			ui.Dynamic(func() {
+				_ = a.ui.modals.Get()
+				unavailable := disabled || len(a.continuous.quickFind.matches) == 0
+				findButton("置換", "一件置換", 72, 34, 12, unavailable, true, false).
+					OnClick(func() { a.replaceContinuousQuickFind(false); a.bumpModals(); a.bumpStatus() })
+				findButton("すべて", "すべて置換", 72, 34, 12, unavailable, true, false).
+					OnClick(func() { a.replaceContinuousQuickFind(true); a.bumpModals(); a.bumpStatus() })
+			})
 		})
-	}
+	})
 }

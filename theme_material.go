@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -40,9 +41,9 @@ func (p *writingPalette) applyBackdrop(shown bool) {
 	if !p.backdrop {
 		return
 	}
-	p.canvasBg = ui.Transparent
+	p.canvasBg = s.Transparent
 	p.sidebarGrad = &acrylicTransparent
-	p.layer, p.card, p.stroke = ui.Hex(p.def.layer), ui.Hex(p.def.card), ui.Hex(p.def.stroke)
+	p.layer, p.card, p.stroke = s.Hex(p.def.layer), s.Hex(p.def.card), s.Hex(p.def.stroke)
 }
 
 // isFluentTheme reports whether id is one of the Fluent themes.
@@ -56,16 +57,16 @@ func isFluentTheme(id string) bool { return strings.HasPrefix(id, "fluent-") }
 func applyFluentTokens(t *ui.Theme, dark bool) {
 	t.Focus = t.Text
 	if dark {
-		t.SurfaceHover = ui.Hex("#ffffff0f")
+		t.SurfaceHover = s.Hex("#ffffff0f")
 	} else {
-		t.SurfaceHover = ui.Hex("#0000000a")
+		t.SurfaceHover = s.Hex("#0000000a")
 	}
 }
 
 // fluentPill draws Fluent's selection indicator: a 3 DIP accent pill, 16
 // DIPs long, at the start of a selected list item (vertical) or under a
 // selected navigation item (horizontal), as NavigationView and ListView do.
-func fluentPill(p *ui.Painter, r ui.Rect, accent ui.Color, horizontal bool) {
+func fluentPill(p *ui.Painter, r ui.Rect, accent s.Color, horizontal bool) {
 	if horizontal {
 		w := min(float32(16), r.W)
 		p.Fill(ui.Rect{X: r.X + (r.W-w)/2, Y: r.Y + r.H - 3, W: w, H: 3}, accent, 1.5)
@@ -81,13 +82,13 @@ func fluentSelectedRow(row ui.Element, t *ui.Theme, strong bool) {
 	fill := t.SurfaceHover
 	if strong {
 		if t.Dark {
-			fill = ui.Hex("#ffffff15")
+			fill = s.Hex("#ffffff15")
 		} else {
-			fill = ui.Hex("#00000010")
+			fill = s.Hex("#00000010")
 		}
 	}
 	accent := t.Accent
-	row.Background(fill).Radius(4)
+	row.Style(s.Background(fill), s.Radius(4))
 	if strong {
 		row.Draw(func(p *ui.Painter, r ui.Rect) { fluentPill(p, r, accent, false) })
 	}
@@ -102,8 +103,8 @@ func (p writingPalette) liquidGlass(el ui.Element, radius float32) {
 	if p.def.dark {
 		lit, dim, sheen = .42, .08, .09
 	}
-	white := ui.Hex("#ffffff")
-	el.Border(1, p.stroke).BorderConicGradient(ui.ConicGradient{Angle: 0, Stops: []ui.GradientStop{
+	white := s.Hex("#ffffff")
+	el.Style(s.BorderWidth(1), s.BorderColor(p.stroke), ui.BorderGradient(ui.ConicGradient{Angle: 0, Stops: []ui.GradientStop{
 		{Color: white.Alpha(dim), At: 0},
 		{Color: white.Alpha(dim), At: .05},
 		{Color: white.Alpha(lit * .55), At: .375},
@@ -111,7 +112,7 @@ func (p writingPalette) liquidGlass(el ui.Element, radius float32) {
 		{Color: white.Alpha(dim), At: .7},
 		{Color: white.Alpha(lit), At: .875},
 		{Color: white.Alpha(dim), At: 1},
-	}})
+	}}))
 	el.Draw(func(pp *ui.Painter, r ui.Rect) {
 		band := min(r.H, 64)
 		pp.FillGradient(ui.Rect{X: r.X, Y: r.Y, W: r.W, H: band}, ui.LinearGradient{Angle: 180, Stops: []ui.GradientStop{

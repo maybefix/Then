@@ -26,7 +26,7 @@ func (h *portalHarness) linkCapture(state string) {
 	if dir == "" || h.mode.name != "standard-vertical" && h.mode.name != "narrow-horizontal" {
 		return
 	}
-	h.view.Move(0, 0)
+	h.view.MoveTo(ui.Point{X: 0, Y: 0})
 	h.view.Frame()
 	file, err := os.Create(filepath.Join(dir, "go-binder-"+state+"-"+h.mode.name+".png"))
 	if err != nil {
@@ -86,18 +86,18 @@ func TestBinderLinkPanels(t *testing.T) {
 			dest, panel := group.Bounds, h.panelBox("この場面")
 			x0, y0 := source.X+source.W/3, source.Y+source.H/2
 			x1, y1 := dest.X+dest.W/2, dest.Y+12
-			treeList, _ := h.view.Access("作品内のファイル")
+			treeList, _ := h.view.AccessNamed("作品内のファイル")
 			if !overlaps(source, treeList.Bounds) || overlaps(ui.Rect{X: x0, Y: y0, W: 1, H: 1}, panel) ||
 				!overlaps(ui.Rect{X: x1, Y: y1, W: 1, H: 1}, panel) {
 				t.Fatalf("source %v, tree %v, scene %v, target %v", source, treeList.Bounds, panel, dest)
 			}
-			h.view.Press(x0, y0)
+			h.view.Press(ui.Point{X: x0, Y: y0}, 0)
 			for i := 1; i <= 8; i++ {
 				fraction := float32(i) / 8
-				h.view.Move(x0+(x1-x0)*fraction, y0+(y1-y0)*fraction)
+				h.view.MoveTo(ui.Point{X: x0 + (x1-x0)*fraction, Y: y0 + (y1-y0)*fraction})
 				h.view.Frame()
 			}
-			h.view.Release(x1, y1)
+			h.view.Release(ui.Point{X: x1, Y: y1})
 			h.view.Frame()
 			h.view.Frame()
 			h.find("「航路」を素材から外す")
@@ -236,8 +236,12 @@ func TestBinderNoteMentions(t *testing.T) {
 			expect := func(name, summary string) {
 				t.Helper()
 				row, ok := h.view.AccessByRole(ui.RoleButton, name)
-				// The tester reads the row's own text before its description.
-				if !ok || strings.TrimPrefix(row.Description, name+"\n") != summary {
+				// MyGo 1.0 prepends the tooltip (relative path) before the explicit description.
+				desc := row.Description
+				if i := strings.LastIndex(desc, "\n"); i >= 0 {
+					desc = desc[i+1:]
+				}
+				if !ok || desc != summary {
 					t.Fatalf("row %q: %v %q, want %q", name, ok, row.Description, summary)
 				}
 			}

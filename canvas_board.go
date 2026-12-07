@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
 	"thennative/internal/editor"
@@ -28,18 +29,18 @@ const (
 // canvasColors are canvas.css's --canvas-* colors, mixed from the theme as
 // its color-mix() does.
 type canvasColors struct {
-	canvasBg, toolbarBg, toolbarBorder, toolbarControl, controlHover ui.Color
-	boardBg, gridMinor, gridMajor, titleBg                           ui.Color
-	nodeBg, nodeBgActive, nodeBorder, text, textSecondary            ui.Color
-	groupBg, groupBorder, groupText, inspectorBg, focusRing          ui.Color
-	shadow, accent, accentStrong, accentText, edge, success, corner  ui.Color
-	borderSubtle, borderStrong, refBg, refPreviewBg                  ui.Color
+	canvasBg, toolbarBg, toolbarBorder, toolbarControl, controlHover mygostyle.Color
+	boardBg, gridMinor, gridMajor, titleBg                           mygostyle.Color
+	nodeBg, nodeBgActive, nodeBorder, text, textSecondary            mygostyle.Color
+	groupBg, groupBorder, groupText, inspectorBg, focusRing          mygostyle.Color
+	shadow, accent, accentStrong, accentText, edge, success, corner  mygostyle.Color
+	borderSubtle, borderStrong, refBg, refPreviewBg                  mygostyle.Color
 }
 
 func canvasPalette(def themeDefinition) canvasColors {
-	hex := func(value, fallback string) ui.Color { return ui.Hex(cmpOr(value, fallback)) }
+	hex := func(value, fallback string) mygostyle.Color { return mygostyle.Hex(cmpOr(value, fallback)) }
 	// color-mix(in srgb, a p%, b) is a.Mix(b, 1-p).
-	mix := func(a ui.Color, p float32, b ui.Color) ui.Color { return a.Mix(b, 1-p) }
+	mix := func(a mygostyle.Color, p float32, b mygostyle.Color) mygostyle.Color { return a.Mix(b, 1-p) }
 	bgRoot, bgPrimary := hex(def.status, def.bg), hex(def.bg, "#ffffff")
 	bgSecondary, bgPanel := hex(def.tabs, def.bg), hex(def.surface, def.bg)
 	panelStrong := hex(def.surfaceHover, def.surface)
@@ -47,13 +48,13 @@ func canvasPalette(def themeDefinition) canvasColors {
 	text, muted := hex(def.text, "#172033"), hex(def.textMuted, def.text)
 	textSecondary := text.Mix(muted, .44)
 	accent := hex(def.accent, "#193a5a")
-	accentStrong := accent.Mix(ui.Hex("#000000"), .22)
+	accentStrong := accent.Mix(mygostyle.Hex("#000000"), .22)
 	if def.dark {
-		accentStrong = accent.Mix(ui.Hex("#ffffff"), .5)
+		accentStrong = accent.Mix(mygostyle.Hex("#ffffff"), .5)
 	}
 	accentSoft := accent.Alpha(.1).Over(bgPanel)
 	return canvasColors{
-		canvasBg:       mix(bgRoot, .94, ui.Hex("#05070a")),
+		canvasBg:       mix(bgRoot, .94, mygostyle.Hex("#05070a")),
 		toolbarBg:      mix(bgPanel, .90, bgRoot),
 		toolbarBorder:  borderSubtle.Alpha(.78),
 		toolbarControl: mix(panelStrong, .82, bgRoot),
@@ -72,7 +73,7 @@ func canvasPalette(def themeDefinition) canvasColors {
 		groupText:      mix(hex(def.warning, "#9b6519"), .62, text),
 		inspectorBg:    mix(bgPanel, .94, bgRoot),
 		focusRing:      accent.Alpha(.42),
-		shadow:         ui.Hex("#000000").Alpha(.24),
+		shadow:         mygostyle.Hex("#000000").Alpha(.24),
 		accent:         accent,
 		accentStrong:   accentStrong,
 		accentText:     hex(def.onAccent, "#ffffff"),
@@ -125,6 +126,72 @@ type canvasViewState struct {
 	pendingFit, offset bool
 	pointer            canvasPoint // the pointer in the viewport, as of this frame
 	deviceScale        float32     // device pixels per DIP, as the viewport last drew
+	cameraSig          *ui.Signal[uint64]
+	dragSig            *ui.Signal[uint64]
+	selSig             *ui.Signal[uint64]
+	portEl             ui.Element
+	edgesEl            ui.Element
+	lastClickTarget    string
+	lastClickAt        time.Time
+	lastClickPos       canvasPoint
+}
+
+func (v *canvasViewState) ensureSignals() {
+	if v.cameraSig == nil {
+		v.cameraSig = ui.NewSignal(uint64(0))
+	}
+	if v.dragSig == nil {
+		v.dragSig = ui.NewSignal(uint64(0))
+	}
+	if v.selSig == nil {
+		v.selSig = ui.NewSignal(uint64(0))
+	}
+}
+
+func (v *canvasViewState) resetSignals() {
+	v.cameraSig = nil
+	v.dragSig = nil
+	v.selSig = nil
+	v.portEl = ui.Element{}
+	v.edgesEl = ui.Element{}
+}
+
+func (v *canvasViewState) syncCamera() {
+	bumpSig(v.cameraSig)
+}
+
+func (v *canvasViewState) bumpDrag() {
+	bumpSig(v.dragSig)
+	if v.edgesEl.Valid() {
+		v.edgesEl.Repaint()
+	}
+}
+
+func (v *canvasViewState) bumpSelection() {
+	bumpSig(v.selSig)
+	if v.edgesEl.Valid() {
+		v.edgesEl.Repaint()
+	}
+}
+
+func (v *canvasViewState) portPoint(win ui.Point) canvasPoint {
+	if v.portEl.Valid() {
+		pb := v.portEl.LayoutBounds()
+		return canvasPoint{win.X - pb.X, win.Y - pb.Y}
+	}
+	return canvasPoint{win.X, win.Y}
+}
+
+func (v *canvasViewState) isDoubleClick(c *ui.Context, target string, pos canvasPoint, clicks int) bool {
+	now := c.Now()
+	if clicks == 2 || (clicks <= 1 && target != "" && target == v.lastClickTarget &&
+		now.Sub(v.lastClickAt) <= 450*time.Millisecond &&
+		math.Hypot(float64(pos.x-v.lastClickPos.x), float64(pos.y-v.lastClickPos.y)) <= 6) {
+		v.lastClickTarget = ""
+		return true
+	}
+	v.lastClickTarget, v.lastClickAt, v.lastClickPos = target, now, pos
+	return false
 }
 
 // canvasDrag is a drag in progress: the cards it moves or resizes show where
@@ -169,6 +236,7 @@ func (v *canvasViewState) zoomTo(next float32, center canvasPoint) {
 	ratio := next / v.zoom
 	v.pan = canvasPoint{center.x - (center.x-v.pan.x)*ratio, center.y - (center.y-v.pan.y)*ratio}
 	v.zoom = next
+	v.syncCamera()
 }
 
 // placed is the card where it shows: moved or resized by the drag.
@@ -211,79 +279,108 @@ func (a *application) canvasColors() canvasColors {
 }
 
 // boardCanvas is the canvas: the board's top bar over the board.
-func (a *application) boardCanvas(c *ui.Context, detached bool) {
+func (a *application) boardCanvas(detached bool) {
+	a.ensureSignals()
 	v := &a.home.view
-	if board := a.home.board; board != nil && v.path != board.Path {
-		*v = canvasViewState{path: board.Path, pan: canvasPoint{180, 120}, zoom: 1, status: "保存済み", pendingFit: true}
-	} else if board == nil {
-		v.path = ""
-		if v.status == "" || v.status == "保存済み" {
-			v.status = "ボードがありません"
-		}
-	}
-	if v.zoom == 0 {
-		v.zoom = 1
-	}
-	if a.home.boards == nil && a.project != nil {
-		a.home.boards = document.CanvasBoards(a.project.Path)
-	}
-	pal := a.canvasColors()
-	ui.Column(c.Key("canvas")).Grow(1).FillWidth().MinHeight(0).Background(pal.canvasBg).Children(func() {
-		a.canvasTopbar(c, pal, detached)
-		a.canvasViewport(c, pal)
-		a.canvasModals(c, pal)
+	v.ensureSignals()
+	ui.Column().Key("canvas").Style(
+		mygostyle.Grow(1), mygostyle.Width(mygostyle.Fill), mygostyle.MinHeight(0),
+		mygostyle.Dynamic(func() mygostyle.Attr {
+			_ = a.ui.app.Get()
+			return mygostyle.Background(a.canvasColors().canvasBg)
+		}),
+	).Children(func() {
+		ui.Dynamic(func() {
+			_ = a.ui.app.Get()
+			_ = a.ui.screen.Get()
+			if board := a.home.board; board != nil && v.path != board.Path {
+				oldCam, oldDrag, oldSel := v.cameraSig, v.dragSig, v.selSig
+				*v = canvasViewState{
+					path: board.Path, pan: canvasPoint{180, 120}, zoom: 1,
+					status: "保存済み", pendingFit: true,
+					cameraSig: oldCam, dragSig: oldDrag, selSig: oldSel,
+				}
+			} else if board == nil {
+				v.path = ""
+				if v.status == "" || v.status == "保存済み" {
+					v.status = "ボードがありません"
+				}
+			}
+			if v.zoom == 0 {
+				v.zoom = 1
+			}
+			if a.home.boards == nil && a.project != nil {
+				a.home.boards = document.CanvasBoards(a.project.Path)
+			}
+			v.ensureSignals()
+			pal := a.canvasColors()
+			a.canvasTopbar(pal, detached)
+			a.canvasViewport(pal)
+			a.canvasModals(pal)
+		})
 	})
 }
 
-func canvasIconButton(c *ui.Context, pal canvasColors, label, icon string, width, height float32, disabled bool) ui.Element {
-	button := ui.ButtonBase(c.Key(label)).Label(label).Tooltip(label).Size(width, height).Shrink(0).Radius(4).Disabled(disabled)
-	ink := pal.textSecondary
-	if !disabled && (button.Hovered() || button.Focused()) {
-		button.Background(pal.controlHover)
-		ink = pal.text
+func canvasIconButton(pal canvasColors, label, icon string, width, height float32, disabled bool) ui.Element {
+	attrs := []mygostyle.Attr{
+		mygostyle.Width(width), mygostyle.Height(height),
+		mygostyle.NoShrink(true), mygostyle.Radius(4),
+		mygostyle.TextColor(pal.textSecondary),
 	}
-	if disabled {
-		button.Opacity(.4)
+	if !disabled {
+		attrs = append(attrs,
+			mygostyle.Hover(mygostyle.Background(pal.controlHover), mygostyle.TextColor(pal.text)),
+			mygostyle.Focused(mygostyle.Background(pal.controlHover), mygostyle.TextColor(pal.text)),
+		)
+	} else {
+		attrs = append(attrs, mygostyle.Opacity(float32(.4)))
 	}
-	return button.Children(func() { ui.Icon(c, canvasGlyphs[icon]).Size(16, 16).TextColor(ink) })
+	button := ui.ButtonBase().Key(label).Label(label).Tooltip(label).Style(attrs...).Disabled(disabled)
+	return button.Children(func() {
+		ui.Icon(canvasGlyphs[icon]).Style(mygostyle.Width(16), mygostyle.Height(16))
+	})
 }
 
-func (a *application) canvasTopbar(c *ui.Context, pal canvasColors, detached bool) {
+func (a *application) canvasTopbar(pal canvasColors, detached bool) {
 	v := &a.home.view
 	board := a.home.board
 	disabled := a.navigationDisabled()
-	ui.Row(c.Key("canvas topbar")).Height(58).Shrink(0).FillWidth().Padding(0, 16).Gap(10).AlignItems(ui.Center).
-		Background(pal.toolbarBg).BorderWidth(0, 0, 1, 0).BorderColor(pal.toolbarBorder).Children(func() {
-		ui.Row(c.Key("board cluster")).Height(42).Grow(1).Shrink(1).MinWidth(220).MaxWidth(410).Padding(3, 3, 3, 6).Gap(4).
-			AlignItems(ui.Center).Border(1, pal.toolbarBorder).Radius(4).Background(pal.toolbarControl).Children(func() {
-			a.canvasBoardTitle(c, pal, disabled)
-			canvasIconButton(c, pal, "ボード名を変更", "edit", 34, 34, disabled || board == nil).OnClick(func() {
+	ui.Row().Key("canvas topbar").Style(mygostyle.Height(58), mygostyle.NoShrink(true), mygostyle.Width(mygostyle.Fill), mygostyle.Padding(0, 16), mygostyle.Gap(10), mygostyle.Align(mygostyle.Center), mygostyle.Background(pal.toolbarBg), mygostyle.BorderColor(pal.toolbarBorder), mygostyle.BorderWidth(0, 0, 1, 0)).Children(func() {
+		ui.Row().Key("board cluster").Style(mygostyle.Height(42), mygostyle.Grow(1), mygostyle.Shrink(1), mygostyle.MinWidth(220), mygostyle.MaxWidth(410), mygostyle.Padding(3, 3, 3, 6), mygostyle.Gap(4), mygostyle.Align(mygostyle.Center), mygostyle.BorderWidth(1), mygostyle.BorderColor(pal.toolbarBorder), mygostyle.Radius(4), mygostyle.Background(pal.toolbarControl)).Children(func() {
+			a.canvasBoardTitle(pal, disabled)
+			canvasIconButton(pal, "ボード名を変更", "edit", 34, 34, disabled || board == nil).OnClick(func() {
 				v.modal, v.modalDraft, v.focusEdit = "rename", board.Name, true
+				a.bumpScreen()
 			})
-			canvasIconButton(c, pal, "ボードを作成", "plus", 34, 34, disabled).OnClick(a.createIdeaBoard)
-			canvasIconButton(c, pal, "キャンバスボードのゴミ箱を開く", "trash", 34, 34, disabled).Tooltip("ゴミ箱").OnClick(func() {
+			canvasIconButton(pal, "ボードを作成", "plus", 34, 34, disabled).OnClick(a.createIdeaBoard)
+			canvasIconButton(pal, "キャンバスボードのゴミ箱を開く", "trash", 34, 34, disabled).Tooltip("ゴミ箱").OnClick(func() {
 				v.modal, v.boardMenu = "trash", false
 				a.home.trashedBoards = document.TrashedCanvasBoards(a.project.Path)
+				a.bumpScreen()
 			})
 		})
-		ui.Row(c.Key("topbar right")).MarginStart(ui.Auto).Gap(10).AlignItems(ui.Center).Shrink(0).Children(func() {
-			canvasIconButton(c, pal, "ファイル・見出しを開く", "reference", 34, 42, disabled).OnClick(func() {
+		ui.Row().Key("topbar right").Style(mygostyle.MarginStart(mygostyle.AutoMargin), mygostyle.Gap(10), mygostyle.Align(mygostyle.Center), mygostyle.NoShrink(true)).Children(func() {
+			canvasIconButton(pal, "ファイル・見出しを開く", "reference", 34, 42, disabled).OnClick(func() {
 				if detached {
 					a.home.boardOutline = !a.home.boardOutline
+					a.bumpScreen()
 					return
 				}
 				a.openPanel(&a.panels.outline)
 			})
-			a.canvasInsertButton(c, pal, detached, disabled)
-			canvasIconButton(c, pal, "全体を表示", "fit", 34, 42, board == nil).OnClick(a.fitCanvas)
+			a.canvasInsertButton(pal, detached, disabled)
+			canvasIconButton(pal, "全体を表示", "fit", 34, 42, board == nil).OnClick(a.fitCanvas)
 			if detached {
-				canvasIconButton(c, pal, "メイン画面に戻す", "window", 34, 42, false).OnClick(a.attachBoard)
+				canvasIconButton(pal, "メイン画面に戻す", "window", 34, 42, false).OnClick(a.attachBoard)
 			} else if a.window != nil {
-				canvasIconButton(c, pal, "別ウィンドウで開く", "window", 34, 42, disabled || board == nil).OnClick(a.detachBoard)
+				canvasIconButton(pal, "別ウィンドウで開く", "window", 34, 42, disabled || board == nil).OnClick(a.detachBoard)
 			}
-			help := canvasIconButton(c, pal, "操作ヘルプ", "help", 34, 42, false).Expanded(v.help).OnClick(func() { v.help = !v.help })
+			help := canvasIconButton(pal, "操作ヘルプ", "help", 34, 42, false).Expanded(v.help).OnClick(func() {
+				v.help = !v.help
+				a.bumpScreen()
+			})
 			if v.help {
-				help.Background(pal.controlHover)
+				help.Style(mygostyle.Background(pal.controlHover))
 			}
 		})
 	})
@@ -304,32 +401,81 @@ var canvasHelpLines = []string{
 	"選択中の操作: カード上部のツールバーから複製・接続・送信・削除",
 }
 
-func (a *application) canvasViewport(c *ui.Context, pal canvasColors) {
+func (a *application) canvasViewport(pal canvasColors) {
+	c := ui.Current()
 	v := &a.home.view
 	board := a.home.board
 	disabled := a.navigationDisabled()
-	port := ui.Box(c.Key("canvas viewport")).Grow(1).FillWidth().MinHeight(0).Clip().Label("キャンバス")
-	if bounds := port.Bounds(); bounds.W > 0 && bounds.H > 0 {
+	port := ui.Box().Key("canvas viewport").Style(
+		mygostyle.Grow(1), mygostyle.Width(mygostyle.Fill), mygostyle.MinHeight(0), mygostyle.Overflow(mygostyle.Clip),
+		mygostyle.Dynamic(func() mygostyle.Attr {
+			_ = v.dragSig.Get()
+			switch {
+			case v.tool != "":
+				return mygostyle.Cursor(mygostyle.CursorCrosshair)
+			case v.press == "bg" && v.drag.kind == "pan":
+				return mygostyle.Cursor(mygostyle.CursorGrabbing)
+			default:
+				return mygostyle.Cursor(mygostyle.CursorGrab)
+			}
+		}),
+	).Label("キャンバス")
+	v.portEl = port
+	if bounds := port.LayoutBounds(); bounds.W > 0 && bounds.H > 0 {
 		v.width, v.height = bounds.W, bounds.H
 	} else if v.width <= 0 || v.height <= 0 {
-		if cw, ch := c.Size(); cw > 0 && ch > 0 {
-			v.width = cw
-			v.height = max(1, ch-topbarHeight-taskbarHeight-statusbarHeight-58)
+		if sz := c.Size().Peek(); sz.Width > 0 && sz.Height > 0 {
+			v.width = sz.Width
+			v.height = max(1, sz.Height-topbarHeight-taskbarHeight-statusbarHeight-58)
 		}
-	}
-	if x, y, ok := port.PointerPosition(); ok {
-		v.pointer = canvasPoint{x, y}
 	}
 	if v.pendingFit && v.width > 0 && v.height > 0 {
 		v.pendingFit = false
 		if a.home.boardSelected == "" && a.canvasNeedsInitialFit() {
-			a.fitCanvas()
+			a.fitCanvasState()
 		}
 	}
+	if board != nil && a.home.boardSelected != "" && v.width > 0 && v.height > 0 {
+		for _, card := range board.Cards {
+			if card.ID == a.home.boardSelected {
+				a.home.boardSelection, a.home.boardSelected = map[string]bool{card.ID: true}, ""
+				v.pan = canvasPoint{v.width/2 - (card.X+card.Width/2)*v.zoom, v.height/2 - (card.Y+card.Height/2)*v.zoom}
+				break
+			}
+		}
+	}
+	portSize := port.Size()
+	ui.Watch(portSize.Get, func(sz, _ ui.Size) {
+		if sz.Width <= 0 || sz.Height <= 0 {
+			return
+		}
+		v.width, v.height = sz.Width, sz.Height
+		if v.pendingFit {
+			v.pendingFit = false
+			if a.home.boardSelected == "" && a.canvasNeedsInitialFit() {
+				a.fitCanvas()
+				return
+			}
+		}
+		if a.home.boardSelected != "" && a.home.board != nil {
+			for _, card := range a.home.board.Cards {
+				if card.ID == a.home.boardSelected {
+					a.home.boardSelection, a.home.boardSelected = map[string]bool{card.ID: true}, ""
+					v.pan = canvasPoint{v.width/2 - (card.X+card.Width/2)*v.zoom, v.height/2 - (card.Y+card.Height/2)*v.zoom}
+					v.bumpSelection()
+					break
+				}
+			}
+		}
+		v.syncCamera()
+	})
 	port.Draw(func(p *ui.Painter, r ui.Rect) {
-		v.deviceScale = p.Scale()
+		if scale := p.Scale(); scale != v.deviceScale {
+			v.deviceScale = scale
+			c.Post(func() { v.syncCamera() })
+		}
 		p.Fill(r, pal.boardBg, 0)
-		lines := func(step float32, color ui.Color) {
+		lines := func(step float32, color mygostyle.Color) {
 			for x := r.X; x < r.X+r.W; x += step {
 				p.Line(x+.5, r.Y, x+.5, r.Y+r.H, 1, color)
 			}
@@ -341,7 +487,7 @@ func (a *application) canvasViewport(c *ui.Context, pal canvasColors) {
 		lines(112, pal.gridMajor)
 	})
 	if board == nil {
-		port.Children(func() { a.canvasCorners(c, pal, false) })
+		port.Children(func() { a.canvasCorners(pal, false) })
 		return
 	}
 	current := *board
@@ -350,70 +496,94 @@ func (a *application) canvasViewport(c *ui.Context, pal canvasColors) {
 		posts[post.ID] = post
 	}
 	if !disabled {
-		a.canvasWheel(port, current)
-		a.canvasBackground(c, port, current)
-		a.canvasDrops(port, current)
-		a.canvasKeys(c, current)
-	}
-	if v.tool != "" {
-		port.Cursor(ui.CursorCrosshair)
-	} else if v.press == "bg" && v.drag.kind == "pan" {
-		port.Cursor(ui.CursorGrabbing)
-	} else {
-		port.Cursor(ui.CursorGrab)
+		a.canvasWheel(port)
+		a.canvasBackground(port)
+		a.canvasDrops(port)
+		a.canvasKeys()
 	}
 	port.Children(func() {
 		// At 100% the cards are laid out as any element is, so their text is
 		// drawn on the screen's pixels: MyGo places the glyphs under a
 		// transform through it, and a pan between pixels blurred them. Other
 		// zooms scale, moved by whole pixels.
-		pan := v.shownPan()
-		world := ui.Box(c.Key("canvas world")).Absolute().Left(0).Top(0).Size(6400, 4200)
-		if v.zoom == 1 {
-			world.Left(pan.x).Top(pan.y)
-		} else {
-			world.TransformOrigin(0, 0).Transform(ui.Scaling(v.zoom, v.zoom).Then(ui.Translation(pan.x, pan.y)))
-		}
+		world := ui.Box().Key("canvas world").Style(
+			mygostyle.Position(mygostyle.Absolute),
+			mygostyle.Width(6400), mygostyle.Height(4200),
+			mygostyle.Dynamic(func() mygostyle.Attr {
+				_ = v.cameraSig.Get()
+				pan := v.shownPan()
+				if v.zoom == 1 {
+					return mygostyle.Of(mygostyle.Left(pan.x), mygostyle.Top(pan.y), mygostyle.Pose(mygostyle.Transform{}))
+				}
+				return mygostyle.Of(
+					mygostyle.Left(0), mygostyle.Top(0),
+					mygostyle.Origin(0, 0),
+					mygostyle.Pose(mygostyle.Transform{X: pan.x, Y: pan.y, Scale: v.zoom}),
+				)
+			}),
+		)
 		world.Children(func() {
 			for _, card := range current.Cards {
 				if card.Type == "group" {
-					a.canvasCard(c.Key(card.ID), pal, current, card, document.Post{}, disabled)
+					a.canvasCard(pal, current, card, document.Post{}, disabled)
 				}
 			}
-			a.canvasEdges(c, pal, current)
+			a.canvasEdges(pal)
 			hidden := hiddenThreadCards(current.Cards)
 			for _, card := range current.Cards {
 				if card.Type == "group" || hidden[card.ID] || (card.Type == "reference" && card.Scope == "global") {
 					continue
 				}
-				a.canvasCard(c.Key(card.ID), pal, current, card, posts[card.Post], disabled)
+				a.canvasCard(pal, current, card, posts[card.Post], disabled)
 			}
-			a.canvasThreadMarks(c, pal, current, hidden, disabled)
-			if v.press == "bg" && v.drag.kind == "marquee" {
-				s, e := v.world(v.drag.start.x, v.drag.start.y), v.world(v.drag.end.x, v.drag.end.y)
-				ui.Box(c.Key("marquee")).Absolute().Left(min(s.x, e.x)).Top(min(s.y, e.y)).
-					Size(max(1, float32(math.Abs(float64(e.x-s.x)))), max(1, float32(math.Abs(float64(e.y-s.y))))).
-					Border(1, pal.accent).Background(pal.accent.Alpha(.12)).Label("範囲選択")
-			}
+			a.canvasThreadMarks(pal, current, hidden, disabled)
+			ui.Show(func() bool {
+				_ = v.dragSig.Get()
+				return v.press == "bg" && v.drag.kind == "marquee"
+			}, func() {
+				ui.Box().Key("marquee").Style(
+					mygostyle.Position(mygostyle.Absolute),
+					mygostyle.BorderWidth(1), mygostyle.BorderColor(pal.accent),
+					mygostyle.Background(pal.accent.Alpha(.12)),
+					mygostyle.Dynamic(func() mygostyle.Attr {
+						_ = v.dragSig.Get()
+						_ = v.cameraSig.Get()
+						start, end := v.world(v.drag.start.x, v.drag.start.y), v.world(v.drag.end.x, v.drag.end.y)
+						return mygostyle.Of(
+							mygostyle.Left(min(start.x, end.x)),
+							mygostyle.Top(min(start.y, end.y)),
+							mygostyle.Width(max(1, float32(math.Abs(float64(end.x-start.x))))),
+							mygostyle.Height(max(1, float32(math.Abs(float64(end.y-start.y))))),
+						)
+					}),
+				).Label("範囲選択")
+			})
 			if len(current.Cards) == 0 {
-				ui.Text(c.Key("empty hint"), "余白をダブルクリックしてカードを作成できます").Absolute().Left(420).Top(300).
-					Padding(10, 12).FontSize(13).TextColor(pal.textSecondary).Background(pal.nodeBg).
-					Border(1, pal.borderSubtle).Radius(4)
+				ui.Text("余白をダブルクリックしてカードを作成できます").Key("empty hint").Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Left(420), mygostyle.Top(300), mygostyle.Padding(10, 12), mygostyle.FontSize(13), mygostyle.TextColor(pal.textSecondary), mygostyle.Background(pal.nodeBg), mygostyle.BorderWidth(1), mygostyle.BorderColor(pal.borderSubtle), mygostyle.Radius(4))
 			}
 		})
 		v.pruneCardEditors()
 		if !disabled {
-			a.canvasFloatingBar(c, pal, current)
+			ui.Show(func() bool {
+				_ = v.dragSig.Get()
+				return !(v.press == "bg" && v.drag.kind == "marquee")
+			}, func() {
+				ui.Dynamic(func() {
+					_ = v.selSig.Get()
+					if a.home.board != nil {
+						a.canvasFloatingBar(pal, *a.home.board)
+					}
+				})
+			})
 		}
-		a.canvasTools(c, pal, disabled)
-		a.canvasCorners(c, pal, true)
+		a.canvasTools(pal, disabled)
+		a.canvasCorners(pal, true)
 		if v.help {
-			ui.Column(c.Key("canvas help")).Absolute().Right(16).Top(8).Width(360).Padding(14, 16).Gap(6).
-				Background(pal.inspectorBg).Border(1, pal.toolbarBorder).Radius(4).Shadow(0, 14, 34, 0, pal.shadow).
+			ui.Column().Key("canvas help").Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Right(16), mygostyle.Top(8), mygostyle.Width(360), mygostyle.Padding(14, 16), mygostyle.Gap(6), mygostyle.Background(pal.inspectorBg), mygostyle.BorderWidth(1), mygostyle.BorderColor(pal.toolbarBorder), mygostyle.Radius(4), mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 14, Blur: 34, Spread: 0, Color: pal.shadow})).
 				Label("ボードの操作").Children(func() {
-				ui.Text(c, "ボードの操作").FontSize(13).FontWeight(700).TextColor(pal.text)
+				ui.Text("ボードの操作").Style(mygostyle.FontSize(13), mygostyle.FontWeight(700), mygostyle.TextColor(pal.text))
 				for _, line := range canvasHelpLines {
-					ui.Text(c.Key(line), "・"+line).FontSize(12).TextColor(pal.textSecondary).FillWidth().LineHeight(1.45)
+					ui.Text("・"+line).Key(line).Style(mygostyle.FontSize(12), mygostyle.TextColor(pal.textSecondary), mygostyle.Width(mygostyle.Fill), mygostyle.LineHeight(1.45))
 				}
 			})
 		}
@@ -422,29 +592,32 @@ func (a *application) canvasViewport(c *ui.Context, pal canvasColors) {
 
 // canvasWheel zooms around the pointer, as handleWheel: the wheel over a
 // card's text scrolls the text instead, unless Ctrl is held.
-func (a *application) canvasWheel(port ui.Element, board document.CanvasBoardInfo) {
+func (a *application) canvasWheel(port ui.Element) {
 	v := &a.home.view
-	port.HandleInput(func(ev ui.InputEvent) bool {
-		switch ev.Kind {
-		case ui.InputScroll:
-			if ev.Mods&ui.Ctrl == 0 && canvasCardAt(board.Cards, v.world(ev.X, ev.Y), false) != "" {
-				return false
-			}
-			delta := ev.DY
-			if delta == 0 {
-				delta = ev.DX
-			}
-			if delta == 0 {
-				return true
-			}
-			delta = max(-240, min(240, delta))
-			v.zoomTo(v.zoom*float32(math.Exp(float64(-delta*.0015))), canvasPoint{ev.X, ev.Y})
-			return true
-		case ui.InputZoom:
-			v.zoomTo(v.zoom*ev.Scale, canvasPoint{ev.X, ev.Y})
+	port.OnScroll(func(ev ui.ScrollEvent) bool {
+		board := a.home.board
+		if board == nil || a.navigationDisabled() {
+			return false
+		}
+		if ev.Mods&ui.Ctrl == 0 && canvasCardAt(board.Cards, v.world(ev.X, ev.Y), false) != "" {
+			return false
+		}
+		delta := ev.DY
+		if delta == 0 {
+			delta = ev.DX
+		}
+		if delta == 0 {
 			return true
 		}
-		return false
+		delta = max(-240, min(240, delta))
+		v.zoomTo(v.zoom*float32(math.Exp(float64(-delta*.0015))), canvasPoint{ev.X, ev.Y})
+		return true
+	})
+	port.OnPinch(func(ev ui.Pinch) {
+		if a.home.board == nil || a.navigationDisabled() {
+			return
+		}
+		v.zoomTo(v.zoom*ev.Scale, canvasPoint{ev.X, ev.Y})
 	})
 }
 
@@ -463,70 +636,101 @@ func canvasCardAt(cards []document.CanvasCard, p canvasPoint, groups bool) strin
 	return hit
 }
 
-func (a *application) canvasBackground(c *ui.Context, port ui.Element, board document.CanvasBoardInfo) {
+func (a *application) canvasBackground(port ui.Element) {
+	c := ui.Current()
 	v := &a.home.view
-	x, y, hasPointer := port.PointerPosition()
-	if port.DoubleClicked() && v.tool == "" && hasPointer {
-		a.createCanvasCard(board, "text", v.world(x, y))
-		v.press, v.drag = "bg-done", canvasDrag{}
-		return
-	}
-	if canvasHeld(port) {
-		if !hasPointer {
+	port.OnPointerMove(func(x, y float32) {
+		v.pointer = canvasPoint{x, y}
+	})
+	port.OnPointer(func(ev ui.PointerEvent) {
+		boardPtr := a.home.board
+		if boardPtr == nil || a.navigationDisabled() {
 			return
 		}
-		if v.press != "bg" && v.press != "bg-done" {
+		board := *boardPtr
+		v.pointer = canvasPoint{ev.X, ev.Y}
+		switch ev.Kind {
+		case ui.PointerPress:
+			if ev.Button != 0 {
+				return
+			}
+			if v.tool == "" && v.isDoubleClick(c, "bg", canvasPoint{ev.X, ev.Y}, ev.Clicks) {
+				a.createCanvasCard(board, "text", v.world(ev.X, ev.Y))
+				v.press, v.drag = "bg-done", canvasDrag{}
+				v.bumpDrag()
+				return
+			}
 			v.press = "bg"
 			a.finishCanvasEdit(board)
-			at := v.world(x, y)
+			if a.home.board != nil {
+				board = *a.home.board
+			}
+			at := v.world(ev.X, ev.Y)
 			switch v.tool {
 			case "text", "group":
 				a.createCanvasCard(board, v.tool, at)
 				v.tool, v.press = "", "bg-done"
+				a.bumpScreen()
 				return
 			case "edge":
 				a.home.boardFrom, v.press = "", "bg-done"
+				a.bumpScreen()
 				return
 			}
 			for _, edge := range board.Edges {
 				if curve, ok := canvasEdgeCurveOf(board, edge); ok && curve.distance(at) <= 8/v.zoom {
 					a.home.boardSelection, a.home.boardEdge, a.home.boardEdgeDraft = nil, edge.ID, edge.Label
+					v.styleOpen = false
 					v.press = "bg-done"
+					v.bumpSelection()
 					return
 				}
 			}
-			if c.Modifiers()&(ui.Shift|ui.Ctrl|ui.Super) != 0 {
-				v.drag = canvasDrag{kind: "marquee", start: canvasPoint{x, y}, end: canvasPoint{x, y}, base: maps.Clone(a.home.boardSelection)}
+			if ev.Mods&(ui.Shift|ui.Ctrl|ui.Super) != 0 {
+				v.drag = canvasDrag{kind: "marquee", start: canvasPoint{ev.X, ev.Y}, end: canvasPoint{ev.X, ev.Y}, base: maps.Clone(a.home.boardSelection)}
 			} else {
-				v.drag = canvasDrag{kind: "pan", start: canvasPoint{x, y}, pan: v.pan}
+				v.drag = canvasDrag{kind: "pan", start: canvasPoint{ev.X, ev.Y}, pan: v.pan}
 			}
-		}
-		if v.press == "bg" {
+			v.bumpDrag()
+		case ui.PointerMove:
+			if v.press != "bg" {
+				return
+			}
 			d := &v.drag
-			d.end = canvasPoint{x, y}
-			if math.Hypot(float64(x-d.start.x), float64(y-d.start.y)) >= 3 {
+			d.end = canvasPoint{ev.X, ev.Y}
+			if math.Hypot(float64(ev.X-d.start.x), float64(ev.Y-d.start.y)) >= 3 {
 				d.moved = true
+				v.lastClickTarget = ""
 			}
 			if d.kind == "pan" {
-				v.pan = canvasPoint{d.pan.x + x - d.start.x, d.pan.y + y - d.start.y}
+				v.pan = canvasPoint{d.pan.x + ev.X - d.start.x, d.pan.y + ev.Y - d.start.y}
+				v.syncCamera()
+			} else if d.kind == "marquee" {
+				v.bumpDrag()
+			}
+		case ui.PointerRelease, ui.PointerCancel:
+			switch v.press {
+			case "bg":
+				d := v.drag
+				v.press, v.drag = "", canvasDrag{}
+				v.bumpDrag()
+				if ev.Kind == ui.PointerCancel {
+					return
+				}
+				if d.kind == "pan" && !d.moved {
+					a.home.boardSelection, a.home.boardEdge = nil, ""
+					v.styleOpen = false
+					v.bumpSelection()
+				}
+				if d.kind == "marquee" {
+					start, end := v.world(d.start.x, d.start.y), v.world(d.end.x, d.end.y)
+					a.finishCanvasMarquee(board, min(start.x, end.x), min(start.y, end.y), float32(math.Abs(float64(end.x-start.x))), float32(math.Abs(float64(end.y-start.y))), d.base)
+				}
+			case "bg-done":
+				v.press = ""
 			}
 		}
-		return
-	}
-	switch v.press {
-	case "bg":
-		d := v.drag
-		v.press, v.drag = "", canvasDrag{}
-		if d.kind == "pan" && !d.moved {
-			a.home.boardSelection, a.home.boardEdge = nil, ""
-		}
-		if d.kind == "marquee" {
-			s, e := v.world(d.start.x, d.start.y), v.world(d.end.x, d.end.y)
-			a.finishCanvasMarquee(board, min(s.x, e.x), min(s.y, e.y), float32(math.Abs(float64(e.x-s.x))), float32(math.Abs(float64(e.y-s.y))), d.base)
-		}
-	case "bg-done":
-		v.press = ""
-	}
+	})
 }
 
 // finishCanvasMarquee adds the cards the rectangle touches to base; a
@@ -547,6 +751,7 @@ func (a *application) finishCanvasMarquee(board document.CanvasBoardInfo, x, y, 
 		}
 	}
 	a.home.boardSelection = selection
+	a.home.view.bumpSelection()
 }
 
 func canvasEdgeCurveOf(board document.CanvasBoardInfo, edge document.CanvasEdge) (canvasCurve, bool) {
@@ -565,53 +770,93 @@ func canvasEdgeCurveOf(board document.CanvasBoardInfo, edge document.CanvasEdge)
 	return canvasEdgeCurve(from, to, edge), true
 }
 
-func (a *application) canvasDrops(port ui.Element, board document.CanvasBoardInfo) {
+func (a *application) canvasDrops(port ui.Element) {
 	v := &a.home.view
-	dropped, ok := ui.Drop[any](port)
-	if !ok {
-		return
+	dropAt := func(at ui.Point) canvasPoint {
+		vp := v.portPoint(at)
+		return v.world(vp.x, vp.y)
 	}
-	x, y, _ := port.PointerPosition()
-	at := v.world(x, y)
-	switch drop := dropped.(type) {
-	case editor.PostTextDrop:
-		if drop.ID == "" {
+	port.OnDrop(func(drop editor.PostTextDrop, at ui.Point) {
+		if a.home.board == nil || a.navigationDisabled() || drop.ID == "" {
 			return
 		}
-		card := document.CanvasCard{Type: "post", Post: drop.ID, X: max(0, at.x-140), Y: max(0, at.y-90), Width: 280, Height: 180}
-		a.applyBoardCard(board, document.CanvasCard{}, card)
-	case headingDrag:
-		a.dropBoardHeadings(board, drop, at.x, at.y)
-	case treeDrag:
-		a.dropBoardTreeFiles(board, drop, at.x, at.y)
-	}
+		p := dropAt(at)
+		card := document.CanvasCard{Type: "post", Post: drop.ID, X: max(0, p.x-140), Y: max(0, p.y-90), Width: 280, Height: 180}
+		a.applyBoardCard(*a.home.board, document.CanvasCard{}, card)
+	})
+	port.OnDrop(func(drop headingDrag, at ui.Point) {
+		if a.home.board == nil || a.navigationDisabled() {
+			return
+		}
+		p := dropAt(at)
+		a.dropBoardHeadings(*a.home.board, drop, p.x, p.y)
+	})
+	port.OnDrop(func(drop treeDrag, at ui.Point) {
+		if a.home.board == nil || a.navigationDisabled() {
+			return
+		}
+		p := dropAt(at)
+		a.dropBoardTreeFiles(*a.home.board, drop, p.x, p.y)
+	})
 }
 
-func (a *application) canvasKeys(c *ui.Context, board document.CanvasBoardInfo) {
+func (a *application) canvasKeys() {
+	c := ui.Current()
 	v := &a.home.view
-	c.OnWindowShortcut(ui.Cmd, ui.KeyZ, func() { a.stepBoardHistory(false) })
-	c.OnWindowShortcut(ui.Cmd|ui.Shift, ui.KeyZ, func() { a.stepBoardHistory(true) })
-	c.OnWindowShortcut(ui.Cmd, ui.KeyY, func() { a.stepBoardHistory(true) })
-	if c.FocusTakesText() || v.editing != "" || v.modal != "" {
-		return
+	canAct := func() bool {
+		return a.home.board != nil && !a.navigationDisabled()
 	}
+	canBoardKey := func() bool {
+		return canAct() && !c.FocusTakesText() && v.editing == "" && v.modal == ""
+	}
+	ui.Shortcut(ui.Cmd, ui.KeyZ, func() {
+		if canAct() {
+			a.stepBoardHistory(false)
+		}
+	})
+	ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyZ, func() {
+		if canAct() {
+			a.stepBoardHistory(true)
+		}
+	})
+	ui.Shortcut(ui.Cmd, ui.KeyY, func() {
+		if canAct() {
+			a.stepBoardHistory(true)
+		}
+	})
 	for key, tool := range map[ui.Key]string{ui.KeyV: "", ui.KeyC: "text", ui.KeyT: "text", ui.KeyG: "group", ui.KeyE: "edge"} {
-		c.OnWindowShortcut(0, key, func() { v.tool, a.home.boardFrom = tool, "" })
+		ui.Shortcut(0, key, func() {
+			if canBoardKey() {
+				v.tool, a.home.boardFrom = tool, ""
+				a.bumpScreen()
+			}
+		})
 	}
-	c.OnWindowShortcut(0, ui.KeyEscape, func() {
+	ui.Shortcut(0, ui.KeyEscape, func() {
+		if !canBoardKey() {
+			return
+		}
 		if v.tool != "" {
 			v.tool, a.home.boardFrom = "", ""
+			a.bumpScreen()
 			return
 		}
 		a.home.boardSelection, a.home.boardEdge = nil, ""
+		v.styleOpen = false
+		v.bumpSelection()
 	})
-	if len(a.home.boardSelection) == 1 {
+	ui.Shortcut(0, ui.KeyEnter, func() {
+		if !canBoardKey() || len(a.home.boardSelection) != 1 {
+			return
+		}
+		board := *a.home.board
 		for _, card := range board.Cards {
 			if a.home.boardSelection[card.ID] && (card.Type == "text" || card.Type == "post" || card.Type == "file") {
-				c.OnWindowShortcut(0, ui.KeyEnter, func() { a.beginCanvasEdit(board, card) })
+				a.beginCanvasEdit(board, card)
+				return
 			}
 		}
-	}
+	})
 }
 
 func (a *application) createCanvasCard(board document.CanvasBoardInfo, kind string, at canvasPoint) {
@@ -631,6 +876,7 @@ func (a *application) createCanvasCard(board document.CanvasBoardInfo, kind stri
 	}
 	created := a.home.board.Cards[len(a.home.board.Cards)-1]
 	a.home.boardSelection, a.home.boardEdge = map[string]bool{created.ID: true}, ""
+	a.home.view.bumpSelection()
 	if kind == "text" {
 		a.beginCanvasEdit(*a.home.board, created)
 	}
@@ -650,6 +896,7 @@ func (a *application) beginCanvasEdit(board document.CanvasBoardInfo, card docum
 	case "file":
 		a.beginCanvasFileEdit(board, card)
 	}
+	a.bumpScreen()
 }
 
 // finishCanvasEdit writes the card being edited, as its blur does.
@@ -679,163 +926,219 @@ func (a *application) finishCanvasEdit(board document.CanvasBoardInfo) {
 			a.finishCanvasFileEdit()
 		}
 	}
+	a.bumpScreen()
 }
 
-func (a *application) canvasCard(c *ui.Context, pal canvasColors, board document.CanvasBoardInfo, stored document.CanvasCard, post document.Post, disabled bool) {
+func (a *application) canvasCard(pal canvasColors, board document.CanvasBoardInfo, stored document.CanvasCard, post document.Post, disabled bool) {
 	v := &a.home.view
-	card := v.placed(stored)
-	selected := a.home.boardSelection[card.ID]
-	if a.home.boardSelected == card.ID && v.width > 0 && v.height > 0 {
-		a.home.boardSelection, a.home.boardSelected = map[string]bool{card.ID: true}, ""
-		v.pan = canvasPoint{v.width/2 - (card.X+card.Width/2)*v.zoom, v.height/2 - (card.Y+card.Height/2)*v.zoom}
+	tint, tinted := canvasCardColor(stored.Color)
+	hasThreadChildren := stored.Type == "text" && threadCounts(board.Cards)[stored.ID] > 0
+	baseAttrs := []mygostyle.Attr{
+		mygostyle.Position(mygostyle.Absolute),
+		mygostyle.Radius(2),
+		mygostyle.BorderWidth(1),
 	}
-	box := ui.Column(c.Key("node:"+stored.ID)).Absolute().Left(card.X).Top(card.Y).Size(max(1, card.Width), max(1, card.Height)).
-		Radius(2).Border(1, pal.nodeBorder).Background(pal.nodeBg)
-	switch card.Type {
+	switch stored.Type {
 	case "group":
-		box.BorderStyle(ui.BorderDashed).Border(1, pal.groupBorder).Background(pal.groupBg).Padding(10)
+		baseAttrs = append(baseAttrs, mygostyle.BorderStyle(mygostyle.Dashed), mygostyle.Padding(10))
 	case "text":
-		box.Padding(12).Shadow(0, 12, 30, 0, pal.shadow)
-	case "reference":
-		box.Padding(10).Gap(6).Background(pal.refBg).Shadow(0, 12, 30, 0, pal.shadow)
+		if hasThreadChildren {
+			baseAttrs = append(baseAttrs, mygostyle.Padding(12, 12, 20, 12))
+		} else {
+			baseAttrs = append(baseAttrs, mygostyle.Padding(12))
+		}
+		if font := a.canvasCardFont(stored); font != "" {
+			baseAttrs = append(baseAttrs, mygostyle.Font(font))
+		}
 	default:
-		box.Padding(10).Gap(6).Shadow(0, 12, 30, 0, pal.shadow)
+		baseAttrs = append(baseAttrs, mygostyle.Padding(10), mygostyle.Gap(6))
 	}
-	tint, tinted := canvasCardColor(card.Color)
-	if tinted && card.Type != "group" {
-		box.Border(1, tint.Alpha(1).Mix(pal.borderStrong, .46)).Background(tint.Mix(pal.nodeBg, .84))
+	if !disabled && v.editing != stored.ID && v.tool == "" {
+		baseAttrs = append(baseAttrs, mygostyle.Cursor(mygostyle.CursorMove))
 	}
-	if selected {
-		box.Border(1, pal.accentStrong).Shadow(0, 0, 0, 3, pal.focusRing)
-		switch {
-		case tinted && card.Type == "text":
-			box.Background(tint.Mix(pal.nodeBgActive, .8))
-		case card.Type != "group":
-			box.Background(pal.nodeBgActive)
-		}
-	}
-	if card.Type == "text" {
-		if font := a.canvasCardFont(card); font != "" {
-			box.Font(font)
-		}
-	}
-	if a.home.boardFrom == card.ID {
-		box.Border(1, pal.success).Shadow(0, 0, 0, 3, pal.success.Alpha(.3))
-	}
-	if card.Type == "text" {
-		if card.ThreadParent != "" {
-			// isThreadChild: a 3 DIP rule on the left, drawn by canvasThreadMarks.
-			box.Shadow(-6, 0, 0, 0, pal.accent.Alpha(.09))
-		}
-		if threadCounts(board.Cards)[card.ID] > 0 {
-			box.Padding(12, 12, 20, 12)
-		}
-		if v.drag.threadTarget == card.ID {
-			box.Border(1, pal.success).Background(pal.success.Mix(pal.nodeBg, .88)).
-				Shadow(0, 0, 0, 5, pal.success.Alpha(.24)).Shadow(0, 14, 34, 0, pal.shadow)
-		}
-	}
-	if !disabled && v.editing != card.ID {
-		a.canvasCardPress(c, box, board, stored)
-		if v.tool == "" {
-			box.Cursor(ui.CursorMove)
-		}
-	}
-	box.Children(func() {
+	baseAttrs = append(baseAttrs, mygostyle.Dynamic(func() mygostyle.Attr {
+		_ = v.dragSig.Get()
+		_ = v.selSig.Get()
+		card := v.placed(stored)
+		selected := a.home.boardSelection[stored.ID]
+		borderCol := pal.nodeBorder
+		bgCol := pal.nodeBg
+		var shadows []mygostyle.BoxShadow
 		switch card.Type {
 		case "group":
-			a.canvasGroupLabel(c, pal, board, stored, disabled)
+			borderCol = pal.groupBorder
+			bgCol = pal.groupBg
+		case "reference":
+			bgCol = pal.refBg
+			shadows = []mygostyle.BoxShadow{{X: 0, Y: 12, Blur: 30, Spread: 0, Color: pal.shadow}}
+		default:
+			shadows = []mygostyle.BoxShadow{{X: 0, Y: 12, Blur: 30, Spread: 0, Color: pal.shadow}}
+		}
+		if tinted && card.Type != "group" {
+			borderCol = tint.Alpha(1).Mix(pal.borderStrong, .46)
+			bgCol = tint.Mix(pal.nodeBg, .84)
+		}
+		if selected {
+			borderCol = pal.accentStrong
+			shadows = []mygostyle.BoxShadow{{X: 0, Y: 0, Blur: 0, Spread: 3, Color: pal.focusRing}}
+			switch {
+			case tinted && card.Type == "text":
+				bgCol = tint.Mix(pal.nodeBgActive, .8)
+			case card.Type != "group":
+				bgCol = pal.nodeBgActive
+			}
+		}
+		if a.home.boardFrom == card.ID {
+			borderCol = pal.success
+			shadows = []mygostyle.BoxShadow{{X: 0, Y: 0, Blur: 0, Spread: 3, Color: pal.success.Alpha(.3)}}
+		}
+		if card.Type == "text" {
+			if card.ThreadParent != "" {
+				// isThreadChild: a 3 DIP rule on the left, drawn by canvasThreadMarks.
+				shadows = []mygostyle.BoxShadow{{X: -6, Y: 0, Blur: 0, Spread: 0, Color: pal.accent.Alpha(.09)}}
+			}
+			if v.drag.threadTarget == card.ID {
+				borderCol = pal.success
+				bgCol = pal.success.Mix(pal.nodeBg, .88)
+				shadows = []mygostyle.BoxShadow{
+					{X: 0, Y: 0, Blur: 0, Spread: 5, Color: pal.success.Alpha(.24)},
+					{X: 0, Y: 14, Blur: 34, Spread: 0, Color: pal.shadow},
+				}
+			}
+		}
+		dynAttrs := []mygostyle.Attr{
+			mygostyle.Left(card.X),
+			mygostyle.Top(card.Y),
+			mygostyle.Width(max(1, card.Width)),
+			mygostyle.Height(max(1, card.Height)),
+			mygostyle.BorderColor(borderCol),
+			mygostyle.Background(bgCol),
+		}
+		if len(shadows) > 0 {
+			dynAttrs = append(dynAttrs, mygostyle.Shadow(shadows[0], shadows[1:]...))
+		}
+		return mygostyle.Of(dynAttrs...)
+	}))
+	box := ui.Column().Key("node:" + stored.ID).Style(baseAttrs...)
+	hoveredSig := ui.NewSignal(false)
+	box.OnHover(func(in bool) { hoveredSig.Set(in) })
+	if !disabled && v.editing != stored.ID {
+		a.canvasCardPress(box, stored)
+	}
+	box.Children(func() {
+		switch stored.Type {
+		case "group":
+			a.canvasGroupLabel(pal, board, stored, disabled)
 		case "text":
-			box.Label(cmpOr(strings.TrimSpace(card.Title), firstLine(card.Text), "カード"))
-			if v.editing == card.ID {
-				a.canvasTextEditor(c, pal, board, card)
+			box.Label(cmpOr(strings.TrimSpace(stored.Title), firstLine(stored.Text), "カード"))
+			if v.editing == stored.ID {
+				a.canvasTextEditor(pal, board, stored)
 				return
 			}
-			if title := strings.TrimSpace(card.Title); title != "" {
-				ui.Text(c.Key("title"), card.Title).FontSize(15).FontWeight(750).LineHeight(1.35).TextColor(pal.text).
-					FillWidth().MinWidth(0).Margin(0, 0, 8, 0).Shrink(0).Role(ui.RoleNone)
+			if title := strings.TrimSpace(stored.Title); title != "" {
+				ui.Text(stored.Title).Key("title").Style(mygostyle.FontSize(15), mygostyle.FontWeight(750), mygostyle.LineHeight(1.35), mygostyle.TextColor(pal.text), mygostyle.Width(mygostyle.Fill), mygostyle.MinWidth(0), mygostyle.Margin(0, 0, 8, 0), mygostyle.NoShrink(true)).Role(ui.RoleNone)
 			}
-			body, ink := card.Text, pal.text
+			body, ink := stored.Text, pal.text
 			if body == "" {
 				body, ink = "アイデアを書く…", pal.textSecondary
 			}
-			if a.canvasVertical(card) {
-				a.canvasVerticalText(c, card.ID, body, a.canvasCardFont(card), card.Text == "", false)
+			if a.canvasVertical(stored) {
+				a.canvasVerticalText(stored.ID, body, a.canvasCardFont(stored), stored.Text == "", false)
 				return
 			}
-			ui.Scroll(c.Key("text")).Grow(1).MinHeight(0).FillWidth().Children(func() {
-				ui.Text(c, body).FontSize(14).LineHeight(1.55).TextColor(ink).FillWidth().MinWidth(0).Role(ui.RoleNone)
+			ui.ScrollView().Key("text").Style(mygostyle.Grow(1), mygostyle.MinHeight(0), mygostyle.Width(mygostyle.Fill)).Children(func() {
+				ui.Text(body).Style(mygostyle.FontSize(14), mygostyle.LineHeight(1.55), mygostyle.TextColor(ink), mygostyle.Width(mygostyle.Fill), mygostyle.MinWidth(0)).Role(ui.RoleNone)
 			})
 		case "post":
 			box.Label(cmpOr(firstLine(post.Body), "投稿"))
-			a.canvasPostCard(c, pal, board, card, post)
+			a.canvasPostCard(pal, board, stored, post)
 		case "reference":
-			box.Label(cmpOr(strings.TrimSpace(card.Name), filepath.Base(filepath.FromSlash(card.SourcePath)), "資料"))
-			a.canvasReferenceCard(c, pal, board, card)
+			box.Label(cmpOr(strings.TrimSpace(stored.Name), filepath.Base(filepath.FromSlash(stored.SourcePath)), "資料"))
+			a.canvasReferenceCard(pal, board, stored)
 		default:
-			a.canvasFileCard(c, pal, box, board, card)
+			a.canvasFileCard(pal, box, board, stored)
 		}
 	})
-	if card.Type == "group" || !disabled {
-		a.canvasCorners4(c, pal, box, board, stored, selected, disabled)
+	if stored.Type == "group" || !disabled {
+		a.canvasCorners4(pal, hoveredSig, stored, disabled)
 	}
 }
 
 // canvasThreadMarks draws what threads add to their cards: the rule on a
 // child's left, the button that opens or collapses a thread with its count
 // (canvasThreadToggle), and the "ここにまとめる" badge of a drop target.
-func (a *application) canvasThreadMarks(c *ui.Context, pal canvasColors, board document.CanvasBoardInfo, hidden map[string]bool, disabled bool) {
+func (a *application) canvasThreadMarks(pal canvasColors, board document.CanvasBoardInfo, hidden map[string]bool, disabled bool) {
 	v := &a.home.view
 	counts := threadCounts(board.Cards)
 	for _, stored := range board.Cards {
 		if stored.Type != "text" || hidden[stored.ID] {
 			continue
 		}
-		card := v.placed(stored)
-		if card.ThreadParent != "" {
-			ui.Box(c.Key("thread rule:"+card.ID)).Absolute().Left(card.X).Top(card.Y).Size(3, card.Height).
-				Background(pal.accent.Mix(pal.borderStrong, .38))
+		if stored.ThreadParent != "" {
+			ui.Box().Key("thread rule:"+stored.ID).Style(
+				mygostyle.Position(mygostyle.Absolute),
+				mygostyle.Width(3),
+				mygostyle.Background(pal.accent.Mix(pal.borderStrong, .38)),
+				mygostyle.Dynamic(func() mygostyle.Attr {
+					_ = v.dragSig.Get()
+					card := v.placed(stored)
+					return mygostyle.Of(mygostyle.Left(card.X), mygostyle.Top(card.Y), mygostyle.Height(card.Height))
+				}),
+			)
 		}
-		if count := counts[card.ID]; count > 0 {
+		if count := counts[stored.ID]; count > 0 {
 			label := "スレッドを閉じる"
 			mark := "▾"
-			if card.ThreadCollapsed {
+			if stored.ThreadCollapsed {
 				label, mark = "スレッドを開く", "▸"
 			}
 			width := float32(36 + 7*len(fmt.Sprint(count)))
-			toggle := ui.ButtonBase(c.Key("thread toggle:"+card.ID)).Label(label).Tooltip(label).Expanded(!card.ThreadCollapsed).
-				Absolute().Left(card.X+card.Width/2-width/2).Top(card.Y+card.Height-11.5).Size(width, 23).Radius(12).Gap(4).
-				Padding(0, 7).AlignItems(ui.Center).Justify(ui.Center).Disabled(disabled).
-				Border(1, pal.accent.Alpha(.5)).Background(pal.nodeBgActive)
-			if toggle.Hovered() {
-				toggle.Background(pal.controlHover)
-			}
+			toggle := ui.ButtonBase().Key("thread toggle:"+stored.ID).Label(label).Tooltip(label).Expanded(!stored.ThreadCollapsed).
+				Style(
+					mygostyle.Position(mygostyle.Absolute),
+					mygostyle.Width(width), mygostyle.Height(23),
+					mygostyle.Radius(12), mygostyle.Gap(4), mygostyle.Padding(0, 7),
+					mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center),
+					mygostyle.BorderWidth(1), mygostyle.BorderColor(pal.accent.Alpha(.5)),
+					mygostyle.Background(pal.nodeBgActive),
+					mygostyle.Hover(mygostyle.Background(pal.controlHover)),
+					mygostyle.Dynamic(func() mygostyle.Attr {
+						_ = v.dragSig.Get()
+						card := v.placed(stored)
+						return mygostyle.Of(mygostyle.Left(card.X+card.Width/2-width/2), mygostyle.Top(card.Y+card.Height-11.5))
+					}),
+				).Disabled(disabled)
 			toggle.OnClick(func() {
 				next := stored
 				next.ThreadCollapsed = !stored.ThreadCollapsed
 				a.finishCanvasEdit(board)
 				if a.applyBoardCard(board, stored, next) {
 					a.home.boardSelection, a.home.boardEdge = map[string]bool{stored.ID: true}, ""
+					v.bumpSelection()
 				}
 			}).Children(func() {
-				ui.Text(c, mark).FontSize(11).TextColor(pal.text).Role(ui.RoleNone)
-				ui.Text(c, fmt.Sprint(count)).FontSize(11).TextColor(pal.text).Role(ui.RoleNone)
+				ui.Text(mark).Style(mygostyle.FontSize(11), mygostyle.TextColor(pal.text)).Role(ui.RoleNone)
+				ui.Text(fmt.Sprint(count)).Style(mygostyle.FontSize(11), mygostyle.TextColor(pal.text)).Role(ui.RoleNone)
 			})
 		}
-		if v.drag.threadTarget == card.ID {
-			ui.Text(c.Key("thread badge"), "ここにまとめる").Absolute().Left(card.X+card.Width-10-84).Top(card.Y+card.Height-9-20).
-				Height(20).Padding(3, 7).FontSize(10).FontWeight(700).TextColor(pal.text).Radius(10).
-				Border(1, pal.success.Alpha(.54)).Background(pal.success.Mix(pal.inspectorBg, .82))
-		}
+		ui.Show(func() bool {
+			_ = v.dragSig.Get()
+			return v.drag.threadTarget == stored.ID
+		}, func() {
+			ui.Text("ここにまとめる").Key("thread badge:"+stored.ID).Style(
+				mygostyle.Position(mygostyle.Absolute),
+				mygostyle.Height(20), mygostyle.Padding(3, 7),
+				mygostyle.FontSize(10), mygostyle.FontWeight(700), mygostyle.TextColor(pal.text),
+				mygostyle.Radius(10), mygostyle.BorderWidth(1), mygostyle.BorderColor(pal.success.Alpha(.54)),
+				mygostyle.Background(pal.success.Mix(pal.inspectorBg, .82)),
+				mygostyle.Dynamic(func() mygostyle.Attr {
+					_ = v.dragSig.Get()
+					card := v.placed(stored)
+					return mygostyle.Of(mygostyle.Left(card.X+card.Width-10-84), mygostyle.Top(card.Y+card.Height-9-20))
+				}),
+			)
+		})
 	}
-}
-
-// canvasHeld reports whether the primary button holds the element down,
-// wherever the pointer went since, as a drag needs.
-func canvasHeld(e ui.Element) bool {
-	e.Pressed()
-	button, ok := e.PressedButton()
-	return ok && button == 0
 }
 
 func firstLine(text string) string {
@@ -854,11 +1157,11 @@ func (a *application) canvasVertical(card document.CanvasCard) bool {
 // canvasCardColors are canvas.css's --canvas-card-color for data-color 1 to 6.
 var canvasCardColors = map[string]string{"1": "#e06c75", "2": "#dd8b46", "3": "#d6b84c", "4": "#63a76f", "5": "#548dc7", "6": "#9a72c7"}
 
-func canvasCardColor(code string) (ui.Color, bool) {
+func canvasCardColor(code string) (mygostyle.Color, bool) {
 	if hex, ok := canvasCardColors[code]; ok {
-		return ui.Hex(hex), true
+		return mygostyle.Hex(hex), true
 	}
-	return ui.Color{}, false
+	return mygostyle.Color{}, false
 }
 
 // canvasCardFont is the family a text card shows its text in: the editor's
@@ -880,59 +1183,83 @@ func (a *application) canvasCardFont(card document.CanvasCard) string {
 
 // canvasTextEditor edits a text card's title and text, as the card's input
 // and textarea; both are written when the focus leaves the card.
-func (a *application) canvasTextEditor(c *ui.Context, pal canvasColors, board document.CanvasBoardInfo, card document.CanvasCard) {
+func (a *application) canvasTextEditor(pal canvasColors, board document.CanvasBoardInfo, card document.CanvasCard) {
 	v := &a.home.view
-	editor := ui.Column(c.Key("editor")).Grow(1).MinHeight(0).FillWidth()
-	editor.Children(func() {
-		title := ui.TextInput(c.Key("title"), &v.titleDraft).Label("カードのタイトル").Placeholder("タイトル…").FillWidth().Height(30).
-			FontSize(15).FontWeight(750).TextColor(pal.text).Background(ui.Transparent).Border(0, ui.Transparent).
-			BorderWidth(0, 0, 1, 0).BorderColor(pal.borderStrong.Alpha(.68)).Margin(0, 0, 8, 0).Shrink(0)
-		if title.Focused() {
-			title.BorderColor(pal.accent)
+	finish := func() {
+		if a.home.board != nil {
+			a.finishCanvasEdit(*a.home.board)
 		}
-		title.OnShortcut(0, ui.KeyEscape, func() { a.finishCanvasEdit(board) })
+	}
+	editorCol := ui.Column().Key("editor").Style(mygostyle.Grow(1), mygostyle.MinHeight(0), mygostyle.Width(mygostyle.Fill))
+	editorCol.OnShortcut(0, ui.KeyEscape, finish)
+	editorCol.Children(func() {
+		title := ui.TextInput(bindField(&v.titleDraft)).Placeholder("タイトル…").Key("title").Label("カードのタイトル").Style(
+			mygostyle.Width(mygostyle.Fill), mygostyle.Height(30), mygostyle.FontSize(15),
+			mygostyle.FontWeight(750), mygostyle.TextColor(pal.text),
+			mygostyle.Background(mygostyle.Transparent), mygostyle.BorderWidth(0, 0, 1, 0),
+			mygostyle.BorderColor(pal.borderStrong.Alpha(.68)),
+			mygostyle.Focused(mygostyle.BorderColor(pal.accent)),
+			mygostyle.Margin(0, 0, 8, 0), mygostyle.NoShrink(true),
+		)
+		title.OnShortcut(0, ui.KeyEscape, finish)
 		if a.canvasVertical(card) {
 			// The body's own vertical editor, as writing-mode: vertical-rl
 			// turns the card's textarea.
-			ce := a.canvasVerticalText(c, card.ID, v.draft, a.canvasCardFont(card), false, true)
+			ce := a.canvasVerticalText(card.ID, v.draft, a.canvasCardFont(card), false, true)
+			ce.editor.OnChange = func() {
+				if v.editing == card.ID {
+					v.draft = ce.editor.Text().String()
+					ce.text = v.draft
+				}
+			}
 			if v.focusEdit {
 				ce.editor.Focus()
 				v.focusEdit = false
 			}
-			v.draft = ce.editor.Text().String()
-			ce.text = v.draft
 			return
 		}
-		area := ui.TextArea(c.Key("edit"), &v.draft).Label("カードの本文").Placeholder("アイデアを書く…").Grow(1).MinHeight(0).FillWidth().
-			FontSize(14).LineHeight(1.55).TextColor(pal.text).Background(ui.Transparent).Border(0, ui.Transparent)
+		area := ui.TextArea(bindField(&v.draft)).Placeholder("アイデアを書く…").Key("edit").Label("カードの本文").Style(
+			mygostyle.Grow(1), mygostyle.MinHeight(0), mygostyle.Width(mygostyle.Fill),
+			mygostyle.FontSize(14), mygostyle.LineHeight(1.55), mygostyle.TextColor(pal.text),
+			mygostyle.Background(mygostyle.Transparent), mygostyle.BorderWidth(0),
+			mygostyle.BorderColor(mygostyle.Transparent),
+		)
 		if v.focusEdit {
-			area.Focus()
+			area.AutoFocus()
 			v.focusEdit = false
 		}
-		area.OnShortcut(0, ui.KeyEscape, func() { a.finishCanvasEdit(board) })
+		area.OnShortcut(0, ui.KeyEscape, finish)
 	})
-	held := editor.FocusWithin()
-	if v.editHeld && !held {
-		a.finishCanvasEdit(board)
-	}
-	v.editHeld = held
+	ui.Watch(editorCol.FocusWithin, func(held, _ bool) {
+		if v.editHeld && !held && v.editing == card.ID {
+			finish()
+		}
+		v.editHeld = held
+	})
 }
 
-func (a *application) canvasEditor(c *ui.Context, pal canvasColors, board document.CanvasBoardInfo, label string, size, lineHeight float32) {
+func (a *application) canvasEditor(pal canvasColors, board document.CanvasBoardInfo, label string, size, lineHeight float32) {
 	v := &a.home.view
-	area := ui.TextArea(c.Key("edit"), &v.draft).Label(label).Grow(1).MinHeight(0).FillWidth().FontSize(size).LineHeight(lineHeight).
-		TextColor(pal.text).Background(ui.Transparent).Border(0, ui.Transparent)
+	finish := func() {
+		if a.home.board != nil {
+			a.finishCanvasEdit(*a.home.board)
+		}
+	}
+	area := ui.TextArea(bindField(&v.draft)).Key("edit").Label(label).Style(
+		mygostyle.Grow(1), mygostyle.MinHeight(0), mygostyle.Width(mygostyle.Fill),
+		mygostyle.FontSize(size), mygostyle.LineHeight(lineHeight), mygostyle.TextColor(pal.text),
+		mygostyle.Background(mygostyle.Transparent), mygostyle.BorderWidth(0),
+		mygostyle.BorderColor(mygostyle.Transparent),
+	)
 	if v.focusEdit {
-		area.Focus()
+		area.AutoFocus()
 		v.focusEdit = false
 	}
-	area.OnShortcut(0, ui.KeyEscape, func() { a.finishCanvasEdit(board) })
-	if area.FocusLeft() {
-		a.finishCanvasEdit(board)
-	}
+	area.OnShortcut(0, ui.KeyEscape, finish)
+	area.OnFocusLeave(finish)
 }
 
-func (a *application) canvasGroupLabel(c *ui.Context, pal canvasColors, board document.CanvasBoardInfo, card document.CanvasCard, disabled bool) {
+func (a *application) canvasGroupLabel(pal canvasColors, board document.CanvasBoardInfo, card document.CanvasCard, disabled bool) {
 	v := &a.home.view
 	if v.groupDraft == nil {
 		v.groupDraft = map[string]string{}
@@ -941,41 +1268,46 @@ func (a *application) canvasGroupLabel(c *ui.Context, pal canvasColors, board do
 	if !ok {
 		draft = card.Label
 	}
-	input := ui.TextInput(c.Key("group name"), &draft).FillWidth().Height(22).FontSize(14).FontWeight(700).
-		TextColor(pal.groupText).Placeholder("グループ名…").Label("グループ名").Background(ui.Transparent).Border(0, ui.Transparent).Disabled(disabled)
-	v.groupDraft[card.ID] = draft
+	draftSig := ui.NewSignal(draft)
+	first := true
+	ui.Watch(draftSig.Get, func(val, _ string) {
+		if first {
+			first = false
+			return
+		}
+		v.groupDraft[card.ID] = val
+	})
 	save := func() {
+		cur := draftSig.Peek()
 		delete(v.groupDraft, card.ID)
-		if draft != card.Label {
+		if cur != card.Label && a.home.board != nil {
 			next := card
-			next.Label = draft
-			a.applyBoardCard(board, card, next)
+			next.Label = cur
+			a.applyBoardCard(*a.home.board, card, next)
 		}
 	}
-	input.OnSubmit(save)
-	if input.FocusLeft() {
-		save()
-	} else if !input.Focused() && draft == card.Label {
-		delete(v.groupDraft, card.ID)
-	}
+	input := ui.TextInput(draftSig).
+		Placeholder("グループ名…").OnSubmit(save).
+		Key("group name").Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(22), mygostyle.FontSize(14), mygostyle.FontWeight(700), mygostyle.TextColor(pal.groupText), mygostyle.Background(mygostyle.Transparent), mygostyle.BorderWidth(0), mygostyle.BorderColor(mygostyle.Transparent)).Label("グループ名").Disabled(disabled)
+	input.OnFocusLeave(save)
 }
 
-func (a *application) canvasPostCard(c *ui.Context, pal canvasColors, board document.CanvasBoardInfo, card document.CanvasCard, post document.Post) {
+func (a *application) canvasPostCard(pal canvasColors, board document.CanvasBoardInfo, card document.CanvasCard, post document.Post) {
 	v := &a.home.view
-	ui.Row(c.Key("header")).FillWidth().Height(20).Gap(8).AlignItems(ui.Center).Shrink(0).Children(func() {
-		ui.Text(c, "投稿").FontSize(10).FontWeight(700).TextColor(pal.accentStrong)
+	ui.Row().Key("header").Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(20), mygostyle.Gap(8), mygostyle.Align(mygostyle.Center), mygostyle.NoShrink(true)).Children(func() {
+		ui.Text("投稿").Style(mygostyle.FontSize(10), mygostyle.FontWeight(700), mygostyle.TextColor(pal.accentStrong))
 		if post.ID != "" {
 			if at, err := time.Parse(time.RFC3339, post.At); err == nil {
 				local := at.Local()
-				ui.Text(c, fmt.Sprintf("%d:%02d", local.Hour(), local.Minute())).FontSize(10).TextColor(pal.textSecondary)
+				ui.Textf("%d:%02d", local.Hour(), local.Minute()).Style(mygostyle.FontSize(10), mygostyle.TextColor(pal.textSecondary))
 			}
 			if post.Note != nil {
 				target := a.ideas.noteTargets[*post.Note]
-				canvasCardButton(c, pal, strings.TrimSuffix(filepath.Base(target[1]), filepath.Ext(target[1])), target[1] == "").OnClick(func() {
+				canvasCardButton(pal, strings.TrimSuffix(filepath.Base(target[1]), filepath.Ext(target[1])), target[1] == "").OnClick(func() {
 					a.canvasOwner().openIdeaNote(target[0], target[1])
 				})
 			}
-			canvasCardButton(c, pal, "開く", false).MarginStart(ui.Auto).OnClick(func() {
+			canvasCardButton(pal, "開く", false).Style(mygostyle.MarginStart(mygostyle.AutoMargin)).OnClick(func() {
 				owner := a.canvasOwner()
 				owner.revealIdea(post.ID)
 				if owner != a {
@@ -985,16 +1317,16 @@ func (a *application) canvasPostCard(c *ui.Context, pal canvasColors, board docu
 		}
 	})
 	if v.editing == card.ID {
-		a.canvasEditor(c, pal, board, "投稿の本文", 13, 1.6)
+		a.canvasEditor(pal, board, "投稿の本文", 13, 1.6)
 		return
 	}
 	body := cmpOr(post.Body, "元の投稿が見つかりません")
-	ui.Scroll(c.Key("text")).Grow(1).MinHeight(0).FillWidth().Children(func() {
-		ui.Text(c, body).FontSize(13).LineHeight(1.6).TextColor(pal.text).FillWidth().MinWidth(0).Role(ui.RoleNone)
+	ui.ScrollView().Key("text").Style(mygostyle.Grow(1), mygostyle.MinHeight(0), mygostyle.Width(mygostyle.Fill)).Children(func() {
+		ui.Text(body).Style(mygostyle.FontSize(13), mygostyle.LineHeight(1.6), mygostyle.TextColor(pal.text), mygostyle.Width(mygostyle.Fill), mygostyle.MinWidth(0)).Role(ui.RoleNone)
 	})
 }
 
-func (a *application) canvasFileCard(c *ui.Context, pal canvasColors, box ui.Element, board document.CanvasBoardInfo, card document.CanvasCard) {
+func (a *application) canvasFileCard(pal canvasColors, box ui.Element, board document.CanvasBoardInfo, card document.CanvasCard) {
 	v := &a.home.view
 	view := a.boardFileView(board, card)
 	box.Label(cmpOr(view.title, "ファイル"))
@@ -1009,90 +1341,118 @@ func (a *application) canvasFileCard(c *ui.Context, pal canvasColors, box ui.Ele
 			kind = "原稿"
 		}
 	}
-	ui.Row(c.Key("header")).FillWidth().Height(20).Gap(8).AlignItems(ui.Center).Justify(ui.SpaceBetween).Shrink(0).Children(func() {
-		ui.Text(c, kind).FontSize(10).FontWeight(700).TextColor(pal.accentStrong)
+	ui.Row().Key("header").Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(20), mygostyle.Gap(8), mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.SpaceBetween), mygostyle.NoShrink(true)).Children(func() {
+		ui.Text(kind).Style(mygostyle.FontSize(10), mygostyle.FontWeight(700), mygostyle.TextColor(pal.accentStrong))
 		if !view.missing && view.path != "" {
-			canvasCardButton(c, pal, "開く", false).Tooltip(card.File).OnClick(func() { a.openBoardFile(view.path, card) })
+			canvasCardButton(pal, "開く", false).Tooltip(card.File).OnClick(func() { a.openBoardFile(view.path, card) })
 		}
 	})
 	titleInk := pal.text
 	if view.missing {
 		titleInk = pal.textSecondary.Alpha(.6)
 	}
-	ui.Text(c.Key("title"), view.title).FontSize(14).FontWeight(700).LineHeight(1.3).TextColor(titleInk).SingleLine().Ellipsis("…").FillWidth().MinWidth(0)
+	ui.Text(view.title).Key("title").Style(mygostyle.FontSize(14), mygostyle.FontWeight(700), mygostyle.LineHeight(1.3), mygostyle.TextColor(titleInk), mygostyle.SingleLine(true), mygostyle.Ellipsis("…"), mygostyle.Width(mygostyle.Fill), mygostyle.MinWidth(0))
 	if v.editing == card.ID && view.editable {
 		label := "ノートの本文"
 		if view.kind == "synopsis" {
 			label = "概要"
 		}
-		a.canvasEditor(c, pal, board, label, 13, 1.6)
+		a.canvasEditor(pal, board, label, 13, 1.6)
 		return
 	}
 	textInk := pal.text
 	if view.kind == "body" && view.openInTab {
 		textInk = pal.textSecondary
 	}
-	ui.Scroll(c.Key("text")).Grow(1).MinHeight(0).FillWidth().Children(func() {
-		ui.Text(c, view.text).FontSize(13).LineHeight(1.6).TextColor(textInk).FillWidth().MinWidth(0).Role(ui.RoleNone)
+	ui.ScrollView().Key("text").Style(mygostyle.Grow(1), mygostyle.MinHeight(0), mygostyle.Width(mygostyle.Fill)).Children(func() {
+		ui.Text(view.text).Style(mygostyle.FontSize(13), mygostyle.LineHeight(1.6), mygostyle.TextColor(textInk), mygostyle.Width(mygostyle.Fill), mygostyle.MinWidth(0)).Role(ui.RoleNone)
 	})
 }
 
-func canvasCardButton(c *ui.Context, pal canvasColors, label string, disabled bool) ui.Element {
-	button := ui.ButtonBase(c.Key("button:"+label)).Label(label).Height(20).Padding(0, 8).MinWidth(0).Shrink(1).
-		Border(1, pal.borderSubtle).Radius(4).Disabled(disabled)
-	ink := pal.textSecondary
-	if !disabled && button.Hovered() {
-		button.Border(1, pal.borderStrong)
-		ink = pal.text
+func canvasCardButton(pal canvasColors, label string, disabled bool) ui.Element {
+	attrs := []mygostyle.Attr{
+		mygostyle.Height(20), mygostyle.Padding(0, 8), mygostyle.MinWidth(0), mygostyle.Shrink(1),
+		mygostyle.BorderWidth(1), mygostyle.BorderColor(pal.borderSubtle), mygostyle.Radius(4),
+		mygostyle.TextColor(pal.textSecondary),
 	}
-	if disabled {
-		button.Opacity(.5)
+	if !disabled {
+		attrs = append(attrs, mygostyle.Hover(mygostyle.BorderColor(pal.borderStrong), mygostyle.TextColor(pal.text)))
+	} else {
+		attrs = append(attrs, mygostyle.Opacity(float32(.5)))
 	}
+	button := ui.ButtonBase().Key("button:" + label).Label(label).Style(attrs...).Disabled(disabled)
 	return button.Children(func() {
-		ui.Text(c, label).FontSize(10).TextColor(ink).SingleLine().Ellipsis("…").MinWidth(0).Role(ui.RoleNone)
+		ui.Text(label).Style(mygostyle.FontSize(10), mygostyle.SingleLine(true), mygostyle.Ellipsis("…"), mygostyle.MinWidth(0)).Role(ui.RoleNone)
 	})
 }
 
 // canvasCardPress selects the card as the pointer goes down on it and drags
 // the selection, as startNodeDrag; with the edge tool it picks the edge's
 // ends, and a double click edits the card.
-func (a *application) canvasCardPress(c *ui.Context, box ui.Element, board document.CanvasBoardInfo, card document.CanvasCard) {
+func (a *application) canvasCardPress(box ui.Element, stored document.CanvasCard) {
+	c := ui.Current()
 	v := &a.home.view
-	key := "card:" + card.ID
-	if box.DoubleClicked() && v.tool == "" {
-		if card.Type == "file" {
-			view := a.boardFileView(board, card)
-			if !view.missing {
-				if card.Heading != (document.CanvasHeading{}) || (view.kind == "body" && view.openInTab) {
-					a.openBoardFile(view.path, card)
-				} else if view.editable {
-					a.home.boardSelection, a.home.boardEdge = map[string]bool{card.ID: true}, ""
-					a.beginCanvasEdit(board, card)
-				}
-			}
-			v.press, v.drag = key, canvasDrag{}
+	key := "card:" + stored.ID
+	box.OnPointer(func(ev ui.PointerEvent) {
+		boardPtr := a.home.board
+		if boardPtr == nil || a.navigationDisabled() || v.editing == stored.ID {
 			return
 		}
-		a.beginCanvasEdit(board, card)
-		v.press, v.drag = key, canvasDrag{}
-		return
-	}
-	if canvasHeld(box) {
-		if v.press != key {
+		board := *boardPtr
+		card := stored
+		for _, item := range board.Cards {
+			if item.ID == stored.ID {
+				card = item
+				break
+			}
+		}
+		vp := v.portPoint(ev.Window)
+		v.pointer = vp
+		switch ev.Kind {
+		case ui.PointerPress:
+			if ev.Button != 0 {
+				return
+			}
+			if v.tool == "" && v.isDoubleClick(c, key, vp, ev.Clicks) {
+				if card.Type == "file" {
+					view := a.boardFileView(board, card)
+					if !view.missing {
+						if card.Heading != (document.CanvasHeading{}) || (view.kind == "body" && view.openInTab) {
+							a.openBoardFile(view.path, card)
+						} else if view.editable {
+							a.home.boardSelection, a.home.boardEdge = map[string]bool{card.ID: true}, ""
+							v.bumpSelection()
+							a.beginCanvasEdit(board, card)
+						}
+					}
+					v.press, v.drag = key, canvasDrag{}
+					v.bumpDrag()
+					return
+				}
+				a.beginCanvasEdit(board, card)
+				v.press, v.drag = key, canvasDrag{}
+				v.bumpDrag()
+				return
+			}
 			v.press = key
 			if v.editing != card.ID {
 				a.finishCanvasEdit(board)
+				if a.home.board != nil {
+					board = *a.home.board
+				}
 			}
 			if v.tool == "edge" {
 				a.connectBoardCard(board, card)
 				v.drag = canvasDrag{}
+				v.bumpSelection()
+				a.bumpScreen()
 				return
 			}
 			if v.tool != "" {
 				v.drag = canvasDrag{}
 				return
 			}
-			additive := c.Modifiers()&(ui.Shift|ui.Ctrl|ui.Super) != 0
+			additive := ev.Mods&(ui.Shift|ui.Ctrl|ui.Super) != 0
 			base := []string{card.ID}
 			if a.home.boardSelection[card.ID] {
 				base = base[:0]
@@ -1121,24 +1481,34 @@ func (a *application) canvasCardPress(c *ui.Context, box ui.Element, board docum
 				}
 			}
 			a.selectBoardCard(card.ID, additive)
-			v.drag = canvasDrag{kind: "node", ids: ids, start: v.pointer, primary: card.ID, canThread: card.Type == "text" && len(base) == 1}
-		}
-		if v.drag.kind == "node" {
+			v.drag = canvasDrag{kind: "node", ids: ids, start: vp, primary: card.ID, canThread: card.Type == "text" && len(base) == 1}
+			v.bumpDrag()
+		case ui.PointerMove:
+			if v.press != key || v.drag.kind != "node" {
+				return
+			}
 			d := &v.drag
-			d.dx, d.dy = (v.pointer.x-d.start.x)/v.zoom, (v.pointer.y-d.start.y)/v.zoom
-			if math.Hypot(float64(v.pointer.x-d.start.x), float64(v.pointer.y-d.start.y)) >= 3 {
+			d.dx, d.dy = (vp.x-d.start.x)/v.zoom, (vp.y-d.start.y)/v.zoom
+			if math.Hypot(float64(vp.x-d.start.x), float64(vp.y-d.start.y)) >= 3 {
 				d.moved = true
+				v.lastClickTarget = ""
 			}
 			d.threadTarget = ""
 			if d.canThread && d.moved {
-				d.threadTarget = findThreadDropTarget(v.placedCards(board.Cards), d.primary, d.ids, v.world(v.pointer.x, v.pointer.y), threadDropMargin/v.zoom)
+				d.threadTarget = findThreadDropTarget(v.placedCards(board.Cards), d.primary, d.ids, v.world(vp.x, vp.y), threadDropMargin/v.zoom)
+			}
+			v.bumpDrag()
+		case ui.PointerRelease, ui.PointerCancel:
+			if v.press == key {
+				if ev.Kind == ui.PointerCancel {
+					v.press, v.drag = "", canvasDrag{}
+					v.bumpDrag()
+					return
+				}
+				a.endCanvasDrag(board)
 			}
 		}
-		return
-	}
-	if v.press == key {
-		a.endCanvasDrag(board)
-	}
+	})
 }
 
 // endCanvasDrag writes where the drag left the cards, as one step of history.
@@ -1146,6 +1516,7 @@ func (a *application) endCanvasDrag(board document.CanvasBoardInfo) {
 	v := &a.home.view
 	d := v.drag
 	v.press, v.drag = "", canvasDrag{}
+	v.bumpDrag()
 	if d.kind == "resize" && (d.dx != 0 || d.dy != 0) || d.kind == "node" && d.moved {
 		v.drag = d
 		after := v.placedCards(board.Cards)
@@ -1181,6 +1552,7 @@ func (a *application) endCanvasDrag(board document.CanvasBoardInfo) {
 		}
 		if a.applyBoardChanges(board, threadChanges(board.Cards, after), nil, nil) {
 			v.status = status
+			a.bumpScreen()
 		}
 	}
 }
@@ -1202,23 +1574,39 @@ func truncateRunes(s string, n int) string {
 // canvasCorners4 draws the four resize handles (canvasResizeHandle): L marks
 // 8 DIPs long, 5 DIPs outside the corners, stronger while the card is
 // selected or hovered.
-func (a *application) canvasCorners4(c *ui.Context, pal canvasColors, box ui.Element, board document.CanvasBoardInfo, stored document.CanvasCard, selected, disabled bool) {
+func (a *application) canvasCorners4(pal canvasColors, hoveredSig *ui.Signal[bool], stored document.CanvasCard, disabled bool) {
 	v := &a.home.view
-	card := v.placed(stored)
-	opacity := float32(.46)
-	if selected || box.Hovered() {
-		opacity = .86
-	}
 	for _, corner := range []string{"nw", "ne", "sw", "se"} {
 		west, north := corner[1] == 'w', corner[0] == 'n'
-		x, y := card.X+card.Width-13, card.Y+card.Height-13
-		if west {
-			x = card.X - 5
+		cursor := mygostyle.CursorResizeNESW
+		if corner == "nw" || corner == "se" {
+			cursor = mygostyle.CursorResizeNWSE
 		}
-		if north {
-			y = card.Y - 5
+		attrs := []mygostyle.Attr{
+			mygostyle.Position(mygostyle.Absolute),
+			mygostyle.Width(18), mygostyle.Height(18),
+			mygostyle.Dynamic(func() mygostyle.Attr {
+				_ = v.dragSig.Get()
+				_ = v.selSig.Get()
+				card := v.placed(stored)
+				x, y := card.X+card.Width-13, card.Y+card.Height-13
+				if west {
+					x = card.X - 5
+				}
+				if north {
+					y = card.Y - 5
+				}
+				opacity := float32(.46)
+				if a.home.boardSelection[stored.ID] || hoveredSig.Get() {
+					opacity = .86
+				}
+				return mygostyle.Of(mygostyle.Left(x), mygostyle.Top(y), mygostyle.Opacity(opacity))
+			}),
 		}
-		handle := ui.Box(c.Key("resize:"+stored.ID+":"+corner)).Absolute().Left(x).Top(y).Size(18, 18).Opacity(opacity).
+		if !disabled {
+			attrs = append(attrs, mygostyle.Cursor(cursor))
+		}
+		handle := ui.Box().Key("resize:" + stored.ID + ":" + corner).Style(attrs...).
 			Draw(func(p *ui.Painter, r ui.Rect) {
 				ox, oy := r.X+4, r.Y+4
 				if !west {
@@ -1240,70 +1628,85 @@ func (a *application) canvasCorners4(c *ui.Context, pal canvasColors, box ui.Ele
 		if disabled {
 			continue
 		}
-		if corner == "nw" || corner == "se" {
-			handle.Cursor(ui.CursorResizeNWSE)
-		} else {
-			handle.Cursor(ui.CursorResizeNESW)
-		}
 		key := "resize:" + stored.ID
-		if canvasHeld(handle) {
-			if v.press != key {
+		handle.OnPointer(func(ev ui.PointerEvent) {
+			boardPtr := a.home.board
+			if boardPtr == nil || a.navigationDisabled() {
+				return
+			}
+			board := *boardPtr
+			vp := v.portPoint(ev.Window)
+			v.pointer = vp
+			switch ev.Kind {
+			case ui.PointerPress:
+				if ev.Button != 0 {
+					return
+				}
 				v.press = key
 				a.finishCanvasEdit(board)
 				a.home.boardSelection, a.home.boardEdge = map[string]bool{stored.ID: true}, ""
-				v.drag = canvasDrag{kind: "resize", ids: map[string]bool{stored.ID: true}, corner: corner, start: v.pointer}
+				v.drag = canvasDrag{kind: "resize", ids: map[string]bool{stored.ID: true}, corner: corner, start: vp}
+				v.bumpSelection()
+				v.bumpDrag()
+			case ui.PointerMove:
+				if v.press == key && v.drag.kind == "resize" && v.drag.corner == corner {
+					v.drag.dx, v.drag.dy = (vp.x-v.drag.start.x)/v.zoom, (vp.y-v.drag.start.y)/v.zoom
+					v.bumpDrag()
+				}
+			case ui.PointerRelease, ui.PointerCancel:
+				if v.press == key && v.drag.corner == corner {
+					if ev.Kind == ui.PointerCancel {
+						v.press, v.drag = "", canvasDrag{}
+						v.bumpDrag()
+						return
+					}
+					a.endCanvasDrag(board)
+				}
 			}
-			if d := &v.drag; d.corner == corner {
-				d.dx, d.dy = (v.pointer.x-d.start.x)/v.zoom, (v.pointer.y-d.start.y)/v.zoom
-			}
-		} else if v.press == key && v.drag.corner == corner {
-			a.endCanvasDrag(board)
-		}
+		})
 	}
 }
 
-func (a *application) canvasEdges(c *ui.Context, pal canvasColors, board document.CanvasBoardInfo) {
+func (a *application) canvasEdges(pal canvasColors) {
 	v := &a.home.view
-	type drawn struct {
-		curve    canvasCurve
-		style    string
-		label    string
-		selected bool
-	}
-	var edges []drawn
-	cards := map[string]document.CanvasCard{}
-	for _, card := range board.Cards {
-		cards[card.ID] = v.placed(card)
-	}
-	hidden := hiddenThreadCards(board.Cards)
-	for _, edge := range board.Edges {
-		from, to := cards[edge.FromNode], cards[edge.ToNode]
-		if from.ID == "" || to.ID == "" || from.ID == to.ID || hidden[from.ID] || hidden[to.ID] {
-			continue
-		}
-		edges = append(edges, drawn{canvasEdgeCurve(from, to, edge), canvasConnector(edge), edge.Label, a.home.boardEdge == edge.ID})
-	}
-	// threadPath: down the parent's left, then into the child's top left.
-	var rails [][2]document.CanvasCard
-	for _, child := range board.Cards {
-		parent := cards[child.ThreadParent]
-		if child.Type == "text" && parent.ID != "" && parent.Type == "text" && !hidden[child.ID] && !hidden[parent.ID] {
-			rails = append(rails, [2]document.CanvasCard{parent, cards[child.ID]})
-		}
-	}
-	if len(edges) == 0 && len(rails) == 0 {
-		return
-	}
 	railInk := pal.accent.Mix(pal.borderStrong, .36)
-	ui.Box(c.Key("edges")).Absolute().Left(0).Top(0).Size(6400, 4200).Draw(func(p *ui.Painter, r ui.Rect) {
-		for _, rail := range rails {
-			parent, child := rail[0], rail[1]
-			x, startY := r.X+parent.X+14, r.Y+parent.Y+parent.Height
-			endX, endY := r.X+child.X+4, r.Y+child.Y
-			turnY := max(startY+8, endY-10)
-			var path ui.Path
-			path.MoveTo(x, startY).LineTo(x, turnY).QuadTo(x, endY, endX, endY)
-			p.StrokePath(&path, 2.5, railInk)
+	v.edgesEl = ui.Box().Key("edges").PassThrough(true).Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Left(0), mygostyle.Top(0), mygostyle.Width(6400), mygostyle.Height(4200)).Draw(func(p *ui.Painter, r ui.Rect) {
+		boardPtr := a.home.board
+		if boardPtr == nil {
+			return
+		}
+		board := *boardPtr
+		type drawn struct {
+			curve    canvasCurve
+			style    string
+			label    string
+			selected bool
+		}
+		cards := map[string]document.CanvasCard{}
+		for _, card := range board.Cards {
+			cards[card.ID] = v.placed(card)
+		}
+		hidden := hiddenThreadCards(board.Cards)
+		var edges []drawn
+		for _, edge := range board.Edges {
+			from, to := cards[edge.FromNode], cards[edge.ToNode]
+			if from.ID == "" || to.ID == "" || from.ID == to.ID || hidden[from.ID] || hidden[to.ID] {
+				continue
+			}
+			edges = append(edges, drawn{canvasEdgeCurve(from, to, edge), canvasConnector(edge), edge.Label, a.home.boardEdge == edge.ID})
+		}
+		// threadPath: down the parent's left, then into the child's top left.
+		for _, child := range board.Cards {
+			parent := cards[child.ThreadParent]
+			if child.Type == "text" && parent.ID != "" && parent.Type == "text" && !hidden[child.ID] && !hidden[parent.ID] {
+				cCard := cards[child.ID]
+				x, startY := r.X+parent.X+14, r.Y+parent.Y+parent.Height
+				endX, endY := r.X+cCard.X+4, r.Y+cCard.Y
+				turnY := max(startY+8, endY-10)
+				var path ui.Path
+				path.MoveTo(x, startY).LineTo(x, turnY).QuadTo(x, endY, endX, endY)
+				p.StrokePath(&path, 2.5, railInk)
+			}
 		}
 		for _, edge := range edges {
 			k := edge.curve
@@ -1336,11 +1739,12 @@ func (a *application) canvasEdges(c *ui.Context, pal canvasColors, board documen
 				arrow(k.start, k.p1)
 			}
 			if edge.label != "" {
+				layout := p.ShapeText(edge.label, mygostyle.FontSize(13), 0)
 				x, y := r.X+k.mid.x-float32(len([]rune(edge.label)))*6.5, r.Y+k.mid.y-8-13
 				for _, o := range [][2]float32{{-2, 0}, {2, 0}, {0, -2}, {0, 2}, {-1.5, -1.5}, {1.5, 1.5}, {-1.5, 1.5}, {1.5, -1.5}} {
-					p.Text(x+o[0], y+o[1], edge.label, 13, pal.boardBg)
+					p.Text(layout, x+o[0], y+o[1], pal.boardBg)
 				}
-				p.Text(x, y, edge.label, 13, pal.textSecondary)
+				p.Text(layout, x, y, pal.textSecondary)
 			}
 		}
 	})
@@ -1348,36 +1752,52 @@ func (a *application) canvasEdges(c *ui.Context, pal canvasColors, board documen
 
 // canvasTools is the creation palette, centred 18 DIPs above the bottom, or
 // 58 when the canvas is under 720 DIPs wide.
-func (a *application) canvasTools(c *ui.Context, pal canvasColors, disabled bool) {
+func (a *application) canvasTools(pal canvasColors, disabled bool) {
 	v := &a.home.view
-	bottom := float32(18)
-	if v.width <= 720 {
-		bottom = 58
-	}
 	tools := []struct{ value, icon, label, key string }{
 		{"", "select", "選択", "V"}, {"text", "text", "カード", "C"}, {"group", "group", "グループ", "G"}, {"edge", "edge", "接続線", "E"},
 	}
-	ui.Row(c.Key("creation tools")).Absolute().Left(v.width/2-124).Bottom(bottom).Size(248, 50).Padding(4).Gap(2).
-		AlignItems(ui.Center).Border(1, pal.toolbarBorder).Radius(10).Background(pal.toolbarBg.Alpha(.94)).
-		Shadow(0, 16, 42, 0, pal.shadow).Label("作成ツール").Children(func() {
+	ui.Row().Key("creation tools").Style(
+		mygostyle.Position(mygostyle.Absolute),
+		mygostyle.Width(248), mygostyle.Height(50),
+		mygostyle.Padding(4), mygostyle.Gap(2), mygostyle.Align(mygostyle.Center),
+		mygostyle.BorderWidth(1), mygostyle.BorderColor(pal.toolbarBorder), mygostyle.Radius(10),
+		mygostyle.Background(pal.toolbarBg.Alpha(.94)),
+		mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 16, Blur: 42, Spread: 0, Color: pal.shadow}),
+		mygostyle.Dynamic(func() mygostyle.Attr {
+			_ = v.cameraSig.Get()
+			bottom := float32(18)
+			if v.width <= 720 {
+				bottom = 58
+			}
+			return mygostyle.Of(mygostyle.Left(v.width/2-124), mygostyle.Bottom(bottom))
+		}),
+	).Label("作成ツール").Children(func() {
 		for _, tool := range tools {
 			active := v.tool == tool.value
-			button := ui.ButtonBase(c.Key("tool:"+tool.label)).Label(tool.label).Tooltip(tool.label+" ("+tool.key+")").
-				Size(58, 40).Radius(4).Disabled(disabled).AccessSelected(active)
-			ink := pal.textSecondary
-			switch {
-			case active:
-				button.Background(pal.accent).Shadow(0, 0, 0, 1, pal.accent.Alpha(.68))
-				ink = pal.accentText
-			case button.Hovered():
-				button.Background(pal.controlHover)
-				ink = pal.text
+			attrs := []mygostyle.Attr{mygostyle.Width(58), mygostyle.Height(40), mygostyle.Radius(4)}
+			if active {
+				attrs = append(attrs,
+					mygostyle.Background(pal.accent),
+					mygostyle.Shadow(mygostyle.BoxShadow{Spread: 1, Color: pal.accent.Alpha(.68)}),
+					mygostyle.TextColor(pal.accentText),
+				)
+			} else {
+				attrs = append(attrs,
+					mygostyle.TextColor(pal.textSecondary),
+					mygostyle.Hover(mygostyle.Background(pal.controlHover), mygostyle.TextColor(pal.text)),
+				)
 			}
-			button.OnClick(func() { v.tool, a.home.boardFrom = tool.value, "" })
+			button := ui.ButtonBase().Key("tool:" + tool.label).Label(tool.label).Tooltip(tool.label + " (" + tool.key + ")").
+				Style(attrs...).Disabled(disabled).AccessSelected(active)
+			button.OnClick(func() {
+				v.tool, a.home.boardFrom = tool.value, ""
+				a.bumpScreen()
+			})
 			button.Children(func() {
-				ui.Column(c).Gap(3).AlignItems(ui.Center).Children(func() {
-					ui.Icon(c, canvasGlyphs[tool.icon]).Size(15, 15).TextColor(ink)
-					ui.Text(c, tool.label).FontSize(11).TextColor(ink).SingleLine().Role(ui.RoleNone)
+				ui.Column().Style(mygostyle.Gap(3), mygostyle.Align(mygostyle.Center)).Children(func() {
+					ui.Icon(canvasGlyphs[tool.icon]).Style(mygostyle.Width(15), mygostyle.Height(15))
+					ui.Text(tool.label).Style(mygostyle.FontSize(11), mygostyle.SingleLine(true)).Role(ui.RoleNone)
 				})
 			})
 		}
@@ -1386,26 +1806,44 @@ func (a *application) canvasTools(c *ui.Context, pal canvasColors, disabled bool
 
 // canvasCorners shows the save status at the bottom left, and history and
 // zoom at the bottom right.
-func (a *application) canvasCorners(c *ui.Context, pal canvasColors, loaded bool) {
+func (a *application) canvasCorners(pal canvasColors, loaded bool) {
 	v := &a.home.view
-	ui.Row(c.Key("save status")).Absolute().Left(12).Bottom(10).Height(26).Padding(0, 11).Gap(6).AlignItems(ui.Center).
-		Border(1, pal.toolbarBorder).Radius(999).Background(pal.toolbarBg.Alpha(.9)).Children(func() {
-		ui.Box(c).Size(6, 6).Radius(3).Background(pal.success)
-		ui.Text(c, v.status).FontSize(11.5).TextColor(pal.textSecondary).SingleLine()
+	ui.Row().Key("save status").Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Left(12), mygostyle.Bottom(10), mygostyle.Height(26), mygostyle.Padding(0, 11), mygostyle.Gap(6), mygostyle.Align(mygostyle.Center), mygostyle.BorderWidth(1), mygostyle.BorderColor(pal.toolbarBorder), mygostyle.Radius(999), mygostyle.Background(pal.toolbarBg.Alpha(.9))).Children(func() {
+		ui.Box().Style(mygostyle.Width(6), mygostyle.Height(6), mygostyle.Radius(3), mygostyle.Background(pal.success))
+		ui.Text(v.status).Style(mygostyle.FontSize(11.5), mygostyle.TextColor(pal.textSecondary), mygostyle.SingleLine(true))
 	})
 	disabled := a.navigationDisabled() || !loaded
-	ui.Row(c.Key("zoom controls")).Absolute().Right(12).Bottom(10).Height(38).Padding(3).Gap(2).AlignItems(ui.Center).
-		Border(1, pal.toolbarBorder).Radius(4).Background(pal.inspectorBg).Shadow(0, 10, 26, 0, pal.shadow).Children(func() {
-		boardBarButton(c, "元に戻す", "undo", "", disabled || len(a.home.boardUndo) == 0, false).Tooltip("元に戻す (Ctrl+Z)").
+	ui.Row().Key("zoom controls").Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Right(12), mygostyle.Bottom(10), mygostyle.Height(38), mygostyle.Padding(3), mygostyle.Gap(2), mygostyle.Align(mygostyle.Center), mygostyle.BorderWidth(1), mygostyle.BorderColor(pal.toolbarBorder), mygostyle.Radius(4), mygostyle.Background(pal.inspectorBg), mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 10, Blur: 26, Spread: 0, Color: pal.shadow})).Children(func() {
+		boardBarButton("元に戻す", "undo", "", disabled || len(a.home.boardUndo) == 0, false).Tooltip("元に戻す (Ctrl+Z)").
 			OnClick(func() { a.stepBoardHistory(false) })
-		boardBarButton(c, "やり直す", "redo", "", disabled || len(a.home.boardRedo) == 0, false).Tooltip("やり直す (Ctrl+Y)").
+		boardBarButton("やり直す", "redo", "", disabled || len(a.home.boardRedo) == 0, false).Tooltip("やり直す (Ctrl+Y)").
 			OnClick(func() { a.stepBoardHistory(true) })
-		boardBarDivider(c, "divider zoom")
-		center := canvasPoint{v.width / 2, v.height / 2}
-		boardBarButton(c, "縮小", "", "-", disabled, false).OnClick(func() { v.zoomTo(v.zoom-.1, center) })
-		boardBarButton(c, "100%に戻す", "", fmt.Sprintf("%d%%", int(math.Round(float64(v.zoom*100)))), disabled, false).
-			MinWidth(44).OnClick(func() { v.zoomTo(1, center) })
-		boardBarButton(c, "拡大", "", "+", disabled, false).OnClick(func() { v.zoomTo(v.zoom+.1, center) })
+		boardBarDivider("divider zoom")
+		boardBarButton("縮小", "", "-", disabled, false).OnClick(func() { v.zoomTo(v.zoom-.1, canvasPoint{v.width / 2, v.height / 2}) })
+		zoomAttrs := []mygostyle.Attr{
+			mygostyle.MinWidth(44), mygostyle.Height(30), mygostyle.Padding(0, 6), mygostyle.Radius(5),
+			mygostyle.TextColor(mygostyle.Palette.TextMuted),
+		}
+		if !disabled {
+			zoomAttrs = append(zoomAttrs,
+				mygostyle.Hover(mygostyle.Background(mygostyle.Palette.SurfaceHover), mygostyle.TextColor(mygostyle.Palette.Text)),
+				mygostyle.Focused(mygostyle.Background(mygostyle.Palette.SurfaceHover), mygostyle.TextColor(mygostyle.Palette.Text)),
+			)
+		} else {
+			zoomAttrs = append(zoomAttrs, mygostyle.Opacity(float32(.4)))
+		}
+		ui.ButtonBase().Key("100%に戻す").Label("100%に戻す").Tooltip("100%に戻す").Style(zoomAttrs...).Disabled(disabled).
+			OnClick(func() { v.zoomTo(1, canvasPoint{v.width / 2, v.height / 2}) }).Children(func() {
+			ui.Text(func() string {
+				_ = v.cameraSig.Get()
+				z := v.zoom
+				if z == 0 {
+					z = 1
+				}
+				return fmt.Sprintf("%d%%", int(math.Round(float64(z*100))))
+			}).Style(mygostyle.FontSize(12), mygostyle.SingleLine(true)).Role(ui.RoleNone)
+		})
+		boardBarButton("拡大", "", "+", disabled, false).OnClick(func() { v.zoomTo(v.zoom+.1, canvasPoint{v.width / 2, v.height / 2}) })
 	})
 }
 
@@ -1454,8 +1892,9 @@ func (a *application) canvasNeedsInitialFit() bool {
 	return false
 }
 
-// fitCanvas shows every card with 70 DIPs around them, at 100% at most.
-func (a *application) fitCanvas() {
+// fitCanvasState computes the pan and zoom that show every card with 70 DIPs
+// around them, at 100% at most, without writing to reactive signals.
+func (a *application) fitCanvasState() {
 	v := &a.home.view
 	board := a.home.board
 	if board == nil || v.width == 0 {
@@ -1478,33 +1917,30 @@ func (a *application) fitCanvas() {
 	v.pan = canvasPoint{v.width/2 - (minX+maxX)/2*v.zoom, v.height/2 - (minY+maxY)/2*v.zoom}
 }
 
+// fitCanvas shows every card with 70 DIPs around them, at 100% at most.
+func (a *application) fitCanvas() {
+	a.fitCanvasState()
+	a.home.view.syncCamera()
+}
+
 // canvasFloatingBar is canvasFloatingBar: centred 52 DIPs above the
 // selection's top, or the selected edge's midpoint, in the viewport, kept
 // 170 DIPs inside its sides and 10 below its top; hidden during a marquee.
-func (a *application) canvasFloatingBar(c *ui.Context, pal canvasColors, board document.CanvasBoardInfo) {
+func (a *application) canvasFloatingBar(pal canvasColors, board document.CanvasBoardInfo) {
 	v := &a.home.view
-	if v.press == "bg" && v.drag.kind == "marquee" {
-		return
-	}
-	var selected []document.CanvasCard
+	var storedSelected []document.CanvasCard
 	for _, card := range board.Cards {
 		if a.home.boardSelection[card.ID] {
-			selected = append(selected, v.placed(card))
+			storedSelected = append(storedSelected, card)
 		}
 	}
 	var edge document.CanvasEdge
-	var anchor canvasPoint
 	switch {
-	case len(selected) > 0:
-		left, top, right := float32(math.Inf(1)), float32(math.Inf(1)), float32(math.Inf(-1))
-		for _, card := range selected {
-			left, top, right = min(left, card.X), min(top, card.Y), max(right, card.X+card.Width)
-		}
-		anchor = canvasPoint{(left + right) / 2, top}
+	case len(storedSelected) > 0:
 	case a.home.boardEdge != "":
 		for _, candidate := range board.Edges {
-			if curve, ok := canvasEdgeCurveOf(board, candidate); ok && candidate.ID == a.home.boardEdge {
-				edge, anchor = candidate, curve.mid
+			if _, ok := canvasEdgeCurveOf(board, candidate); ok && candidate.ID == a.home.boardEdge {
+				edge = candidate
 			}
 		}
 		if edge.ID == "" {
@@ -1522,7 +1958,7 @@ func (a *application) canvasFloatingBar(c *ui.Context, pal canvasColors, board d
 		items = append(items, 110, 7, 32)
 	} else {
 		items = append(items, 32, 32)
-		if len(selected) == 1 {
+		if len(storedSelected) == 1 {
 			items = append(items, 32)
 		}
 		items = append(items, 7, 32, 32, 7, 32)
@@ -1531,30 +1967,50 @@ func (a *application) canvasFloatingBar(c *ui.Context, pal canvasColors, board d
 	for _, item := range items {
 		barWidth += item
 	}
-	sx, sy := anchor.x*v.zoom+v.pan.x, anchor.y*v.zoom+v.pan.y
-	center := min(max(sx, 170), max(170, v.width-170))
-	bar := ui.Row(c.Key("floating bar")).Absolute().Left(center-barWidth/2).Top(max(10, sy-52)).
-		Size(barWidth, 40).Padding(4).Gap(3).AlignItems(ui.Center).Background(pal.inspectorBg).Border(1, pal.toolbarBorder).Radius(4).
-		Shadow(0, 14, 34, 0, pal.shadow).Label("選択の操作")
+	barPos := func() (center, top float32) {
+		var anchor canvasPoint
+		if len(storedSelected) > 0 {
+			left, topY, right := float32(math.Inf(1)), float32(math.Inf(1)), float32(math.Inf(-1))
+			for _, card := range storedSelected {
+				p := v.placed(card)
+				left, topY, right = min(left, p.X), min(topY, p.Y), max(right, p.X+p.Width)
+			}
+			anchor = canvasPoint{(left + right) / 2, topY}
+		} else if curve, ok := canvasEdgeCurveOf(board, edge); ok {
+			anchor = curve.mid
+		}
+		sx, sy := anchor.x*v.zoom+v.pan.x, anchor.y*v.zoom+v.pan.y
+		return min(max(sx, 170), max(170, v.width-170)), max(10, sy-52)
+	}
+	bar := ui.Row().Key("floating bar").Style(
+		mygostyle.Position(mygostyle.Absolute),
+		mygostyle.Width(barWidth), mygostyle.Height(40),
+		mygostyle.Padding(4), mygostyle.Gap(3), mygostyle.Align(mygostyle.Center),
+		mygostyle.Background(pal.inspectorBg), mygostyle.BorderWidth(1), mygostyle.BorderColor(pal.toolbarBorder),
+		mygostyle.Radius(4), mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 14, Blur: 34, Spread: 0, Color: pal.shadow}),
+		mygostyle.Dynamic(func() mygostyle.Attr {
+			_ = v.cameraSig.Get()
+			_ = v.dragSig.Get()
+			center, top := barPos()
+			return mygostyle.Of(mygostyle.Left(center-barWidth/2), mygostyle.Top(top))
+		}),
+	).Label("選択の操作")
 	bar.Children(func() {
 		if edge.ID != "" {
-			a.boardEdgeBar(c, board, edge)
+			a.boardEdgeBar(board, edge)
 			return
 		}
-		var stored []document.CanvasCard
-		for _, card := range board.Cards {
-			if a.home.boardSelection[card.ID] {
-				stored = append(stored, card)
-			}
-		}
 		styled := canvasStyleTargets(board, a.home.boardSelection)
-		style := boardBarButton(c, "表示設定", "style", "", len(styled) == 0, v.styleOpen).OnClick(func() { v.styleOpen = !v.styleOpen })
-		style.Expanded(v.styleOpen)
-		a.boardCardBar(c, board, stored)
+		styleBtn := boardBarButton("表示設定", "style", "", len(styled) == 0, v.styleOpen).OnClick(func() {
+			v.styleOpen = !v.styleOpen
+			v.bumpSelection()
+		})
+		styleBtn.Expanded(v.styleOpen)
+		a.boardCardBar(board, storedSelected)
 	})
 	if edge.ID == "" && v.styleOpen {
 		if styled := canvasStyleTargets(board, a.home.boardSelection); len(styled) > 0 {
-			a.canvasStylePopover(c, pal, board, styled, len(selected) == 1 && selected[0].Type == "text", center-130, max(10, sy-52)+50)
+			a.canvasStylePopover(pal, board, styled, len(storedSelected) == 1 && storedSelected[0].Type == "text", barPos)
 		}
 	}
 }
@@ -1582,7 +2038,7 @@ func canvasStyleTargets(board document.CanvasBoardInfo, selection map[string]boo
 }
 
 // canvasStylePopover is canvasStylePopover: 260 DIPs wide, 10 below the bar.
-func (a *application) canvasStylePopover(c *ui.Context, pal canvasColors, board document.CanvasBoardInfo, targets []document.CanvasCard, single bool, x, y float32) {
+func (a *application) canvasStylePopover(pal canvasColors, board document.CanvasBoardInfo, targets []document.CanvasCard, single bool, barPos func() (float32, float32)) {
 	v := &a.home.view
 	owner := a.canvasOwner()
 	shared := func(get func(document.CanvasCard) string) (string, bool) {
@@ -1621,88 +2077,110 @@ func (a *application) canvasStylePopover(c *ui.Context, pal canvasColors, board 
 		}
 	}
 	choice := func(label string, active bool, width float32) ui.Element {
-		button := ui.ButtonBase(c.Key("style:"+label)).Label(label).Height(32).Width(width).Radius(5).AccessSelected(active).
-			Border(1, pal.toolbarBorder).Background(pal.toolbarControl)
-		ink := pal.textSecondary
-		switch {
-		case active:
-			button.Border(1, pal.accent).Background(pal.accent)
-			ink = pal.accentText
-		case button.Hovered():
-			button.Background(pal.controlHover)
-			ink = pal.text
+		attrs := []mygostyle.Attr{
+			mygostyle.Height(32), mygostyle.Width(width), mygostyle.Radius(5),
+			mygostyle.BorderWidth(1),
 		}
-		return button.Children(func() { ui.Text(c, label).FontSize(12).TextColor(ink).Role(ui.RoleNone) })
+		if active {
+			attrs = append(attrs, mygostyle.BorderColor(pal.accent), mygostyle.Background(pal.accent), mygostyle.TextColor(pal.accentText))
+		} else {
+			attrs = append(attrs,
+				mygostyle.BorderColor(pal.toolbarBorder), mygostyle.Background(pal.toolbarControl), mygostyle.TextColor(pal.textSecondary),
+				mygostyle.Hover(mygostyle.Background(pal.controlHover), mygostyle.TextColor(pal.text)),
+			)
+		}
+		button := ui.ButtonBase().Key("style:" + label).Label(label).Style(attrs...).AccessSelected(active)
+		return button.Children(func() {
+			ui.Text(label).Style(mygostyle.FontSize(12)).Role(ui.RoleNone)
+		})
 	}
 	section := func(label string, body func()) {
-		ui.Column(c.Key("section:" + label)).FillWidth().Gap(6).Children(func() {
-			ui.Text(c, label).FontSize(11).FontWeight(700).TextColor(pal.textSecondary)
+		ui.Column().Key("section:"+label).Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(6)).Children(func() {
+			ui.Text(label).Style(mygostyle.FontSize(11), mygostyle.FontWeight(700), mygostyle.TextColor(pal.textSecondary))
 			body()
 		})
 	}
-	ui.Column(c.Key("style popover")).Absolute().Left(x).Top(y).Width(260).Padding(12).Gap(10).Label("表示設定").
-		Background(pal.inspectorBg).Border(1, pal.toolbarBorder).Radius(4).Shadow(0, 18, 42, 0, pal.shadow).Children(func() {
-		ui.Text(c, "表示設定").FontSize(13).FontWeight(720).TextColor(pal.text).Role(ui.RoleHeading)
-		ui.Text(c, fmt.Sprintf("%d枚のカードに適用", len(targets))).FontSize(12).TextColor(pal.textSecondary)
-		if single {
-			card := targets[0]
-			section("タイトル", func() {
-				input := ui.TextInput(c.Key("style title:"+card.ID), &v.styleTitle).Label("選択カードのタイトル").Placeholder("タイトルを追加").
-					FillWidth().Height(32).FontSize(12).Border(1, pal.toolbarBorder).Radius(5).Background(pal.toolbarControl)
-				if input.Focused() {
-					input.Border(1, pal.accent)
-				}
-				save := func() {
-					if v.styleTitle != card.Title {
-						update(func(next *document.CanvasCard) { next.Title = v.styleTitle })
+	ui.Column().Key("style popover").Style(
+		mygostyle.Position(mygostyle.Absolute),
+		mygostyle.Width(260), mygostyle.Padding(12), mygostyle.Gap(10),
+		mygostyle.Background(pal.inspectorBg), mygostyle.BorderWidth(1), mygostyle.BorderColor(pal.toolbarBorder),
+		mygostyle.Radius(4), mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 18, Blur: 42, Spread: 0, Color: pal.shadow}),
+		mygostyle.Dynamic(func() mygostyle.Attr {
+			_ = v.cameraSig.Get()
+			_ = v.dragSig.Get()
+			center, top := barPos()
+			return mygostyle.Of(mygostyle.Left(center-130), mygostyle.Top(top+50))
+		}),
+	).Label("表示設定").
+		Children(func() {
+			ui.Text("表示設定").Style(mygostyle.FontSize(13), mygostyle.FontWeight(720), mygostyle.TextColor(pal.text)).Role(ui.RoleHeading)
+			ui.Textf("%d枚のカードに適用", len(targets)).Style(mygostyle.FontSize(12), mygostyle.TextColor(pal.textSecondary))
+			if single {
+				card := targets[0]
+				v.styleTitle = card.Title
+				section("タイトル", func() {
+					save := func() {
+						if v.styleTitle != card.Title {
+							update(func(next *document.CanvasCard) { next.Title = v.styleTitle })
+						}
 					}
-				}
-				input.OnSubmit(save)
-				if input.FocusLeft() {
-					save()
-				} else if !input.Focused() {
-					v.styleTitle = card.Title
-				}
-			})
-		}
-		section("カード色", func() {
-			ui.Row(c.Key("colors")).FillWidth().Gap(5).Children(func() {
-				for _, entry := range []struct{ value, label string }{{"", "標準"}, {"1", "赤"}, {"2", "橙"}, {"3", "黄"}, {"4", "緑"}, {"5", "青"}, {"6", "紫"}} {
-					active := sameColor && color == entry.value
-					button := ui.ButtonBase(c.Key("color:"+entry.label)).Label("カード色: "+entry.label).Tooltip(entry.label).Height(30).Grow(1).
-						MinWidth(0).Radius(5).AccessSelected(active).Border(1, pal.toolbarBorder).Background(pal.toolbarControl)
-					if active {
-						button.Border(1, pal.accent).Background(pal.controlHover).Shadow(0, 0, 0, 2, pal.focusRing)
-					}
-					button.OnClick(func() { update(func(next *document.CanvasCard) { next.Color = entry.value }) })
-					tint, ok := canvasCardColor(entry.value)
-					button.Children(func() {
-						ui.Box(c).Size(15, 15).Radius(8).Border(1, pal.borderStrong.Alpha(.8)).Background(pal.nodeBg).Draw(func(p *ui.Painter, r ui.Rect) {
-							if ok {
-								p.Fill(r, tint, 7.5)
-								return
-							}
-							p.Line(r.X+3, r.Y+r.H-3, r.X+r.W-3, r.Y+3, 1.2, pal.textSecondary)
+					input := ui.TextInput(bindField(&v.styleTitle)).Placeholder("タイトルを追加").OnSubmit(save).
+						Key("style title:"+card.ID).Label("選択カードのタイトル").
+						Style(
+							mygostyle.Width(mygostyle.Fill), mygostyle.Height(32), mygostyle.FontSize(12),
+							mygostyle.BorderWidth(1), mygostyle.BorderColor(pal.toolbarBorder), mygostyle.Radius(5),
+							mygostyle.Background(pal.toolbarControl),
+							mygostyle.Focused(mygostyle.BorderColor(pal.accent)),
+						)
+					input.OnFocusLeave(save)
+				})
+			}
+			section("カード色", func() {
+				ui.Row().Key("colors").Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(5)).Children(func() {
+					for _, entry := range []struct{ value, label string }{{"", "標準"}, {"1", "赤"}, {"2", "橙"}, {"3", "黄"}, {"4", "緑"}, {"5", "青"}, {"6", "紫"}} {
+						active := sameColor && color == entry.value
+						attrs := []mygostyle.Attr{
+							mygostyle.Height(30), mygostyle.Grow(1), mygostyle.MinWidth(0),
+							mygostyle.Radius(5), mygostyle.BorderWidth(1),
+						}
+						if active {
+							attrs = append(attrs,
+								mygostyle.BorderColor(pal.accent), mygostyle.Background(pal.controlHover),
+								mygostyle.Shadow(mygostyle.BoxShadow{Spread: 2, Color: pal.focusRing}),
+							)
+						} else {
+							attrs = append(attrs, mygostyle.BorderColor(pal.toolbarBorder), mygostyle.Background(pal.toolbarControl))
+						}
+						button := ui.ButtonBase().Key("color:" + entry.label).Label("カード色: " + entry.label).Tooltip(entry.label).Style(attrs...).AccessSelected(active)
+						button.OnClick(func() { update(func(next *document.CanvasCard) { next.Color = entry.value }) })
+						tint, ok := canvasCardColor(entry.value)
+						button.Children(func() {
+							ui.Box().Style(mygostyle.Width(15), mygostyle.Height(15), mygostyle.Radius(8), mygostyle.BorderWidth(1), mygostyle.BorderColor(pal.borderStrong.Alpha(.8)), mygostyle.Background(pal.nodeBg)).Draw(func(p *ui.Painter, r ui.Rect) {
+								if ok {
+									p.Fill(r, tint, 7.5)
+									return
+								}
+								p.Line(r.X+3, r.Y+r.H-3, r.X+r.W-3, r.Y+3, 1.2, pal.textSecondary)
+							})
 						})
+					}
+				})
+			})
+			section("書字方向", func() {
+				ui.Row().Key("modes").Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(6)).Children(func() {
+					choice("横書き", sameMode && mode == "horizontal-tb", 115).OnClick(func() {
+						update(func(next *document.CanvasCard) { next.WritingMode = "horizontal-tb" })
 					})
-				}
-			})
-		})
-		section("書字方向", func() {
-			ui.Row(c.Key("modes")).FillWidth().Gap(6).Children(func() {
-				choice("横書き", sameMode && mode == "horizontal-tb", 115).OnClick(func() {
-					update(func(next *document.CanvasCard) { next.WritingMode = "horizontal-tb" })
-				})
-				choice("縦書き", sameMode && mode == "vertical-rl", 115).OnClick(func() {
-					update(func(next *document.CanvasCard) { next.WritingMode = "vertical-rl" })
+					choice("縦書き", sameMode && mode == "vertical-rl", 115).OnClick(func() {
+						update(func(next *document.CanvasCard) { next.WritingMode = "vertical-rl" })
+					})
 				})
 			})
-		})
-		section("フォント", func() {
-			ui.Row(c.Key("fonts")).FillWidth().Gap(6).Children(func() {
-				choice("UI", sameFont && font == "ui", 115).OnClick(func() { update(func(next *document.CanvasCard) { next.FontSource = "ui" }) })
-				choice("本文", sameFont && font == "editor", 115).OnClick(func() { update(func(next *document.CanvasCard) { next.FontSource = "editor" }) })
+			section("フォント", func() {
+				ui.Row().Key("fonts").Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(6)).Children(func() {
+					choice("UI", sameFont && font == "ui", 115).OnClick(func() { update(func(next *document.CanvasCard) { next.FontSource = "ui" }) })
+					choice("本文", sameFont && font == "editor", 115).OnClick(func() { update(func(next *document.CanvasCard) { next.FontSource = "editor" }) })
+				})
 			})
 		})
-	})
 }

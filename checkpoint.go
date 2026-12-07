@@ -11,7 +11,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
 	"thennative/internal/notation"
 )
@@ -47,6 +46,7 @@ type toastAction struct {
 
 func (a *application) showToastAction(message, label string, run func()) {
 	a.toast, a.toastAction = message, &toastAction{label, run}
+	a.bumpStatus()
 }
 
 // --- loading ----------------------------------------------------------------
@@ -146,14 +146,19 @@ func (a *application) refreshCheckpoints() { a.refreshPortableState(false) }
 
 // noticeWindowFocus reloads the work's shared state when the window comes
 // back to the front, as Tauri's focus and visibilitychange listeners do.
-func (a *application) noticeWindowFocus(c *ui.Context) {
-	active := c.WindowActive()
+func (a *application) noticeWindowFocus() {
+	c := a.ui.ctx
+	if c == nil {
+		return
+	}
+	active := c.WindowActive().Peek()
 	if active && a.windowSeen && !a.windowActive {
 		a.links.refresh, a.links.includeOpen = true, true
 		a.refreshPortableState(true)
 		if a.panels.ideas.status == panelOpen || a.panels.connections.status == panelOpen || a.home.canvas {
 			a.updateIdeas(true)
 		}
+		a.bumpAll()
 	}
 	a.windowActive, a.windowSeen = active, true
 }
@@ -238,6 +243,9 @@ func (a *application) refreshPortableState(focus bool) {
 	case changed:
 		a.showToast("同期されたチェックポイントを再読込しました")
 	}
+	a.bumpPanels()
+	a.bumpStatus()
+	a.bumpScreen()
 }
 
 // applyCheckpointResult is applyCheckpointStoreResult.
@@ -423,6 +431,9 @@ func (a *application) createCheckpoint(label, memo string) string {
 		return ""
 	}
 	a.showToast("チェックポイントを作成しました")
+	a.bumpPanels()
+	a.bumpStatus()
+	a.bumpScreen()
 	return cp.ID
 }
 
@@ -473,11 +484,13 @@ func (a *application) askCheckpointDetails(cp document.Checkpoint) {
 		return
 	}
 	a.checkpoints.edit = &checkpointEdit{cp: cp, label: cp.Label, memo: cp.Memo}
+	a.bumpModals()
 }
 
 func (a *application) saveCheckpointDetails() {
 	e := a.checkpoints.edit
 	a.checkpoints.edit = nil
+	a.bumpModals()
 	if e == nil {
 		return
 	}
@@ -497,6 +510,9 @@ func (a *application) saveCheckpointDetails() {
 		return
 	}
 	a.showToast("チェックポイントの名前とメモを変更しました")
+	a.bumpPanels()
+	a.bumpStatus()
+	a.bumpScreen()
 }
 
 func (a *application) askDeleteCheckpoint(cp document.Checkpoint) {
@@ -510,6 +526,7 @@ func (a *application) askDeleteCheckpoint(cp document.Checkpoint) {
 	a.prompt = choicePrompt{open: true, kind: "confirm", title: "チェックポイントを削除", message: "「" + cp.Label + "」を削除しますか？",
 		detail: "削除したチェックポイントには戻れません。", primaryLabel: "削除", secondLabel: "キャンセル", danger: true,
 		confirm: func() { a.deleteCheckpoint(cp) }}
+	a.bumpModals()
 }
 
 func (a *application) deleteCheckpoint(cp document.Checkpoint) {
@@ -529,6 +546,10 @@ func (a *application) deleteCheckpoint(cp document.Checkpoint) {
 		s.selected, s.compare = "", "current"
 	}
 	a.showToast("チェックポイントを削除しました")
+	a.bumpPanels()
+	a.bumpStatus()
+	a.bumpScreen()
+	a.bumpModals()
 }
 
 // --- restoring ----------------------------------------------------------------
@@ -694,6 +715,7 @@ func (a *application) restoreCheckpoint(cp document.Checkpoint, confirmed bool) 
 			a.showToast("チェックポイントに戻しました")
 		}
 	}
+	a.bumpAll()
 	return true
 }
 
@@ -749,6 +771,7 @@ func (a *application) restoreCheckpointFile(cp document.Checkpoint, rel, relocat
 		}
 	}
 	a.showRestored(map[string]document.File{document.ComparePathKey(path): saved}, map[string]string{document.ComparePathKey(path): text}, nil, nil)
+	a.bumpAll()
 	return true
 }
 
@@ -775,6 +798,7 @@ func (a *application) restoreCheckpointOrder(cp document.Checkpoint) bool {
 		return false
 	}
 	a.refreshProject()
+	a.bumpAll()
 	return true
 }
 
@@ -790,6 +814,7 @@ func (a *application) askRestoreCheckpoint(cp document.Checkpoint) {
 	a.prompt = choicePrompt{open: true, kind: "confirm", title: "チェックポイントに戻す", message: "「" + cp.Label + "」に戻しますか？",
 		detail: "現在の状態は「" + shelterLabel + "」として自動保存されます。", primaryLabel: "戻す", secondLabel: "キャンセル",
 		confirm: func() { a.restoreCheckpoint(cp, false) }}
+	a.bumpModals()
 }
 
 // --- the status bar -----------------------------------------------------------------

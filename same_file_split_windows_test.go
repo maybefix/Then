@@ -21,7 +21,7 @@ func TestSameFileSplitEditing(t *testing.T) {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		h.view.Move(0, 0)
+		h.view.MoveTo(ui.Point{X: 0, Y: 0})
 		h.view.Frame()
 		f, err := os.Create(filepath.Join(dir, name))
 		if err != nil {
@@ -84,7 +84,7 @@ func TestSameFileSplitEditing(t *testing.T) {
 		h.app.active.editor.JumpToLine(0)
 		h.view.Frame()
 		rightBox := editors[1].Bounds
-		h.view.ClickAt(rightBox.X+rightBox.W/2, rightBox.Y+rightBox.H/2)
+		h.view.ClickAt(ui.Point{X: rightBox.X + rightBox.W/2, Y: rightBox.Y + rightBox.H/2})
 		h.view.Frame()
 		if !h.app.split.activeRight {
 			t.Fatal("clicking right pane should make activeRight true")
@@ -134,7 +134,7 @@ func TestSameFileSplitEditing(t *testing.T) {
 
 		// Click left pane header or editor to switch focus back to left pane (# 第一章) and edit there.
 		leftBox := h.editors()[0].Bounds
-		h.view.ClickAt(leftBox.X+leftBox.W/2, leftBox.Y+leftBox.H/2)
+		h.view.ClickAt(ui.Point{X: leftBox.X + leftBox.W/2, Y: leftBox.Y + leftBox.H/2})
 		h.view.Frame()
 		if h.app.split.activeRight {
 			t.Fatal("clicking left pane should make activeRight false")
@@ -187,6 +187,7 @@ func TestSameFileSplitEditing(t *testing.T) {
 
 		// Trigger autosave after 700ms and check saved bytes on disk.
 		h.app.clock = func() time.Time { return portalNow.Add(2 * time.Second) }
+		h.app.onWake()
 		h.view.Frame()
 		h.waitAutosave(tab)
 		raw, err := os.ReadFile(fx.first)

@@ -17,7 +17,7 @@ func fillField(t *testing.T, view *ui.Tester, label, value string) {
 	if !ok {
 		t.Fatalf("text field %q not found", label)
 	}
-	view.ClickAt(item.Bounds.X+item.Bounds.W/2, item.Bounds.Y+item.Bounds.H/2)
+	view.ClickAt(ui.Point{X: item.Bounds.X + item.Bounds.W/2, Y: item.Bounds.Y + item.Bounds.H/2})
 	view.Key(ui.Cmd, ui.KeyA)
 	if value == "" {
 		view.Key(0, ui.KeyBackspace)
@@ -217,12 +217,12 @@ func TestFileMenuTidyTemplateAndHelp(t *testing.T) {
 	h.view.Frame()
 	h.click("ファイルメニュー")
 	for _, disabledLabel := range []string{"テンプレートに登録", "原稿を整える"} {
-		item, ok := h.view.Access(disabledLabel)
+		item, ok := h.view.AccessNamed(disabledLabel)
 		if !ok || !item.Disabled {
 			t.Fatalf("%q should be disabled without an active tab: found=%v disabled=%v", disabledLabel, ok, item.Disabled)
 		}
 	}
-	if item, ok := h.view.Access("ヘルプ"); !ok || item.Disabled {
+	if item, ok := h.view.AccessNamed("ヘルプ"); !ok || item.Disabled {
 		t.Fatalf("ヘルプ should remain enabled without an active tab: found=%v disabled=%v", ok, item.Disabled)
 	}
 	h.click("ヘルプ")
