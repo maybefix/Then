@@ -87,6 +87,8 @@ Tauri 版から乗り換えるときは、Then 内の **「Tauri 版から引き
 
 ### Microsoft Store 向け Windows x64 MSIX
 
+Microsoft Store への対応は延期中です。以下は再開時のパッケージ作成手順です。
+
 Partner Center で製品名を予約し、「製品 ID」の `Package/Identity/Name`、`Package/Identity/Publisher`、`PublisherDisplayName` を取得します。Windows SDK の MakeAppx.exe と現在の Windows x64 版 `dist/Then.exe` を用意して、各値を指定します。
 
 ```powershell

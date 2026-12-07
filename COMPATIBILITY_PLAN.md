@@ -5,6 +5,8 @@
 - 固定版 `CanvasWindowApp.tsx` では「資料を追加」と「この順で原稿を作る」の両方が紙の形を使う。0.8.1 では埋め込みの「投稿を追加」と別ウィンドウの「資料を追加」をフォルダーとプラスの形に揃え、原稿作成は従来の紙の形とした。操作経路は `TestCanvasManuscriptFromCards` と `TestCanvasReferenceCardsAndNoteFileCards` で確認する。
 - 設定「Then について」は Go 版で追加した。公開版の比較と Windows 用セットアップの検出は `TestCheckRelease`、狭い画面でのキーボード操作と版表示は `TestSettingsNarrowKeyboardNavigation` で確認する。NSIS 版はダウンロードに案内し、MSIX 版は Store に更新を任せる。
 - MyGo 1.0 beta.4 への依存更新では、本文エディタの `ui.Handle`・`ui.Services` と Ticket の旧ウィジェット API でビルドが止まる。アプリの状態・描画・テストを新しい UI API に移行するまで、依存は 0.10.0 を使う。
+- 公式の `migrate-ui -write=false` でアプリ全体は74ファイル・1,960件、本文エディタは15ファイル・91件。繰り返し使うスタイルの指摘を含む。手で動作を移す箇所は、本文の `HandleInput` をイベント別のハンドラーへ分ける処理、状態更新に応じた再描画、フォーカスと IME の連携。
+- Store 対応は延期した。Default（ライト）は配色に加えてタブ・原稿面・固定パネルの配置も比較し、HTML と PNG で3案を確認した（`.tmp/default-081-redesign/`）。案の確定後、採用案を Go 版に組み込む。
 
 ## 縦書きの「─」（2026年12月6日）
 
