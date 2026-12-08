@@ -355,7 +355,7 @@ func (a *application) studioSide(scroll bool) {
 				for _, cp := range g.items {
 					cp := cp
 					on := selected != nil && cp.ID == selected.ID
-					b := ui.ButtonBase().Key(cp.ID).Label(cp.Label).Selected(on).Style(style.Width(style.Fill), style.Padding(8, 10), style.Radius(8), style.Gap(10), style.Align(style.Start), style.Justify(style.Start))
+					b := ui.ButtonBase().Key(cp.ID).Label(cp.Label).AccessSelected(on).Style(style.Width(style.Fill), style.Padding(8, 10), style.Radius(8), style.Gap(10), style.Align(style.Start), style.Justify(style.Start))
 					if on {
 						b.Style(style.Background(p.panel), style.BorderWidth(1.5), style.BorderColor(style.Palette.Text))
 					} else {
@@ -493,7 +493,7 @@ func (a *application) studioMain() {
 					side  bool
 				}{{"変わった所だけ", false}, {"左右に並べる", true}} {
 					mode := mode
-					b := ui.ButtonBase().Key(mode.label).Label(mode.label).Selected(s.side == mode.side).Style(style.Height(34), style.Padding(0, 12))
+					b := ui.ButtonBase().Key(mode.label).Label(mode.label).AccessSelected(s.side == mode.side).Style(style.Height(34), style.Padding(0, 12))
 					if s.side == mode.side {
 						b.Style(style.Background(style.Palette.SurfaceHover))
 					}

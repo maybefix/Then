@@ -1002,7 +1002,7 @@ func (a *application) propertyAddRow(tab *manuscriptTab, metadata string, existi
 						if i == act {
 							optStyle = append(optStyle, s.Background(colors.sidebar))
 						}
-						option := ui.ButtonBase().Key(key).Role(ui.RoleOption).Selected(i == act).Label(labelOrKey(key)).
+						option := ui.ButtonBase().Key(key).Role(ui.RoleOption).AccessSelected(i == act).Label(labelOrKey(key)).
 							Style(optStyle...).TabStop(false).KeepFocus()
 						suggested := types[key]
 						option.Children(func() {

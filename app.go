@@ -225,6 +225,7 @@ type application struct {
 	windowMaterialSynced                        bool
 	lastWindowMaterial                          string
 	themePickerOpen, returnToSettingsAfterTheme bool
+	themePickerScroll                           *ui.ScrollState
 	focusMode, focusNativeFullscreen            bool
 	nativeFullscreen, restoreMaximized          bool
 	setNativeFullscreen                         func(bool)

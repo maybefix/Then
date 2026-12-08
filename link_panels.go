@@ -524,7 +524,7 @@ func (a *application) materialPickerView(tab *manuscriptTab, notes []document.Li
 						if i == act {
 							btnStyle = append(btnStyle, style.Background(colors.strong))
 						}
-						button := panelButton(note.Name, 0, 25, disabled).Key(note.Path).Role(ui.RoleOption).Selected(i == act).
+						button := panelButton(note.Name, 0, 25, disabled).Key(note.Path).Role(ui.RoleOption).AccessSelected(i == act).
 							Style(btnStyle...)
 						button.Children(func() {
 							panelIcon("file", 13, colors.secondary)

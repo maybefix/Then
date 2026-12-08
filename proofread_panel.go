@@ -623,7 +623,7 @@ func (a *application) proofreadPanelView(disabled bool) {
 					} else {
 						btnStyle = append(btnStyle, style.Hover(style.TextColor(style.Palette.Text)))
 					}
-					btn := ui.ButtonBase().Key("tab-" + item.id).Role(ui.RoleTab).Selected(active).
+					btn := ui.ButtonBase().Key("tab-" + item.id).Role(ui.RoleTab).AccessSelected(active).
 						Label(item.label).Style(btnStyle...).Disabled(disabled)
 					id := item.id
 					btn.Children(func() {

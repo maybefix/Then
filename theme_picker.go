@@ -319,6 +319,7 @@ func (a *application) openThemePicker(returnToSettings bool) {
 		a.settingsOpen = false
 	}
 	a.returnToSettingsAfterTheme = returnToSettings
+	a.themePickerScroll = nil
 	a.themePickerOpen = true
 	a.bumpModals()
 }
@@ -328,6 +329,7 @@ func (a *application) closeThemePicker() {
 		return
 	}
 	a.themePickerOpen = false
+	a.themePickerScroll = nil
 	if a.returnToSettingsAfterTheme {
 		a.returnToSettingsAfterTheme = false
 		a.settingsTab = 0
@@ -369,9 +371,8 @@ func (a *application) themePickerView() {
 	if !a.themePickerOpen {
 		return
 	}
-	t := c.Theme()
 	pal := a.palette
-	selectedID := a.resolvedThemeID(t.Dark)
+	selectedID := a.resolvedThemeID(pal.def.dark)
 	sz := c.Size().Get()
 	width, height := sz.Width, sz.Height
 	panelW := min(float32(900), max(280, width-48))
@@ -383,10 +384,9 @@ func (a *application) themePickerView() {
 	if panelW < 420 {
 		cols = 1
 	}
-	modalRadius := min(float32(16), max(pal.def.radiusCard, 0))
-	cardRadius := min(float32(16), max(pal.def.radiusCard, 0))
-
+	selectedSig := ui.NewSignal(selectedID)
 	openSig := bindDialogOpen(&a.themePickerOpen, func() {
+		a.themePickerScroll = nil
 		if a.returnToSettingsAfterTheme {
 			a.returnToSettingsAfterTheme = false
 			a.settingsTab = 0
@@ -398,11 +398,14 @@ func (a *application) themePickerView() {
 	})
 	ui.DialogBase(openSig, func(backdrop, panel ui.Element) {
 		backdrop.Style(style.Background(style.Hex("#000000").Alpha(.38)))
-		panel.Key("theme picker dialog").Label("テーマを選択").Style(
+		panel.Key("theme picker dialog").Label("テーマを選択").TabStop(false).FocusRing(false).AutoFocus().Style(
 			style.Width(panelW), style.Height(panelH),
 			style.Background(style.Palette.Background),
 			style.BorderWidth(1), style.BorderColor(style.Palette.Border),
-			style.Radius(modalRadius),
+			style.Dynamic(func() style.Attr {
+				def := getThemeDefinition(selectedSig.Get())
+				return style.Radius(min(float32(16), max(def.radiusCard, 0)))
+			}),
 			style.Overflow(style.Clip),
 		)
 		applyThemeShadow(panel, pal.def.shadowModal)
@@ -419,7 +422,15 @@ func (a *application) themePickerView() {
 		})
 
 		// Body
-		ui.ScrollView().Key("theme picker body").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill)).ScrollbarAxes(false, true).Children(func() {
+		if a.themePickerScroll == nil {
+			a.themePickerScroll = ui.NewScrollState()
+		}
+		savedScrollY := a.themePickerScroll.Y()
+		body := ui.ScrollView().Key("theme picker body").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill)).ScrollbarAxes(false, true).TrackScroll(a.themePickerScroll)
+		if savedScrollY > 0 {
+			a.themePickerScroll.ScrollTo(0, savedScrollY)
+		}
+		body.Children(func() {
 			ui.Column().Style(style.Width(style.Fill), style.Padding(16), style.Gap(22)).Children(func() {
 				groups := [...]struct {
 					title string
@@ -449,19 +460,34 @@ func (a *application) themePickerView() {
 										continue
 									}
 									def := items[idx]
-									selected := def.id == selectedID
+									id := def.id
 									cardLabel := def.label
 									if def.dark {
 										cardLabel = def.label + "（ダーク）"
 									}
-									card := ui.ButtonBase().Key(def.id).Role(ui.RoleRadio).Label(cardLabel).
-										AccessSelected(selected).Tooltip(def.label+" — "+def.description).
-										Style(style.Grow(1), style.MinWidth(0), style.Padding(9), style.Gap(8), style.Align(style.Center), style.Justify(style.Start), style.Radius(cardRadius))
-									if selected {
-										card.Style(style.Background(style.Palette.Accent.Alpha(.10)), style.BorderWidth(2), style.BorderColor(style.Palette.Accent))
-									} else {
-										card.Style(style.Background(style.Palette.Surface), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Hover(style.Background(style.Palette.SurfaceHover)))
-									}
+									card := ui.ButtonBase().Key(id).Role(ui.RoleRadio).Label(cardLabel).
+										AccessSelected(func() bool { return selectedSig.Get() == id }).
+										Style(
+											style.Grow(1), style.MinWidth(0), style.Padding(9), style.Gap(8),
+											style.Align(style.Center), style.Justify(style.Start),
+											style.Dynamic(func() style.Attr {
+												cur := selectedSig.Get()
+												r := min(float32(16), max(getThemeDefinition(cur).radiusCard, 0))
+												if cur == id {
+													return style.Of(
+														style.Radius(r),
+														style.Background(style.Palette.Accent.Alpha(.10)),
+														style.BorderWidth(2), style.BorderColor(style.Palette.Accent),
+													)
+												}
+												return style.Of(
+													style.Radius(r),
+													style.Background(style.Palette.Surface),
+													style.BorderWidth(1), style.BorderColor(style.Palette.Border),
+													style.Hover(style.Background(style.Palette.SurfaceHover)),
+												)
+											}),
+										)
 									card.Children(func() {
 										drawThemeSwatch(def.swatch, 32)
 										ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
@@ -469,13 +495,10 @@ func (a *application) themePickerView() {
 											ui.Text(def.description).Style(style.FontSize(10), style.LineHeight(1.35), style.TextColor(style.Palette.TextMuted))
 										})
 									})
-									if selected {
-										card.AutoFocus()
-									}
 									card.OnClick(func() {
-										a.theme = def.id
+										a.theme = id
+										selectedSig.Set(id)
 										a.bumpApp()
-										a.bumpModals()
 									})
 								}
 							})

@@ -245,6 +245,44 @@ func TestAppearanceSettingsAndThemePicker(t *testing.T) {
 	if app.theme != "night-library-dark" || app.editorTheme == nil || app.editorTheme.Dark {
 		t.Fatalf("night-library-dark split theme failed: theme=%q editorTheme=%+v", app.theme, app.editorTheme)
 	}
+	// Clicking a dark theme card keeps the dialog open without sticking a tooltip or resetting scroll.
+	for range 20 {
+		if b, ok := view.Find("Fluent（ダーク）"); ok && b.Y >= 120 && b.Y+b.H <= 580 {
+			break
+		}
+		view.Scroll(ui.Point{X: 480, Y: 340}, 0, 140)
+	}
+	beforeFluent, ok := view.Find("Fluent（ダーク）")
+	if !ok {
+		t.Fatal("Fluent（ダーク） card missing")
+	}
+	if err := view.Click("Fluent（ダーク）"); err != nil {
+		t.Fatal(err)
+	}
+	view.Advance(500 * time.Millisecond)
+	view.Frame()
+	if app.theme != "fluent-dark" {
+		t.Fatalf("theme = %q, want fluent-dark", app.theme)
+	}
+	if afterFluent, ok := view.Find("Fluent（ダーク）"); !ok || math.Abs(float64(afterFluent.Y-beforeFluent.Y)) > 4 {
+		t.Fatalf("clicking theme card jumped scroll: beforeY=%v after=%+v (ok=%v)", beforeFluent.Y, afterFluent, ok)
+	}
+	for _, node := range view.AccessAll() {
+		if node.Role == ui.RoleTooltip {
+			t.Fatalf("unexpected tooltip stuck open on theme picker: %+v", node)
+		}
+	}
+	saveAppearancePNG(t, view, "go-theme-picker-fluent-dark.png")
+	// Switch back to Night Library so the post-close screenshot keeps its split-surface coverage.
+	for range 20 {
+		if b, ok := view.Find("Night Library（ダーク）"); ok && b.Y >= 120 && b.Y+b.H <= 580 {
+			break
+		}
+		view.Scroll(ui.Point{X: 480, Y: 340}, 0, -140)
+	}
+	if err := view.Click("Night Library（ダーク）"); err != nil {
+		t.Fatal(err)
+	}
 	if err := view.Click("閉じる"); err != nil {
 		t.Fatal(err)
 	}
