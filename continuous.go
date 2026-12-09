@@ -12,13 +12,14 @@ import (
 )
 
 type continuousState struct {
-	open       bool
-	folder     string
-	signature  string
-	view       *editor.ContinuousView
-	sections   []*continuousSection
-	activePath string
-	quickFind  continuousQuickFindState
+	open          bool
+	folder        string
+	signature     string
+	view          *editor.ContinuousView
+	sections      []*continuousSection
+	activePath    string
+	activeHeading int
+	quickFind     continuousQuickFindState
 }
 
 type continuousSection struct {
@@ -227,6 +228,34 @@ func (a *application) openContinuousSectionAsTab(index int) {
 	a.bumpApp()
 }
 
+func (a *application) bumpContinuousSelection() {
+	if tab := a.currentEditingTab(); tab != nil {
+		a.continuous.activeHeading = a.continuousHeadingLine(tab)
+	} else {
+		a.continuous.activeHeading = -1
+	}
+	a.syncPluginHost()
+	a.bumpScreen()
+	a.bumpTopbar()
+	a.bumpPanels()
+	a.bumpStatus()
+	if a.panels.search.status == panelOpen {
+		a.search.bump()
+	}
+}
+
+func (a *application) continuousHeadingLine(tab *manuscriptTab) int {
+	if tab == nil || tab.file.Path == "" {
+		return -1
+	}
+	a.outline.update(tab.editor.CommittedText())
+	idx := a.outline.headingAt(tab.editor.CaretLine())
+	if idx < 0 || idx >= len(a.outline.headings) {
+		return -1
+	}
+	return a.outline.headings[idx].Line
+}
+
 func (a *application) handleContinuousFolderClick(folder string) bool {
 	if !a.continuous.open {
 		return false
@@ -241,8 +270,7 @@ func (a *application) handleContinuousFolderClick(folder string) bool {
 		a.continuous.signature = ""
 		a.syncContinuousSections()
 		a.syncContinuousSectionSettings()
-		a.bumpScreen()
-		a.bumpStatus()
+		a.bumpContinuousSelection()
 	}
 	return true
 }
@@ -257,8 +285,31 @@ func (a *application) handleContinuousFileClick(path string) bool {
 			if a.continuous.view != nil {
 				a.continuous.view.JumpToSection(i, true)
 			}
-			a.bumpScreen()
-			a.bumpStatus()
+			a.bumpContinuousSelection()
+			return true
+		}
+	}
+	return false
+}
+
+func (a *application) handleContinuousHeadingClick(path string, jump func(*manuscriptTab)) bool {
+	if !a.continuous.open || path == "" {
+		return false
+	}
+	for i, sec := range a.continuous.sections {
+		if samePath(sec.path, path) {
+			a.continuous.activePath = sec.path
+			if a.continuous.view != nil {
+				a.continuous.view.SetActive(i, false)
+			}
+			if jump != nil {
+				jump(sec.tab)
+			}
+			if a.continuous.view != nil {
+				a.continuous.view.RevealActive(false)
+				a.continuous.view.Focus()
+			}
+			a.bumpContinuousSelection()
 			return true
 		}
 	}
@@ -374,14 +425,18 @@ func (a *application) syncContinuousSections() {
 	c.view.OnActiveChange = func(index int) {
 		if index >= 0 && index < len(c.sections) {
 			c.activePath = c.sections[index].path
-			a.bumpScreen()
-			a.bumpStatus()
+			a.bumpContinuousSelection()
 		}
 	}
 	c.view.OnOpenSingle = func(index int) {
 		a.openContinuousSectionAsTab(index)
 	}
 	c.view.SetSections(viewSections, activeIdx)
+	if len(c.sections) > 0 {
+		c.activeHeading = a.continuousHeadingLine(c.sections[activeIdx].tab)
+	} else {
+		c.activeHeading = -1
+	}
 }
 
 func (a *application) syncContinuousSectionSettings() {

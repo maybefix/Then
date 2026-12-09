@@ -44,9 +44,14 @@ func TestBodySettingsMeasurePx(t *testing.T) {
 	if !ok || vLimit <= 0 {
 		t.Fatalf("editorMeasureLimit vertical = (%d, %v)", vLimit, ok)
 	}
+	cardInset := 0
+	if app.palette.floatingCard {
+		cardInset = int(2 * (dockCardGap + app.palette.cardBorderWidth))
+	}
+	wantHLimit := 960 - cardInset - 10 - 64
 	hLimit, ok := app.editorMeasureLimit(true)
-	if !ok || hLimit != 960-10-64 {
-		t.Fatalf("editorMeasureLimit horizontal = (%d, %v), want (%d, true)", hLimit, ok, 960-10-64)
+	if !ok || hLimit != wantHLimit {
+		t.Fatalf("editorMeasureLimit horizontal = (%d, %v), want (%d, true)", hLimit, ok, wantHLimit)
 	}
 	wantVPx := int(math.Round(float64(vLimit) * 75 / 100))
 	wantHPx := int(math.Round(float64(hLimit) * 83 / 100))

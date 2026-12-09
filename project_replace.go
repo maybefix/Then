@@ -195,7 +195,7 @@ func (a *application) projectReplaceDialogs() {
 			panel.Key("project replace details")
 			ui.Column().Style(style.Width(460), style.MaxWidth(max(0, width-48)), style.Gap(12)).Children(func() {
 				ui.Text(r.message).Style(style.FontWeight(600))
-				ui.ScrollView().Style(style.MaxHeight(250)).Children(func() { ui.Text(r.details).Style(style.FontSize(12)) })
+				ui.ScrollView().Style(style.MaxHeight(250)).TrackScroll(a.scrollState("modal:replace-details")).Children(func() { ui.Text(r.details).Style(style.FontSize(12)) })
 				ui.Button("閉じる").Style(style.AlignSelf(style.End)).OnClick(func() { detailsOpen.Set(false) })
 			})
 		})

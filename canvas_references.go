@@ -178,7 +178,7 @@ func (a *application) canvasReferenceCard(pal canvasColors, board document.Canva
 				ui.Text(preview.errText).Style(s.FontSize(12), s.TextColor(pal.textSecondary))
 			})
 		case card.Kind == "text" || card.Kind == "markdown":
-			ui.ScrollView().Key("ref text").Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(10)).Children(func() {
+			ui.ScrollView().Key("ref text").Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(10)).TrackScroll(a.scrollState("canvas:ref:" + board.Path + ":" + card.ID)).Children(func() {
 				ui.Text(preview.text).Style(s.FontSize(12), s.LineHeight(1.6), s.TextColor(pal.text), s.Width(s.Fill), s.MinWidth(0)).Role(ui.RoleNone)
 			})
 		case preview.image != nil:
@@ -366,7 +366,7 @@ func (a *application) canvasInsertButton(pal canvasColors, detached, disabled bo
 		ui.Text(label).Style(s.FontSize(13), s.FontWeight(720), s.TextColor(pal.text)).Role(ui.RoleHeading)
 		querySig := bindField(&v.refQuery)
 		ui.TextInput(querySig).Placeholder(placeholder).Key("ref query").Label(placeholder).Style(s.Width(s.Fill), s.Height(32), s.FontSize(12), s.BorderWidth(1), s.BorderColor(pal.toolbarBorder), s.Radius(4), s.Background(pal.titleBg))
-		ui.ScrollView().Key("ref list").Style(s.Width(s.Fill), s.MaxHeight(320)).Children(func() {
+		ui.ScrollView().Key("ref list").Style(s.Width(s.Fill), s.MaxHeight(320)).TrackScroll(a.scrollState("canvas:ref-list")).Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
 				ui.Dynamic(func() {
 					filtered := a.canvasInsertItems(detached, querySig.Get())

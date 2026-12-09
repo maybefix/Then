@@ -84,7 +84,12 @@ func (a *application) breadcrumbs(captionWidth float32) {
 			if len(chain) == 0 && i == len(trail)-1 {
 				continue
 			}
-			mark, choose := "▤", func() { a.openPath(entry.Path, nil) }
+			mark, choose := "▤", func() {
+				if a.handleContinuousFileClick(entry.Path) {
+					return
+				}
+				a.openPath(entry.Path, nil)
+			}
 			if entry.Folder {
 				mark, choose = "▸", func() { a.focusBreadcrumbFolder(entry.Path) }
 			}
@@ -92,7 +97,13 @@ func (a *application) breadcrumbs(captionWidth float32) {
 		}
 		for _, h := range chain[:max(0, len(chain)-1)] {
 			h := h
-			hidden = append(hidden, item{h.Title, "#", func() { tab.editor.JumpToLine(h.Line) }})
+			hidden = append(hidden, item{h.Title, "#", func() {
+				tab.editor.JumpToLine(h.Line)
+				if a.continuous.open && a.continuous.view != nil {
+					a.continuous.view.Focus()
+					a.bumpContinuousSelection()
+				}
+			}})
 		}
 	}
 	ui.Row().Key("breadcrumbs").Role(ui.RoleNavigation).Label("パンくず").Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Padding(0, 0, 0, 8), s.Align(s.Center), s.Overflow(s.Clip)).Children(func() {
@@ -211,7 +222,7 @@ func (a *application) breadcrumbPopover(name, label, icon, key string, width flo
 			s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
 			s.Shadow(s.BoxShadow{Y: 8, Blur: 22, Color: s.Hex("#000000").Alpha(.22)}),
 		)
-		ui.ScrollView().Style(s.MinHeight(0), s.Shrink(1)).Children(func() {
+		ui.ScrollView().Style(s.MinHeight(0), s.Shrink(1)).TrackScroll(a.scrollState("breadcrumb:" + key)).Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(content)
 		})
 	})
@@ -329,6 +340,9 @@ func (a *application) workspaceRows(entries []document.ProjectEntry, depth int, 
 			a.breadcrumbRow(entry.Name, "file", float32(depth*14), func() {
 				a.breadcrumb.open = false
 				a.bumpTopbar()
+				if a.handleContinuousFileClick(entry.Path) {
+					return
+				}
 				a.openPath(entry.Path, nil)
 			}).Key(entry.Path)
 			continue
@@ -427,6 +441,9 @@ func (a *application) folderBreadcrumb(anchor string) {
 						} else {
 							b.open = false
 							a.bumpTopbar()
+							if a.handleContinuousFileClick(entry.Path) {
+								return
+							}
 							a.openPath(entry.Path, nil)
 						}
 					})
@@ -539,6 +556,10 @@ func (a *application) outlineBreadcrumb(tab *manuscriptTab) {
 					b.open = false
 					a.bumpTopbar()
 					tab.editor.JumpToLine(h.Line)
+					if a.continuous.open && a.continuous.view != nil {
+						a.continuous.view.Focus()
+						a.bumpContinuousSelection()
+					}
 				}).Key(h.Line)
 			}
 		}

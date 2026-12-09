@@ -80,8 +80,9 @@ type writingPalette struct {
 	// fluent marks the Fluent themes; backdrop is set while the OS draws
 	// the theme's material behind the window, with the translucent layer
 	// (panels), card (manuscript) and stroke colors (theme_material.go).
-	fluent, backdrop    bool
-	layer, card, stroke s.Color
+	// defaultFolio marks the Default (light) Seamless Folio theme (theme_default.go).
+	fluent, backdrop, defaultFolio bool
+	layer, card, stroke            s.Color
 }
 
 func writingColors(dark bool) writingPalette {

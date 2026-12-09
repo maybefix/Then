@@ -643,7 +643,7 @@ func (a *application) portalView() {
 			ui.Text("Then").Style(style.Font(brand.WordmarkFont), style.FontSize(24), style.FontWeight(400), style.Italic(true), style.LineHeight(1), style.Margin(6, 0, 0, 0)).Role(ui.RoleNone)
 		})
 		if narrow {
-			main := ui.ScrollView().Key("portal main").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill))
+			main := ui.ScrollView().Key("portal main").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill)).TrackScroll(a.scrollState("portal:main"))
 			main.Children(func() {
 				ui.Column().Style(style.Width(style.Fill), style.Padding(30, 24), style.Gap(34)).Children(func() {
 					a.portalIntro(p, 0, 0)
@@ -838,7 +838,7 @@ func (a *application) portalRecent(p portalPalette, fill bool) {
 			return
 		}
 		if fill {
-			ui.ScrollView().Key("portal recent scroll").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill), style.Margin(0, -12, 0, 0)).ScrollbarAxes(false, true).Children(func() {
+			ui.ScrollView().Key("portal recent scroll").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill), style.Margin(0, -12, 0, 0)).ScrollbarAxes(false, true).TrackScroll(a.scrollState("portal:recent")).Children(func() {
 				ui.Column().Style(style.Width(style.Fill), style.Gap(16), style.Padding(0, 12, 42, 0)).Children(renderItems)
 			})
 			return
@@ -913,7 +913,7 @@ func (a *application) setupView() {
 			style.Right(func() float32 { return title.Get().Right }),
 			style.Height(36), style.ZIndex(1),
 		).DragWindow()
-		ui.ScrollView().Key("setup scroll").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill)).Children(func() {
+		ui.ScrollView().Key("setup scroll").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill)).TrackScroll(a.scrollState("portal:setup")).Children(func() {
 			// As Tauri's grid, the panel is centred inside padding 48 16 24.
 			ui.Column().Style(
 				style.Width(style.Fill),
@@ -1128,7 +1128,7 @@ func (a *application) libraryDialogs() {
 				panelButton(title+"を閉じる", 28, 28, false).Style(style.Radius(6)).OnClick(func() { openSig.Set(false) }).
 					Children(func() { panelIcon("close", 14, style.Palette.TextMuted) })
 			})
-			ui.ScrollView().Style(style.MinHeight(0), style.Shrink(1)).Children(func() {
+			ui.ScrollView().Style(style.MinHeight(0), style.Shrink(1)).TrackScroll(a.scrollState("portal:dialog:" + key)).Children(func() {
 				ui.Column().Style(style.Padding(14), style.Gap(10)).Children(body)
 			})
 		})

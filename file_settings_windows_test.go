@@ -190,11 +190,81 @@ func TestFileSettingsOutlineGuidesAndDocumentTabs(t *testing.T) {
 	}
 }
 
+func TestFileSettingsColorizeFileTreeNames(t *testing.T) {
+	t.Setenv("THEN_NATIVE_NO_SYSTEM_TRASH", "1")
+	fx := newSessionFixture(t)
+	h := startSessionWork(t, portalModes[0], fx)
+	h.open(fx.first)
+	if h.app.panels.outline.status != panelOpen {
+		h.click("パネルを開く")
+		h.click("ファイル・見出し")
+	}
+	h.app.setFileProgress(fx.first, "done")
+	h.app.setFileProgress(fx.second, "writing")
+	h.app.setFileProgress(fx.third, "revising")
+	h.app.bumpPanels()
+	h.view.Frame()
+
+	if h.app.colorizeFileTreeNames() || h.app.state.settingBool("colorizeFileTreeNames", false) {
+		t.Fatal("colorizeFileTreeNames should be off by default")
+	}
+	treeBox := h.panelBox("ファイル・見出し")
+	treeRect := image.Rect(int(treeBox.X), int(treeBox.Y), int(treeBox.X+treeBox.W), int(treeBox.Y+treeBox.H))
+
+	h.view.MoveTo(ui.Point{X: 0, Y: 0})
+	h.view.Frame()
+	offImg := h.view.Image()
+	saveSettingsPNG(t, h.view, "tree-name-color-off.png")
+
+	h.click("設定")
+	h.click("ファイルと起動")
+	saveSettingsPNG(t, h.view, "file-settings-tree-name-color.png")
+	h.click("ファイルツリーのファイル名を進捗の色で表示")
+	if !h.app.colorizeFileTreeNames() || !h.app.state.settingBool("colorizeFileTreeNames", false) {
+		t.Fatal("colorizeFileTreeNames did not turn on")
+	}
+	h.view.Key(0, ui.KeyEscape)
+	h.view.MoveTo(ui.Point{X: 0, Y: 0})
+	h.view.Frame()
+	onImg := h.view.Image()
+	saveSettingsPNG(t, h.view, "tree-name-color-on.png")
+	if imagesEqualInRect(offImg, onImg, treeRect) {
+		t.Fatal("turning colorizeFileTreeNames on did not change the rendered file tree")
+	}
+	if settings, _ := rawState(t, fx.statePath)["settings"].(map[string]any); settings["colorizeFileTreeNames"] != true {
+		t.Fatalf("stored colorizeFileTreeNames = %v", settings["colorizeFileTreeNames"])
+	}
+
+	h.click("設定")
+	h.click("ファイルと起動")
+	h.click("ファイルツリーのファイル名を進捗の色で表示")
+	if h.app.colorizeFileTreeNames() {
+		t.Fatal("colorizeFileTreeNames did not turn back off")
+	}
+	h.view.Key(0, ui.KeyEscape)
+	h.view.MoveTo(ui.Point{X: 0, Y: 0})
+	h.view.Frame()
+	restoredImg := h.view.Image()
+	if !imagesEqualInRect(offImg, restoredImg, treeRect) {
+		t.Fatal("turning colorizeFileTreeNames back off did not restore the file tree rendering")
+	}
+	if settings, _ := rawState(t, fx.statePath)["settings"].(map[string]any); settings["colorizeFileTreeNames"] != false {
+		t.Fatalf("stored colorizeFileTreeNames after restore = %v", settings["colorizeFileTreeNames"])
+	}
+}
+
 func imagesEqual(a, b image.Image) bool {
 	if a.Bounds() != b.Bounds() {
 		return false
 	}
-	bounds := a.Bounds()
+	return imagesEqualInRect(a, b, a.Bounds())
+}
+
+func imagesEqualInRect(a, b image.Image, rect image.Rectangle) bool {
+	bounds := rect.Intersect(a.Bounds()).Intersect(b.Bounds())
+	if bounds.Empty() {
+		return false
+	}
 	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
 		for x := bounds.Min.X; x < bounds.Max.X; x++ {
 			r1, g1, b1, a1 := a.At(x, y).RGBA()

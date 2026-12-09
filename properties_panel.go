@@ -344,7 +344,7 @@ func (a *application) propertiesPanelView(disabled bool) {
 		if tab == nil || !has && !p.adding {
 			return
 		}
-		ui.ScrollView().Key("properties body").Style(s.Grow(1), s.MinHeight(0)).ScrollbarAxes(false, true).Children(func() {
+		ui.ScrollView().Key("properties body").Style(s.Grow(1), s.MinHeight(0)).ScrollbarAxes(false, true).TrackScroll(a.scrollState("panel:properties")).Children(func() {
 			ui.Column().Style(s.Padding(2, 10, 12), s.Gap(1)).Children(func() {
 				switch {
 				case p.source:

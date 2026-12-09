@@ -13,6 +13,7 @@ import (
 
 func (a *application) openSettings() {
 	a.settingsTab = 0
+	a.resetScrollStates("settings:")
 	a.settingsOpen = true
 	a.bumpModals()
 }
@@ -73,7 +74,7 @@ func (a *application) settingsView() {
 				style.NoShrink(true), style.Height(style.Fill),
 				style.Background(style.Palette.Surface),
 				style.BorderColor(style.Palette.Border), style.BorderWidth(0, 1, 0, 0),
-			).ScrollbarAxes(false, true).
+			).ScrollbarAxes(false, true).TrackScroll(a.scrollState("settings:nav")).
 				Children(func() {
 					ui.Column().Style(style.Width(style.Fill), style.Padding(10, 8), style.Gap(4)).Role(ui.RoleTabList).Label("設定カテゴリ").Children(func() {
 						for i, cat := range categories {
@@ -112,7 +113,7 @@ func (a *application) settingsView() {
 				})
 			ui.Dynamic(func() {
 				cat := categories[tabSig.Get()]
-				ui.ScrollView().Key(cat.label).Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill)).ScrollbarAxes(false, true).Children(func() {
+				ui.ScrollView().Key(cat.label).Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill)).ScrollbarAxes(false, true).TrackScroll(a.scrollState("settings:body:" + cat.label)).Children(func() {
 					ui.Column().Style(style.Width(style.Fill), style.Padding(16, 18), style.Gap(12)).Children(func() {
 						ui.Text(cat.label).Role(ui.RoleHeading).Style(style.FontSize(20), style.FontWeight(650))
 						cat.view()
@@ -318,6 +319,11 @@ func (a *application) fileSettings() {
 		a.state.setSettingBool("showOutlineGuides", guidesSig.Peek())
 		a.bumpApp()
 	})
+	treeColorsSig := ui.NewSignal(a.colorizeFileTreeNames())
+	ui.Checkbox(treeColorsSig, "ファイルツリーのファイル名を進捗の色で表示").OnChange(func() {
+		a.state.setSettingBool("colorizeFileTreeNames", treeColorsSig.Peek())
+		a.bumpApp()
+	})
 	pathsSig := ui.NewSignal(a.showWorkspacePaths())
 	ui.Checkbox(pathsSig, "プロジェクト切替にパスを表示").OnChange(func() {
 		a.state.setSettingBool("showWorkspacePaths", pathsSig.Peek())
@@ -409,6 +415,12 @@ func (a *application) fileSettings() {
 // guide lines alongside expanded headings in the file tree.
 func (a *application) showOutlineGuides() bool {
 	return a.state.settingBool("showOutlineGuides", true)
+}
+
+// colorizeFileTreeNames tints file names in the file tree according to their
+// progress status; off by default.
+func (a *application) colorizeFileTreeNames() bool {
+	return a.state.settingBool("colorizeFileTreeNames", false)
 }
 
 // showWorkspacePaths is Then's showWorkspacePaths, on by default: the

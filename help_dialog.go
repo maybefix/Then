@@ -52,6 +52,7 @@ var helpSections = []helpSection{
 }
 
 func (a *application) openHelp() {
+	a.resetScrollStates("modal:help")
 	a.helpOpen = true
 	a.bumpModals()
 }
@@ -89,7 +90,7 @@ func (a *application) helpDialog() {
 				openSig.Set(false)
 			})
 		})
-		ui.ScrollView().Style(s.MinHeight(0), s.Shrink(1)).Children(func() {
+		ui.ScrollView().Style(s.MinHeight(0), s.Shrink(1)).TrackScroll(a.scrollState("modal:help")).Children(func() {
 			ui.Column().Style(s.Padding(18, 22, 18, 22), s.Gap(20)).Children(func() {
 				for _, section := range helpSections {
 					ui.Column().Style(s.Gap(6)).Children(func() {

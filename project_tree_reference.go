@@ -167,6 +167,7 @@ func (a *application) treeReferencePanel(dock dockLayout, width, height float32,
 		imageWidth, imageHeight := ui.ImageSize(r.image)
 		fit := min(max(1, actual.W-18)/imageWidth, max(1, actual.H-80)/imageHeight)
 		ui.ScrollView().Key(r.page).Style(s.Grow(1), s.MinHeight(0), s.Padding(5)).ScrollbarAxes(true, true).
+			TrackScroll(a.scrollState(fmt.Sprintf("panel:ref:%s:%d", r.path, r.page))).
 			Children(func() {
 				ui.Image(r.image).Style(s.Width(imageWidth*fit*r.zoom), s.Height(imageHeight*fit*r.zoom), s.NoShrink(true)).
 					Label(fmt.Sprintf("PDF の %d ページ目", r.page+1))

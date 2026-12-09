@@ -95,6 +95,8 @@ func clampButtonRadius(r, height float32) float32 {
 // (shared-variants.css, index-card.css, night-library.css).
 func floatingCardThemeSpec(themeID string) (canvasBg string, borderWidth float32, ok bool) {
 	switch themeID {
+	case "default":
+		return defaultFolioCanvasBg, 1, true
 	case "standard":
 		return "#eeeeee", 0, true
 	case "minimal-light":
@@ -281,6 +283,7 @@ func writingColorsForTheme(themeID, uiFont string) writingPalette {
 		cardBorderWidth:  cardBorderWidth,
 		acrylic:          def.acrylic,
 		fluent:           isFluentTheme(def.id),
+		defaultFolio:     isDefaultFolioTheme(def.id),
 	}
 }
 
@@ -373,17 +376,19 @@ func (a *application) themePickerView() {
 	}
 	pal := a.palette
 	selectedID := a.resolvedThemeID(pal.def.dark)
-	sz := c.Size().Get()
-	width, height := sz.Width, sz.Height
-	panelW := min(float32(900), max(280, width-48))
-	panelH := min(float32(760), max(260, height-56))
-	cols := 3
-	if panelW < 720 {
-		cols = 2
-	}
-	if panelW < 420 {
-		cols = 1
-	}
+	size := c.Size()
+	panelW := func() float32 { return min(float32(900), max(280, size.Get().Width-48)) }
+	panelH := func() float32 { return min(float32(760), max(260, size.Get().Height-56)) }
+	colsMemo := ui.NewMemo(func() int {
+		w := panelW()
+		if w < 420 {
+			return 1
+		}
+		if w < 720 {
+			return 2
+		}
+		return 3
+	})
 	selectedSig := ui.NewSignal(selectedID)
 	openSig := bindDialogOpen(&a.themePickerOpen, func() {
 		a.themePickerScroll = nil
@@ -425,11 +430,7 @@ func (a *application) themePickerView() {
 		if a.themePickerScroll == nil {
 			a.themePickerScroll = ui.NewScrollState()
 		}
-		savedScrollY := a.themePickerScroll.Y()
 		body := ui.ScrollView().Key("theme picker body").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill)).ScrollbarAxes(false, true).TrackScroll(a.themePickerScroll)
-		if savedScrollY > 0 {
-			a.themePickerScroll.ScrollTo(0, savedScrollY)
-		}
 		body.Children(func() {
 			ui.Column().Style(style.Width(style.Fill), style.Padding(16), style.Gap(22)).Children(func() {
 				groups := [...]struct {
@@ -451,58 +452,61 @@ func (a *application) themePickerView() {
 							ui.Text(g.title).Role(ui.RoleHeading).Style(style.FontSize(13), style.FontWeight(650))
 							ui.Textf("%dテーマ", len(items)).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted))
 						})
-						for i := 0; i < len(items); i += cols {
-							ui.Row().Style(style.Width(style.Fill), style.Gap(8)).Children(func() {
-								for j := 0; j < cols; j++ {
-									idx := i + j
-									if idx >= len(items) {
-										ui.Box().Style(style.Grow(1), style.MinWidth(0))
-										continue
-									}
-									def := items[idx]
-									id := def.id
-									cardLabel := def.label
-									if def.dark {
-										cardLabel = def.label + "（ダーク）"
-									}
-									card := ui.ButtonBase().Key(id).Role(ui.RoleRadio).Label(cardLabel).
-										AccessSelected(func() bool { return selectedSig.Get() == id }).
-										Style(
-											style.Grow(1), style.MinWidth(0), style.Padding(9), style.Gap(8),
-											style.Align(style.Center), style.Justify(style.Start),
-											style.Dynamic(func() style.Attr {
-												cur := selectedSig.Get()
-												r := min(float32(16), max(getThemeDefinition(cur).radiusCard, 0))
-												if cur == id {
+						ui.Dynamic(func() {
+							cols := colsMemo.Get()
+							for i := 0; i < len(items); i += cols {
+								ui.Row().Style(style.Width(style.Fill), style.Gap(8)).Children(func() {
+									for j := 0; j < cols; j++ {
+										idx := i + j
+										if idx >= len(items) {
+											ui.Box().Style(style.Grow(1), style.MinWidth(0))
+											continue
+										}
+										def := items[idx]
+										id := def.id
+										cardLabel := def.label
+										if def.dark {
+											cardLabel = def.label + "（ダーク）"
+										}
+										card := ui.ButtonBase().Key(id).Role(ui.RoleRadio).Label(cardLabel).
+											AccessSelected(func() bool { return selectedSig.Get() == id }).
+											Style(
+												style.Grow(1), style.MinWidth(0), style.Padding(9), style.Gap(8),
+												style.Align(style.Center), style.Justify(style.Start),
+												style.Dynamic(func() style.Attr {
+													cur := selectedSig.Get()
+													r := min(float32(16), max(getThemeDefinition(cur).radiusCard, 0))
+													if cur == id {
+														return style.Of(
+															style.Radius(r),
+															style.Background(style.Palette.Accent.Alpha(.10)),
+															style.BorderWidth(2), style.BorderColor(style.Palette.Accent),
+														)
+													}
 													return style.Of(
 														style.Radius(r),
-														style.Background(style.Palette.Accent.Alpha(.10)),
-														style.BorderWidth(2), style.BorderColor(style.Palette.Accent),
+														style.Background(style.Palette.Surface),
+														style.BorderWidth(1), style.BorderColor(style.Palette.Border),
+														style.Hover(style.Background(style.Palette.SurfaceHover)),
 													)
-												}
-												return style.Of(
-													style.Radius(r),
-													style.Background(style.Palette.Surface),
-													style.BorderWidth(1), style.BorderColor(style.Palette.Border),
-													style.Hover(style.Background(style.Palette.SurfaceHover)),
-												)
-											}),
-										)
-									card.Children(func() {
-										drawThemeSwatch(def.swatch, 32)
-										ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
-											ui.Text(def.label).Style(style.FontSize(12), style.FontWeight(650), style.SingleLine(true), style.Ellipsis("…"))
-											ui.Text(def.description).Style(style.FontSize(10), style.LineHeight(1.35), style.TextColor(style.Palette.TextMuted))
+												}),
+											)
+										card.Children(func() {
+											drawThemeSwatch(def.swatch, 32)
+											ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+												ui.Text(def.label).Style(style.FontSize(12), style.FontWeight(650), style.SingleLine(true), style.Ellipsis("…"))
+												ui.Text(def.description).Style(style.FontSize(10), style.LineHeight(1.35), style.TextColor(style.Palette.TextMuted))
+											})
 										})
-									})
-									card.OnClick(func() {
-										a.theme = id
-										selectedSig.Set(id)
-										a.bumpApp()
-									})
-								}
-							})
-						}
+										card.OnClick(func() {
+											a.theme = id
+											selectedSig.Set(id)
+											a.bumpApp()
+										})
+									}
+								})
+							}
+						})
 					})
 				}
 			})

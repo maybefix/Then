@@ -460,7 +460,7 @@ func (a *application) ideaBaseColor() s.Color {
 	if a.palette.def.sidebarBg != "" {
 		return s.Hex(a.palette.def.sidebarBg)
 	}
-	return s.Palette.Background
+	return ui.Current().Theme().Background
 }
 
 func (a *application) ideaSurfaces() (ground, card, hovered, capture s.Color) {
@@ -525,7 +525,7 @@ func (a *application) ideaPanel(disabled bool) {
 		ground, _, _, _ := a.ideaSurfaces()
 		faintInk := s.Palette.TextMuted.Alpha(.78)
 		ui.ScrollView().Key("posts").Style(s.Grow(1), s.MinHeight(0), s.Background(ground), s.Padding(4, 12, 18)).
-			ScrollbarAxes(false, true).Children(func() {
+			ScrollbarAxes(false, true).TrackScroll(a.scrollState("panel:ideas")).Children(func() {
 			ui.Dynamic(func() {
 				_ = a.ui.panels.Get()
 				if i.boards == nil {

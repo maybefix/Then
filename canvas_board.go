@@ -1046,7 +1046,7 @@ func (a *application) canvasCard(pal canvasColors, board document.CanvasBoardInf
 				a.canvasVerticalText(stored.ID, body, a.canvasCardFont(stored), stored.Text == "", false)
 				return
 			}
-			ui.ScrollView().Key("text").Style(mygostyle.Grow(1), mygostyle.MinHeight(0), mygostyle.Width(mygostyle.Fill)).Children(func() {
+			ui.ScrollView().Key("text").Style(mygostyle.Grow(1), mygostyle.MinHeight(0), mygostyle.Width(mygostyle.Fill)).TrackScroll(a.scrollState("canvas:card:" + board.Path + ":" + stored.ID)).Children(func() {
 				ui.Text(body).Style(mygostyle.FontSize(14), mygostyle.LineHeight(1.55), mygostyle.TextColor(ink), mygostyle.Width(mygostyle.Fill), mygostyle.MinWidth(0)).Role(ui.RoleNone)
 			})
 		case "post":
@@ -1321,7 +1321,7 @@ func (a *application) canvasPostCard(pal canvasColors, board document.CanvasBoar
 		return
 	}
 	body := cmpOr(post.Body, "元の投稿が見つかりません")
-	ui.ScrollView().Key("text").Style(mygostyle.Grow(1), mygostyle.MinHeight(0), mygostyle.Width(mygostyle.Fill)).Children(func() {
+	ui.ScrollView().Key("text").Style(mygostyle.Grow(1), mygostyle.MinHeight(0), mygostyle.Width(mygostyle.Fill)).TrackScroll(a.scrollState("canvas:post:" + board.Path + ":" + card.ID)).Children(func() {
 		ui.Text(body).Style(mygostyle.FontSize(13), mygostyle.LineHeight(1.6), mygostyle.TextColor(pal.text), mygostyle.Width(mygostyle.Fill), mygostyle.MinWidth(0)).Role(ui.RoleNone)
 	})
 }
@@ -1364,7 +1364,7 @@ func (a *application) canvasFileCard(pal canvasColors, box ui.Element, board doc
 	if view.kind == "body" && view.openInTab {
 		textInk = pal.textSecondary
 	}
-	ui.ScrollView().Key("text").Style(mygostyle.Grow(1), mygostyle.MinHeight(0), mygostyle.Width(mygostyle.Fill)).Children(func() {
+	ui.ScrollView().Key("text").Style(mygostyle.Grow(1), mygostyle.MinHeight(0), mygostyle.Width(mygostyle.Fill)).TrackScroll(a.scrollState("canvas:file:" + board.Path + ":" + card.ID)).Children(func() {
 		ui.Text(view.text).Style(mygostyle.FontSize(13), mygostyle.LineHeight(1.6), mygostyle.TextColor(textInk), mygostyle.Width(mygostyle.Fill), mygostyle.MinWidth(0)).Role(ui.RoleNone)
 	})
 }

@@ -97,20 +97,38 @@ func (a *application) fileTreeHeading(path string, heading notation.Heading, ind
 	headingKey := outlineHeadingKey{heading.Line, heading.Level, heading.Title}
 	location := headingLocation{path, headingKey}
 	chosen := slices.Contains(a.selectedTreeHeadings, location)
-	ui.Box().Key(headingKey).Style(s.Width(s.Fill), s.Height(25), s.NoShrink(true)).Children(func() {
+	boxAttrs := []s.Attr{s.Width(s.Fill), s.Height(25), s.NoShrink(true)}
+	if a.palette.defaultFolio {
+		boxAttrs = append(boxAttrs, s.Padding(0, 6))
+	}
+	ui.Box().Key(headingKey).Style(boxAttrs...).Children(func() {
 		label := fmt.Sprintf("H%d %s、%d行目", heading.Level, heading.Title, heading.Line+1)
 		rowAttrs := []s.Attr{
 			s.Width(s.Fill), s.Height(s.Fill), s.Padding(0, 59, 0, indent), s.Gap(5),
 			s.Align(s.Center), s.Justify(s.Start),
 		}
-		if selected || chosen {
-			rowAttrs = append(rowAttrs, s.TextColor(colors.accentStrong), s.Background(s.Palette.Accent.Alpha(.09).Over(t.Background)))
+		if a.palette.defaultFolio {
+			rowAttrs = append(rowAttrs, s.Padding(0, 53, 0, max(0, indent-6)), s.Radius(6))
+			if selected || chosen {
+				rowAttrs = append(rowAttrs, s.TextColor(colors.accentStrong), s.Background(t.Accent.Alpha(.11).Over(s.Hex(a.palette.def.sidebarBg))))
+			} else {
+				rowAttrs = append(rowAttrs, s.TextColor(s.Palette.TextMuted), s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)))
+			}
+		} else if selected || chosen {
+			rowAttrs = append(rowAttrs, s.TextColor(colors.accentStrong), s.Background(t.Accent.Alpha(.09).Over(t.Background)))
 		} else {
 			rowAttrs = append(rowAttrs, s.TextColor(s.Palette.TextMuted), s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)))
 		}
 		row := ui.ButtonBase().Role(ui.RoleTreeItem).Level(depth + 2 + heading.Depth).Label(label).Tooltip(heading.Title).
 			Style(rowAttrs...).
 			FocusRingOffset(-2).Disabled(disabled).AccessSelected(selected || chosen)
+		if a.palette.defaultFolio && (selected || chosen) {
+			accent := t.Accent
+			row.Draw(func(p *ui.Painter, r ui.Rect) {
+				h := min(float32(13), max(0, r.H-10))
+				p.Fill(ui.Rect{X: r.X + 2, Y: r.Y + (r.H-h)/2, W: 2.5, H: h}, accent, 1.25)
+			})
+		}
 		if !disabled {
 			row.Drag(a.headingDragFor(location))
 			a.dragToDetachedCanvas(row)
@@ -141,6 +159,9 @@ func (a *application) fileTreeHeading(path string, heading notation.Heading, ind
 						a.bumpStatus()
 					}
 				}
+			}
+			if a.handleContinuousHeadingClick(path, jump) {
+				return
 			}
 			if a.active != nil && samePath(a.active.file.Path, path) {
 				jump(a.active)

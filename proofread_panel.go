@@ -1167,7 +1167,7 @@ func (a *application) proofreadRulesView(countByRule map[string]int, disabled bo
 						})
 					}
 					if scrollMax > 0 {
-						ui.ScrollView().Key("chk-scroll-"+r.ID).Style(style.Width(style.Fill), style.MaxHeight(scrollMax)).ScrollbarAxes(false, true).Children(renderRows)
+						ui.ScrollView().Key("chk-scroll-"+r.ID).Style(style.Width(style.Fill), style.MaxHeight(scrollMax)).ScrollbarAxes(false, true).TrackScroll(a.scrollState("panel:proofread:chk:" + r.ID)).Children(renderRows)
 					} else {
 						ui.Column().Style(style.Width(style.Fill), style.Padding(2, 0, 0, 16)).Children(renderRows)
 					}
@@ -1427,7 +1427,7 @@ func (a *application) proofreadDictionaryView(text string, hasProject, disabled 
 						})
 					})
 
-					ui.ScrollView().Key("cand-list").Style(style.Width(style.Fill), style.MaxHeight(260)).ScrollbarAxes(false, true).Children(func() {
+					ui.ScrollView().Key("cand-list").Style(style.Width(style.Fill), style.MaxHeight(260)).ScrollbarAxes(false, true).TrackScroll(a.scrollState("panel:proofread:cand")).Children(func() {
 						ui.Column().Style(style.Width(style.Fill), style.Gap(3)).Children(func() {
 							for _, cand := range p.candidates {
 								cd := cand

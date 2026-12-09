@@ -59,6 +59,12 @@ func TestPanelSnapAndDockWorkflow(t *testing.T) {
 		return float32(math.Abs(float64(a-b))) <= tol
 	}
 
+	// Start on a non-floating light theme to verify full-bleed docking first;
+	// floating-card docking (default, flat-light, promise-light) is verified in step 12.
+	app.theme = "slate-light"
+	app.refreshUI()
+	v.Frame()
+
 	// Close initial outline if opened so we start from a clean full-width stage.
 	if app.panels.outline.status == panelOpen {
 		app.hidePanel(&app.panels.outline, panelClosed)

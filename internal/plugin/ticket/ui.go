@@ -206,7 +206,7 @@ func (p *Plugin) renderBoardScreen() {
 
 			// Columns area (horizontal scroll for narrow windows)
 			ui.ScrollView().Key("ticket columns scroll").Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Direction(s.Horizontal), s.Overflow(s.ScrollX)).
-				ScrollbarAxes(true, false).Children(func() {
+				ScrollbarAxes(true, false).TrackScroll(p.scrollState("board:columns")).Children(func() {
 				ui.Dynamic(func() {
 					_ = p.uiRev.Get()
 					query := p.boardSearchSig.Get()
@@ -272,7 +272,7 @@ func (p *Plugin) renderBoardColumn(status string, colW float32, query string) {
 
 		// Card list
 		ui.ScrollView().Key("col list "+status).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).
-			ScrollbarAxes(false, true).Children(func() {
+			ScrollbarAxes(false, true).TrackScroll(p.scrollState("board:col:" + status)).Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.Padding(8), s.Gap(7)).Children(func() {
 				if len(tasks) == 0 {
 					emptyMsg := "カードはありません"
@@ -491,7 +491,7 @@ func (p *Plugin) renderTrashModal(deleted []Task) {
 						p.bumpUI()
 					})
 				})
-				ui.ScrollView().Key("trash scroll").Style(s.Shrink(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(14, 16)).Children(func() {
+				ui.ScrollView().Key("trash scroll").Style(s.Shrink(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(14, 16)).TrackScroll(p.scrollState("modal:trash")).Children(func() {
 					if len(deleted) == 0 {
 						ui.Text("削除したチケットはありません。").Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.Width(s.Fill), s.TextAlign(s.Center), s.Padding(28, 12))
 						return
@@ -544,10 +544,22 @@ func (p *Plugin) renderTrashModal(deleted []Task) {
 	})
 }
 
+func (p *Plugin) scrollState(key string) *ui.ScrollState {
+	if p.scrollStates == nil {
+		p.scrollStates = make(map[string]*ui.ScrollState)
+	}
+	st := p.scrollStates[key]
+	if st == nil {
+		st = ui.NewScrollState()
+		p.scrollStates[key] = st
+	}
+	return st
+}
+
 func (p *Plugin) renderToolView(status string, allowCreate bool) {
 	p.ensureSignals()
 	ui.ScrollView().Key("ticket tool scroll "+status).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).
-		ScrollbarAxes(false, true).Children(func() {
+		ScrollbarAxes(false, true).TrackScroll(p.scrollState("tool:" + status)).Children(func() {
 		ui.Dynamic(func() {
 			_ = p.uiRev.Get()
 			all := p.visibleTasksForStatus(status, "")
@@ -668,7 +680,7 @@ func (p *Plugin) renderDetailModal() {
 
 		// Body
 		ui.ScrollView().Key("td body").Style(s.Shrink(1), s.MinHeight(0), s.Width(s.Fill)).
-			ScrollbarAxes(false, true).Children(func() {
+			ScrollbarAxes(false, true).TrackScroll(p.scrollState("modal:detail")).Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.Padding(16, 20), s.Gap(14)).Children(func() {
 				// Title
 				var titleEl ui.Element

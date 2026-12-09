@@ -44,7 +44,7 @@ func (a *application) canvasBoardTitle(pal canvasColors, disabled bool) {
 			s.Background(pal.inspectorBg), s.BorderWidth(1), s.BorderColor(pal.toolbarBorder),
 			s.Radius(4), s.Shadow(s.BoxShadow{X: 0, Y: 18, Blur: 42, Spread: 0, Color: pal.shadow}),
 		)
-		ui.ScrollView().Key("board list").Style(s.MinHeight(0), s.Shrink(1)).Children(func() {
+		ui.ScrollView().Key("board list").Style(s.MinHeight(0), s.Shrink(1)).TrackScroll(a.scrollState("canvas:boards")).Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
 				for i, item := range boards {
 					a.canvasBoardMenuItem(pal, boards, i, item, board != nil && samePath(item.Path, board.Path), canTransfer)
@@ -320,7 +320,7 @@ func (a *application) canvasModals(pal canvasColors) {
 			}
 			header("ゴミ箱", sub)
 			trashed := a.home.trashedBoards
-			ui.ScrollView().Key("trash list").Style(s.Width(s.Fill), s.MaxHeight(320)).Children(func() {
+			ui.ScrollView().Key("trash list").Style(s.Width(s.Fill), s.MaxHeight(320)).TrackScroll(a.scrollState("canvas:trash")).Children(func() {
 				ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
 					if len(trashed) == 0 {
 						ui.Text("ゴミ箱は空です。").Style(s.FontSize(12), s.TextColor(pal.textSecondary))

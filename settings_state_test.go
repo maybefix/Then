@@ -50,14 +50,14 @@ func TestWritingSettingsRoundTrip(t *testing.T) {
 	}
 	b.loadWritingSettings()
 	if b.settings != a.settings || !b.showPath || b.theme != "coral-light" || b.uiFont != "BIZ UDGothic" ||
-		!b.startPageEditorFont || b.uiFontScale != 1.15 || !b.focusNativeFullscreen {
-		t.Fatalf("restored settings=%+v theme=%q uiFont=%q startEditor=%v scale=%v fs=%v",
-			b.settings, b.theme, b.uiFont, b.startPageEditorFont, b.uiFontScale, b.focusNativeFullscreen)
+		!b.startPageEditorFont || b.uiFontScale != 1.15 || !b.focusNativeFullscreen || b.colorizeFileTreeNames() {
+		t.Fatalf("restored settings=%+v theme=%q uiFont=%q startEditor=%v scale=%v fs=%v treeColor=%v",
+			b.settings, b.theme, b.uiFont, b.startPageEditorFont, b.uiFontScale, b.focusNativeFullscreen, b.colorizeFileTreeNames())
 	}
 
 	// Then's own values: legacy theme aliases, out-of-range numbers, and unknown fonts fall back.
 	c := &application{settings: defaultWritingSettings(), fonts: a.fonts}
-	if err := json.Unmarshal([]byte(`{"settings":{"theme":"claude","uiFontFamily":"\"Unknown Font\"","startPageFontSource":"ui","uiFontScale":9.5,"focusModeUsesNativeFullscreen":false,"fontSize":99,"editorFontFamily":"\"Noto Serif JP\", serif","manuscript":{"layoutMode":"normal","charactersPerLine":3},"showOutlineGuides":false,"showDocumentTabs":false,"documentTabsDisplayMode":"hover"}}`), &c.state); err != nil {
+	if err := json.Unmarshal([]byte(`{"settings":{"theme":"claude","uiFontFamily":"\"Unknown Font\"","startPageFontSource":"ui","uiFontScale":9.5,"focusModeUsesNativeFullscreen":false,"fontSize":99,"editorFontFamily":"\"Noto Serif JP\", serif","manuscript":{"layoutMode":"normal","charactersPerLine":3},"showOutlineGuides":false,"colorizeFileTreeNames":true,"showDocumentTabs":false,"documentTabsDisplayMode":"hover"}}`), &c.state); err != nil {
 		t.Fatal(err)
 	}
 	c.loadWritingSettings()
@@ -77,8 +77,8 @@ func TestWritingSettingsRoundTrip(t *testing.T) {
 		c.settings.paged || c.settings.verticalPageFlow || c.settings.customHeadingFont || c.settings.headingFamily != "Noto Sans JP" {
 		t.Fatalf("clamped %+v", c.settings)
 	}
-	if c.showOutlineGuides() || c.showDocumentTabs() || c.documentTabsDisplayMode() != tabsDisplayHover {
-		t.Fatalf("file settings guides=%v tabs=%v mode=%q", c.showOutlineGuides(), c.showDocumentTabs(), c.documentTabsDisplayMode())
+	if c.showOutlineGuides() || !c.colorizeFileTreeNames() || c.showDocumentTabs() || c.documentTabsDisplayMode() != tabsDisplayHover {
+		t.Fatalf("file settings guides=%v treeColor=%v tabs=%v mode=%q", c.showOutlineGuides(), c.colorizeFileTreeNames(), c.showDocumentTabs(), c.documentTabsDisplayMode())
 	}
 	c.state.setSetting("documentTabsDisplayMode", "invalid")
 	if c.documentTabsDisplayMode() != tabsDisplayAlways {

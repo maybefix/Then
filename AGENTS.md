@@ -102,12 +102,17 @@
   - 中身は `writingSettings`（app.go）、画面は settings.go です。
   - 保存は settings_state.go で、Tauri の `EditorSettings` と同じキー名を使います。設定を足したら、ここにも足してください。
 
-## 現在地（2026年12月8日）
+## 現在地（2026年12月9日）
 
+- MyGo 1.0 beta.4 への移行と、その後の回帰修正・画面調整を `main` へ統合する対象にまとめた。Windows 実機での日本語 IME・長文の操作感・OS 背景素材・WebView2 の確認項目は「次の作業」に記載した。
+- 連続編集モードで別ファイルへ移動したときにパンくずリスト（ファイル・見出し）とファイルツリーの選択中ファイル・補助パネル（見出し・検索パネル等）が連動するよう修正した（`continuous.go`・`panels.go`・`reactive.go`・`breadcrumbs.go`・`project_tree_outline.go`・`search.go`・`continuous_mode_windows_test.go`）。`OnActiveChange` および連続編集内のファイル／フォルダ／見出しクリック時に `topbar`・`panels`・`search` シグナルとプラグインホストを更新し、`panelLayer` の `ui.Dynamic` 内と `panelSearchView` が古い `tab` を掴んでいた問題を `a.currentEditingTab()` 参照へ修正。パンくず・ファイルツリー見出しクリックも連続編集対象ファイルなら連続編集のままジャンプし、裏の通常タブ（`a.active`）や通常タブモードの挙動には影響しない。あわせて、縦書き時の全角「＝」（`U+FF1D`）およびダブルハイフン「゠」（`U+30A0`）を縦向き（OpenType `vert` 優先・非対応時は90度回転、横書き・縦中横は正立維持）に修正した（`internal/editor/glyphs.go`・`internal/editor/glyphs_windows_test.go`）。`TestContinuousBreadcrumbsAndTreeSync`・`TestContinuousEditingMode`・`TestAppTypingRetainedWorkBudget`・`TestVerticalFullwidthEqualsOrientation`・`mygo vet ./...` 0 件および PNG（`.tmp/continuous-sync-equals-20261209/`）で確認。
+- Default（ライト：`id: "default"`）の配色およびデザインを「Seamless Folio」構成へ刷新した（`theme_default.go`・`themes_data.go`・`chrome.go`・`theme_picker.go`・`app.go`・`panels.go`・`project_tree.go`・`project_tree_outline.go`・`theme_default_windows_test.go`）。外殻 `#dde3ec`（トップバー・タブ帯・タスクバー・ステータスバー）→ 接続アクティブタブ＆作業面レイヤー `#eef2f7` → ドックパネル `#fafbfd` → 純白原稿シート `#ffffff` の 4 段階レイヤーで OS 非依存に立体構造を揃え、ファイルツリー行／見出し行のインセット角丸選択＋左縦ピル、およびタスクバーの枠付き丸チップを実装した（Default ダーク `id: "dark"` は現状維持）。あわせて Fluent テーマ（ライト・ダーク／Mica・フォールバック両方）のパネルタスクバーチップに 1px 枠線と面差を追加して隣接チップの境界を明確化した（`theme_material.go`・`panels.go`）。`mygo vet ./...` 0 件・`TestDefaultLightSeamlessFolio`・`TestFluentTaskbarChipBorders` および PNG（`.tmp/default-folio-verify-20261209/`）で確認。
+- ファイルツリーのファイル名を進捗の色で表示するかを設定「ファイルと起動」の「ファイルツリーのファイル名を進捗の色で表示」（`colorizeFileTreeNames`、既定オフ）で切り替えられるようにした（`settings.go`・`project_tree.go`・`settings_state_test.go`・`file_settings_windows_test.go`）。既定オフではファイル名を通常の本文色（`s.Palette.Text`）で統一し、右端の進捗記号・フォルダドット・凡例のみ進捗色とする。オンにすると進捗ごとの色分けを有効化する。Go テストと PNG（`.tmp/tree-name-color-20261209/`）で確認。
 - ブランチ `migrate/mygo-v1.0.0-beta.4` で MyGo を `v0.10.0` から `v1.0.0-beta.4`（retained・signal 駆動エンジン）へ全面移行した（`go.mod`・`reactive.go`・`internal/editor`・`internal/plugin`・`package main`・全テスト）。
   - ドメイン分割シグナル（`app`・`topbar`・`tabs`・`dock`・`panels`・`taskbar`・`status`・`adjLinks`・`modals`・`screen`）と `centerStageKey` により、本文の入力・IME 変換・キャレット移動・スクロールで本文キャンバス・タブ・トップバー・パネルを再構築しない構成にした。あわせて、ファイルツリーの `TrackScroll` 保持、検索／連続クイック検索／アイデア検索欄の入力中フォーカス維持、モーダル開閉時の `navigationDisabled` 同期を整備した。
   - `mygo vet ./...` は指摘 0 件、`go test -count=1 ./...` は全パッケージ通過。保持型パフォーマンス予算テスト（`TestEditorRetainedWorkBudget`・`TestAppTypingRetainedWorkBudget`）で、定常入力 10 文字・IME 変換確定・キャレット移動＋スクロールのすべてで `Made=0`（UI ノード新規生成 0）、`Untracked=0`・`StaticEffects=0`・`OwnedWrites=0` を検証した。
   - Windows amd64・macOS arm64・Linux amd64 の 3 プラットフォームビルド通過、および 9 画面の PNG（`.tmp/mygo10-verify/`：ポータル・縦書き本文・コマンドパレット・原稿用紙・ドックパネル・Canvas・コルクボード・テーマ選択・書き出し）を目視確認した。
+  - MyGo 1.0 移行リグレッション調査（`.tmp/mygo10-regressions/REPORT.md`）の R1〜R4・C1〜C3 および追加監査で見つかった `heading_move.go` の `p.Border` 引数順誤りを修正した：`s.Palette.Accent` の `.Over()` 黒混色解消、`ScrollState` 共通管理によるパネル・モーダル・各画面・Ticket の `TrackScroll` 保持（`theme_picker.go` のビルド時 `.Y()` 読み出し除去を含む）、`golang.org/x/image/webp`・`bmp` デコーダ登録、ウィンドウリサイズ時のトップバー／タスクバー／パネル層／テーマ選択の再構築ゼロ化（`NewMemo`＋スタイルバインディング化）、`"システム"` テーマでの `c.SetThemes` 追従と設定モーダル等のリアルタイム更新。正式回帰テスト 7 本（`mygo10_regressions_windows_test.go`）・`mygo vet ./...` 0 件・全パッケージテスト・PNG 6 枚（`.tmp/mygo10-regressions-verify/`）で確認済み。
 - 0.8.1 で、Canvas の「投稿を追加」「資料を追加」をフォルダーの追加アイコンに変更した。「この順で原稿を作る」は原稿アイコンを使う。
 - 設定「Then について」にバージョンを表示する。通常版は GitHub Releases の公開版を確認してセットアップのダウンロードに進み、MSIX 版は Microsoft Store の更新画面を開く。`0.8.01` と `0.8.02` は `0.8.1` より前の公開版として比較する。
 - Microsoft Store 用の x64 MSIX を生成する `scripts/build-store-msix.ps1` を追加した。検証用 ID で MakeAppx による生成・展開と実行ファイルの SHA-256 一致を確認した。正式パッケージの生成には Partner Center の製品 ID が必要。
@@ -215,7 +220,7 @@
 
 ## 次の作業
 
-1. `migrate/mygo-v1.0.0-beta.4` の実機 Windows 動作確認（日本語 IME・10万字長文入力/スクロールの体感・Fluent/Acrylic の OS 背景素材・WebView2 PDF プレビュー）を行い、問題なければ `main` へ統合する。Default（ライト）の検討と Microsoft Store 対応は保留中。
+1. MyGo 1.0 beta.4 に移行した開発版を Windows 実機で確認する（日本語 IME、10万字の原稿での入力・スクロール、Default ライト、Fluent/Acrylic の OS 背景素材とタスクバー、WebView2 の PDF プレビュー）。Microsoft Store 対応は保留中。
 2. 0.8.02 の公開後は、Windows 実機での導入、縦書きの「─」の表示、ファイルツリーの進捗操作、Fluent の配置に関する報告を確認する。
 3. 次の Windows の節目の QA で、Canvas のネイティブウィンドウ間ドラッグ、コメント折り畳み連続表示の補正、エクスポート画面の WebView2 埋め込みプレビュー、プラグインの実機操作、Windows ユーザー領域インストーラの実機導入・更新・共存確認、および固定版 Tauri の Microsoft IME 再変換時間を確認する。IME は選択語の左に出る候補を含む範囲で測る。
 4. macOS arm64 と Linux amd64 の実機環境で起動・日本語 IME・描画・保存を確認する。タイプライター追従では、補間と IME 候補の位置も確認する。確認できた組み合わせから公開対象へ加える。

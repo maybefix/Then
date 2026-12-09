@@ -382,3 +382,187 @@ func TestContinuousTypewriterAndLineNumbers(t *testing.T) {
 		})
 	}
 }
+
+func TestContinuousBreadcrumbsAndTreeSync(t *testing.T) {
+	saveShot := func(h *portalHarness, name string) {
+		dir := os.Getenv("THEN_CONTINUOUS_SYNC_SHOTS")
+		if dir == "" {
+			return
+		}
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		h.view.MoveTo(ui.Point{X: 0, Y: 0})
+		h.view.Frame()
+		f, err := os.Create(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		encodeErr := png.Encode(f, h.view.Image())
+		if closeErr := f.Close(); encodeErr != nil || closeErr != nil {
+			t.Fatalf("save %s: %v %v", name, encodeErr, closeErr)
+		}
+	}
+
+	breadcrumbTexts := func(h *portalHarness) []string {
+		nav, ok := h.view.AccessByRole(ui.RoleNavigation, "パンくず")
+		if !ok {
+			return nil
+		}
+		var out []string
+		for _, a := range h.view.AccessAll() {
+			if a.Bounds.X >= nav.Bounds.X && a.Bounds.X+a.Bounds.W <= nav.Bounds.X+nav.Bounds.W+1 &&
+				a.Bounds.Y >= nav.Bounds.Y && a.Bounds.Y+a.Bounds.H <= nav.Bounds.Y+nav.Bounds.H+1 {
+				if a.Name != "" {
+					out = append(out, a.Name)
+				}
+				if a.Description != "" && a.Description != a.Name {
+					out = append(out, a.Description)
+				}
+			}
+		}
+		return out
+	}
+
+	breadcrumbContains := func(h *portalHarness, want string) bool {
+		for _, text := range breadcrumbTexts(h) {
+			if text == want || strings.Contains(text, want) {
+				return true
+			}
+		}
+		return false
+	}
+
+	clickRect := func(h *portalHarness, r ui.Rect) {
+		h.view.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
+	}
+
+	fx := newSessionFixture(t)
+	if err := os.WriteFile(filepath.Join(fx.work, ".then", "project.json"),
+		[]byte(`{"schemaVersion":1,"materialsFolder":"資料","order":{".":["海辺の記録.md","10-本文","20-空き"]}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(fx.first, []byte("# 海辺の記録\n朝の海は静かだった。\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(fx.second, []byte("# 岬の風景\n風が吹き抜ける。\n## 夜の灯台\n光が海を照らす。\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(fx.third, []byte("# 港の夕方\n夕焼けが海を染める。\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	h := startSessionWork(t, portalModes[0], fx)
+	h.app.panels.outline.status = panelOpen
+	h.app.panels.showHeadings = false
+	h.app.refreshUI()
+	h.view.Frame()
+	h.view.Frame()
+
+	// Remember the normal tab active file (fx.first).
+	if h.app.active == nil || !samePath(h.app.active.file.Path, fx.first) {
+		t.Fatalf("initial normal tab = %+v, want %q", h.app.active, fx.first)
+	}
+
+	firstName := filepath.Base(fx.first)
+	secondName := filepath.Base(fx.second)
+	thirdName := filepath.Base(fx.third)
+
+	// Open continuous editing mode.
+	h.click("画面モード：本文")
+	h.clickRole(ui.RoleMenuItemRadio, "連続編集")
+	h.view.Frame()
+	h.view.Frame()
+
+	if !breadcrumbContains(h, firstName) {
+		t.Fatalf("initial continuous breadcrumbs should show first file %q; got %v", firstName, breadcrumbTexts(h))
+	}
+	if !h.treeRowSelected(fx.first) || h.treeRowSelected(fx.second) {
+		t.Fatalf("initial continuous tree selection wrong: first=%v second=%v",
+			h.treeRowSelected(fx.first), h.treeRowSelected(fx.second))
+	}
+
+	// Cross forward into second file (10-本文/02-岬.md) via keyboard navigation.
+	h.view.Key(ui.Cmd, ui.KeyEnd)
+	h.view.Frame()
+	h.view.Key(0, ui.KeyDown)
+	h.view.Frame()
+	h.view.Frame()
+
+	if sec := h.app.continuousActiveSection(); sec == nil || !samePath(sec.path, fx.second) {
+		t.Fatalf("active continuous section = %+v, want %q", sec, fx.second)
+	}
+	if !breadcrumbContains(h, secondName) || !breadcrumbContains(h, "10-本文") || breadcrumbContains(h, firstName) {
+		t.Fatalf("breadcrumbs did not update to second file after moving in continuous mode; got %v", breadcrumbTexts(h))
+	}
+	if !h.treeRowSelected(fx.second) || h.treeRowSelected(fx.first) {
+		t.Fatalf("file tree selection did not follow to second file: first=%v second=%v",
+			h.treeRowSelected(fx.first), h.treeRowSelected(fx.second))
+	}
+	// Underlying normal tab must remain untouched.
+	if h.app.active == nil || !samePath(h.app.active.file.Path, fx.first) {
+		t.Fatalf("normal active tab was unexpectedly changed to %+v", h.app.active)
+	}
+
+	// Move to the second heading (## 夜の灯台) within the same file; breadcrumbs should follow.
+	h.view.Key(ui.Cmd, ui.KeyEnd)
+	h.view.Frame()
+	h.view.Frame()
+	if !breadcrumbContains(h, "夜の灯台") {
+		t.Fatalf("breadcrumbs heading did not follow caret to 夜の灯台 in continuous mode; got %v", breadcrumbTexts(h))
+	}
+	saveShot(h, "go-continuous-sync-second-file.png")
+
+	// Click a heading in the third file from the file tree; should stay in continuous mode and update sync.
+	row, ok := h.view.AccessByRole(ui.RoleTreeItem, "H1 港の夕方、1行目")
+	if !ok {
+		t.Fatal("missing third file heading row in file tree")
+	}
+	clickRect(h, row.Bounds)
+	h.view.Frame()
+	h.view.Frame()
+	if !h.app.continuous.open {
+		t.Fatal("clicking file tree heading exited continuous mode")
+	}
+	if sec := h.app.continuousActiveSection(); sec == nil || !samePath(sec.path, fx.third) {
+		t.Fatalf("active continuous section after heading click = %+v, want %q", sec, fx.third)
+	}
+	if !breadcrumbContains(h, thirdName) || !h.treeRowSelected(fx.third) {
+		t.Fatalf("breadcrumbs/tree did not follow file tree heading click in continuous mode; got %v", breadcrumbTexts(h))
+	}
+
+	// Click second file via folder breadcrumb popover; should stay in continuous mode.
+	h.click("10-本文 の項目")
+	h.view.Frame()
+	btn, ok := h.view.AccessByRole(ui.RoleButton, secondName)
+	if !ok {
+		t.Fatalf("missing %q button in folder breadcrumb popover", secondName)
+	}
+	clickRect(h, btn.Bounds)
+	h.view.Frame()
+	h.view.Frame()
+	if !h.app.continuous.open {
+		t.Fatal("clicking file in breadcrumb popover exited continuous mode")
+	}
+	if sec := h.app.continuousActiveSection(); sec == nil || !samePath(sec.path, fx.second) {
+		t.Fatalf("active continuous section after breadcrumb click = %+v, want %q", sec, fx.second)
+	}
+	if !breadcrumbContains(h, secondName) || !h.treeRowSelected(fx.second) {
+		t.Fatalf("breadcrumbs/tree did not follow breadcrumb file click in continuous mode; got %v", breadcrumbTexts(h))
+	}
+
+	// Return to normal writing mode: original normal tab (fx.first) must remain intact.
+	h.click("画面モード：連続編集")
+	h.clickRole(ui.RoleMenuItemRadio, "本文")
+	h.view.Frame()
+	h.view.Frame()
+	if h.app.continuous.open {
+		t.Fatal("expected continuous mode to close")
+	}
+	if h.app.active == nil || !samePath(h.app.active.file.Path, fx.first) {
+		t.Fatalf("normal active tab changed after leaving continuous mode: %+v", h.app.active)
+	}
+	if !breadcrumbContains(h, firstName) || !h.treeRowSelected(fx.first) || h.treeRowSelected(fx.second) {
+		t.Fatalf("normal tab mode breadcrumbs/tree did not reflect original active tab; got %v", breadcrumbTexts(h))
+	}
+}

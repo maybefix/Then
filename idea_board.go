@@ -407,6 +407,12 @@ func (a *application) detachedBoardView() {
 	owner := a.canvasOwner()
 	syncTheme := func() {
 		c.SetZoom(float32(owner.uiScale()))
+		if owner.theme == "" || owner.theme == "システム" {
+			light := writingColorsForTheme("default", owner.uiFontFamily()).theme
+			dark := writingColorsForTheme("dark", owner.uiFontFamily()).theme
+			c.SetThemes(light, dark)
+			return
+		}
 		c.SetTheme(writingColorsForTheme(owner.resolvedThemeID(c.Theme().Dark), owner.uiFontFamily()).theme)
 	}
 	syncTheme()
@@ -446,7 +452,7 @@ func (a *application) attachBoard() {
 }
 
 func (a *application) detachedBoardOutline() {
-	ui.ScrollView().Key("board outline").Style(s.Width(200), s.Height(s.Fill), s.NoShrink(true), s.Padding(8)).Children(func() {
+	ui.ScrollView().Key("board outline").Style(s.Width(200), s.Height(s.Fill), s.NoShrink(true), s.Padding(8)).TrackScroll(a.scrollState("canvas:detached-outline")).Children(func() {
 		ui.Dynamic(func() {
 			_ = a.ui.screen.Get()
 			for _, file := range a.project.TextFiles() {

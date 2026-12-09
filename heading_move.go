@@ -174,7 +174,7 @@ func (a *application) headingDropZone(row ui.Element, target headingLocation) {
 		}
 		accent := s.Hex("#2f6feb")
 		if target.key.level == 0 {
-			p.Border(ui.Rect{X: r.X + 1, Y: r.Y + 1, W: r.W - 2, H: r.H - 2}, accent, 4, 1.5)
+			p.Border(ui.Rect{X: r.X + 1, Y: r.Y + 1, W: r.W - 2, H: r.H - 2}, accent, 1.5, 4)
 			return
 		}
 		if after {

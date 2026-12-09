@@ -506,7 +506,7 @@ func (a *application) corkboardView(width float32) {
 	// Matches .corkboard (padding: 18px 24px 28px; background: var(--bg-root)).
 	ui.ScrollView().Key("corkboard").Role(ui.RoleMain).Label("コルクボード").
 		Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill), style.Background(style.Palette.Background)).
-		ScrollbarAxes(false, true).Children(func() {
+		ScrollbarAxes(false, true).TrackScroll(a.scrollState("corkboard:" + folder)).Children(func() {
 		ui.Column().Style(style.Width(style.Fill), style.Padding(18, 24, 28, 24)).Children(func() {
 			// .corkboardHeader: align-items: baseline; gap: 12px; margin-bottom: 16px
 			ui.Row().Key("corkboard header").Style(style.Width(style.Fill), style.Gap(12), style.Margin(0, 0, 16, 0), style.Align(style.End)).Children(func() {

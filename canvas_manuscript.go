@@ -408,7 +408,7 @@ func (a *application) canvasManuscriptDialog(pal canvasColors, board document.Ca
 	m := &v.manuscript
 	count := len(m.ordered())
 	header("この順で原稿を作る", "")
-	ui.ScrollView().Key("manuscript order").Style(s.Width(s.Fill), s.MinHeight(96), s.MaxHeight(420)).Label("カード順").Children(func() {
+	ui.ScrollView().Key("manuscript order").Style(s.Width(s.Fill), s.MinHeight(96), s.MaxHeight(420)).Label("カード順").TrackScroll(a.scrollState("canvas:manuscript-order")).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Padding(0, 2, 4, 2)).Children(func() {
 			if len(m.order) == 0 {
 				ui.Text("テキストカードがありません。").Style(s.FontSize(12), s.TextColor(pal.textSecondary))

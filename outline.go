@@ -86,7 +86,7 @@ func (a *application) outlineView(tab *manuscriptTab, closeButton ui.Element, di
 			ui.Text("見出しがありません").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Padding(10, 12))
 			return
 		}
-		ui.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Padding(2, 0, 8)).FocusGroup(ui.Vertical).Children(func() {
+		ui.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Padding(2, 0, 8)).TrackScroll(a.scrollState(fmt.Sprintf("panel:outline:%p", tab))).FocusGroup(ui.Vertical).Children(func() {
 			hiddenDepth := len(chain)
 			for i, heading := range o.headings {
 				heading := heading
@@ -115,7 +115,7 @@ func (a *application) outlineView(tab *manuscriptTab, closeButton ui.Element, di
 						rowAttrs = append(rowAttrs, s.TextColor(s.Palette.TextMuted), styleHoverPressed(s.Background(s.Hex("#ffffff").Alpha(.035)), s.TextColor(s.Palette.Text)))
 					}
 					if o.jumpedTab == tab && o.jumpedTo == key {
-						rowAttrs = append(rowAttrs, s.Background(s.Palette.Accent.Alpha(.16).Over(t.Background)))
+						rowAttrs = append(rowAttrs, s.Background(t.Accent.Alpha(.16).Over(t.Background)))
 					}
 					row := ui.ButtonBase().Label(label).Tooltip(heading.Title).
 						Style(rowAttrs...).FocusRingOffset(-2).Disabled(disabled).AccessSelected(current)

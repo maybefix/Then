@@ -266,11 +266,11 @@ func (a *application) checkpointStudioView(width float32) {
 				ui.Column().Key("side").Style(style.Width(300), style.NoShrink(true), style.Height(style.Fill), style.Gap(16), style.Background(p.side), style.BorderColor(style.Palette.
 					Border), style.Overflow(style.Clip), style.BorderWidth(0, 1, 0, 0), style.Padding(20, 16, 0)).
 					Children(func() { a.studioSide(true) })
-				ui.ScrollView().Key(fmt.Sprint("main", s.scroll)).Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill)).Children(func() { a.studioMain() })
+				ui.ScrollView().Key(fmt.Sprint("main", s.scroll)).Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill)).TrackScroll(a.scrollState(fmt.Sprintf("checkpoint:main:%d", s.scroll))).Children(func() { a.studioMain() })
 			})
 			return
 		}
-		ui.ScrollView().Key(fmt.Sprint("stack", s.scroll)).Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+		ui.ScrollView().Key(fmt.Sprint("stack", s.scroll)).Style(style.Grow(1), style.MinHeight(0)).TrackScroll(a.scrollState(fmt.Sprintf("checkpoint:stack:%d", s.scroll))).Children(func() {
 			ui.Column().Key("side").Style(style.Width(style.Fill), style.Gap(16), style.Background(p.side), style.BorderColor(style.Palette.
 				Border), style.BorderWidth(0, 0, 1, 0), style.Padding(20, 16, 20)).
 				Children(func() { a.studioSide(false) })
@@ -395,7 +395,7 @@ func (a *application) studioSide(scroll bool) {
 		})
 	}
 	if scroll {
-		ui.ScrollView().Key("groups").Style(style.Grow(1), style.MinHeight(0)).Role(ui.RoleNavigation).Label("保存点の一覧").Children(func() {
+		ui.ScrollView().Key("groups").Style(style.Grow(1), style.MinHeight(0)).Role(ui.RoleNavigation).Label("保存点の一覧").TrackScroll(a.scrollState("checkpoint:groups")).Children(func() {
 			ui.Column().Style(style.Width(style.Fill), style.Gap(2), style.Padding(0, 0, 20)).Children(body)
 		})
 	} else {
@@ -1031,7 +1031,7 @@ func (a *application) checkpointSection(disabled bool) {
 		if collapsed {
 			return
 		}
-		ui.ScrollView().Key("checkpoint list").Style(style.MinHeight(0), style.Shrink(1)).Children(func() {
+		ui.ScrollView().Key("checkpoint list").Style(style.MinHeight(0), style.Shrink(1)).TrackScroll(a.scrollState("panel:checkpoints")).Children(func() {
 			ui.Column().Style(style.Width(style.Fill), style.Gap(2), style.Padding(1, 1, 4)).Children(func() {
 				if len(manual) == 0 && len(shelters) == 0 {
 					ui.Text("チェックポイントはまだありません").Style(style.FontSize(11), style.TextColor(colors.faint), style.Padding(4, 6))

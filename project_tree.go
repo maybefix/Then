@@ -273,74 +273,100 @@ func (a *application) projectTreeRows(entries []treeRow, depth int, tab *manuscr
 		entry := data.ProjectEntry
 		indent := 10 + 14*float32(depth)
 		key := projectSearchPath(entry.Path)
-		lineAttrs := []s.Attr{s.Width(s.Fill), s.Height(28), s.NoShrink(true), s.Align(s.Center)}
-		if entry.Folder {
-			lineAttrs = append(lineAttrs, s.Margin(4, 0, 0))
-		}
-		line := ui.Row().Key(entry.Path).Group().Style(lineAttrs...)
 		current := tab != nil && samePath(tab.file.Path, entry.Path)
 		outline := data.file.headings
 		showOutline := len(outline) != 0 && !a.collapsedFileOutlines[key]
 		currentHeading := current && showOutline && tab.editor.CaretLine() >= outline[0].Line
 		// Tauri's selectedTreeEntry: a chosen row, unless it is only the shown file.
 		chosen := !entry.Folder && a.treeSelect.has(entry.Path) && !(current && len(a.treeSelect.paths) == 1)
-		if a.palette.fluent {
-			if current && !currentHeading || chosen {
-				fluentSelectedRow(line, t, true)
-			} else {
-				line.Style(s.Radius(4), s.Hover(s.Background(t.SurfaceHover)))
-			}
-		} else if current && !currentHeading {
-			line.Style(s.Background(s.Palette.Accent.Alpha(.1).Over(t.Background))).
-				Draw(func(p *ui.Painter, r ui.Rect) { p.Fill(ui.Rect{X: r.X, Y: r.Y, W: 2, H: r.H}, s.Palette.Accent, 0) })
-		} else if chosen {
-			line.Style(s.Background(s.Palette.Accent.Alpha(.06).Over(t.Background)))
-		} else {
-			line.Style(s.Hover(s.Background(s.Palette.SurfaceHover)))
-		}
-		var row ui.Element
-		line.Children(func() {
-			if !entry.Folder && len(outline) > 0 {
-				icon, label := "chevron-right", entry.Name+"の見出しを展開"
-				if showOutline {
-					icon, label = "chevron-down", entry.Name+"の見出しを折りたたむ"
-				}
-				panelIconButton(icon, label, 16, 28, 4, disabled, false).Key("disclosure").
-					Style(s.Margin(0, 5, 0, indent)).Expanded(showOutline).OnClick(func() { a.toggleFileOutline(key) })
-			}
-			row = ui.ButtonBase().Role(ui.RoleTreeItem).Level(depth+1).
-				Label(entry.Title()).Tooltip(entry.Path).
-				Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Start)).Disabled(disabled).FocusRingOffset(-2)
 
-			a.treeRowBody(row, data, indent, current, currentHeading)
-			if chosen {
-				row.AccessSelected(true)
+		buildLine := func(keyed bool, rowIndent, menuRightMargin float32) {
+			lineAttrs := []s.Attr{s.Width(s.Fill), s.Height(28), s.NoShrink(true), s.Align(s.Center)}
+			if keyed && entry.Folder {
+				lineAttrs = append(lineAttrs, s.Margin(4, 0, 0))
 			}
-			a.treeStatusMark(data, disabled)
-			if data.reference {
-				ui.Box().Style(s.Width(30), s.NoShrink(true))
-				return
+			line := ui.Row().Group().Style(lineAttrs...)
+			if keyed {
+				line.Key(entry.Path)
 			}
-			menu := panelButton(entry.Name+fileTreeRowMenu, 24, 24, disabled).
-				Style(
-					s.Radius(4), s.Margin(0, 6, 0, 0), s.Opacity(0),
-					s.GroupHover(s.Opacity(1)), s.Focused(s.Opacity(1)), s.Hover(s.Opacity(1)),
-				).Tooltip("その他の操作")
-			menu.Children(func() { panelIcon("menu", 13, s.Palette.TextMuted) }).
-				PopoverMenuButton(func(m *ui.Menu) { a.entryMenu(m, entry) })
-		})
-		if !disabled {
-			if data.reference {
-				row.Drag(treeDrag{path: entry.Path, paths: []string{entry.Path}, reference: true})
-				a.dragToDetachedCanvas(row)
-			} else {
-				row.ContextMenu(func(m *ui.Menu) { a.entryMenu(m, entry) })
-				a.treeRowDrag(row, entry, 0, false)
-				if !entry.Folder {
+			switch {
+			case a.palette.defaultFolio:
+				if current && !currentHeading {
+					defaultFolioSelectedRow(line, t, s.Hex(a.palette.def.sidebarBg), true)
+				} else if chosen {
+					defaultFolioSelectedRow(line, t, s.Hex(a.palette.def.sidebarBg), false)
+				} else {
+					line.Style(s.Radius(6), s.Hover(s.Background(t.SurfaceHover)))
+				}
+			case a.palette.fluent:
+				if current && !currentHeading || chosen {
+					fluentSelectedRow(line, t, true)
+				} else {
+					line.Style(s.Radius(4), s.Hover(s.Background(t.SurfaceHover)))
+				}
+			case current && !currentHeading:
+				line.Style(s.Background(t.Accent.Alpha(.1).Over(t.Background))).
+					Draw(func(p *ui.Painter, r ui.Rect) { p.Fill(ui.Rect{X: r.X, Y: r.Y, W: 2, H: r.H}, s.Palette.Accent, 0) })
+			case chosen:
+				line.Style(s.Background(t.Accent.Alpha(.06).Over(t.Background)))
+			default:
+				line.Style(s.Hover(s.Background(s.Palette.SurfaceHover)))
+			}
+			var row ui.Element
+			line.Children(func() {
+				if !entry.Folder && len(outline) > 0 {
+					icon, label := "chevron-right", entry.Name+"の見出しを展開"
+					if showOutline {
+						icon, label = "chevron-down", entry.Name+"の見出しを折りたたむ"
+					}
+					panelIconButton(icon, label, 16, 28, 4, disabled, false).Key("disclosure").
+						Style(s.Margin(0, 5, 0, rowIndent)).Expanded(showOutline).OnClick(func() { a.toggleFileOutline(key) })
+				}
+				row = ui.ButtonBase().Role(ui.RoleTreeItem).Level(depth+1).
+					Label(entry.Title()).Tooltip(entry.Path).
+					Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Start)).Disabled(disabled).FocusRingOffset(-2)
+
+				a.treeRowBody(row, data, rowIndent, current, currentHeading)
+				if chosen {
+					row.AccessSelected(true)
+				}
+				a.treeStatusMark(data, disabled)
+				if data.reference {
+					ui.Box().Style(s.Width(max(0, 30-6+menuRightMargin)), s.NoShrink(true))
+					return
+				}
+				menu := panelButton(entry.Name+fileTreeRowMenu, 24, 24, disabled).
+					Style(
+						s.Radius(4), s.Margin(0, menuRightMargin, 0, 0), s.Opacity(0),
+						s.GroupHover(s.Opacity(1)), s.Focused(s.Opacity(1)), s.Hover(s.Opacity(1)),
+					).Tooltip("その他の操作")
+				menu.Children(func() { panelIcon("menu", 13, s.Palette.TextMuted) }).
+					PopoverMenuButton(func(m *ui.Menu) { a.entryMenu(m, entry) })
+			})
+			if !disabled {
+				if data.reference {
+					row.Drag(treeDrag{path: entry.Path, paths: []string{entry.Path}, reference: true})
 					a.dragToDetachedCanvas(row)
-					a.headingDropZone(line, headingLocation{path: entry.Path})
+				} else {
+					row.ContextMenu(func(m *ui.Menu) { a.entryMenu(m, entry) })
+					a.treeRowDrag(row, entry, 0, false)
+					if !entry.Folder {
+						a.dragToDetachedCanvas(row)
+						a.headingDropZone(line, headingLocation{path: entry.Path})
+					}
 				}
 			}
+		}
+		if a.palette.defaultFolio {
+			wrapAttrs := []s.Attr{s.Width(s.Fill), s.Padding(0, 6), s.NoShrink(true)}
+			if entry.Folder {
+				wrapAttrs = append(wrapAttrs, s.Margin(4, 0, 0))
+			}
+			ui.Box().Key(entry.Path).Style(wrapAttrs...).Children(func() {
+				buildLine(false, max(4, indent-6), 0)
+			})
+		} else {
+			buildLine(true, indent, 6)
 		}
 		if entry.Folder && !a.collapsedFolders[entry.Path] {
 			a.projectTreeRows(data.children, depth+1, tab, disabled)
@@ -355,7 +381,7 @@ func (a *application) treeRowBody(row ui.Element, data treeRow, indent float32, 
 	c := ui.Current()
 	t, colors := c.Theme(), panelTheme()
 	entry := data.ProjectEntry
-	left, size, weight, ink := indent+21, float32(11.3), 400, s.Palette.TextMuted
+	left, size, weight, ink := indent+21, float32(11.3), 400, s.Palette.Text
 	icon := ""
 	if entry.Folder {
 		left, size, weight, ink = indent, 12, 690, colors.secondary
@@ -371,8 +397,12 @@ func (a *application) treeRowBody(row ui.Element, data treeRow, indent float32, 
 		if len(data.file.headings) > 0 {
 			left = 0
 		}
-		if data.status != treeAll && data.status != treeTodo {
-			ink = progressInk(t.Dark, data.status)
+		if a.colorizeFileTreeNames() {
+			if data.status == treeTodo {
+				ink = s.Palette.TextMuted
+			} else if data.status != treeAll {
+				ink = progressInk(t.Dark, data.status)
+			}
 		}
 		if current && !currentHeading {
 			weight = 580

@@ -192,6 +192,7 @@ type Plugin struct {
 	targetSig      *ui.Signal[string]
 	detailsSig     *ui.Signal[string]
 	makeCurrentSig *ui.Signal[bool]
+	scrollStates   map[string]*ui.ScrollState
 }
 
 func New() *Plugin {

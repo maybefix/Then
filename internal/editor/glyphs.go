@@ -88,7 +88,7 @@ func fallbackFor(r rune) glyphPlacement {
 		return cornerRing
 	case r == '．':
 		return cornerDot
-	case strings.ContainsRune("「」『』（）《》〈〉【】〔〕〖〗〘〙〚〛｛｝［］｟｠()[]{}—―…‥〜～ー－＿ｰ“”‘’", r):
+	case strings.ContainsRune("「」『』（）《》〈〉【】〔〕〖〗〘〙〚〛｛｝［］｟｠()[]{}—―…‥〜～ー－＿ｰ“”‘’＝゠", r):
 		return sideways
 	default:
 		return upright

@@ -185,6 +185,7 @@ type application struct {
 	// where wheel notches on their way take it (Then's DocumentTabs wheel).
 	tabScroll                       *ui.ScrollState
 	treeScroll                      *ui.ScrollState
+	scrollStates                    map[string]*ui.ScrollState
 	tabWheelTo                      float32
 	scopeActive                     map[string]*manuscriptTab
 	closed                          []document.File
@@ -342,12 +343,24 @@ type statusDetailsKey struct {
 
 func (a *application) syncAppearance(c *ui.Context) {
 	c.SetZoom(float32(a.uiScale()))
-	colors := writingColorsForTheme(a.resolvedThemeID(c.Theme().Dark), a.uiFontFamily())
+	var colors writingPalette
+	if a.theme == "" || a.theme == "システム" {
+		lightColors := writingColorsForTheme("default", a.uiFontFamily())
+		darkColors := writingColorsForTheme("dark", a.uiFontFamily())
+		c.SetThemes(lightColors.theme, darkColors.theme)
+		if c.Theme().Dark {
+			colors = darkColors
+		} else {
+			colors = lightColors
+		}
+	} else {
+		colors = writingColorsForTheme(a.resolvedThemeID(c.Theme().Dark), a.uiFontFamily())
+		c.SetTheme(colors.theme)
+	}
 	a.syncWindowMaterial(colors.def.material)
 	colors.applyBackdrop(c.Vibrancy().Peek() || a.testBackdrop)
 	a.palette = colors
 	a.editorTheme = colors.editor
-	c.SetTheme(colors.theme)
 	if colors.backdrop {
 		c.Root().Style(style.Background(style.Transparent))
 	} else {
@@ -387,14 +400,21 @@ func (a *application) showTabsInWriteMode() (showTabs, hoverTabs bool, tabsHeigh
 	return showTabs, hoverTabs, tabsHeight
 }
 
-func (a *application) currentStageSize() (width, areaHeight float32, dock dockLayout, centerWidth float32) {
-	sz := a.ui.ctx.Size().Get()
+func (a *application) stageSizeFor(sz ui.Size) (width, areaHeight float32, dock dockLayout, centerWidth float32) {
 	_, _, tabsHeight := a.showTabsInWriteMode()
 	width = sz.Width
 	areaHeight = max(0, sz.Height-topbarHeight-tabsHeight-taskbarHeight-statusbarHeight)
 	dock = a.computeDockLayout(width, areaHeight)
 	centerWidth = max(0, width-dock.leftPush-dock.rightPush)
 	return width, areaHeight, dock, centerWidth
+}
+
+func (a *application) currentStageSize() (width, areaHeight float32, dock dockLayout, centerWidth float32) {
+	return a.stageSizeFor(a.ui.ctx.Size().Get())
+}
+
+func (a *application) peekStageSize() (width, areaHeight float32, dock dockLayout, centerWidth float32) {
+	return a.stageSizeFor(a.ui.ctx.Size().Peek())
 }
 
 func (a *application) centerStageKey() centerStageKey {
@@ -454,14 +474,30 @@ func (a *application) view() {
 	type appearanceKey struct {
 		appRev   uint64
 		vibrancy bool
+		dark     bool
 	}
+	firstAppearance := true
 	ui.Watch(func() appearanceKey {
 		return appearanceKey{
 			appRev:   a.ui.app.Get(),
 			vibrancy: c.Vibrancy().Get(),
+			dark:     c.Theme().Dark,
 		}
-	}, func(_, _ appearanceKey) {
+	}, func(cur, prev appearanceKey) {
+		prevID := a.palette.def.id
 		a.syncAppearance(c)
+		if firstAppearance {
+			firstAppearance = false
+			return
+		}
+		if a.palette.def.id != prevID {
+			if cur.appRev == prev.appRev {
+				a.bumpApp()
+			}
+			if !a.themePickerOpen {
+				a.bumpModals()
+			}
+		}
 	})
 
 	ui.Watch(c.WindowActive().Get, func(_, _ bool) {
@@ -557,10 +593,27 @@ func (a *application) view() {
 				return
 			}
 
+			topbarBreakpoint := ui.NewMemo(func() uint8 {
+				_ = a.ui.app.Get()
+				sz := c.Size().Get()
+				title := c.TitleBar().Get()
+				avail := max(0, sz.Width-(title.Left+title.Right)-134)
+				if a.libraryGate {
+					avail = min(avail, max(0, sz.Width-443))
+				}
+				switch {
+				case avail < 240:
+					return 2
+				case avail < 480:
+					return 1
+				default:
+					return 0
+				}
+			})
 			ui.Dynamic(func() {
 				_ = a.ui.topbar.Get()
 				_ = a.ui.app.Get()
-				_ = c.Size().Get()
+				_ = topbarBreakpoint.Get()
 				a.topbar()
 			})
 
@@ -733,13 +786,47 @@ func (a *application) view() {
 						}),
 					)
 				})
+				type panelLayoutKey struct {
+					dockRev       uint64
+					appRev        uint64
+					leftPushed    bool
+					rightPushed   bool
+					searchCompact bool
+				}
+				panelLayoutMemo := ui.NewMemo(func() panelLayoutKey {
+					dockRev := a.ui.dock.Get()
+					appRev := a.ui.app.Get()
+					if a.active == nil && a.project == nil {
+						return panelLayoutKey{dockRev: dockRev, appRev: appRev}
+					}
+					w, h, dock, _ := a.currentStageSize()
+					searchCompact := false
+					if a.panels.search.status == panelOpen {
+						if dr, _, _, _, ok := dock.rectFor(&a.panels.search, w, h); ok {
+							searchCompact = dr.H < 300
+						} else {
+							f := a.panels.search.frame
+							if f.W == 0 {
+								ow := min(360, max(minPanelWidth, (w-48)*.46))
+								f = ui.Rect{X: -1, Y: 24, W: min(420, max(minPanelWidth, w-48-ow)), H: min(530, h-29)}
+							}
+							searchCompact = fitPanel(f, w, h).H < 300
+						}
+					}
+					return panelLayoutKey{
+						dockRev:       dockRev,
+						appRev:        appRev,
+						leftPushed:    dock.left.pushed,
+						rightPushed:   dock.right.pushed,
+						searchCompact: searchCompact,
+					}
+				})
 				ui.Dynamic(func() {
-					_ = a.ui.dock.Get()
-					_ = a.ui.app.Get()
+					_ = panelLayoutMemo.Get()
 					if a.active == nil && a.project == nil {
 						return
 					}
-					width, areaHeight, dock, _ := a.currentStageSize()
+					width, areaHeight, dock, _ := a.peekStageSize()
 					a.panelLayer(a.currentEditingTab(), dock, width, areaHeight)
 				})
 			})
@@ -879,8 +966,11 @@ func (a *application) topbar() {
 		col.Children(func() {
 			rowH := float32(topbarHeight)
 			bottomBorder := float32(1)
+			showTabs, hoverTabs, _ := a.showTabsInWriteMode()
 			if pal.topbarAccentGrad != nil {
 				rowH = topbarHeight - 2
+				bottomBorder = 0
+			} else if pal.defaultFolio && a.inWriteMode() && !a.focusMode && showTabs && !hoverTabs {
 				bottomBorder = 0
 			}
 			row := ui.Row().Style(
@@ -1031,7 +1121,11 @@ func (a *application) tabbar(background style.Color, overlay bool) {
 	roundedTabs := a.palette.floatingCard && !a.focusMode && !overlay
 	rowBg := background
 	if roundedTabs {
-		rowBg = a.palette.canvasBg
+		if a.palette.defaultFolio {
+			rowBg = a.palette.topbarBg
+		} else {
+			rowBg = a.palette.canvasBg
+		}
 	}
 	row := ui.Row().Style(style.Height(barH), style.Width(style.Fill), style.NoShrink(true), style.Background(rowBg), style.Align(style.Center))
 	if !roundedTabs {
@@ -1123,6 +1217,16 @@ func (a *application) tabbar(background style.Color, overlay bool) {
 						if roundedTabs {
 							bar.Style(style.Radius(tabRadius))
 							switch {
+							case a.palette.defaultFolio:
+								// Seamless Folio: the active tab rises out of the outer shell
+								// and connects seamlessly into the workspace layer below.
+								bar.Style(style.Radius(8, 8, 0, 0))
+								if active {
+									bar.Style(style.Background(a.palette.canvasBg), style.BorderWidth(1, 1, 0, 1), style.BorderColor(style.Palette.Border))
+									ink = style.Palette.Text
+								} else {
+									bar.Style(style.Hover(style.Background(style.Palette.SurfaceHover)))
+								}
 							case a.palette.fluent && a.palette.backdrop:
 								// WinUI TabView: the selected tab is the top of the content
 								// layer, rounded at its top corners, and the others are clear.

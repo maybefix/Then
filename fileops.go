@@ -723,7 +723,7 @@ func (a *application) fileDialogs() {
 			panelButton("閉じる", 28, 28, false).Style(s.Radius(6)).OnClick(func() { openSig.Set(false) }).
 				Children(func() { panelIcon("close", 14, s.Palette.TextMuted) })
 		})
-		ui.ScrollView().Style(s.MinHeight(0), s.Shrink(1)).Children(func() {
+		ui.ScrollView().Style(s.MinHeight(0), s.Shrink(1)).TrackScroll(a.scrollState("modal:fileops:" + d.kind)).Children(func() {
 			ui.Column().Style(s.Padding(14), s.Gap(12)).Children(func() {
 				errSig := bindField(&d.err)
 				switch d.kind {

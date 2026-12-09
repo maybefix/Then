@@ -234,7 +234,7 @@ func TestDocumentSplit(t *testing.T) {
 			if panes[1].Bounds.X < leftPane.X {
 				leftPane = panes[1].Bounds
 			}
-			if popover.X < leftPane.X || popover.X+popover.W > h.app.activePaneWidth {
+			if popover.X < leftPane.X || popover.X+popover.W > leftPane.X+h.app.activePaneWidth {
 				t.Fatalf("find popover %v outside the active (left) pane %v", popover, leftPane)
 			}
 			h.view.Type("Harbor")

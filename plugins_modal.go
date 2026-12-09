@@ -9,6 +9,7 @@ import (
 )
 
 func (a *application) openPluginManager() {
+	a.resetScrollStates("modal:plugins")
 	a.plugins.managerOpen = true
 	a.bumpModals()
 }
@@ -77,7 +78,7 @@ func (a *application) pluginManagerModal() {
 			})
 
 			// Body
-			ui.ScrollView().Key("pm body").Style(s.Shrink(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(12, 16)).Children(func() {
+			ui.ScrollView().Key("pm body").Style(s.Shrink(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(12, 16)).TrackScroll(a.scrollState("modal:plugins")).Children(func() {
 				if len(a.plugins.entries) == 0 {
 					ui.Column().Key("pm empty").Style(s.Width(s.Fill), s.Padding(32, 16), s.Gap(6), s.Align(s.Center), s.Justify(s.Center), s.Radius(8), s.BorderWidth(1), s.BorderColor(s.Palette.
 						Border)).Children(func() {

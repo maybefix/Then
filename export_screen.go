@@ -231,7 +231,7 @@ func (a *application) exportSourceSelectorView(s *exportStudioState, narrow bool
 		})
 
 		// Scrollable source list.
-		ui.ScrollView().Key("export files scroll").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill)).Children(func() {
+		ui.ScrollView().Key("export files scroll").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill)).TrackScroll(a.scrollState("export:files")).Children(func() {
 			ui.Column().Style(style.Width(style.Fill), style.Padding(10, 10, 16, 10), style.Gap(8)).Children(func() {
 				for i := range s.sources {
 					a.exportSourceRowView(s, i)
@@ -633,7 +633,7 @@ func (a *application) exportSubmissionMainView(s *exportStudioState) {
 						}).Key("sub warn toggle")
 					})
 					if s.subWarningsOpen {
-						ui.ScrollView().Key("sub warn scroll").Style(style.Width(style.Fill), style.MaxHeight(160)).Children(func() {
+						ui.ScrollView().Key("sub warn scroll").Style(style.Width(style.Fill), style.MaxHeight(160)).TrackScroll(a.scrollState("export:sub-warn")).Children(func() {
 							ui.Column().Style(style.Width(style.Fill), style.Padding(0, 14, 10, 18), style.Gap(4)).Children(func() {
 								if s.sourceError != "" {
 									for idx, line := range strings.Split(s.sourceError, "\n") {
@@ -716,7 +716,7 @@ func (a *application) exportPrintSettingsView(s *exportStudioState, narrow bool)
 		col.Style(style.Width(340), style.Shrink(0))
 	}
 	col.Children(func() {
-		ui.ScrollView().Key("export settings scroll").Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		ui.ScrollView().Key("export settings scroll").Style(style.Width(style.Fill), style.Height(style.Fill)).TrackScroll(a.scrollState("export:print-settings")).Children(func() {
 			ui.Column().Style(style.Width(style.Fill), style.Padding(16, 16, 32, 16), style.Gap(10)).Children(func() {
 				a.exportPresetSelectorView(s)
 				a.exportPageCardView(s)
@@ -1491,7 +1491,7 @@ func (a *application) exportSubmissionSettingsView(s *exportStudioState, narrow 
 		col.Style(style.Width(340), style.Shrink(0))
 	}
 	col.Children(func() {
-		ui.ScrollView().Key("export sub settings scroll").Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		ui.ScrollView().Key("export sub settings scroll").Style(style.Width(style.Fill), style.Height(style.Fill)).TrackScroll(a.scrollState("export:sub-settings")).Children(func() {
 			ui.Column().Style(style.Width(style.Fill), style.Padding(16, 16, 32, 16), style.Gap(10)).Children(func() {
 				// Card 1: 記法の変換
 				ui.Column().Key("sub card notation").Style(style.Width(style.Fill), style.Padding(14), style.Gap(10), style.Radius(12), style.Background(style.Palette.

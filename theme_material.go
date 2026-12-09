@@ -69,11 +69,57 @@ func applyFluentTokens(t *ui.Theme, dark bool) {
 func fluentPill(p *ui.Painter, r ui.Rect, accent s.Color, horizontal bool) {
 	if horizontal {
 		w := min(float32(16), r.W)
-		p.Fill(ui.Rect{X: r.X + (r.W-w)/2, Y: r.Y + r.H - 3, W: w, H: 3}, accent, 1.5)
+		p.Fill(ui.Rect{X: r.X + (r.W-w)/2, Y: r.Y + r.H - 3, W: w, H: 2.5}, accent, 1.25)
 		return
 	}
 	h := min(float32(16), r.H-6)
 	p.Fill(ui.Rect{X: r.X, Y: r.Y + (r.H-h)/2, W: 3, H: h}, accent, 1.5)
+}
+
+// fluentTaskbarChipStyle returns the Fluent 2 surface and 1 DIP control border
+// for a panel taskbar chip so adjacent open and minimized chips remain clearly
+// separated over both Mica and solid fallbacks.
+func fluentTaskbarChipStyle(shown bool, pal writingPalette) []s.Attr {
+	dark := pal.def.dark
+	attrs := []s.Attr{s.Radius(4), s.Padding(0, 4), s.BorderWidth(1)}
+	if shown {
+		if dark {
+			bg := s.Palette.Background
+			border := s.Hex("#ffffff24")
+			if pal.backdrop {
+				bg = pal.card
+				border = s.Hex("#ffffff28")
+			}
+			attrs = append(attrs, s.Background(bg), s.BorderColor(border), s.Hover(s.Background(s.Hex("#ffffff1c"))))
+		} else {
+			bg := s.Palette.Background
+			border := s.Hex("#0000001e")
+			if pal.backdrop {
+				bg = pal.card
+				border = s.Hex("#0000001e")
+			}
+			attrs = append(attrs, s.Background(bg), s.BorderColor(border), s.Hover(s.Background(s.Hex("#ffffffd8"))))
+		}
+		return attrs
+	}
+	if dark {
+		bg := s.Hex("#ffffff0a")
+		border := s.Hex("#ffffff1a")
+		hover := s.Hex("#ffffff16")
+		if pal.backdrop {
+			bg = s.Hex("#ffffff0d")
+		}
+		attrs = append(attrs, s.Background(bg), s.BorderColor(border), s.Hover(s.Background(hover)))
+	} else {
+		bg := s.Hex("#ffffff66")
+		border := s.Hex("#00000016")
+		hover := s.Hex("#ffffffa8")
+		if !pal.backdrop {
+			bg = s.Hex("#ffffff7a")
+		}
+		attrs = append(attrs, s.Background(bg), s.BorderColor(border), s.Hover(s.Background(hover)))
+	}
+	return attrs
 }
 
 // fluentSelectedRow styles a selected row of a Fluent list: a subtle fill,

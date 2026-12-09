@@ -664,15 +664,21 @@ func (a *application) dockSplitters(dock dockLayout, width, height float32, disa
 	}
 	m := dock.outerMargin
 	splitterTop := m
-	splitterHeight := max(0, height-2*m)
+	liveSplitterHeight := func() style.Length {
+		_, h, _, _ := a.currentStageSize()
+		return style.Px(max(0, h-2*m))
+	}
 	dragSig := a.panels.ensureDragSig()
 
 	// Left sidebar width splitter.
 	if dock.left.pushed && dock.left.width > 0 {
-		maxW := max(minPanelWidth, min(maxDockWidth, width-minCenterStageWidth-dock.rightPush-m))
+		leftMaxW := func() float32 {
+			w, _, ld, _ := a.peekStageSize()
+			return max(minPanelWidth, min(maxDockWidth, w-minCenterStageWidth-ld.rightPush-m))
+		}
 		liveLeftX := func() style.Length {
 			_ = dragSig.Get()
-			ld := a.computeDockLayout(width, height)
+			_, _, ld, _ := a.currentStageSize()
 			x := ld.left.width - 4
 			if ld.floatingCard {
 				x = m + ld.left.width
@@ -684,7 +690,7 @@ func (a *application) dockSplitters(dock dockLayout, width, height float32, disa
 		var startX, startW float32
 		splitter := ui.Box().Key("dock left width splitter").Style(
 			style.Position(style.Absolute), style.Left(liveLeftX), style.Top(splitterTop),
-			style.Width(8), style.Height(splitterHeight), style.ZIndex(2), style.Cursor(style.CursorResizeEW),
+			style.Width(8), style.Height(liveSplitterHeight), style.ZIndex(2), style.Cursor(style.CursorResizeEW),
 		).Role(ui.RoleSplitter).Label("左サイドバーの幅").
 			Value(strconv.Itoa(int(math.Round(float64(dock.left.width))))).
 			Focusable().Disabled(disabled).Ref(&el)
@@ -704,17 +710,18 @@ func (a *application) dockSplitters(dock dockLayout, width, height float32, disa
 					return
 				}
 				if ev.Clicks == 2 {
-					a.panels.leftDock.width = min(defaultDockWidth, maxW)
+					a.panels.leftDock.width = min(defaultDockWidth, leftMaxW())
 					a.bumpDock()
 					return
 				}
 				dragging = true
 				startX = ev.Window.X
-				startW = a.computeDockLayout(width, height).left.width
+				_, _, ld, _ := a.peekStageSize()
+				startW = ld.left.width
 			case ui.PointerMove:
 				if dragging {
 					dx := ev.Window.X - startX
-					a.panels.leftDock.width = max(minPanelWidth, min(startW+dx, maxW))
+					a.panels.leftDock.width = max(minPanelWidth, min(startW+dx, leftMaxW()))
 					a.panels.bumpDrag()
 				}
 			case ui.PointerRelease, ui.PointerCancel:
@@ -725,24 +732,29 @@ func (a *application) dockSplitters(dock dockLayout, width, height float32, disa
 			}
 		})
 		splitter.OnShortcut(0, ui.KeyLeft, func() {
-			a.panels.leftDock.width = max(minPanelWidth, dock.left.width-16)
+			_, _, ld, _ := a.peekStageSize()
+			a.panels.leftDock.width = max(minPanelWidth, ld.left.width-16)
 			a.bumpDock()
 		})
 		splitter.OnShortcut(0, ui.KeyRight, func() {
-			a.panels.leftDock.width = min(maxW, dock.left.width+16)
+			_, _, ld, _ := a.peekStageSize()
+			a.panels.leftDock.width = min(leftMaxW(), ld.left.width+16)
 			a.bumpDock()
 		})
 	}
 
 	// Right sidebar width splitter.
 	if dock.right.pushed && dock.right.width > 0 {
-		maxW := max(minPanelWidth, min(maxDockWidth, width-minCenterStageWidth-dock.leftPush-m))
+		rightMaxW := func() float32 {
+			w, _, ld, _ := a.peekStageSize()
+			return max(minPanelWidth, min(maxDockWidth, w-minCenterStageWidth-ld.leftPush-m))
+		}
 		liveRightX := func() style.Length {
 			_ = dragSig.Get()
-			ld := a.computeDockLayout(width, height)
-			x := width - ld.right.width - 4
+			w, _, ld, _ := a.currentStageSize()
+			x := w - ld.right.width - 4
 			if ld.floatingCard {
-				x = width - m - ld.right.width - 8
+				x = w - m - ld.right.width - 8
 			}
 			return style.Px(x)
 		}
@@ -751,7 +763,7 @@ func (a *application) dockSplitters(dock dockLayout, width, height float32, disa
 		var startX, startW float32
 		splitter := ui.Box().Key("dock right width splitter").Style(
 			style.Position(style.Absolute), style.Left(liveRightX), style.Top(splitterTop),
-			style.Width(8), style.Height(splitterHeight), style.ZIndex(2), style.Cursor(style.CursorResizeEW),
+			style.Width(8), style.Height(liveSplitterHeight), style.ZIndex(2), style.Cursor(style.CursorResizeEW),
 		).Role(ui.RoleSplitter).Label("右サイドバーの幅").
 			Value(strconv.Itoa(int(math.Round(float64(dock.right.width))))).
 			Focusable().Disabled(disabled).Ref(&el)
@@ -771,17 +783,18 @@ func (a *application) dockSplitters(dock dockLayout, width, height float32, disa
 					return
 				}
 				if ev.Clicks == 2 {
-					a.panels.rightDock.width = min(defaultDockWidth, maxW)
+					a.panels.rightDock.width = min(defaultDockWidth, rightMaxW())
 					a.bumpDock()
 					return
 				}
 				dragging = true
 				startX = ev.Window.X
-				startW = a.computeDockLayout(width, height).right.width
+				_, _, ld, _ := a.peekStageSize()
+				startW = ld.right.width
 			case ui.PointerMove:
 				if dragging {
 					dx := ev.Window.X - startX
-					a.panels.rightDock.width = max(minPanelWidth, min(startW-dx, maxW))
+					a.panels.rightDock.width = max(minPanelWidth, min(startW-dx, rightMaxW()))
 					a.panels.bumpDrag()
 				}
 			case ui.PointerRelease, ui.PointerCancel:
@@ -792,31 +805,36 @@ func (a *application) dockSplitters(dock dockLayout, width, height float32, disa
 			}
 		})
 		splitter.OnShortcut(0, ui.KeyLeft, func() {
-			a.panels.rightDock.width = min(maxW, dock.right.width+16)
+			_, _, ld, _ := a.peekStageSize()
+			a.panels.rightDock.width = min(rightMaxW(), ld.right.width+16)
 			a.bumpDock()
 		})
 		splitter.OnShortcut(0, ui.KeyRight, func() {
-			a.panels.rightDock.width = max(minPanelWidth, dock.right.width-16)
+			_, _, ld, _ := a.peekStageSize()
+			a.panels.rightDock.width = max(minPanelWidth, ld.right.width-16)
 			a.bumpDock()
 		})
 	}
 
 	// Vertical split dividers for stacked top/bottom sidebars.
-	usableSplitH := max(0, height-3*m)
+	usableSplitH := func() float32 {
+		_, h, _, _ := a.peekStageSize()
+		return max(0, h-3*m)
+	}
 	renderVerticalDivider := func(key, label string, isLeft bool, side *dockSideState) {
-		if usableSplitH <= 0 {
+		if max(0, height-3*m) <= 0 {
 			return
 		}
 		liveRect := func() (x, y, w float32) {
 			_ = dragSig.Get()
-			ld := a.computeDockLayout(width, height)
+			stageW, _, ld, _ := a.currentStageSize()
 			var sideLayout dockSideLayout
 			if isLeft {
 				sideLayout = ld.left
 				x = m
 			} else {
 				sideLayout = ld.right
-				x = max(m, width-m-sideLayout.width)
+				x = max(m, stageW-m-sideLayout.width)
 			}
 			y = sideLayout.topH - 4
 			if ld.floatingCard {
@@ -858,7 +876,7 @@ func (a *application) dockSplitters(dock dockLayout, width, height float32, disa
 				}
 				dragging = true
 				startY = ev.Window.Y
-				ld := a.computeDockLayout(width, height)
+				_, _, ld, _ := a.peekStageSize()
 				if isLeft {
 					startTopH = ld.left.topH
 				} else {
@@ -866,9 +884,13 @@ func (a *application) dockSplitters(dock dockLayout, width, height float32, disa
 				}
 			case ui.PointerMove:
 				if dragging {
+					ush := usableSplitH()
+					if ush <= 0 {
+						return
+					}
 					dy := ev.Window.Y - startY
-					minR := min(0.45, minDockSplitHeight/usableSplitH)
-					next := (startTopH + dy) / usableSplitH
+					minR := min(0.45, minDockSplitHeight/ush)
+					next := (startTopH + dy) / ush
 					side.ratio = max(minR, min(next, 1-minR))
 					a.panels.bumpDrag()
 				}
@@ -880,12 +902,20 @@ func (a *application) dockSplitters(dock dockLayout, width, height float32, disa
 			}
 		})
 		divider.OnShortcut(0, ui.KeyUp, func() {
-			minR := min(0.45, minDockSplitHeight/usableSplitH)
+			ush := usableSplitH()
+			if ush <= 0 {
+				return
+			}
+			minR := min(0.45, minDockSplitHeight/ush)
 			side.ratio = max(minR, side.resolvedRatio()-0.05)
 			a.bumpDock()
 		})
 		divider.OnShortcut(0, ui.KeyDown, func() {
-			minR := min(0.45, minDockSplitHeight/usableSplitH)
+			ush := usableSplitH()
+			if ush <= 0 {
+				return
+			}
+			minR := min(0.45, minDockSplitHeight/ush)
 			side.ratio = min(1-minR, side.resolvedRatio()+0.05)
 			a.bumpDock()
 		})

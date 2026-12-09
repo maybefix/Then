@@ -107,7 +107,7 @@ func (s *manuscriptSearch) move(tab *manuscriptTab, delta int, quick bool) {
 
 func (a *application) replaceFind(tab *manuscriptTab, s *manuscriptSearch, all bool) {
 	matches := s.results.Matches
-	if len(matches) == 0 || tab != a.active || tab != s.tab || tab.editor.Text() != s.snapshot || a.navigationDisabled() || tab.editor.Composing() {
+	if len(matches) == 0 || tab != a.currentEditingTab() || tab != s.tab || tab.editor.Text() != s.snapshot || a.navigationDisabled() || tab.editor.Composing() {
 		return
 	}
 	if all {
@@ -271,9 +271,10 @@ func (a *application) panelSearchView(tab *manuscriptTab, disabled, scrollResult
 		documentOutcome projectSearchOutcome
 	}
 	compute := func() searchSnapshot {
+		curTab := a.currentEditingTab()
 		options := a.searchOptions
 		scope := a.projectSearch.scope
-		if tab == nil && scope == searchDocument {
+		if curTab == nil && scope == searchDocument {
 			scope = searchProject
 			a.projectSearch.scope = scope
 		}
@@ -289,9 +290,9 @@ func (a *application) panelSearchView(tab *manuscriptTab, disabled, scrollResult
 		} else if propertySearch {
 			s.results = document.Search{}
 			s.searched = ""
-			documentOutcome = a.searchCurrentProperties(tab, rawQuery)
+			documentOutcome = a.searchCurrentProperties(curTab, rawQuery)
 		} else {
-			s.update(tab, options, 0)
+			s.update(curTab, options, 0)
 			err = s.results.Err
 		}
 		return searchSnapshot{scope, projectScope, rawQuery, propertySearch, err, documentOutcome}
@@ -319,6 +320,7 @@ func (a *application) panelSearchView(tab *manuscriptTab, disabled, scrollResult
 		s.field("本文を検索", disabled, s.bump).Style(style.Height(style.Fill), style.FontSize(12))
 		ui.Dynamic(func() {
 			_ = rev.Get()
+			t := ui.Current().Theme()
 			ui.Row().Style(style.NoShrink(true), style.Gap(2)).Children(func() {
 				for _, option := range []struct {
 					symbol, label string
@@ -332,13 +334,13 @@ func (a *application) panelSearchView(tab *manuscriptTab, disabled, scrollResult
 					attrs := []style.Attr{style.Radius(4)}
 					if *option.active {
 						attrs = append(attrs,
-							style.Background(style.Palette.Accent.Alpha(.18).Over(colors.strong)),
+							style.Background(t.Accent.Alpha(.18).Over(colors.strong)),
 							style.TextColor(colors.accentStrong),
 						)
 					} else {
 						attrs = append(attrs,
 							style.TextColor(colors.faint),
-							style.Hover(style.Background(style.Palette.Accent.Alpha(.08).Over(colors.strong)), style.TextColor(style.Palette.Text)),
+							style.Hover(style.Background(t.Accent.Alpha(.08).Over(colors.strong)), style.TextColor(style.Palette.Text)),
 						)
 					}
 					button := panelButton(option.label, 27, 25, disabled).Key(option.symbol).Style(attrs...).Checked(*option.active)
@@ -366,6 +368,7 @@ func (a *application) panelSearchView(tab *manuscriptTab, disabled, scrollResult
 		ui.Text("範囲").Style(style.FontSize(10), style.TextColor(colors.faint), style.NoShrink(true))
 		ui.Dynamic(func() {
 			_ = rev.Get()
+			t := ui.Current().Theme()
 			snap := compute()
 			ui.Row().Style(style.Grow(1), style.MinWidth(0), style.Gap(4)).Children(func() {
 				for _, button := range []struct {
@@ -373,7 +376,7 @@ func (a *application) panelSearchView(tab *manuscriptTab, disabled, scrollResult
 					label       string
 					unavailable bool
 				}{
-					{searchDocument, "文書", tab == nil},
+					{searchDocument, "文書", a.currentEditingTab() == nil},
 					{searchProject, localLabel, a.project == nil},
 					{searchLibrary, "ライブラリ", a.project == nil || a.project.LibraryRoot == ""},
 				} {
@@ -381,7 +384,7 @@ func (a *application) panelSearchView(tab *manuscriptTab, disabled, scrollResult
 					current := button.mode == snap.scope
 					background, border, ink := colors.strong, style.Palette.Border, style.Palette.TextMuted
 					if current {
-						background, border, ink = style.Palette.Accent.Alpha(.10).Over(colors.strong), style.Hex("#c9a84a").Alpha(.55), colors.accentStrong
+						background, border, ink = t.Accent.Alpha(.10).Over(colors.strong), style.Hex("#c9a84a").Alpha(.55), colors.accentStrong
 					}
 					attrs := []style.Attr{
 						style.Grow(1), style.MinWidth(0), style.Radius(5),
@@ -453,7 +456,7 @@ func (a *application) panelSearchView(tab *manuscriptTab, disabled, scrollResult
 				_ = rev.Get()
 				snap := compute()
 				label := fmt.Sprintf("%d件を置換", len(s.results.Matches))
-				unavailable, replace := len(s.results.Matches) == 0, func() { a.replaceFind(tab, s, true) }
+				unavailable, replace := len(s.results.Matches) == 0, func() { a.replaceFind(a.currentEditingTab(), s, true) }
 				switch snap.scope {
 				case searchLibrary:
 					label, unavailable, replace = "ライブラリ全体は置換できません", true, nil
@@ -533,12 +536,12 @@ func (a *application) panelSearchView(tab *manuscriptTab, disabled, scrollResult
 			} else if snap.propertySearch {
 				a.projectSearchResults(snap.documentOutcome, snap.scope, snap.rawQuery, false, disabled)
 			} else {
-				a.panelSearchResults(tab, s, disabled)
+				a.panelSearchResults(a.currentEditingTab(), s, disabled)
 			}
 		})
 	}
 	if scrollResults {
-		ui.ScrollView().Key("search results").Style(style.Grow(1), style.MinHeight(0)).ScrollbarAxes(false, true).Children(results)
+		ui.ScrollView().Key("search results").Style(style.Grow(1), style.MinHeight(0)).ScrollbarAxes(false, true).TrackScroll(a.scrollState("panel:search:results")).Children(results)
 	} else {
 		results()
 	}
@@ -564,9 +567,14 @@ func (a *application) panelSearchResults(tab *manuscriptTab, s *manuscriptSearch
 		for i, match := range matches[:min(searchResultLimit, len(matches))] {
 			match := match
 			searchResultRow(snapshot, match, &a.outline, "", disabled, func() {
-				if a.active == tab && tab.editor.Text() == snapshot {
+				if a.currentEditingTab() == tab && tab.editor.Text() == snapshot {
 					tab.editor.SelectMatch(match)
-					tab.editor.Focus()
+					if a.continuous.open && a.continuous.view != nil {
+						a.continuous.view.RevealActive(false)
+						a.continuous.view.Focus()
+					} else {
+						tab.editor.Focus()
+					}
 				}
 			}).Key(i)
 		}

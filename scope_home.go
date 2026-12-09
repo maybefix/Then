@@ -189,7 +189,7 @@ func (a *application) scopeHome(width, height float32) {
 func (a *application) projectHome(width, height float32) {
 	colors := panelTheme()
 	disabled := a.navigationDisabled()
-	scroll := ui.ScrollView().Key("project home scroll").Style(style.Width(style.Fill), style.Height(style.Fill), style.MinHeight(0))
+	scroll := ui.ScrollView().Key("project home scroll").Style(style.Width(style.Fill), style.Height(style.Fill), style.MinHeight(0)).TrackScroll(a.scrollState("scope:project:" + a.project.Path))
 	if font := a.startPageFont(); font != "" {
 		scroll.Style(style.Font(font))
 	}
@@ -261,7 +261,7 @@ func (a *application) libraryHome(width float32) {
 	tableSig := bindField(&h.table)
 
 	disabled := a.navigationDisabled()
-	scroll := ui.ScrollView().Key("library home scroll").Style(style.Width(style.Fill), style.Height(style.Fill), style.MinHeight(0))
+	scroll := ui.ScrollView().Key("library home scroll").Style(style.Width(style.Fill), style.Height(style.Fill), style.MinHeight(0)).TrackScroll(a.scrollState("scope:library:" + a.project.Path))
 	if font := a.startPageFont(); font != "" {
 		scroll.Style(style.Font(font))
 	}

@@ -94,7 +94,7 @@ func (a *application) scenePanelView(disabled bool) {
 	editable := kind == properties.SynopsisText || kind == properties.SynopsisNone
 	rel, manuscript := a.sceneManuscript(tab)
 	pane.Children(func() {
-		ui.ScrollView().Key("scene body").Style(style.Grow(1), style.MinHeight(0)).ScrollbarAxes(false, true).Children(func() {
+		ui.ScrollView().Key("scene body").Style(style.Grow(1), style.MinHeight(0)).ScrollbarAxes(false, true).TrackScroll(a.scrollState("panel:scene")).Children(func() {
 			ui.Column().Style(style.Padding(4, 10, 12), style.Gap(10)).Children(func() {
 				label := properties.LabelOf(properties.SynopsisKey)
 				ui.Column().Key("synopsis").Children(func() {

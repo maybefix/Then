@@ -17,6 +17,12 @@
   - テスト側のみ MyGo 1.0 の仕様変更に合わせて更新（`RoleListBox`/`RoleOption` がアクセシビリティ上で `RoleList`/`RoleListItem`+`Selectable` へ解決される点、`AccessInfo.Bounds` が `ScrollView` にクリップされる点、`PopoverMenuButton` がインウィンドウメニューになった点、`Tooltip` が `Description` に前置される点）。製品側の挙動は従来と同じ。
   - 未確認（コード・Tester 検証のみ）：Windows 実機での Microsoft IME / Google 日本語入力の候補位置と体感遅延、Fluent/Acrylic の OS 背景素材（Mica/Acrylic）、WebView2 埋め込みプレビュー・PrintToPDF、macOS/Linux 実機起動。
 
+## 移行後の修正（2026年12月9日）
+
+- 連続編集で原稿が切り替わると、パンくず、ツリー、補助パネルも切り替わる。パンくずやツリーからの移動は連続編集の中で行う。固定版 Tauri にはフォルダー単位の連続編集がない。`TestContinuousBreadcrumbsAndTreeSync` と `.tmp/continuous-sync-equals-20261209/` の PNG で確認した。プラグインホストの同期は呼び出し経路をコードで確認した。
+- 縦書きの「＝」「゠」は縦向きにし、フォントに縦字形がないときは回転して描く。`TestVerticalFullwidthEqualsOrientation` と同ディレクトリの PNG で確認した。固定版との実機描画の比較は次の節目に行う。
+- Default ライトの面と選択表示、Fluent のタスクバー、ファイルツリー名の進捗色設定は Go 版での変更。`TestDefaultLightSeamlessFolio`、`TestFluentTaskbarChipBorders` と設定の保存・描画テスト、および `.tmp/default-folio-verify-20261209/` と `.tmp/tree-name-color-20261209/` の PNG で確認した。
+
 ## MyGo 1.0 beta.4 の確認状況（2026年12月7日）
 
 - 工数は未測定。確認済みなのは、依存更新時のコンパイルエラーと公式移行ツールの指摘範囲。本文の入力・再描画・日本語 IME を beta.4 で動かす試行は未実施。

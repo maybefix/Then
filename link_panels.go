@@ -79,7 +79,7 @@ func (a *application) connectionsPanelView(disabled bool) {
 	if cache.index != index || cache.file != file.Path {
 		cache.index, cache.file, cache.rows = index, file.Path, index.Backlinks(file.Path)
 	}
-	ui.ScrollView().Key("connections").Style(style.Grow(1), style.MinHeight(0)).ScrollbarAxes(false, true).Children(func() {
+	ui.ScrollView().Key("connections").Style(style.Grow(1), style.MinHeight(0)).ScrollbarAxes(false, true).TrackScroll(a.scrollState("panel:connections")).Children(func() {
 		ui.Column().Style(style.Padding(4, 10, 12), style.Gap(10)).Children(func() {
 			if file.Note {
 				var manuscripts, notes []document.Backlink
@@ -514,7 +514,7 @@ func (a *application) materialPickerView(tab *manuscriptTab, notes []document.Li
 			}
 			act = min(act, len(shown)-1)
 			p.active = act
-			ui.ScrollView().Key("notes").Style(style.Height(float32(min(6, len(shown))*25))).ScrollbarAxes(false, true).Children(func() {
+			ui.ScrollView().Key("notes").Style(style.Height(float32(min(6, len(shown))*25))).ScrollbarAxes(false, true).TrackScroll(a.scrollState("panel:material-picker")).Children(func() {
 				ui.Column().Children(func() {
 					for i, note := range shown {
 						btnStyle := []style.Attr{
@@ -588,7 +588,7 @@ func (a *application) materialLinkDialog() {
 		ui.Column().Style(style.Padding(14), style.Gap(10), style.MinHeight(0)).Children(func() {
 			ui.Text("リンクの行き先").Style(style.FontSize(15), style.FontWeight(650)).Role(ui.RoleHeading)
 			ui.Text("[[" + d.target + "]]").Style(style.FontSize(13))
-			ui.ScrollView().Key("choices").Style(style.MinHeight(0), style.Height(float32(min(6, len(d.files))*71))).ScrollbarAxes(false, true).Children(func() {
+			ui.ScrollView().Key("choices").Style(style.MinHeight(0), style.Height(float32(min(6, len(d.files))*71))).ScrollbarAxes(false, true).TrackScroll(a.scrollState("modal:link-choices")).Children(func() {
 				ui.Column().Style(style.Gap(3)).Children(func() {
 					for _, file := range d.files {
 						name := a.links.index.ShortestName(file.Path)

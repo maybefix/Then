@@ -254,7 +254,7 @@ func (a *application) tauriMigrationDialog() {
 		})
 
 		// Body
-		ui.ScrollView().Key("tauri migration scroll").Style(s.Shrink(1), s.MinHeight(0), s.Width(s.Fill)).ScrollbarAxes(false, true).Children(func() {
+		ui.ScrollView().Key("tauri migration scroll").Style(s.Shrink(1), s.MinHeight(0), s.Width(s.Fill)).ScrollbarAxes(false, true).TrackScroll(a.scrollState("modal:tauri-migration:" + m.phase)).Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.Padding(16, 18), s.Gap(12)).Children(func() {
 				if m.phase == "result" && m.result != nil {
 					a.tauriMigrationResultView(p, m.result)

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -157,6 +158,12 @@ func (a *application) wireEditor(tab *manuscriptTab) {
 		if a.panels.outline.status == panelOpen || a.panels.scene.status == panelOpen {
 			a.bumpPanels()
 		}
+		if a.continuous.open && a.currentEditingTab() == tab {
+			if heading := a.continuousHeadingLine(tab); heading != a.continuous.activeHeading {
+				a.continuous.activeHeading = heading
+				a.bumpTopbar()
+			}
+		}
 	}
 	ed.OnScrollChange = func() {
 		if a.settings.adjacentLinks {
@@ -291,4 +298,28 @@ func bindDialogOpen(open *bool, onClose ...func()) *ui.Signal[bool] {
 // styleHoverPressed returns Hover and Pressed style attributes applying attrs.
 func styleHoverPressed(attrs ...s.Attr) s.Attr {
 	return s.Of(s.Hover(attrs...), s.Pressed(attrs...))
+}
+
+// scrollState returns a persistent ScrollState for key so ScrollViews inside
+// ui.Dynamic regions keep their scroll offset across rebuilds.
+func (a *application) scrollState(key string) *ui.ScrollState {
+	if a.scrollStates == nil {
+		a.scrollStates = make(map[string]*ui.ScrollState)
+	}
+	st := a.scrollStates[key]
+	if st == nil {
+		st = ui.NewScrollState()
+		a.scrollStates[key] = st
+	}
+	return st
+}
+
+// resetScrollStates drops cached ScrollStates matching prefix (e.g. when a
+// modal closes or a view explicitly resets to the top).
+func (a *application) resetScrollStates(prefix string) {
+	for k := range a.scrollStates {
+		if strings.HasPrefix(k, prefix) {
+			delete(a.scrollStates, k)
+		}
+	}
 }

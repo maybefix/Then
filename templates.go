@@ -188,7 +188,7 @@ func (a *application) templateDialogView() {
 			closeButton.Children(func() { panelIcon("close", 14, s.Palette.TextMuted) })
 			closeButton.OnClick(a.closeTemplateDialog)
 		})
-		ui.ScrollView().Style(s.MinHeight(0), s.Shrink(1)).Children(func() {
+		ui.ScrollView().Style(s.MinHeight(0), s.Shrink(1)).TrackScroll(a.scrollState("modal:templates")).Children(func() {
 			ui.Column().Style(s.Padding(14), s.Gap(12)).Children(func() {
 				if !d.confirm {
 					errSig := bindField(&d.err)
