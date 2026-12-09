@@ -139,8 +139,8 @@ func (h *portalHarness) tabPaths() []string {
 func (h *portalHarness) captureSession(state string) {
 	h.t.Helper()
 	dir := os.Getenv("THEN_SESSION_SCREENSHOTS")
-	// The three states compared with Tauri: two in the standard condition, one narrow.
 	if dir == "" || !map[string]bool{"standard-vertical/restored": true, "standard-vertical/moved-missing": true,
+		"standard-vertical/autosave-dirty": true, "standard-vertical/autosave-saved": true,
 		"narrow-horizontal/restored": true}[h.mode.name+"/"+state] {
 		return
 	}
@@ -153,6 +153,56 @@ func (h *portalHarness) captureSession(state string) {
 	encodeErr := png.Encode(f, h.view.Image())
 	if closeErr := f.Close(); encodeErr != nil || closeErr != nil {
 		h.t.Fatalf("capture: %v, close: %v", encodeErr, closeErr)
+	}
+}
+
+func TestRestoredTabsAutosave(t *testing.T) {
+	for _, mode := range portalModes {
+		t.Run(mode.name, func(t *testing.T) {
+			fx := newSessionFixture(t)
+			data, err := json.Marshal(map[string]any{
+				"lastWorkspacePath": fx.work, "lastFilePath": fx.third,
+				"recentWorkspaces": []workspaceRecord{fx.record()},
+				"settings":         map[string]any{"skipStartupPortal": true},
+				"documentTabsByWorkspace": map[string]workspaceTabs{workspaceTabsKey(fx.work): {
+					Tabs:        []persistedTab{{Path: fx.first, Name: filepath.Base(fx.first)}, {Path: fx.third, Name: filepath.Base(fx.third)}},
+					ActiveIndex: 1,
+				}},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			writeSessionState(t, fx, string(data))
+			h := newSessionHarness(t, mode, fx)
+			if !reflect.DeepEqual(h.tabPaths(), []string{fx.first, fx.third}) || h.app.active.file.Path != fx.third {
+				t.Fatalf("restored tabs = %q", h.tabPaths())
+			}
+			h.app.autosaveDelay = autosaveDelay
+			h.app.clock = h.app.ui.ctx.Now
+			tab := h.app.active
+			const original = "# 港\nHarbor の夕方。\n"
+			end := tab.editor.Text().Len()
+			tab.editor.SelectMatch(document.Match{Start: end, End: end})
+			h.view.Frame()
+			beforeCount := tab.characters(h.app.settings.countWhitespace, h.app.settings.countCode)
+			h.find("保存済み")
+			h.view.Compose("ついき", 3)
+			h.find("未保存")
+			h.view.Advance(time.Second)
+			assertFileBytes(t, fx.third, original)
+			h.view.Type("追記")
+			h.find("未保存")
+			h.find(fmt.Sprintf("%d文字", beforeCount+2))
+			h.captureSession("autosave-dirty")
+			h.view.Advance(500 * time.Millisecond)
+			assertFileBytes(t, fx.third, original)
+			h.view.Advance(200 * time.Millisecond)
+			h.find("保存中")
+			h.waitAutosave(tab)
+			h.find("保存済み")
+			assertFileBytes(t, fx.third, original+"追記")
+			h.captureSession("autosave-saved")
+		})
 	}
 }
 
