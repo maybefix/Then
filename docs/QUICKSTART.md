@@ -22,7 +22,7 @@ Then は、縦書きと横書きで原稿を書ける執筆アプリです。原
 
 ## 1. インストールと初回起動
 
-1. [GitHub Releases](https://github.com/maybefix/Then/releases/tag/v0.8.0) から Windows x64 向けインストーラー（`Then-0.8.0-windows-amd64-setup.exe`）をダウンロードし、実行して画面の案内に従います。詳しい導入・更新・アンインストール手順は [配布とインストール](../DISTRIBUTION.md) を参照してください。
+1. [GitHub Releases](https://github.com/maybefix/Then/releases/latest) から Windows x64 向けインストーラー（`Then-<バージョン>-windows-amd64-setup.exe`）をダウンロードし、実行して画面の案内に従います。詳しい導入・更新・アンインストール手順は [配布とインストール](../DISTRIBUTION.md) を参照してください。
 2. 初めて Then を起動すると、作品をまとめて保管するフォルダー（**ライブラリ**）を作る案内画面が表示されます。保存場所と名前を確認して作成すると、起動ポータルが開きます。
 
 ![起動ポータル](images/quickstart/01-portal.png)

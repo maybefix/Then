@@ -24,7 +24,7 @@ Then は Tauri 版 Then（識別子 `local.then`）と実行ファイル・設�
 
 ### ユーザー領域への新規インストール（管理者権限不要）
 
-`Then-0.8.02-windows-amd64-setup.exe` をダウンロードし、ダブルクリックして案内に従います。 [Then 0.8.02](https://github.com/maybefix/Then/releases/tag/v0.8.02)
+最新リリースの `Then-<バージョン>-windows-amd64-setup.exe` をダウンロードし、ダブルクリックして案内に従います。 [最新のリリース](https://github.com/maybefix/Then/releases/latest)
 
 リポジトリからビルドした実行ファイルを導入する場合は、リポジトリのルートで次を実行します。
 
@@ -103,13 +103,14 @@ powershell -NoProfile -File .\scripts\build-store-msix.ps1 -IdentityName '<Name>
 powershell -ExecutionPolicy Bypass -File .\scripts\build-release.ps1 -AllPlatforms
 ```
 
-`dist/` に `Then.exe`、`Then-0.8.02-windows-amd64.zip`、`SHA256SUMS.txt`（および `-AllPlatforms` 時は macOS arm64 / Linux amd64 バイナリ）を生成します。
+`dist/` に `Then.exe`、`Then-<バージョン>-windows-amd64.zip`、`SHA256SUMS.txt`（および `-AllPlatforms` 時は macOS arm64 / Linux amd64 バイナリ）を生成します。
 ZIP には配布ガイド、インストール・アンインストール用スクリプト、第三者ライセンスを同梱します。公開前の成果物はローカルまたは GitHub Actions の手動実行から取得できます。
 
 セットアップ EXE を作るには、Windows x64 の ZIP と NSIS の `makensis.exe` を用意します。
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-windows-installer.ps1 -PackagePath .\dist\Then-0.8.02-windows-amd64.zip
+$version = (Get-Content .\internal\release\VERSION -Raw).Trim()
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-windows-installer.ps1 -PackagePath ".\dist\Then-$version-windows-amd64.zip"
 ```
 
 `makensis.exe` が PATH にないときは `-Makensis` でフルパスを指定できます。セットアップ EXE は既定で ZIP と同じフォルダーに生成されます。

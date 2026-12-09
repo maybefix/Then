@@ -104,6 +104,7 @@
 
 ## 現在地（2026年12月9日）
 
+- 0.8.1 の公開対象は、MyGo 1.0 beta.4 移行後の変更と PR #91 の復元タブの自動保存修正を含む。GitHub Releases 向けの配布物は Windows x64 の NSIS セットアップ EXE。
 - MyGo 1.0 移行後、前回のセッションから復元した原稿タブで、入力しても「保存済み」と文字数が変わらず、自動保存が始まらないことがあった。復元時にも通常のタブと同じ `newTab` を使い、本文の変更通知を登録するよう修正した。`TestRestoredTabsAutosave` で縦書き・横書きの IME 入力、保存状態、文字数、ディスクへの書き込みを確認した。描画 PNG は `.tmp/autosave-status-20261209/`。
 - MyGo 1.0 beta.4 への移行と、その後の回帰修正・画面調整を `main` へ統合する対象にまとめた。Windows 実機での日本語 IME・長文の操作感・OS 背景素材・WebView2 の確認項目は「次の作業」に記載した。
 - 連続編集モードで別ファイルへ移動したときにパンくずリスト（ファイル・見出し）とファイルツリーの選択中ファイル・補助パネル（見出し・検索パネル等）が連動するよう修正した（`continuous.go`・`panels.go`・`reactive.go`・`breadcrumbs.go`・`project_tree_outline.go`・`search.go`・`continuous_mode_windows_test.go`）。`OnActiveChange` および連続編集内のファイル／フォルダ／見出しクリック時に `topbar`・`panels`・`search` シグナルとプラグインホストを更新し、`panelLayer` の `ui.Dynamic` 内と `panelSearchView` が古い `tab` を掴んでいた問題を `a.currentEditingTab()` 参照へ修正。パンくず・ファイルツリー見出しクリックも連続編集対象ファイルなら連続編集のままジャンプし、裏の通常タブ（`a.active`）や通常タブモードの挙動には影響しない。あわせて、縦書き時の全角「＝」（`U+FF1D`）およびダブルハイフン「゠」（`U+30A0`）を縦向き（OpenType `vert` 優先・非対応時は90度回転、横書き・縦中横は正立維持）に修正した（`internal/editor/glyphs.go`・`internal/editor/glyphs_windows_test.go`）。`TestContinuousBreadcrumbsAndTreeSync`・`TestContinuousEditingMode`・`TestAppTypingRetainedWorkBudget`・`TestVerticalFullwidthEqualsOrientation`・`mygo vet ./...` 0 件および PNG（`.tmp/continuous-sync-equals-20261209/`）で確認。
@@ -222,7 +223,7 @@
 ## 次の作業
 
 1. MyGo 1.0 beta.4 に移行した開発版を Windows 実機で確認する（復元したタブでの日本語 IME と自動保存、10万字の原稿での入力・スクロール、Default ライト、Fluent/Acrylic の OS 背景素材とタスクバー、WebView2 の PDF プレビュー）。Microsoft Store 対応は保留中。
-2. 0.8.02 の公開後は、Windows 実機での導入、縦書きの「─」の表示、ファイルツリーの進捗操作、Fluent の配置に関する報告を確認する。
+2. 0.8.1 の公開後は、Windows 実機での更新、復元タブの自動保存、縦書きとパネル配置に関する報告を確認する。
 3. 次の Windows の節目の QA で、Canvas のネイティブウィンドウ間ドラッグ、コメント折り畳み連続表示の補正、エクスポート画面の WebView2 埋め込みプレビュー、プラグインの実機操作、Windows ユーザー領域インストーラの実機導入・更新・共存確認、および固定版 Tauri の Microsoft IME 再変換時間を確認する。IME は選択語の左に出る候補を含む範囲で測る。
 4. macOS arm64 と Linux amd64 の実機環境で起動・日本語 IME・描画・保存を確認する。タイプライター追従では、補間と IME 候補の位置も確認する。確認できた組み合わせから公開対象へ加える。
 5. タブのドラッグ並べ替えを移植するときに、固定版と同様にタブ列の端で自動スクロールさせる。
