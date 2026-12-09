@@ -10,7 +10,6 @@ import (
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
 	"thennative/internal/editor"
-	"thennative/internal/platform"
 )
 
 // The restart state follows Then 6b8766b: the work's tabs in
@@ -235,11 +234,8 @@ func (a *application) savedCursor(path string) (cursorPosition, bool) {
 	return cursorPosition{}, false
 }
 
-// restoreTabPosition applies the saved caret, then the saved viewport.
-func (a *application) restoreTabPosition(tab *manuscriptTab, view *viewportState) {
-	if position, ok := a.savedCursor(tab.file.Path); ok {
-		tab.editor.RestoreCaret(position.Offset, position.Length)
-	}
+// restoreTabViewport applies the saved viewport after newTab restores the caret.
+func (tab *manuscriptTab) restoreTabViewport(view *viewportState) {
 	if view != nil && (view.WritingMode == writingVertical || view.WritingMode == writingHorizontal) {
 		tab.viewport = view
 		tab.editor.RestoreViewport(editor.ViewportState{TextLength: view.TextLength,
@@ -468,9 +464,9 @@ func (a *application) restoreWorkspaceTabs(project *document.Project) (string, b
 				a.state.CursorPositions[r.path] = position
 			}
 		}
-		tab := &manuscriptTab{editor: editor.New(text, platform.DefaultFont(), float32(a.settings.size)), file: file,
-			scope: project.Path}
-		a.restoreTabPosition(tab, r.saved.ViewportState)
+		tab := a.newTab(text, file)
+		tab.scope = project.Path
+		tab.restoreTabViewport(r.saved.ViewportState)
 		opened = append(opened, tab)
 		sources = append(sources, r.index)
 	}
