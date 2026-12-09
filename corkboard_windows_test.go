@@ -66,7 +66,7 @@ func TestCorkboardViewEditReorderAndNavigation(t *testing.T) {
 	h := startSessionWork(t, portalModes[0], fx)
 	h.view.Frame()
 	// Close the floating files panel so the corkboard cards are unobstructed for inspection.
-	if _, ok := h.view.Access("ファイル・見出しパネルを閉じる"); ok {
+	if _, ok := h.view.AccessNamed("ファイル・見出しパネルを閉じる"); ok {
 		h.click("ファイル・見出しパネルを閉じる")
 	}
 
@@ -76,7 +76,7 @@ func TestCorkboardViewEditReorderAndNavigation(t *testing.T) {
 	if !ok {
 		t.Fatal("コルクボード mode menu item missing")
 	}
-	h.view.ClickAt(item.Bounds.X+item.Bounds.W/2, item.Bounds.Y+item.Bounds.H/2)
+	h.view.ClickAt(ui.Point{X: item.Bounds.X + item.Bounds.W/2, Y: item.Bounds.Y + item.Bounds.H/2})
 	h.view.Frame()
 	h.view.Frame()
 
@@ -116,7 +116,7 @@ func TestCorkboardViewEditReorderAndNavigation(t *testing.T) {
 		t.Fatal("subfolder should not appear as a corkboard card")
 	}
 	for _, label := range []string{"執筆中", "推敲中", "完了", "未着手", "アーカイブ"} {
-		if _, ok := h.view.Access(label); !ok {
+		if _, ok := h.view.AccessNamed(label); !ok {
 			t.Errorf("progress mark %q missing", label)
 		}
 	}
@@ -128,7 +128,7 @@ func TestCorkboardViewEditReorderAndNavigation(t *testing.T) {
 	if !ok {
 		t.Fatal("card group 01-港の朝 missing")
 	}
-	h.view.ClickAt(card1.Bounds.X+card1.Bounds.W/2, card1.Bounds.Y+card1.Bounds.H/2)
+	h.view.ClickAt(ui.Point{X: card1.Bounds.X + card1.Bounds.W/2, Y: card1.Bounds.Y + card1.Bounds.H/2})
 	h.view.Frame()
 	if !samePath(h.app.corkboard.editing, closedPath) {
 		t.Fatalf("expected editing %q, got %q", closedPath, h.app.corkboard.editing)
@@ -155,7 +155,7 @@ func TestCorkboardViewEditReorderAndNavigation(t *testing.T) {
 	if !ok {
 		t.Fatal("card group 03-霧笛 missing")
 	}
-	h.view.ClickAt(card3.Bounds.X+card3.Bounds.W/2, card3.Bounds.Y+card3.Bounds.H/2)
+	h.view.ClickAt(ui.Point{X: card3.Bounds.X + card3.Bounds.W/2, Y: card3.Bounds.Y + card3.Bounds.H/2})
 	h.view.Frame()
 	h.app.corkboard.draft = "破棄されるべき概要"
 	h.view.Key(0, ui.KeyEscape)
@@ -173,7 +173,7 @@ func TestCorkboardViewEditReorderAndNavigation(t *testing.T) {
 	if !ok {
 		t.Fatal("card group 02-灯台へ.md missing")
 	}
-	h.view.ClickAt(card2.Bounds.X+card2.Bounds.W/2, card2.Bounds.Y+card2.Bounds.H/2)
+	h.view.ClickAt(ui.Point{X: card2.Bounds.X + card2.Bounds.W/2, Y: card2.Bounds.Y + card2.Bounds.H/2})
 	h.view.Frame()
 	h.app.corkboard.draft = "灯台守から真鍮の鍵を受け取る。"
 	h.view.Key(0, ui.KeyEnter)
@@ -191,14 +191,14 @@ func TestCorkboardViewEditReorderAndNavigation(t *testing.T) {
 	if !ok {
 		t.Fatal("card group 04-帰路.md missing")
 	}
-	h.view.ClickAt(card4.Bounds.X+card4.Bounds.W/2, card4.Bounds.Y+card4.Bounds.H/2)
+	h.view.ClickAt(ui.Point{X: card4.Bounds.X + card4.Bounds.W/2, Y: card4.Bounds.Y + card4.Bounds.H/2})
 	h.view.Frame()
 	if h.app.corkboard.editing != "" {
 		t.Fatalf("readonly synopsis entered edit mode: %q", h.app.corkboard.editing)
 	}
 
 	// 5. External change conflict prompt: "この概要で上書きする" keeps external body.
-	h.view.ClickAt(card1.Bounds.X+card1.Bounds.W/2, card1.Bounds.Y+card1.Bounds.H/2)
+	h.view.ClickAt(ui.Point{X: card1.Bounds.X + card1.Bounds.W/2, Y: card1.Bounds.Y + card1.Bounds.H/2})
 	h.view.Frame()
 	external := "\uFEFF---\r\nunknown: [灯台, 7]\r\nsynopsis: 朝霧の港で古い封筒を拾う場面。\r\n---\r\n# 第一話\r\n他アプリで追記した本文。\r\n"
 	if err := os.WriteFile(closedPath, []byte(external), 0o644); err != nil {
@@ -226,12 +226,12 @@ func TestCorkboardViewEditReorderAndNavigation(t *testing.T) {
 	card3, _ = h.view.AccessByRole(ui.RoleGroup, "03-霧笛")
 	x0, y0 := card3.Bounds.X+card3.Bounds.W/2, card3.Bounds.Y+16
 	x1, y1 := card1.Bounds.X+20, card1.Bounds.Y+16
-	h.view.Press(x0, y0)
+	h.view.Press(ui.Point{X: x0, Y: y0}, 0)
 	for i := 1; i <= 8; i++ {
-		h.view.Move(x0+(x1-x0)*float32(i)/8, y0+(y1-y0)*float32(i)/8)
+		h.view.MoveTo(ui.Point{X: x0 + (x1-x0)*float32(i)/8, Y: y0 + (y1-y0)*float32(i)/8})
 		h.view.Frame()
 	}
-	h.view.Release(x1, y1)
+	h.view.Release(ui.Point{X: x1, Y: y1})
 	h.view.Frame()
 	h.view.Frame()
 	reordered := h.app.corkboardFiles(fx.work)
@@ -277,8 +277,8 @@ func TestCorkboardViewEditReorderAndNavigation(t *testing.T) {
 		t.Fatal("card head 03-霧笛 missing")
 	}
 	h.view.Advance(time.Second)
-	h.view.ClickAt(head3.Bounds.X+head3.Bounds.W/2, head3.Bounds.Y+head3.Bounds.H/2)
-	h.view.ClickAt(head3.Bounds.X+head3.Bounds.W/2, head3.Bounds.Y+head3.Bounds.H/2)
+	h.view.ClickAt(ui.Point{X: head3.Bounds.X + head3.Bounds.W/2, Y: head3.Bounds.Y + head3.Bounds.H/2})
+	h.view.ClickAt(ui.Point{X: head3.Bounds.X + head3.Bounds.W/2, Y: head3.Bounds.Y + head3.Bounds.H/2})
 	h.settle()
 	h.view.Frame()
 	if h.app.corkboard.open {
@@ -290,7 +290,7 @@ func TestCorkboardViewEditReorderAndNavigation(t *testing.T) {
 
 	// 9. Narrow window renders responsive 2-column corkboard grid cleanly.
 	narrow := startSessionWork(t, portalModes[2], fx)
-	if _, ok := narrow.view.Access("ファイル・見出しパネルを閉じる"); ok {
+	if _, ok := narrow.view.AccessNamed("ファイル・見出しパネルを閉じる"); ok {
 		narrow.click("ファイル・見出しパネルを閉じる")
 	}
 	narrow.app.openCorkboard()

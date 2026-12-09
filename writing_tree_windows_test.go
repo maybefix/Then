@@ -63,7 +63,7 @@ func TestWritingTreeNavigation(t *testing.T) {
 			rowClick := func(path string) {
 				h.reveal(path)
 				r := h.row(path).Bounds
-				h.view.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+				h.view.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 				portal.settle()
 			}
 			shot := func(label string) { writingTreeShot(t, portal, label) }
@@ -79,9 +79,7 @@ func TestWritingTreeNavigation(t *testing.T) {
 			h.reveal(cape)
 			portal.clickRole(ui.RoleMenuButton, "進捗: 推敲中")
 			shot("progress-menu")
-			if err := h.view.ChooseMenuItem("未着手"); err != nil {
-				t.Fatal(err)
-			}
+			portal.click("未着手")
 			portal.settle()
 			portal.find("進捗: 未着手")
 			portal.find("未着手を含む")
@@ -111,18 +109,14 @@ func TestWritingTreeNavigation(t *testing.T) {
 			}
 			shot("heading-jump")
 			portal.click("進捗で絞り込む：すべての進捗")
-			if err := h.view.ChooseMenuItem("アーカイブ"); err != nil {
-				t.Fatal(err)
-			}
+			portal.click("アーカイブ")
 			h.view.Frame()
 			if !h.hasRow(archived) || h.hasRow(note) || h.hasRow(draft) {
 				t.Fatal("archive filtering did not keep just the archived manuscript")
 			}
 			shot("archived")
 			portal.click("進捗で絞り込む：アーカイブ")
-			if err := h.view.ChooseMenuItem("すべての進捗"); err != nil {
-				t.Fatal(err)
-			}
+			portal.click("すべての進捗")
 			h.view.Frame()
 			portal.click("原稿")
 			if h.hasRow(draft) || !h.hasRow(note) {
@@ -216,7 +210,7 @@ func writingTreeShot(t *testing.T, h *portalHarness, label string) {
 	if dir == "" {
 		return
 	}
-	h.view.Move(0, 0)
+	h.view.MoveTo(ui.Point{X: 0, Y: 0})
 	h.view.Frame()
 	f, err := os.Create(filepath.Join(dir, "go-writing-tree-"+h.mode.name+"-"+label+".png"))
 	if err != nil {

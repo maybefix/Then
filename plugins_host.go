@@ -31,17 +31,17 @@ type registeredCommand struct {
 
 type registeredView struct {
 	view   plugin.View
-	render func(c *ui.Context)
+	render func()
 }
 
 type registeredScreen struct {
 	screen plugin.Screen
-	render func(c *ui.Context)
+	render func()
 }
 
 type registeredModal struct {
 	modal  plugin.Modal
-	render func(c *ui.Context)
+	render func()
 }
 
 type workspaceListener struct {
@@ -411,7 +411,10 @@ func (a *application) pluginWorkspaceSnapshot() plugin.WorkspaceSnapshot {
 }
 
 func (a *application) closePluginScreen() {
-	a.plugins.screenOpen = false
+	if a.plugins.screenOpen {
+		a.plugins.screenOpen = false
+		a.bumpApp()
+	}
 }
 
 func (a *application) openPluginScreen(screenKey string) {
@@ -424,6 +427,7 @@ func (a *application) openPluginScreen(screenKey string) {
 	a.focusMode = false
 	a.plugins.activeScreenKey = screenKey
 	a.plugins.screenOpen = true
+	a.bumpApp()
 }
 
 func (a *application) executePluginCommand(pluginID, commandID string) {
@@ -1011,7 +1015,7 @@ func (h *scopedNativeHost) RegisterCommand(cmd plugin.Command, handler func()) (
 	}, nil
 }
 
-func (h *scopedNativeHost) RegisterToolView(view plugin.View, render func(c *ui.Context)) (func(), error) {
+func (h *scopedNativeHost) RegisterToolView(view plugin.View, render func()) (func(), error) {
 	if err := h.require(plugin.PermViews); err != nil {
 		return nil, err
 	}
@@ -1029,15 +1033,17 @@ func (h *scopedNativeHost) RegisterToolView(view plugin.View, render func(c *ui.
 	})
 	h.app.plugins.views = append(h.app.plugins.views, registeredView{view: view, render: render})
 	h.app.pluginPanelWindow(pluginPanelID(view.PluginID, view.ID))
+	h.app.bumpDock()
 	id := view.ID
 	return func() {
 		h.app.plugins.views = slices.DeleteFunc(h.app.plugins.views, func(rv registeredView) bool {
 			return rv.view.PluginID == h.manifest.ID && rv.view.ID == id
 		})
+		h.app.bumpDock()
 	}, nil
 }
 
-func (h *scopedNativeHost) RegisterScreen(screen plugin.Screen, render func(c *ui.Context)) (func(), error) {
+func (h *scopedNativeHost) RegisterScreen(screen plugin.Screen, render func()) (func(), error) {
 	if err := h.require(plugin.PermViews); err != nil {
 		return nil, err
 	}
@@ -1057,6 +1063,7 @@ func (h *scopedNativeHost) RegisterScreen(screen plugin.Screen, render func(c *u
 		return rs.screen.PluginID == screen.PluginID && rs.screen.ID == screen.ID
 	})
 	h.app.plugins.screens = append(h.app.plugins.screens, registeredScreen{screen: screen, render: render})
+	h.app.bumpTopbar()
 	id := screen.ID
 	return func() {
 		h.app.plugins.screens = slices.DeleteFunc(h.app.plugins.screens, func(rs registeredScreen) bool {
@@ -1064,11 +1071,12 @@ func (h *scopedNativeHost) RegisterScreen(screen plugin.Screen, render func(c *u
 		})
 		if h.app.plugins.screenOpen && h.app.activePluginScreen() == nil {
 			h.app.plugins.screenOpen = false
+			h.app.bumpApp()
 		}
 	}, nil
 }
 
-func (h *scopedNativeHost) RegisterModal(modal plugin.Modal, render func(c *ui.Context)) (func(), error) {
+func (h *scopedNativeHost) RegisterModal(modal plugin.Modal, render func()) (func(), error) {
 	if err := h.require(plugin.PermViews); err != nil {
 		return nil, err
 	}
@@ -1089,6 +1097,7 @@ func (h *scopedNativeHost) RegisterModal(modal plugin.Modal, render func(c *ui.C
 		})
 		if h.app.plugins.activeModalKey == h.manifest.ID+":"+id {
 			h.app.plugins.activeModalKey = ""
+			h.app.bumpModals()
 		}
 	}, nil
 }
@@ -1100,6 +1109,7 @@ func (h *scopedNativeHost) OpenView(id string) error {
 	for _, sc := range h.app.plugins.screens {
 		if sc.screen.PluginID == h.manifest.ID && sc.screen.ID == id {
 			h.app.openPluginScreen(sc.screen.PluginID + ":" + sc.screen.ID)
+			h.app.bumpApp()
 			return nil
 		}
 	}
@@ -1107,6 +1117,7 @@ func (h *scopedNativeHost) OpenView(id string) error {
 		if v.view.PluginID == h.manifest.ID && v.view.ID == id {
 			h.app.closePluginScreen()
 			h.app.openPanel(h.app.pluginPanelWindow(pluginPanelID(v.view.PluginID, v.view.ID)))
+			h.app.bumpApp()
 			return nil
 		}
 	}
@@ -1120,6 +1131,7 @@ func (h *scopedNativeHost) OpenModal(id string) error {
 	for _, m := range h.app.plugins.modals {
 		if m.modal.PluginID == h.manifest.ID && m.modal.ID == id {
 			h.app.plugins.activeModalKey = h.manifest.ID + ":" + id
+			h.app.bumpModals()
 			return nil
 		}
 	}
@@ -1138,6 +1150,7 @@ func (h *scopedNativeHost) CloseModal(id string) bool {
 		return false
 	}
 	h.app.plugins.activeModalKey = ""
+	h.app.bumpModals()
 	return true
 }
 
@@ -1157,6 +1170,7 @@ func (h *scopedNativeHost) SetStatusItem(item plugin.StatusItem) error {
 		return it.PluginID == item.PluginID && it.ID == item.ID
 	})
 	h.app.plugins.statusItems = append(h.app.plugins.statusItems, item)
+	h.app.bumpStatus()
 	return nil
 }
 
@@ -1167,6 +1181,7 @@ func (h *scopedNativeHost) RemoveStatusItem(id string) error {
 	h.app.plugins.statusItems = slices.DeleteFunc(h.app.plugins.statusItems, func(it plugin.StatusItem) bool {
 		return it.PluginID == h.manifest.ID && it.ID == id
 	})
+	h.app.bumpStatus()
 	return nil
 }
 

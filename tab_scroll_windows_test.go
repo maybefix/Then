@@ -53,7 +53,7 @@ func TestDocumentTabStripScrolls(t *testing.T) {
 		t.Fatal("no new tab button")
 	}
 	stripRight := plus.Bounds.X
-	if h.app.tabScroll.MaxX <= 0 {
+	if h.app.tabScroll.MaxX() <= 0 {
 		t.Fatal("tab strip does not overflow with 14 tabs")
 	}
 	// The last opened tab is active and revealed at the end.
@@ -61,7 +61,7 @@ func TestDocumentTabStripScrolls(t *testing.T) {
 		t.Fatalf("active last tab not revealed: %v right of %v", r.X+r.W, stripRight)
 	}
 	first := tabBounds(paths[0])
-	if first.X+first.W > 0 && h.app.tabScroll.X == 0 {
+	if first.X+first.W > 0 && h.app.tabScroll.X() == 0 {
 		t.Fatal("strip did not scroll to reveal the active tab")
 	}
 	snap := func(name string) {
@@ -86,28 +86,28 @@ func TestDocumentTabStripScrolls(t *testing.T) {
 	// A vertical wheel turn upward scrolls the strip back to the start.
 	y := plus.Bounds.Y + plus.Bounds.H/2
 	for range 40 {
-		h.view.Wheel(stripRight/2, y, 0, -120)
+		h.view.Wheel(ui.Point{X: stripRight / 2, Y: y}, 0, -120, false, 0)
 		h.view.Advance(40 * time.Millisecond)
 		h.view.Frame()
 	}
 	h.view.Advance(time.Second)
 	h.view.Frame()
-	if h.app.tabScroll.X != 0 {
-		t.Fatalf("wheel up left the strip at %v", h.app.tabScroll.X)
+	if h.app.tabScroll.X() != 0 {
+		t.Fatalf("wheel up left the strip at %v", h.app.tabScroll.X())
 	}
 	if r := tabBounds(paths[0]); r.X < 0 {
 		t.Fatalf("first tab still hidden at %v", r.X)
 	}
 	snap("tabs-start.png")
 	// Wheel down goes to the end; the tabs are still clickable afterwards.
-	h.view.Wheel(stripRight/2, y, 0, 240)
+	h.view.Wheel(ui.Point{X: stripRight / 2, Y: y}, 0, 240, false, 0)
 	h.view.Advance(time.Second)
 	h.view.Frame()
-	if h.app.tabScroll.X <= 0 {
+	if h.app.tabScroll.X() <= 0 {
 		t.Fatal("wheel down did not scroll the strip")
 	}
 	r := tabBounds(paths[5])
-	h.view.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+	h.view.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	h.view.Frame()
 	if h.app.active != h.tabOf(paths[5]) {
 		t.Fatal("clicking a scrolled tab did not select it")
@@ -116,8 +116,8 @@ func TestDocumentTabStripScrolls(t *testing.T) {
 		t.Fatalf("selected tab out of view: %v", r)
 	}
 	// Ctrl+wheel is left alone.
-	before := h.app.tabScroll.X
-	if h.app.tabStripWheel(ui.InputEvent{Kind: ui.InputScroll, DY: 120, Mods: ui.Ctrl}) || h.app.tabScroll.X != before {
+	before := h.app.tabScroll.X()
+	if h.app.tabStripWheel(ui.ScrollEvent{DY: 120, Mods: ui.Ctrl}) || h.app.tabScroll.X() != before {
 		t.Fatal("Ctrl+wheel scrolled the tabs")
 	}
 	snap("tabs-clicked.png")

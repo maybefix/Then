@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/brand"
 )
@@ -20,11 +21,11 @@ func TestBrandPortalLogoAndThenSerif(t *testing.T) {
 
 	// Verify Then Serif renders visibly different glyphs from the default UI italic font.
 	renderWordmark := func(font string) []byte {
-		view := ui.NewTester(func(c *ui.Context) {
-			ui.Box(c).Fill().Background(ui.Hex("#ffffff")).Padding(12).Children(func() {
-				el := ui.Text(c, "Then").FontSize(24).FontWeight(400).Italic().LineHeight(1).TextColor(ui.Hex("#10233e"))
+		view := ui.NewTester(func() {
+			ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Hex("#ffffff")), s.Padding(12)).Children(func() {
+				el := ui.Text("Then").Style(s.FontSize(24), s.FontWeight(400), s.Italic(true), s.LineHeight(1), s.TextColor(s.Hex("#10233e")))
 				if font != "" {
-					el.Font(font)
+					el.Style(s.Font(font))
 				}
 			})
 		}, 140, 56)
@@ -76,7 +77,7 @@ func TestBrandPortalLogoAndThenSerif(t *testing.T) {
 	for _, tc := range cases {
 		h := newPortalHarness(t, tc.mode, fx, state)
 		h.app.startPageEditorFont = tc.startEditorFont
-		h.view.Move(0, 0)
+		h.view.MoveTo(ui.Point{X: 0, Y: 0})
 		h.settle()
 		shot := h.view.Image()
 

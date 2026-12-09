@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/notation"
 )
@@ -45,7 +46,8 @@ func (a *application) toggleOutline() {
 	}
 }
 
-func (a *application) outlineView(c *ui.Context, tab *manuscriptTab, closeButton ui.Element, disabled bool) {
+func (a *application) outlineView(tab *manuscriptTab, closeButton ui.Element, disabled bool) {
+	c := ui.Current()
 	o := &a.outline
 	text := tab.editor.CommittedText()
 	o.update(text)
@@ -74,19 +76,20 @@ func (a *application) outlineView(c *ui.Context, tab *manuscriptTab, closeButton
 	if focus {
 		o.focus = false
 	}
-	t, colors := c.Theme(), panelTheme(c)
-	ui.Column(c.Key(tab)).Grow(1).MinHeight(0).Role(ui.RoleNavigation).
+	t, colors := c.Theme(), panelTheme()
+	ui.Column().Key(tab).Style(s.Grow(1), s.MinHeight(0)).Role(ui.RoleNavigation).
 		Label("現在の原稿の見出し").Children(func() {
 		if len(o.headings) == 0 {
 			if focus {
 				closeButton.Focus()
 			}
-			ui.Text(c, "見出しがありません").FontSize(12).TextColor(t.TextMuted).Padding(10, 12)
+			ui.Text("見出しがありません").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Padding(10, 12))
 			return
 		}
-		ui.Scroll(c).Grow(1).MinHeight(0).Padding(2, 0, 8).FocusGroup(ui.Vertical).Children(func() {
+		ui.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Padding(2, 0, 8)).TrackScroll(a.scrollState(fmt.Sprintf("panel:outline:%p", tab))).FocusGroup(ui.Vertical).Children(func() {
 			hiddenDepth := len(chain)
 			for i, heading := range o.headings {
+				heading := heading
 				if heading.Depth > hiddenDepth {
 					continue
 				}
@@ -99,39 +102,38 @@ func (a *application) outlineView(c *ui.Context, tab *manuscriptTab, closeButton
 				}
 				current := chain[heading.Depth] == i
 				indent := 47 + float32(heading.Depth)*16
-				rowContext := c.Key(heading.Line)
-				ui.Box(rowContext).FillWidth().Height(25).Shrink(0).Children(func() {
+				ui.Box().Key(heading.Line).Style(s.Width(s.Fill), s.Height(25), s.NoShrink(true)).Children(func() {
 					level := fmt.Sprintf("H%d", heading.Level)
 					label := fmt.Sprintf("%s %s、%d行目", level, heading.Title, heading.Line+1)
-					row := ui.ButtonBase(rowContext).Label(label).Tooltip(heading.Title).
-						Fill().Padding(0, 12, 0, indent).Gap(5).AlignItems(ui.Center).
-						Justify(ui.Start).FocusRingOffset(-2).Disabled(disabled).AccessSelected(current)
-					ink := t.TextMuted
+					rowAttrs := []s.Attr{
+						s.Width(s.Fill), s.Height(s.Fill), s.Padding(0, 12, 0, indent), s.Gap(5),
+						s.Align(s.Center), s.Justify(s.Start),
+					}
 					if current {
-						row.Background(ui.Hex("#ffffff").Alpha(.035))
-						ink = colors.accentStrong
-					} else if row.Hovered() || row.Pressed() {
-						row.Background(ui.Hex("#ffffff").Alpha(.035))
-						ink = t.Text
+						rowAttrs = append(rowAttrs, s.TextColor(colors.accentStrong), s.Background(s.Hex("#ffffff").Alpha(.035)))
+					} else {
+						rowAttrs = append(rowAttrs, s.TextColor(s.Palette.TextMuted), styleHoverPressed(s.Background(s.Hex("#ffffff").Alpha(.035)), s.TextColor(s.Palette.Text)))
 					}
 					if o.jumpedTab == tab && o.jumpedTo == key {
-						row.Background(t.Accent.Alpha(.16).Over(t.Background))
+						rowAttrs = append(rowAttrs, s.Background(t.Accent.Alpha(.16).Over(t.Background)))
 					}
+					row := ui.ButtonBase().Label(label).Tooltip(heading.Title).
+						Style(rowAttrs...).FocusRingOffset(-2).Disabled(disabled).AccessSelected(current)
 					if focus && (i == max(0, active) || collapsed && current) {
-						row.Focus()
+						row.AutoFocus()
 					}
 					row.Children(func() {
 						mark := "#"
 						if tab.file.Path == "" {
 							mark = level
 						}
-						ui.Text(c, mark).FontSize(10).TextColor(colors.faint).Width(28).Shrink(0).SingleLine().Role(ui.RoleNone)
-						ui.Text(c, heading.Title).FontSize(12).TextColor(ink).MinWidth(0).Grow(1).
-							SingleLine().Ellipsis("…").Role(ui.RoleNone)
+						ui.Text(mark).Style(s.FontSize(10), s.TextColor(colors.faint), s.Width(28), s.NoShrink(true), s.SingleLine(true)).Role(ui.RoleNone)
+						ui.Text(heading.Title).Style(s.FontSize(12), s.MinWidth(0), s.Grow(1), s.SingleLine(true), s.Ellipsis("…")).Role(ui.RoleNone)
 						count := formatCount(heading.SectionCount)
-						ui.Text(c, count).Label(count + "字").FontSize(10).TextColor(colors.faint).Shrink(0).SingleLine()
+						ui.Text(count).Label(count+"字").Style(s.FontSize(10), s.TextColor(colors.faint), s.NoShrink(true), s.SingleLine(true))
 					}).OnClick(func() {
 						if a.currentEditingTab() == tab && tab.editor.Text() == text {
+							leaveAlt := a.home.canvas || a.corkboard.open
 							a.commitCorkboardEdit()
 							a.home.canvas = false
 							a.corkboard.open = false
@@ -140,6 +142,11 @@ func (a *application) outlineView(c *ui.Context, tab *manuscriptTab, closeButton
 							if a.continuous.open && a.continuous.view != nil {
 								a.continuous.view.RevealActive(false)
 								a.continuous.view.Focus()
+							}
+							if leaveAlt {
+								a.bumpApp()
+							} else {
+								a.bumpPanels()
 							}
 						}
 					})
@@ -153,22 +160,21 @@ func (a *application) outlineView(c *ui.Context, tab *manuscriptTab, closeButton
 							} else {
 								tab.collapsedHeadings[key] = true
 							}
+							a.bumpPanels()
 						}
 						icon, label, arrow := "chevron-down", heading.Title+"を折りたたむ", ui.KeyLeft
 						if collapsed {
 							icon, label, arrow = "chevron-right", heading.Title+"を展開", ui.KeyRight
 						}
 						row.OnShortcut(0, arrow, toggle)
-						disclosure := panelButton(rowContext.Key("disclosure"), label, 34, 25, disabled).
-							Absolute().Left(indent - 30).Top(0).ZIndex(1).Radius(4).TabStop(false).Expanded(!collapsed)
 						disclosureInk := colors.faint
 						if current {
 							disclosureInk = colors.accentStrong
 						}
-						if disclosure.Hovered() {
-							disclosure.Background(colors.strong)
-						}
-						disclosure.Children(func() { panelIcon(c, icon, 14, disclosureInk) }).OnClick(toggle)
+						disclosure := panelButton(label, 34, 25, disabled).Key("disclosure").
+							Style(s.Position(s.Absolute), s.Left(indent-30), s.Top(0), s.ZIndex(1), s.Radius(4), s.Hover(s.Background(colors.strong))).
+							TabStop(false).Expanded(!collapsed)
+						disclosure.Children(func() { panelIcon(icon, 14, disclosureInk) }).OnClick(toggle)
 					}
 				})
 			}

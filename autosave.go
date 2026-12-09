@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
 )
@@ -57,16 +58,13 @@ type choicePrompt struct {
 
 // wakeAfter asks for a frame after d, keeping a single timer.
 func (a *application) wakeAfter(d time.Duration) {
-	if a.wake == nil {
-		return
-	}
-	now := time.Now()
+	now := a.now()
 	at := now.Add(d)
 	if a.wakeAt.After(now) && !a.wakeAt.After(at) {
 		return
 	}
 	a.wakeAt = at
-	a.wake(d)
+	a.scheduleWake(d)
 }
 
 func (a *application) hasTab(tab *manuscriptTab) bool {
@@ -200,6 +198,9 @@ func (a *application) finishAutosave(tab *manuscriptTab, file document.File, rev
 			tab.saveError = "保存できませんでした • " + err.Error()
 		}
 		a.noteRecovery(tab)
+		a.bumpStatus()
+		a.bumpTabs()
+		a.bumpModals()
 		return
 	}
 	if !tab.file.SameHeader(file) {
@@ -214,6 +215,13 @@ func (a *application) finishAutosave(tab *manuscriptTab, file document.File, rev
 	a.projectSearch.invalidateDisk()
 	a.links.refresh = true
 	a.noteRecovery(tab)
+	a.finishOverwriteToast()
+	a.bumpStatus()
+	a.bumpTabs()
+	if a.panels.outline.status == panelOpen || a.panels.connections.status == panelOpen {
+		a.bumpPanels()
+	}
+	a.bumpModals()
 }
 
 // --- dialogs --------------------------------------------------------------
@@ -438,7 +446,8 @@ func (a *application) restoreRecovered(item recoveryItem) bool {
 	return true
 }
 
-func (a *application) promptDialog(c *ui.Context) {
+func (a *application) promptDialog() {
+	c := ui.Current()
 	if !a.prompt.open {
 		a.offerPrompts()
 	}
@@ -446,43 +455,61 @@ func (a *application) promptDialog(c *ui.Context) {
 	if !p.open {
 		return
 	}
-	t, colors := c.Theme(), portalColors(c)
-	width, height := c.Size()
-	open := true
-	answer := ""
-	ui.DialogBase(c.Key("choice dialog"), &open, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.Hex("#000000").Alpha(.32))
-		panel.Label(p.title).Width(440).MaxWidth(max(0, width-32)).MaxHeight(max(0, height-32)).
-			Background(colors.band).Border(1, t.Border).Radius(10).Clip().Shadow(0, 12, 32, 0, ui.Hex("#000000").Alpha(.32))
-		ui.Row(c).Padding(10, 14, 10, 14).AlignItems(ui.Center).Background(colors.page).BorderColor(t.Border).BorderWidth(0, 0, 1, 0).Children(func() {
-			ui.Text(c, p.title).Grow(1).FontSize(15).FontWeight(650).Role(ui.RoleHeading)
-			closeButton := panelButton(c, "閉じる", 28, 28, false).Radius(6)
-			closeButton.Children(func() { panelIcon(c, "close", 14, t.TextMuted) })
-			if closeButton.Clicked() {
-				open = false
-			}
+	colors := portalColors()
+	sz := c.Size().Get()
+	width, height := sz.Width, sz.Height
+	openSig := ui.NewSignal(true)
+	answered := false
+	finish := func(ans string) {
+		if answered {
+			return
+		}
+		answered = true
+		openSig.Set(false)
+		a.answerPrompt(ans)
+		a.bumpAll()
+	}
+	firstWatch := true
+	ui.Watch(openSig.Get, func(v, _ bool) {
+		if firstWatch {
+			firstWatch = false
+			return
+		}
+		if !v && !answered {
+			finish("")
+		}
+	})
+	ui.DialogBase(openSig, func(backdrop, panel ui.Element) {
+		backdrop.Style(style.Background(style.Hex("#000000").Alpha(.32)))
+		panel.Key("choice dialog").Label(p.title).Style(
+			style.Width(440), style.MaxWidth(max(0, width-32)), style.MaxHeight(max(0, height-32)),
+			style.Background(colors.band), style.BorderWidth(1), style.BorderColor(style.Palette.Border),
+			style.Radius(10), style.Overflow(style.Clip),
+			style.Shadow(style.BoxShadow{X: 0, Y: 12, Blur: 32, Color: style.Hex("#000000").Alpha(.32)}),
+		)
+		ui.Row().Style(style.Padding(10, 14, 10, 14), style.Align(style.Center), style.Background(colors.page), style.BorderColor(style.Palette.Border), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+			ui.Text(p.title).Style(style.Grow(1), style.FontSize(15), style.FontWeight(650)).Role(ui.RoleHeading)
+			closeButton := panelButton("閉じる", 28, 28, false).Style(style.Radius(6))
+			closeButton.Children(func() { panelIcon("close", 14, style.Palette.TextMuted) })
+			closeButton.OnClick(func() { finish("") })
 		})
-		ui.Column(c).Padding(14).Gap(12).Children(func() {
+		ui.Column().Style(style.Padding(14), style.Gap(12)).Children(func() {
 			if p.message != "" {
-				ui.Text(c, p.message).FontSize(14).LineHeight(1.6)
+				ui.Text(p.message).Style(style.FontSize(14), style.LineHeight(1.6))
 			}
 			if p.detail != "" {
-				ui.Text(c, p.detail).FontSize(12).LineHeight(1.6).TextColor(t.TextMuted)
+				ui.Text(p.detail).Style(style.FontSize(12), style.LineHeight(1.6), style.TextColor(style.Palette.TextMuted))
 			}
-			ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
-				if setupButton(c, colors, p.secondLabel, false, false).MinWidth(88).Clicked() {
-					answer = "secondary"
-				}
-				primary := setupButton(c, colors, p.primaryLabel, false, true).MinWidth(88).AutoFocus()
-				if primary.Clicked() {
-					answer = "primary"
-				}
+			ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
+				setupButton(colors, p.secondLabel, false, false).Style(style.MinWidth(88)).OnClick(func() {
+					finish("secondary")
+				})
+				setupButton(colors, p.primaryLabel, false, true).Style(style.MinWidth(88)).AutoFocus().OnClick(func() {
+					finish("primary")
+				})
 			})
 		})
 	})
-	if answer != "" || !open {
-		a.answerPrompt(answer)
-	}
 }
 
 // finishOverwriteToast reports the overwrite once its save is through.

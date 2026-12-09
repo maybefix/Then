@@ -163,9 +163,9 @@ func TestWrappedTableInputAndGeometry(t *testing.T) {
 						}
 					}
 				}
-				view.Press(points[0].X, points[0].Y)
-				view.Move(points[1].X, points[1].Y)
-				view.Release(points[1].X, points[1].Y)
+				view.Press(points[0], 0)
+				view.MoveTo(points[1])
+				view.Release(points[1])
 				if got, want := e.SelectedText(), snapshot.Slice(first[0].Index, first[1].Index); got != want {
 					t.Fatalf("drag selects %q, want %q", got, want)
 				}
@@ -194,7 +194,7 @@ func TestWrappedTableInputAndGeometry(t *testing.T) {
 					if horizontal {
 						x, y = middle, r.Y+r.H/2
 					}
-					view.ClickAt(x, y)
+					view.ClickAt(ui.Point{X: x, Y: y})
 				}
 				clickTrack(wrapped[0], 1)
 				view.Type("春")

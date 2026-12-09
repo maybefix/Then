@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/klippa-app/go-pdfium"
 	"github.com/klippa-app/go-pdfium/requests"
@@ -68,6 +69,7 @@ func (a *application) loadTreeReference(page int) {
 			if r.job == job {
 				r.image, r.page, r.pages = bitmap, page, pages
 				r.failed, r.job = err != nil, nil
+				a.bumpPanels()
 			}
 		}
 		if a.window == nil {
@@ -125,7 +127,7 @@ func readReferencePDF(path string, page int) (*ui.Bitmap, int, error) {
 	return ui.NewBitmap(result.Result.Image), count.PageCount, nil
 }
 
-func (a *application) treeReferencePanel(c *ui.Context, dock dockLayout, width, height float32, disabled bool) {
+func (a *application) treeReferencePanel(dock dockLayout, width, height float32, disabled bool) {
 	r := &a.treeReference
 	if r.panel.status != panelOpen {
 		return
@@ -144,47 +146,48 @@ func (a *application) treeReferencePanel(c *ui.Context, dock dockLayout, width, 
 		activeFrame = r.panel.frame
 	}
 	actual := fitPanel(activeFrame, width, height)
-	a.floatingPanel(c, &r.panel, dock, title, "資料パネルを閉じる", frame, width, height, disabled, func(_ ui.Element, _ float32) {
+	a.floatingPanel(&r.panel, dock, title, "資料パネルを閉じる", frame, width, height, disabled, func(_ ui.Element, _ float32) {
 		if r.isPDF() {
-			a.pdfReferenceToolbar(c, disabled)
+			a.pdfReferenceToolbar(disabled)
 		}
 		if r.image == nil {
 			label := "読み込み中..."
 			if r.failed {
 				label = "資料を読み込めませんでした"
 			}
-			ui.Box(c).Grow(1).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-				ui.Text(c, label).FontSize(12).TextColor(c.Theme().TextMuted)
+			ui.Box().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+				ui.Text(label).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 			})
 			return
 		}
 		if !r.isPDF() {
-			ui.Image(c, r.image).FillWidth().Grow(1).MinHeight(0).Fit(ui.ScaleDown).Label(filepath.Base(r.path))
+			ui.Image(r.image).Fit(ui.ScaleDown).Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)).Label(filepath.Base(r.path))
 			return
 		}
 		imageWidth, imageHeight := ui.ImageSize(r.image)
 		fit := min(max(1, actual.W-18)/imageWidth, max(1, actual.H-80)/imageHeight)
-		ui.Scroll(c.Key(r.page)).Grow(1).MinHeight(0).ScrollbarAxes(true, true).Padding(5).
+		ui.ScrollView().Key(r.page).Style(s.Grow(1), s.MinHeight(0), s.Padding(5)).ScrollbarAxes(true, true).
+			TrackScroll(a.scrollState(fmt.Sprintf("panel:ref:%s:%d", r.path, r.page))).
 			Children(func() {
-				ui.Image(c, r.image).Size(imageWidth*fit*r.zoom, imageHeight*fit*r.zoom).Shrink(0).
+				ui.Image(r.image).Style(s.Width(imageWidth*fit*r.zoom), s.Height(imageHeight*fit*r.zoom), s.NoShrink(true)).
 					Label(fmt.Sprintf("PDF の %d ページ目", r.page+1))
 			})
 	})
 }
 
-func (a *application) pdfReferenceToolbar(c *ui.Context, disabled bool) {
+func (a *application) pdfReferenceToolbar(disabled bool) {
 	r := &a.treeReference
-	ui.Row(c).Height(30).Shrink(0).Gap(5).Padding(0, 8).AlignItems(ui.Center).Children(func() {
+	ui.Row().Style(s.Height(30), s.NoShrink(true), s.Gap(5), s.Padding(0, 8), s.Align(s.Center)).Children(func() {
 		blocked := disabled || r.job != nil || r.image == nil
-		homeButton(c, "前", 23, 11, blocked || r.page <= 0).OnClick(func() { a.loadTreeReference(r.page - 1) })
+		homeButton("前", 23, 11, blocked || r.page <= 0).OnClick(func() { a.loadTreeReference(r.page - 1); a.bumpPanels() })
 		pages := "—"
 		if r.pages > 0 {
 			pages = fmt.Sprintf("%d / %d", r.page+1, r.pages)
 		}
-		ui.Text(c, pages).FontSize(11).SingleLine().Shrink(0)
-		homeButton(c, "次", 23, 11, blocked || r.page+1 >= r.pages).OnClick(func() { a.loadTreeReference(r.page + 1) })
-		ui.Box(c).Grow(1)
-		homeButton(c, "−", 23, 11, blocked || r.zoom <= .5).Label("縮小").OnClick(func() { r.zoom = max(.5, r.zoom-.25) })
-		homeButton(c, "+", 23, 11, blocked || r.zoom >= 3).Label("拡大").OnClick(func() { r.zoom = min(3, r.zoom+.25) })
+		ui.Text(pages).Style(s.FontSize(11), s.SingleLine(true), s.NoShrink(true))
+		homeButton("次", 23, 11, blocked || r.page+1 >= r.pages).OnClick(func() { a.loadTreeReference(r.page + 1); a.bumpPanels() })
+		ui.Box().Style(s.Grow(1))
+		homeButton("−", 23, 11, blocked || r.zoom <= .5).Label("縮小").OnClick(func() { r.zoom = max(.5, r.zoom-.25); a.bumpPanels() })
+		homeButton("+", 23, 11, blocked || r.zoom >= 3).Label("拡大").OnClick(func() { r.zoom = min(3, r.zoom+.25); a.bumpPanels() })
 	})
 }

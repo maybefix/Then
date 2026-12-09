@@ -19,7 +19,7 @@ func TestAdjacentManuscriptLinks(t *testing.T) {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		h.view.Move(0, 0)
+		h.view.MoveTo(ui.Point{X: 0, Y: 0})
 		h.view.Frame()
 		f, err := os.Create(filepath.Join(dir, name))
 		if err != nil {
@@ -47,24 +47,24 @@ func TestAdjacentManuscriptLinks(t *testing.T) {
 		noteFile := filepath.Join(fx.work, "資料", "メモ.txt")
 
 		// First manuscript (海辺の記録.md): only "次の原稿" is visible.
-		if _, ok := h.view.Access("前の原稿：" + firstBase); ok {
+		if _, ok := h.view.AccessNamed("前の原稿：" + firstBase); ok {
 			t.Fatal("first manuscript should not have a previous link")
 		}
-		nextBtn, ok := h.view.Access("次の原稿：" + secondBase)
+		nextBtn, ok := h.view.AccessNamed("次の原稿：" + secondBase)
 		if !ok {
 			t.Fatalf("missing next link for %s", secondBase)
 		}
-		h.view.ClickAt(nextBtn.Bounds.X+nextBtn.Bounds.W/2, nextBtn.Bounds.Y+nextBtn.Bounds.H/2)
+		h.view.ClickAt(ui.Point{X: nextBtn.Bounds.X + nextBtn.Bounds.W/2, Y: nextBtn.Bounds.Y + nextBtn.Bounds.H/2})
 		h.settle()
 		if !samePath(h.app.active.file.Path, fx.second) {
 			t.Fatalf("active path = %q, want %q", h.app.active.file.Path, fx.second)
 		}
 
 		// Long manuscript (02-岬.md): at line 0, "前の原稿" is visible and "次の原稿" is hidden.
-		if _, ok := h.view.Access("前の原稿：" + firstBase); !ok {
+		if _, ok := h.view.AccessNamed("前の原稿：" + firstBase); !ok {
 			t.Fatalf("missing prev link %s at start of long manuscript", firstBase)
 		}
-		if _, ok := h.view.Access("次の原稿：" + thirdBase); ok {
+		if _, ok := h.view.AccessNamed("次の原稿：" + thirdBase); ok {
 			t.Fatal("next link should be hidden at start of long manuscript")
 		}
 
@@ -72,10 +72,10 @@ func TestAdjacentManuscriptLinks(t *testing.T) {
 		h.app.active.editor.JumpToLine(80)
 		h.view.Frame()
 		h.view.Frame()
-		if _, ok := h.view.Access("前の原稿：" + firstBase); ok {
+		if _, ok := h.view.AccessNamed("前の原稿：" + firstBase); ok {
 			t.Fatal("prev link should be hidden in the middle of a long manuscript")
 		}
-		if _, ok := h.view.Access("次の原稿：" + thirdBase); ok {
+		if _, ok := h.view.AccessNamed("次の原稿：" + thirdBase); ok {
 			t.Fatal("next link should be hidden in the middle of a long manuscript")
 		}
 
@@ -83,22 +83,22 @@ func TestAdjacentManuscriptLinks(t *testing.T) {
 		h.app.active.editor.JumpToLine(160)
 		h.view.Frame()
 		h.view.Frame()
-		nextBtn, ok = h.view.Access("次の原稿：" + thirdBase)
+		nextBtn, ok = h.view.AccessNamed("次の原稿：" + thirdBase)
 		if !ok {
 			t.Fatalf("next link %s should appear at the end of a long manuscript", thirdBase)
 		}
 		saveShot(h, shotLong)
 
 		// Click next -> third manuscript (short, 03-港.md): both previous (02-岬.md) and next (04-灯台.txt) visible.
-		h.view.ClickAt(nextBtn.Bounds.X+nextBtn.Bounds.W/2, nextBtn.Bounds.Y+nextBtn.Bounds.H/2)
+		h.view.ClickAt(ui.Point{X: nextBtn.Bounds.X + nextBtn.Bounds.W/2, Y: nextBtn.Bounds.Y + nextBtn.Bounds.H/2})
 		h.settle()
 		if !samePath(h.app.active.file.Path, fx.third) {
 			t.Fatalf("active path = %q, want %q", h.app.active.file.Path, fx.third)
 		}
-		if _, ok := h.view.Access("前の原稿：" + secondBase); !ok {
+		if _, ok := h.view.AccessNamed("前の原稿：" + secondBase); !ok {
 			t.Fatalf("missing prev link %s on short manuscript", secondBase)
 		}
-		if _, ok := h.view.Access("次の原稿：04-灯台.txt"); !ok {
+		if _, ok := h.view.AccessNamed("次の原稿：04-灯台.txt"); !ok {
 			t.Fatal("missing next link 04-灯台.txt on short manuscript")
 		}
 		saveShot(h, shotShort)
@@ -119,13 +119,15 @@ func TestAdjacentManuscriptLinks(t *testing.T) {
 
 		// Toggle setting off -> links disappear immediately.
 		h.app.settings.adjacentLinks = false
+		h.app.refreshUI()
 		h.view.Frame()
-		if _, ok := h.view.Access("前の原稿：" + secondBase); ok {
+		if _, ok := h.view.AccessNamed("前の原稿：" + secondBase); ok {
 			t.Fatal("prev link should hide when adjacentLinks setting is off")
 		}
 		h.app.settings.adjacentLinks = true
+		h.app.refreshUI()
 		h.view.Frame()
-		if _, ok := h.view.Access("前の原稿：" + secondBase); !ok {
+		if _, ok := h.view.AccessNamed("前の原稿：" + secondBase); !ok {
 			t.Fatal("prev link should return when adjacentLinks setting is on")
 		}
 

@@ -1,0 +1,180 @@
+//go:build windows
+
+package main
+
+import (
+	"image/png"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+)
+
+func saveThemeVerifyPNG(t *testing.T, v *ui.Tester, dir, name string) {
+	t.Helper()
+	if dir == "" {
+		return
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.Create(filepath.Join(dir, name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if err := png.Encode(f, v.Image()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDefaultLightSeamlessFolio(t *testing.T) {
+	def := getThemeDefinition("default")
+	for _, bg := range []string{def.bg, def.sidebarBg, defaultFolioCanvasBg, def.topbarBg, def.tabs, def.status, def.surfaceHover} {
+		if r := hexContrastRatio(def.text, bg); r < 7.0 {
+			t.Fatalf("default text %s on %s contrast = %.2f, want >= 7.00", def.text, bg, r)
+		}
+		if r := hexContrastRatio(def.textMuted, bg); r < 4.5 {
+			t.Fatalf("default textMuted %s on %s contrast = %.2f, want >= 4.50", def.textMuted, bg, r)
+		}
+	}
+	if r := hexContrastRatio(def.scrollbar, def.bg); r < 3.0 {
+		t.Fatalf("default scrollbar %s on %s contrast = %.2f, want >= 3.00", def.scrollbar, def.bg, r)
+	}
+	if r := hexContrastRatio(def.accent, def.bg); r < 4.5 {
+		t.Fatalf("default accent %s on %s contrast = %.2f, want >= 4.50", def.accent, def.bg, r)
+	}
+
+	// Default dark remains unchanged (non-folio).
+	if isDefaultFolioTheme("dark") {
+		t.Fatal("dark default theme should not enable light Seamless Folio")
+	}
+	if _, _, ok := floatingCardThemeSpec("dark"); ok {
+		t.Fatal("dark default theme should remain non-floating")
+	}
+
+	shotDir := os.Getenv("THEN_DEFAULT_FOLIO_SHOTS")
+	fx := newSessionFixture(t)
+	h := startSessionWork(t, portalModes[0], fx)
+	a, v := h.app, h.view
+	a.theme = "default"
+	a.settings.horizontal = false
+	a.refreshUI()
+	v.Resize(1240, 740)
+	v.SetScale(1)
+	tab1 := h.open(fx.first)
+	h.open(fx.second)
+	h.open(fx.third)
+	a.selectTab(tab1)
+	a.openPanel(&a.panels.outline)
+	a.snapPanel(&a.panels.outline, snapLeft)
+	a.openPanel(&a.panels.properties)
+	a.snapPanel(&a.panels.properties, snapRight)
+	a.openPanel(&a.panels.search)
+	a.hidePanel(&a.panels.search, panelMinimized)
+	v.Frame()
+	v.Frame()
+
+	find := func(label string) ui.Rect {
+		t.Helper()
+		b, ok := v.Find(label)
+		if !ok {
+			t.Fatalf("%q missing", label)
+		}
+		return b
+	}
+	left := find(outlinePanelTitle + "パネル")
+	right := find(propertiesPanelTitle + "パネル")
+	if left.Y != right.Y || left.H != right.H {
+		t.Fatalf("dock bounds differ: left=%+v right=%+v", left, right)
+	}
+
+	// Active tab connects seamlessly into the workspace layer below (same fill across the seam).
+	selected, ok := v.AccessByRole(ui.RoleTab, tab1.name())
+	if !ok {
+		t.Fatal("selected tab missing")
+	}
+	img := v.Image()
+	tx := int(selected.Bounds.X + selected.Bounds.W/2)
+	ty := int(selected.Bounds.Y + selected.Bounds.H)
+	if img.At(tx, ty-1) != img.At(tx, ty) {
+		t.Errorf("selected tab and workspace have different fills at their seam: above=%v below=%v", img.At(tx, ty-1), img.At(tx, ty))
+	}
+
+	// Docked panel uses sidebarBg (#fafbfd), distinct from pure white manuscript (#ffffff).
+	body := find("縦書き本文")
+	panelColor := img.At(int(right.X+right.W-12), int(right.Y+right.H-12))
+	editorColor := img.At(int(body.X+16), int(body.Y+16))
+	if panelColor == editorColor {
+		t.Errorf("docked panel background equals manuscript background (%v); want distinct sidebarBg layer", panelColor)
+	}
+
+	saveThemeVerifyPNG(t, v, shotDir, "01-default-light-folio.png")
+}
+
+func TestFluentTaskbarChipBorders(t *testing.T) {
+	shotDir := os.Getenv("THEN_DEFAULT_FOLIO_SHOTS")
+	for _, id := range []string{"fluent-light", "fluent-dark"} {
+		for _, backdrop := range []bool{true, false} {
+			mode := "solid"
+			if backdrop {
+				mode = "mica"
+			}
+			t.Run(id+"-"+mode, func(t *testing.T) {
+				fx := newSessionFixture(t)
+				h := startSessionWork(t, portalModes[0], fx)
+				a, v := h.app, h.view
+				a.testBackdrop = backdrop
+				a.theme = id
+				a.settings.horizontal = false
+				a.refreshUI()
+				v.Resize(1240, 740)
+				v.SetScale(1)
+				h.open(fx.second)
+				a.openPanel(&a.panels.outline)
+				a.snapPanel(&a.panels.outline, snapLeft)
+				a.openPanel(&a.panels.properties)
+				a.snapPanel(&a.panels.properties, snapRight)
+				a.openPanel(&a.panels.ideas)
+				a.hidePanel(&a.panels.ideas, panelMinimized)
+				v.Frame()
+				v.Frame()
+
+				img := v.Image()
+				for _, label := range []string{
+					outlinePanelTitle + "（表示中）",
+					propertiesPanelTitle + "（表示中）",
+					ideaPanelTitle + "（最小化中）",
+				} {
+					b, ok := v.Find(label)
+					if !ok {
+						t.Fatalf("taskbar chip %q missing", label)
+					}
+					// Top border edge of chip (y = b.Y) must differ from the taskbar background above it (y = b.Y - 1).
+					cx := int(b.X + b.W/2)
+					topY := int(b.Y)
+					if img.At(cx, topY) == img.At(cx, topY-1) {
+						t.Errorf("%s (%s): top chip border not visible at (%d,%d): chip=%v outside=%v",
+							id, label, cx, topY, img.At(cx, topY), img.At(cx, topY-1))
+					}
+					// Left border edge of chip (x = b.X) must differ from the gap outside it (x = b.X - 1).
+					lx := int(b.X)
+					cy := int(b.Y + b.H/2)
+					if img.At(lx, cy) == img.At(lx-1, cy) {
+						t.Errorf("%s (%s): left chip border not visible at (%d,%d): chip=%v outside=%v",
+							id, label, lx, cy, img.At(lx, cy), img.At(lx-1, cy))
+					}
+				}
+
+				if shotDir != "" {
+					if backdrop {
+						saveMaterialShot(t, img, id+"-taskbar-mica", true, a.palette.def.dark)
+					} else {
+						saveThemeVerifyPNG(t, v, shotDir, id+"-taskbar-solid.png")
+					}
+				}
+			})
+		}
+	}
+}

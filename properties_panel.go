@@ -3,9 +3,11 @@ package main
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
 	"thennative/internal/properties"
@@ -79,6 +81,14 @@ func tabMetadata(tab *manuscriptTab) (string, bool) {
 // becomes metadata. The edit reaches the autosave and the recovery record as
 // any edit of the tab does, without touching the body's undo history.
 func (a *application) setTabMetadata(tab *manuscriptTab, metadata string) bool {
+	if !a.setTabMetadataQuiet(tab, metadata) {
+		return false
+	}
+	a.bumpPanels()
+	return true
+}
+
+func (a *application) setTabMetadataQuiet(tab *manuscriptTab, metadata string) bool {
 	if tab == nil {
 		return false
 	}
@@ -92,6 +102,8 @@ func (a *application) setTabMetadata(tab *manuscriptTab, metadata string) bool {
 	tab.file = next
 	tab.editor.Rename()
 	a.updateTreeTab(tab)
+	a.bumpTabs()
+	a.bumpStatus()
 	return true
 }
 
@@ -100,6 +112,7 @@ func (a *application) writeMetadata(tab *manuscriptTab, next string, err error) 
 	if err != nil {
 		a.status = err.Error()
 		a.showToast(err.Error())
+		a.bumpStatus()
 		return
 	}
 	a.setTabMetadata(tab, next)
@@ -114,6 +127,9 @@ func (a *application) restoreMetadata(tab *manuscriptTab, target string) {
 	if next.Contents(body) != tab.file.Contents(body) {
 		tab.file = next
 		tab.editor.Rename()
+		a.bumpPanels()
+		a.bumpTabs()
+		a.bumpStatus()
 	}
 }
 
@@ -210,21 +226,23 @@ func (p *propertiesState) field(id, value string) *propertyField {
 	return f
 }
 
-// commitInput runs commit when the input loses the focus or Enter is
+// wireCommitInput runs commit when the input loses the focus or Enter is
 // pressed, never mid-composition, as Tauri's CommitInput.
-func commitInput(input ui.Element, f *propertyField, commit func(string)) {
-	focused := input.Focused()
-	blurred := f.focused && !focused
-	f.focused = focused
-	if input.Composing() {
-		return
+func wireCommitInput(input *ui.TextInputElement, f *propertyField, commit func(string)) {
+	tryCommit := func() {
+		if input.Composing() {
+			return
+		}
+		if f.text != f.base {
+			commit(f.text)
+		}
 	}
-	if (input.Submitted() || blurred) && f.text != f.base {
-		commit(f.text)
-	}
+	input.OnSubmit(tryCommit)
+	input.OnFocusLeave(tryCommit)
 }
 
-func (a *application) propertiesPanelView(c *ui.Context, disabled bool) {
+func (a *application) propertiesPanelView(disabled bool) {
+	c := ui.Current()
 	p := &a.propertiesPane
 	tab := a.propertyTab()
 	if p.tab != tab {
@@ -232,7 +250,7 @@ func (a *application) propertiesPanelView(c *ui.Context, disabled bool) {
 		p.tab, p.fields, p.adding, p.pending.key = tab, nil, false, ""
 		a.closePropertyMenus()
 	}
-	t, colors := c.Theme(), panelTheme(c)
+	t, colors := c.Theme(), panelTheme()
 	metadata, has := tabMetadata(tab)
 	analysis := properties.Analysis{}
 	if strings.TrimSpace(metadata) != "" {
@@ -243,26 +261,29 @@ func (a *application) propertiesPanelView(c *ui.Context, disabled bool) {
 		count = properties.Count(metadata)
 	}
 	noTab := tab == nil || disabled
-	pane := ui.Column(c.Key("properties")).Grow(1).MinHeight(0).Label(propertiesPanelTitle).Role(ui.RoleGroup)
+	pane := ui.Column().Key("properties").Style(s.Grow(1), s.MinHeight(0)).Label(propertiesPanelTitle).Role(ui.RoleGroup)
 	if !disabled && tab != nil {
 		pane.OnShortcut(ui.Cmd, ui.KeyZ, func() { a.undoProperties(tab, false) })
 		pane.OnShortcut(ui.Cmd|ui.Shift, ui.KeyZ, func() { a.undoProperties(tab, true) })
 		pane.OnShortcut(ui.Ctrl, ui.KeyY, func() { a.undoProperties(tab, true) })
 	}
 	pane.Children(func() {
-		ui.Row(c).Height(32).Shrink(0).Padding(4, 10, 0).Gap(6).AlignItems(ui.Center).Children(func() {
+		ui.Row().Style(s.Height(32), s.NoShrink(true), s.Gap(6), s.Align(s.Center), s.Padding(4, 10, 0)).Children(func() {
 			label := "空"
 			if has && count > 0 {
 				label = fmt.Sprintf("%d件", count)
 			}
-			ui.Text(c, label).FontSize(11).TextColor(t.TextMuted).SingleLine()
+			ui.Text(label).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 			if len(analysis.Errors) > 0 {
-				ui.Text(c, fmt.Sprintf("エラー %d", len(analysis.Errors))).FontSize(11).TextColor(dangerInk(t.Dark)).SingleLine()
+				ui.Textf("エラー %d", len(analysis.Errors)).Style(s.FontSize(11), s.TextColor(dangerInk(t.Dark)), s.SingleLine(true))
 			}
-			ui.Box(c).Grow(1)
-			yaml := propertiesActionButton(c, "code", "YAMLで編集", noTab || !has, p.source)
-			yaml.OnClick(func() { p.source = !p.source })
-			sets := propertiesActionButton(c, "set", "項目のセットを追加", noTab || len(analysis.Errors) > 0, p.setsOpen).Expanded(p.setsOpen)
+			ui.Box().Style(s.Grow(1))
+			yaml := propertiesActionButton("code", "YAMLで編集", noTab || !has, p.source)
+			yaml.OnClick(func() {
+				p.source = !p.source
+				a.bumpPanels()
+			})
+			sets := propertiesActionButton("set", "項目のセットを追加", noTab || len(analysis.Errors) > 0, p.setsOpen).Expanded(p.setsOpen)
 			sets.OnClick(func() {
 				p.setsOpen = !p.setsOpen
 				if p.setsOpen {
@@ -273,26 +294,30 @@ func (a *application) propertiesPanelView(c *ui.Context, disabled bool) {
 						}
 					}
 				}
+				a.bumpPanels()
 			})
-			ui.PopoverBase(c.Key("sets"), sets, &p.setsOpen, func(popup ui.Element) {
-				popup.AttachTo(sets, ui.AnchorTopEnd, ui.AnchorBottomEnd).Margin(4, 0, 0).MinWidth(180).MaxHeight(280).
-					Padding(4).Background(colors.strong).Border(1, colors.border).Radius(7).
-					Shadow(0, 10, 28, 0, ui.Hex("#000000").Alpha(.35)).Role(ui.RoleMenu)
+			setsOpenSig := bindDialogOpen(&p.setsOpen, a.bumpPanels)
+			ui.PopoverBase(sets, setsOpenSig, func(popup ui.Element) {
+				popup.Key("sets").Style(
+					s.MinWidth(180), s.MaxHeight(280), s.Padding(4),
+					s.Background(colors.strong), s.BorderWidth(1), s.BorderColor(colors.border), s.Radius(7),
+					s.Shadow(s.BoxShadow{Y: 10, Blur: 28, Color: s.Hex("#000000").Alpha(.35)}),
+				).Role(ui.RoleMenu)
 				for _, choice := range p.sets {
 					note := "追加済み"
 					if choice.missing > 0 {
 						note = fmt.Sprintf("+%d", choice.missing)
 					}
-					item := ui.ButtonBase(c.Key("set:"+choice.set.ID)).Role(ui.RoleMenuItem).Label(choice.set.Name).
-						Row().Gap(12).Padding(6, 9).Radius(4).Disabled(choice.missing == 0).FillWidth()
-					if item.Hovered() || item.Focused() {
-						item.Background(colors.sidebar)
-					}
+					item := ui.ButtonBase().Key("set:"+choice.set.ID).Role(ui.RoleMenuItem).Label(choice.set.Name).
+						Style(
+							s.Direction(s.Horizontal), s.Gap(12), s.Padding(6, 9), s.Radius(4), s.Width(s.Fill),
+							s.Hover(s.Background(colors.sidebar)), s.Focused(s.Background(colors.sidebar)),
+						).Disabled(choice.missing == 0)
 					set := choice.set
 					item.Children(func() {
-						ui.Text(c, set.Name).FontSize(13).TextColor(colors.secondary).SingleLine()
-						ui.Box(c).Grow(1)
-						ui.Text(c, note).FontSize(11).TextColor(t.TextMuted).SingleLine()
+						ui.Text(set.Name).Style(s.FontSize(13), s.TextColor(colors.secondary), s.SingleLine(true))
+						ui.Box().Style(s.Grow(1))
+						ui.Text(note).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 					}).OnClick(func() {
 						p.setsOpen = false
 						current, _ := tabMetadata(tab)
@@ -303,78 +328,84 @@ func (a *application) propertiesPanelView(c *ui.Context, disabled bool) {
 								a.rememberPropertyType(entry.Key, entry.Type)
 							}
 						}
+						a.bumpPanels()
 					})
 				}
-			})
-			propertiesTextButton(c, "+", "プロパティを追加", noTab || len(analysis.Errors) > 0).OnClick(func() {
+			}, ui.Placement{Side: ui.SideBottom, Align: s.End, Offset: 4})
+
+			propertiesTextButton("+", "プロパティを追加", noTab || len(analysis.Errors) > 0).OnClick(func() {
 				p.source, p.adding, p.addName, p.addActive = false, true, "", 0
+				a.bumpPanels()
 			})
-			propertiesTextButton(c, "×", "プロパティをすべて削除", noTab || !has).OnClick(func() {
+			propertiesTextButton("×", "プロパティをすべて削除", noTab || !has).OnClick(func() {
 				a.confirmClearProperties(tab)
 			})
 		})
 		if tab == nil || !has && !p.adding {
 			return
 		}
-		ui.Scroll(c.Key("properties body")).Grow(1).MinHeight(0).ScrollbarAxes(false, true).Children(func() {
-			ui.Column(c).Padding(2, 10, 12).Gap(1).Children(func() {
+		ui.ScrollView().Key("properties body").Style(s.Grow(1), s.MinHeight(0)).ScrollbarAxes(false, true).TrackScroll(a.scrollState("panel:properties")).Children(func() {
+			ui.Column().Style(s.Padding(2, 10, 12), s.Gap(1)).Children(func() {
 				switch {
 				case p.source:
-					a.propertiesSourceView(c, tab, metadata, disabled)
+					a.propertiesSourceView(tab, metadata, disabled)
 				case len(analysis.Errors) > 0:
-					propertyErrors(c, analysis.Errors, a.panels.properties.shown.W-20)
-					propertiesLink(c, "ソースで修正", disabled).OnClick(func() { p.source = true })
+					propertyErrors(analysis.Errors, a.panels.properties.shown.W-20)
+					propertiesLink("ソースで修正", disabled).OnClick(func() {
+						p.source = true
+						a.bumpPanels()
+					})
 				default:
-					a.propertiesFormView(c, tab, metadata, disabled)
+					a.propertiesFormView(tab, metadata, disabled)
 				}
 			})
 		})
 	})
 }
 
-func dangerInk(dark bool) ui.Color {
+func dangerInk(dark bool) s.Color {
 	if dark {
-		return ui.Hex("#ff8a80")
+		return s.Hex("#ff8a80")
 	}
-	return ui.Hex("#c62828")
+	return s.Hex("#c62828")
 }
 
-func propertiesActionButton(c *ui.Context, icon, label string, disabled, active bool) ui.Element {
-	return panelIconButton(c.Key(label), icon, label, 24, 24, 5, disabled, active)
+func propertiesActionButton(icon, label string, disabled, active bool) ui.Element {
+	return panelIconButton(icon, label, 24, 24, 5, disabled, active).Key(label)
 }
 
 // propertiesTextButton is a header button whose face is a character, as
 // Tauri's "+" and "×".
-func propertiesTextButton(c *ui.Context, face, label string, disabled bool) ui.Element {
-	t, colors := c.Theme(), panelTheme(c)
-	button := panelButton(c.Key(label), label, 24, 24, disabled).Radius(5)
-	ink := colors.secondary
-	switch {
-	case disabled:
-		ink = ink.Alpha(.35)
-	case button.Hovered() || button.Pressed():
-		ink = t.Text
-		button.Background(colors.strong)
+func propertiesTextButton(face, label string, disabled bool) ui.Element {
+	colors := panelTheme()
+	btnStyle := []s.Attr{s.Radius(5)}
+	if disabled {
+		btnStyle = append(btnStyle, s.TextColor(colors.secondary.Alpha(.35)))
+	} else {
+		btnStyle = append(btnStyle, s.TextColor(colors.secondary), styleHoverPressed(s.Background(colors.strong), s.TextColor(s.Palette.Text)))
 	}
-	return button.Children(func() { ui.Text(c, face).FontSize(14).TextColor(ink).Role(ui.RoleNone) })
+	button := panelButton(label, 24, 24, disabled).Key(label).Style(btnStyle...)
+	return button.Children(func() {
+		ui.Text(face).Style(s.FontSize(14)).Role(ui.RoleNone)
+	})
 }
 
-func propertiesLink(c *ui.Context, label string, disabled bool) ui.Element {
-	t := c.Theme()
-	link := ui.ButtonBase(c.Key(label)).Role(ui.RoleButton).Label(label).Padding(0, 4).Radius(4).Disabled(disabled).Shrink(0)
-	if link.Hovered() {
-		link.Background(panelTheme(c).strong)
-	}
-	return link.Children(func() { ui.Text(c, label).FontSize(12).TextColor(t.Accent).SingleLine().Role(ui.RoleNone) })
+func propertiesLink(label string, disabled bool) ui.Element {
+	return ui.ButtonBase().Key(label).Role(ui.RoleButton).Label(label).
+		Style(s.Padding(0, 4), s.Radius(4), s.NoShrink(true), s.Hover(s.Background(panelTheme().strong))).
+		Disabled(disabled).Children(func() {
+		ui.Text(label).Style(s.FontSize(12), s.TextColor(s.Palette.Accent), s.SingleLine(true)).Role(ui.RoleNone)
+	})
 }
 
-func propertyErrors(c *ui.Context, errors []properties.Issue, width float32) {
+func propertyErrors(errors []properties.Issue, width float32) {
+	c := ui.Current()
 	t := c.Theme()
-	ui.Column(c).Gap(2).Margin(6, 0, 0).Grow(0).Shrink(0).Justify(ui.Start).Children(func() {
+	ui.Column().Style(s.Gap(2), s.Grow(0), s.NoShrink(true), s.Justify(s.Start), s.Margin(6, 0, 0)).Children(func() {
 		for _, issue := range errors {
-			ui.Row(c.Key(issue)).Gap(0).AlignItems(ui.Start).Shrink(0).Children(func() {
-				ui.Text(c, fmt.Sprintf("%d行目", issue.Line)).FontSize(12).LineHeight(1.5).TextColor(t.TextMuted).Width(48).Shrink(0)
-				ui.Text(c, issue.Message).FontSize(12).TextColor(dangerInk(t.Dark)).LineHeight(1.5).Width(max(0, width-48))
+			ui.Row().Key(issue).Style(s.Gap(0), s.Align(s.Start), s.NoShrink(true)).Children(func() {
+				ui.Textf("%d行目", issue.Line).Style(s.FontSize(12), s.LineHeight(1.5), s.TextColor(s.Palette.TextMuted), s.Width(48), s.NoShrink(true))
+				ui.Text(issue.Message).Style(s.FontSize(12), s.TextColor(dangerInk(t.Dark)), s.LineHeight(1.5), s.Width(max(0, width-48)))
 			})
 		}
 	})
@@ -382,7 +413,7 @@ func propertyErrors(c *ui.Context, errors []properties.Issue, width float32) {
 
 // propertiesSourceView is SourceView: the YAML as text. Valid text is written
 // as typed; an invalid draft stays with its tab and is never written.
-func (a *application) propertiesSourceView(c *ui.Context, tab *manuscriptTab, metadata string, disabled bool) {
+func (a *application) propertiesSourceView(tab *manuscriptTab, metadata string, disabled bool) {
 	p := &a.propertiesPane
 	if p.sourceDoc == nil {
 		p.sourceDoc = map[*manuscriptTab]string{}
@@ -395,28 +426,47 @@ func (a *application) propertiesSourceView(c *ui.Context, tab *manuscriptTab, me
 			p.draft = kept
 		}
 	}
-	before := p.draft
-	lines := strings.Count(p.draft, "\n") + 2
-	area := ui.TextArea(c.Key("source"), &p.draft).Label("プロパティのYAML").Height(float32(max(4, lines))*19.2 + 20).
-		FontSize(12).Disabled(disabled)
-	errors := []properties.Issue(nil)
-	if strings.TrimSpace(p.draft) != "" {
-		errors = properties.Analyze(p.draft).Errors
+	analyze := func(text string) []properties.Issue {
+		if strings.TrimSpace(text) == "" {
+			return nil
+		}
+		return properties.Analyze(text).Errors
 	}
-	area.Invalid(len(errors) > 0)
-	if p.draft != before && !area.Composing() {
+	errorsSig := ui.NewSignalFunc(analyze(p.draft), slices.Equal[[]properties.Issue])
+	var area *ui.TextAreaElement
+	draftSig := bindField(&p.draft, func() {
+		if area != nil && area.Composing() {
+			return
+		}
+		errs := analyze(p.draft)
+		errorsSig.Set(errs)
 		if properties.Valid(p.draft) {
 			delete(p.sourceDoc, tab)
-			if p.draft != document.Normalize(metadata) {
-				a.setTabMetadata(tab, p.draft)
+			curMeta, _ := tabMetadata(tab)
+			if p.draft != document.Normalize(curMeta) {
+				if a.setTabMetadataQuiet(tab, p.draft) {
+					nextMeta, _ := tabMetadata(tab)
+					p.draftBase = nextMeta
+				}
 			}
 		} else {
 			p.sourceDoc[tab] = p.draft
 		}
-	}
-	if len(errors) > 0 {
-		propertyErrors(c, errors, a.panels.properties.shown.W-20)
-	}
+	})
+	area = ui.TextArea(draftSig)
+	area.Key("source").Label("プロパティのYAML").Style(
+		s.Height(func() float32 {
+			lines := strings.Count(draftSig.Get(), "\n") + 2
+			return float32(max(4, lines))*19.2 + 20
+		}),
+		s.FontSize(12),
+	).Disabled(disabled).Invalid(func() bool { return len(errorsSig.Get()) > 0 }).
+		OnFocusLeave(func() { a.bumpPanels() })
+	ui.Dynamic(func() {
+		if errs := errorsSig.Get(); len(errs) > 0 {
+			propertyErrors(errs, a.panels.properties.shown.W-20)
+		}
+	})
 }
 
 func (a *application) confirmClearProperties(tab *manuscriptTab) {
@@ -429,11 +479,12 @@ func (a *application) confirmClearProperties(tab *manuscriptTab) {
 				a.setTabMetadata(tab, "")
 			}
 		}}
+	a.bumpModals()
 }
 
 const propertiesWideWidth = 420
 
-func (a *application) propertiesFormView(c *ui.Context, tab *manuscriptTab, metadata string, disabled bool) {
+func (a *application) propertiesFormView(tab *manuscriptTab, metadata string, disabled bool) {
 	p := &a.propertiesPane
 	types := a.propertyTypes()
 	sheet := properties.Read(metadata, types)
@@ -445,40 +496,46 @@ func (a *application) propertiesFormView(c *ui.Context, tab *manuscriptTab, meta
 	// below its name (properties.css @container properties).
 	wide := a.panels.properties.shown.W-20 > propertiesWideWidth
 	for _, row := range sheet.Rows {
-		a.propertyRowView(c.Key("row:"+row.Key), tab, metadata, row, existing, types, wide, disabled)
+		a.propertyRowView(tab, metadata, row, existing, types, wide, disabled)
 	}
 	if p.adding {
-		a.propertyAddRow(c, tab, metadata, existing, types, disabled)
+		a.propertyAddRow(tab, metadata, existing, types, disabled)
 		return
 	}
-	t := c.Theme()
-	add := ui.ButtonBase(c.Key("add property")).Role(ui.RoleButton).Label("プロパティを追加").Row().Gap(8).
-		Padding(4, 8, 4, 7).Margin(4, 0, 0).Radius(5).AlignSelf(ui.Start).Disabled(disabled)
-	ink := t.TextMuted
-	if add.Hovered() {
-		add.Background(panelTheme(c).strong)
-		ink = t.Text
-	}
+
+	addHovered := ui.NewSignal(false)
+	add := ui.ButtonBase().Key("add property").Role(ui.RoleButton).Label("プロパティを追加").
+		Style(s.Direction(s.Horizontal), s.Gap(8), s.Padding(4, 8, 4, 7), s.Radius(5), s.AlignSelf(s.Start), s.Margin(4, 0, 0), s.TextColor(s.Palette.TextMuted), s.Hover(s.Background(panelTheme().strong), s.TextColor(s.Palette.Text))).
+		Disabled(disabled).OnHover(func(in bool) { addHovered.Set(in) })
 	add.Children(func() {
-		panelIcon(c, "ptext", 14, ink)
-		ui.Text(c, "プロパティを追加").FontSize(13).TextColor(ink).SingleLine().Role(ui.RoleNone)
-	}).OnClick(func() { p.adding, p.addName, p.addActive = true, "", 0 })
+		ui.Dynamic(func() {
+			ink := s.Palette.TextMuted
+			if addHovered.Get() {
+				ink = s.Palette.Text
+			}
+			panelIcon("ptext", 14, ink)
+		})
+		ui.Text("プロパティを追加").Style(s.FontSize(13), s.SingleLine(true)).Role(ui.RoleNone)
+	}).OnClick(func() {
+		p.adding, p.addName, p.addActive = true, "", 0
+		a.bumpPanels()
+	})
 }
 
 func typeIcon(t properties.Type) string { return "p" + string(t) }
 
-func (a *application) propertyRowView(c *ui.Context, tab *manuscriptTab, metadata string, row properties.Row,
+func (a *application) propertyRowView(tab *manuscriptTab, metadata string, row properties.Row,
 	existing map[string]bool, types properties.Settings, wide, disabled bool) {
+	c := ui.Current()
 	p := &a.propertiesPane
-	t, colors := c.Theme(), panelTheme(c)
-	box := ui.Column(c).Padding(1, 0).Radius(5).Gap(0)
-	hovered := box.Hovered() || box.FocusWithin()
-	if hovered {
-		box.Background(colors.strong)
-	}
+	t, colors := c.Theme(), panelTheme()
+	box := ui.Column().Key("prop:"+row.Key).Group().Style(
+		s.Padding(1, 0), s.Radius(5), s.Gap(0),
+		s.Hover(s.Background(colors.strong)), s.FocusWithin(s.Background(colors.strong)),
+	)
 	box.Children(func() {
 		var valueCell func()
-		ui.Row(c).Gap(4).AlignItems(ui.Start).Children(func() {
+		ui.Row().Style(s.Gap(4), s.Align(s.Start)).Children(func() {
 			// Type
 			icon := typeIcon(row.Type)
 			title := properties.TypeLabel(row.Type)
@@ -486,86 +543,105 @@ func (a *application) propertyRowView(c *ui.Context, tab *manuscriptTab, metadat
 				icon, title = "praw", "フォームでは編集できない値"
 			}
 			menuOpen := p.typeOpen && p.typeMenu == row.Key
-			typeButton := panelIconButton(c.Key("type"), icon, title, 28, 28, 5, disabled || row.ReadOnly == properties.Structure, menuOpen).
-				Expanded(menuOpen).HasPopup(ui.PopupMenu)
+			typeButton := panelIconButton(icon, title, 28, 28, 5, disabled || row.ReadOnly == properties.Structure, menuOpen).
+				Key("type").Expanded(menuOpen).HasPopup(ui.PopupMenu)
 			typeButton.OnClick(func() {
 				p.typeMenu, p.typeOpen = row.Key, !menuOpen
+				a.bumpPanels()
 			})
 			if menuOpen {
-				ui.PopoverBase(c.Key("type menu"), typeButton, &p.typeOpen, func(popup ui.Element) {
-					popup.AttachTo(typeButton, ui.AnchorTopStart, ui.AnchorBottomStart).Margin(4, 0, 0).MinWidth(170).
-						Padding(4).Background(colors.strong).Border(1, colors.border).Radius(7).
-						Shadow(0, 10, 28, 0, ui.Hex("#000000").Alpha(.35)).Role(ui.RoleMenu)
+				typeOpenSig := bindDialogOpen(&p.typeOpen, func() {
+					p.typeMenu = ""
+					a.bumpPanels()
+				})
+				ui.PopoverBase(typeButton, typeOpenSig, func(popup ui.Element) {
+					popup.Key("type menu").Style(
+						s.MinWidth(170), s.Padding(4),
+						s.Background(colors.strong), s.BorderWidth(1), s.BorderColor(colors.border), s.Radius(7),
+						s.Shadow(s.BoxShadow{Y: 10, Blur: 28, Color: s.Hex("#000000").Alpha(.35)}),
+					).Role(ui.RoleMenu)
 					for _, entry := range properties.Types {
 						to := entry.Type
-						item := ui.ButtonBase(c.Key(to)).Role(ui.RoleMenuItemRadio).Label(entry.Label).Checked(to == row.Type).
-							Row().Gap(10).Padding(6, 9).Radius(4).FillWidth()
-						ink := colors.secondary
-						if item.Hovered() || item.Focused() {
-							item.Background(colors.sidebar)
-							ink = t.Text
-						}
+						item := ui.ButtonBase().Key(to).Role(ui.RoleMenuItemRadio).Label(entry.Label).Checked(to == row.Type).
+							Style(
+								s.Direction(s.Horizontal), s.Gap(10), s.Padding(6, 9), s.Radius(4), s.Width(s.Fill),
+								s.TextColor(colors.secondary),
+								s.Hover(s.Background(colors.sidebar), s.TextColor(s.Palette.Text)),
+								s.Focused(s.Background(colors.sidebar), s.TextColor(s.Palette.Text)),
+							)
 						item.Children(func() {
-							panelIcon(c, typeIcon(to), 15, t.TextMuted)
-							ui.Text(c, entry.Label).FontSize(13).TextColor(ink).SingleLine().Role(ui.RoleNone)
-							ui.Box(c).Grow(1)
+							panelIcon(typeIcon(to), 15, s.Palette.TextMuted)
+							ui.Text(entry.Label).Style(s.FontSize(13), s.SingleLine(true)).Role(ui.RoleNone)
+							ui.Box().Style(s.Grow(1))
 							if to == row.Type {
-								ui.Text(c, "✓").FontSize(13).TextColor(t.Accent).Role(ui.RoleNone)
+								ui.Text("✓").Style(s.FontSize(13), s.TextColor(s.Palette.Accent)).Role(ui.RoleNone)
 							}
 						}).OnClick(func() {
-							p.typeOpen = false
+							p.typeOpen, p.typeMenu = false, ""
 							a.changePropertyType(tab, row, to, types)
+							a.bumpPanels()
 						})
 					}
-				})
+				}, ui.Placement{Side: ui.SideBottom, Align: s.Start, Offset: 4})
 			}
 			// Name
 			if label := properties.LabelOf(row.Key); label != "" {
-				ui.Text(c.Key("label"), label).FontSize(13).TextColor(colors.secondary).SingleLine().Ellipsis("…").
-					Padding(5, 7).MinWidth(0).Grow(1).Tooltip(row.Key).Label("プロパティ名")
+				ui.Text(label).Key("label").Style(s.FontSize(13), s.TextColor(colors.secondary), s.SingleLine(true), s.Ellipsis("…"), s.Padding(5, 7), s.MinWidth(0), s.Grow(1)).Tooltip(row.Key).Label("プロパティ名")
 			} else {
 				f := p.field("key:"+row.Key, row.Key)
-				trimmed := strings.TrimSpace(f.text)
-				taken := trimmed != row.Key && existing[trimmed]
-				input := ui.TextInputBase(c.Key("key"), &f.text).Label("プロパティ名").FontSize(13).Height(28).Padding(4, 7).
-					Radius(5).Grow(1).MinWidth(0).TextColor(colors.secondary).Disabled(disabled).Invalid(trimmed == "" || taken)
+				keySig := bindField(&f.text)
+				isTaken := func() bool {
+					tr := strings.TrimSpace(keySig.Get())
+					return tr != row.Key && existing[tr]
+				}
+				isInvalid := func() bool {
+					tr := strings.TrimSpace(keySig.Get())
+					return tr == "" || (tr != row.Key && existing[tr])
+				}
+				keyStyle := []s.Attr{
+					s.FontSize(13), s.Height(28), s.Padding(4, 7), s.Radius(5), s.Grow(1), s.MinWidth(0), s.TextColor(colors.secondary),
+					s.Hover(s.BorderWidth(1), s.BorderColor(s.Palette.Border)),
+					s.Focused(s.BorderWidth(1), s.BorderColor(colors.border), s.Background(s.Palette.Background)),
+					s.Invalid(s.BorderWidth(1), s.BorderColor(dangerInk(t.Dark))),
+				}
 				if wide {
-					input.Grow(0).Width(9.5 * 13)
+					keyStyle = append(keyStyle, s.Grow(0), s.Width(9.5*13))
 				} else {
-					input.FontSize(12).TextColor(t.TextMuted)
+					keyStyle = append(keyStyle, s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 				}
-				if trimmed == "" || taken {
-					input.Border(1, dangerInk(t.Dark))
-				} else if input.Focused() {
-					input.Border(1, colors.border).Background(t.Background)
-				} else if input.Hovered() {
-					input.Border(1, t.Border)
-				}
-				if taken {
-					input.Tooltip("同じ名前のプロパティがあります")
-				}
-				input.OnShortcut(0, ui.KeyEscape, func() { f.text = row.Key })
-				commitInput(input, f, func(text string) {
+				input := ui.TextInputBase(keySig)
+				input.Key("key").Label("プロパティ名").Style(keyStyle...).Disabled(disabled).Invalid(isInvalid).
+					Tooltip(func() string {
+						if isTaken() {
+							return "同じ名前のプロパティがあります"
+						}
+						return ""
+					}).
+					OnShortcut(0, ui.KeyEscape, func() {
+						f.text = row.Key
+						keySig.Set(row.Key)
+					})
+				wireCommitInput(input, f, func(text string) {
 					next := strings.TrimSpace(text)
+					taken := next != row.Key && existing[next]
 					if next == "" || taken || next == row.Key {
 						f.text = row.Key
+						keySig.Set(row.Key)
 						return
 					}
 					current, _ := tabMetadata(tab)
 					renamed, err := properties.Rename(current, row.Key, next)
-					a.writeMetadata(tab, renamed, err)
 					p.focusKey = next
+					a.writeMetadata(tab, renamed, err)
 				})
 			}
 			if wide {
-				ui.Column(c).Grow(1).MinWidth(0).Children(func() { a.propertyValueView(c, tab, row, types, disabled) })
+				ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() { a.propertyValueView(tab, row, types, disabled) })
 			} else {
-				valueCell = func() { a.propertyValueView(c, tab, row, types, disabled) }
+				valueCell = func() { a.propertyValueView(tab, row, types, disabled) }
 			}
-			remove := panelIconButton(c.Key("remove"), "close", (labelOrKey(row.Key))+"を削除", 26, 28, 5, disabled, false)
-			if !hovered && !remove.Focused() {
-				remove.Opacity(0)
-			}
+			remove := panelIconButton("close", (labelOrKey(row.Key))+"を削除", 26, 28, 5, disabled, false).Key("remove").
+				Style(s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1)), s.Focused(s.Opacity(1)))
 			remove.OnClick(func() {
 				current, _ := tabMetadata(tab)
 				next, err := properties.Remove(current, row.Key)
@@ -574,13 +650,12 @@ func (a *application) propertyRowView(c *ui.Context, tab *manuscriptTab, metadat
 		})
 		if valueCell != nil {
 			// The value spans the name and the remove columns (". value value").
-			ui.Column(c).Padding(0, 0, 4, 32).Children(valueCell)
+			ui.Column().Style(s.Padding(0, 0, 4, 32)).Children(valueCell)
 		}
 		if p.pending.key == row.Key {
 			to := p.pending.to
-			ui.Row(c).Gap(6).Wrap().Padding(2, 0, 6, 32).Children(func() {
-				ui.Button(c.Key("clear"), "値を消して"+properties.TypeLabel(to)+"にする").FontSize(12).
-					TextColor(dangerInk(t.Dark)).BorderColor(dangerInk(t.Dark)).OnClick(func() {
+			ui.Row().Style(s.Gap(6), s.Wrap(true), s.Padding(2, 0, 6, 32)).Children(func() {
+				ui.Button("値を消して"+properties.TypeLabel(to)+"にする").Key("clear").Style(s.FontSize(12), s.TextColor(dangerInk(t.Dark)), s.BorderColor(dangerInk(t.Dark))).OnClick(func() {
 					p.pending.key = ""
 					current, _ := tabMetadata(tab)
 					next, err := properties.SetValue(current, row.Key, to, properties.EmptyValue(to), types)
@@ -588,9 +663,13 @@ func (a *application) propertyRowView(c *ui.Context, tab *manuscriptTab, metadat
 					if err == nil {
 						a.rememberPropertyType(row.Key, to)
 					}
+					a.bumpPanels()
 				})
-				ui.Button(c.Key("keep"), properties.TypeLabel(row.Type)+"のままにする").FontSize(12).
-					OnClick(func() { p.pending.key = "" })
+				ui.Button(properties.TypeLabel(row.Type) + "のままにする").Key("keep").Style(s.FontSize(12)).
+					OnClick(func() {
+						p.pending.key = ""
+						a.bumpPanels()
+					})
 			})
 		}
 	})
@@ -611,6 +690,7 @@ func (a *application) changePropertyType(tab *manuscriptTab, row properties.Row,
 	value, ok := properties.Convert(row, to)
 	if !ok {
 		p.pending.key, p.pending.to = row.Key, to
+		a.bumpPanels()
 		return
 	}
 	p.pending.key = ""
@@ -628,58 +708,62 @@ func (a *application) setPropertyValue(tab *manuscriptTab, row properties.Row, v
 	a.writeMetadata(tab, next, err)
 }
 
-func (a *application) propertyValueView(c *ui.Context, tab *manuscriptTab, row properties.Row, types properties.Settings, disabled bool) {
+func (a *application) propertyValueView(tab *manuscriptTab, row properties.Row, types properties.Settings, disabled bool) {
 	p := &a.propertiesPane
-	t, colors := c.Theme(), panelTheme(c)
+	colors := panelTheme()
 	if row.ReadOnly != "" {
-		ui.Row(c.Key("raw")).Gap(8).Wrap().Padding(4, 7).AlignItems(ui.Start).Children(func() {
-			ui.Text(c, properties.RawValueText(row)).FontSize(12).LineHeight(1.5).TextColor(t.TextMuted).
-				Font("Consolas").Grow(1).MinWidth(96)
-			propertiesLink(c, "ソースで編集", disabled).OnClick(func() { p.source = true })
+		ui.Row().Key("raw").Style(s.Gap(8), s.Wrap(true), s.Padding(4, 7), s.Align(s.Start)).Children(func() {
+			ui.Text(properties.RawValueText(row)).Style(s.FontSize(12), s.LineHeight(1.5), s.TextColor(s.Palette.TextMuted), s.Font("Consolas"), s.Grow(1), s.MinWidth(96))
+			propertiesLink("ソースで編集", disabled).OnClick(func() {
+				p.source = true
+				a.bumpPanels()
+			})
 		})
 		return
 	}
 	switch row.Type {
 	case properties.Checkbox:
-		ui.Row(c.Key("check")).Height(28).Gap(8).Padding(0, 7).AlignItems(ui.Center).Children(func() {
-			checked := row.Value.Kind == properties.Bool && row.Value.Bool
-			was := checked
-			box := ui.Checkbox(c, &checked, "").Label(labelOrKey(row.Key)).Disabled(disabled)
+		ui.Row().Key("check").Style(s.Height(28), s.Gap(8), s.Padding(0, 7), s.Align(s.Center)).Children(func() {
+			checkedSig := ui.NewSignal(row.Value.Kind == properties.Bool && row.Value.Bool)
+			box := ui.Checkbox(checkedSig, "").Label(labelOrKey(row.Key)).Disabled(disabled)
 			if p.focusKey == row.Key {
 				p.focusKey = ""
-				box.Focus()
+				box.AutoFocus()
 			}
-			if checked != was || box.Changed() {
-				a.setPropertyValue(tab, row, properties.BoolValue(checked), types)
-			}
+			box.OnChange(func() {
+				a.setPropertyValue(tab, row, properties.BoolValue(checkedSig.Peek()), types)
+			})
 			if row.Value.IsNull() {
-				ui.Text(c, "未設定").FontSize(12).TextColor(t.TextMuted)
+				ui.Text("未設定").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 			}
 		})
 	case properties.List:
-		a.propertyChips(c, tab, row, types, disabled)
+		a.propertyChips(tab, row, types, disabled)
 	default:
 		f := p.field("value:"+row.Key, row.Value.Text)
-		input := ui.TextInputBase(c.Key("value"), &f.text).Label(labelOrKey(row.Key)).Placeholder("空").FontSize(13).
-			Height(28).Padding(4, 7).Radius(5).FillWidth().MinWidth(0).TextColor(t.Text).Disabled(disabled)
+		valSig := bindField(&f.text)
+		valStyle := []s.Attr{
+			s.FontSize(13), s.Height(28), s.Padding(4, 7), s.Radius(5), s.Width(s.Fill), s.MinWidth(0), s.TextColor(s.Palette.Text),
+			s.Hover(s.BorderWidth(1), s.BorderColor(s.Palette.Border)),
+			s.Focused(s.BorderWidth(1), s.BorderColor(colors.border), s.Background(s.Palette.Background)),
+		}
+		ph := "空"
 		switch row.Type {
 		case properties.Number:
-			input.Width(130).FillWidth()
+			valStyle = append(valStyle, s.MaxWidth(130))
 		case properties.Date:
-			input.Placeholder("YYYY-MM-DD")
+			ph = "YYYY-MM-DD"
 		case properties.DateTime:
-			input.Placeholder("YYYY-MM-DDTHH:MM")
+			ph = "YYYY-MM-DDTHH:MM"
 		}
+		input := ui.TextInputBase(valSig)
+		input.Placeholder(ph)
+		input.Key("value").Label(labelOrKey(row.Key)).Style(valStyle...).Disabled(disabled)
 		if p.focusKey == row.Key {
 			p.focusKey = ""
-			input.Focus()
+			input.AutoFocus()
 		}
-		if input.Focused() {
-			input.Border(1, colors.border).Background(t.Background)
-		} else if input.Hovered() {
-			input.Border(1, t.Border)
-		}
-		commitInput(input, f, func(text string) {
+		wireCommitInput(input, f, func(text string) {
 			value := properties.TextValue(strings.NewReplacer("\r\n", "", "\n", "").Replace(text))
 			if text == "" {
 				value = properties.Value{}
@@ -692,24 +776,22 @@ func (a *application) propertyValueView(c *ui.Context, tab *manuscriptTab, row p
 // propertyChips is ListEditor: chips, removed with ×, and a field that adds
 // on Enter or when it loses the focus; Backspace in the empty field removes
 // the last chip.
-func (a *application) propertyChips(c *ui.Context, tab *manuscriptTab, row properties.Row, types properties.Settings, disabled bool) {
+func (a *application) propertyChips(tab *manuscriptTab, row properties.Row, types properties.Settings, disabled bool) {
 	p := &a.propertiesPane
-	t, colors := c.Theme(), panelTheme(c)
+	colors := panelTheme()
 	items := row.Value.List
-	chips := ui.Row(c.Key("chips")).Wrap().Gap(4).Padding(2, 3).MinHeight(28).AlignItems(ui.Center).Radius(5)
-	if chips.FocusWithin() {
-		chips.Border(1, colors.border).Background(t.Background)
-	} else if chips.Hovered() {
-		chips.Border(1, t.Border)
-	}
+	chips := ui.Row().Key("chips").Style(
+		s.Wrap(true), s.Gap(4), s.Padding(2, 3), s.MinHeight(28), s.Align(s.Center), s.Radius(5),
+		s.Hover(s.BorderWidth(1), s.BorderColor(s.Palette.Border)),
+		s.FocusWithin(s.BorderWidth(1), s.BorderColor(colors.border), s.Background(s.Palette.Background)),
+	)
 	chips.Children(func() {
 		for i, item := range items {
-			ui.Row(c.Key(fmt.Sprint(i, item))).Gap(2).Padding(1, 3, 1, 8).Radius(4).Background(colors.sidebar).AlignItems(ui.Center).
-				MaxWidthPercent(100).Children(func() {
-				chip := ui.ButtonBase(c.Key("search")).Role(ui.RoleButton).Label(item).Tooltip(properties.SearchQuery(row.Key, item)).
-					MinWidth(0).Radius(3).Disabled(disabled)
+			ui.Row().Key(fmt.Sprint(i, item)).Style(s.Gap(2), s.Padding(1, 3, 1, 8), s.Radius(4), s.Background(colors.sidebar), s.Align(s.Center), s.MaxWidth(s.Percent(100))).Children(func() {
+				chip := ui.ButtonBase().Key("search").Role(ui.RoleButton).Label(item).Tooltip(properties.SearchQuery(row.Key, item)).
+					Style(s.MinWidth(0), s.Radius(3)).Disabled(disabled)
 				chip.Children(func() {
-					ui.Text(c, item).FontSize(12.5).TextColor(t.Text).SingleLine().Ellipsis("…").MinWidth(0).Role(ui.RoleNone)
+					ui.Text(item).Style(s.FontSize(12.5), s.TextColor(s.Palette.Text), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0)).Role(ui.RoleNone)
 				}).OnClick(func() {
 					a.search.query = properties.SearchQuery(row.Key, item)
 					a.searchOptions.Regex = false
@@ -717,14 +799,13 @@ func (a *application) propertyChips(c *ui.Context, tab *manuscriptTab, row prope
 						a.projectSearch.scope = searchProject
 					}
 					a.openPanel(&a.panels.search)
+					a.bumpDock()
+					a.bumpPanels()
 				})
-				remove := ui.ButtonBase(c.Key("remove")).Role(ui.RoleButton).Label(item+"を削除").Padding(0, 3).Radius(3).Disabled(disabled)
+				remove := ui.ButtonBase().Key("remove").Role(ui.RoleButton).Label(item+"を削除").
+					Style(s.Padding(0, 3), s.Radius(3), s.TextColor(s.Palette.TextMuted), s.Hover(s.TextColor(s.Palette.Text))).Disabled(disabled)
 				remove.Children(func() {
-					ink := t.TextMuted
-					if remove.Hovered() {
-						ink = t.Text
-					}
-					ui.Text(c, "×").FontSize(12.5).TextColor(ink).Role(ui.RoleNone)
+					ui.Text("×").Style(s.FontSize(12.5)).Role(ui.RoleNone)
 				}).OnClick(func() {
 					next := append(append([]string{}, items[:i]...), items[i+1:]...)
 					a.setPropertyValue(tab, row, properties.ListValue(next), types)
@@ -736,59 +817,43 @@ func (a *application) propertyChips(c *ui.Context, tab *manuscriptTab, row prope
 		if len(items) == 0 {
 			placeholder = "空"
 		}
-		input := ui.TextInputBase(c.Key("chip input"), &f.text).Label("項目を追加").Placeholder(placeholder).FontSize(13).
-			Height(24).Padding(3, 4).Grow(1).MinWidth(39).Disabled(disabled)
-		if p.focusKey == row.Key {
-			p.focusKey = ""
-			input.Focus()
-		}
+		chipSig := bindField(&f.text)
+		input := ui.TextInputBase(chipSig)
+		input.Placeholder(placeholder)
 		add := func() {
+			if input.Composing() {
+				return
+			}
 			text := strings.TrimSpace(f.text)
 			f.text = ""
+			chipSig.Set("")
 			if text != "" {
 				a.setPropertyValue(tab, row, properties.ListValue(append(append([]string{}, items...), text)), types)
 			}
 		}
-		if !disabled && len(items) > 0 && f.text == "" {
-			input.OnShortcut(0, ui.KeyBackspace, func() {
+		input.OnTextKey(func(k ui.TextKey) bool {
+			if k.Key == ui.KeyBackspace && k.Mods == 0 && !disabled && len(items) > 0 && k.Text() == "" {
 				a.setPropertyValue(tab, row, properties.ListValue(items[:len(items)-1]), types)
-			})
-		}
-		focused := input.Focused()
-		blurred := f.focused && !focused
-		f.focused = focused
-		if !input.Composing() && (input.Submitted() || blurred) {
-			add()
+				return true
+			}
+			return false
+		})
+		input.OnSubmit(add)
+		input.Key("chip input").Label("項目を追加").Style(s.FontSize(13), s.Height(24), s.Padding(3, 4), s.Grow(1), s.MinWidth(39)).Disabled(disabled).
+			OnFocusLeave(add)
+		if p.focusKey == row.Key {
+			p.focusKey = ""
+			input.AutoFocus()
 		}
 	})
 }
 
 // propertyAddRow is AddRow: a name with suggestions from the saved types.
-func (a *application) propertyAddRow(c *ui.Context, tab *manuscriptTab, metadata string, existing map[string]bool,
+func (a *application) propertyAddRow(tab *manuscriptTab, metadata string, existing map[string]bool,
 	types properties.Settings, disabled bool) {
+	c := ui.Current()
 	p := &a.propertiesPane
-	t, colors := c.Theme(), panelTheme(c)
-	trimmed := strings.TrimSpace(p.addName)
-	var suggestions []string
-	for key := range types {
-		if existing[key] {
-			continue
-		}
-		label := properties.LabelOf(key)
-		if strings.Contains(strings.ToLower(key), strings.ToLower(trimmed)) || label != "" && strings.Contains(label, trimmed) {
-			suggestions = append(suggestions, key)
-		}
-	}
-	// Tauri lists them in library.json's order, which is by name.
-	sort.Strings(suggestions)
-	if len(suggestions) > 8 {
-		suggestions = suggestions[:8]
-	}
-	typed := trimmed
-	if key := properties.KeyOfLabel(trimmed); key != "" {
-		typed = key
-	}
-	duplicate := existing[typed]
+	t, colors := c.Theme(), panelTheme()
 	typeOf := func(key string) properties.Type {
 		if saved, ok := types[key]; ok {
 			return saved
@@ -798,6 +863,40 @@ func (a *application) propertyAddRow(c *ui.Context, tab *manuscriptTab, metadata
 		}
 		return properties.Text
 	}
+	suggestionsFor := func(raw string) []string {
+		trimmed := strings.TrimSpace(raw)
+		var out []string
+		for key := range types {
+			if existing[key] {
+				continue
+			}
+			label := properties.LabelOf(key)
+			if strings.Contains(strings.ToLower(key), strings.ToLower(trimmed)) || label != "" && strings.Contains(label, trimmed) {
+				out = append(out, key)
+			}
+		}
+		// Tauri lists them in library.json's order, which is by name.
+		sort.Strings(out)
+		if len(out) > 8 {
+			out = out[:8]
+		}
+		return out
+	}
+	typedKey := func(raw string) string {
+		trimmed := strings.TrimSpace(raw)
+		if key := properties.KeyOfLabel(trimmed); key != "" {
+			return key
+		}
+		return trimmed
+	}
+	activeSig := ui.NewSignal(p.addActive)
+	nameSig := bindField(&p.addName, func() {
+		p.addActive = 0
+		activeSig.Set(0)
+	})
+	isDuplicate := func() bool {
+		return existing[typedKey(nameSig.Get())]
+	}
 	finish := func(name string) {
 		next := strings.TrimSpace(name)
 		if key := properties.KeyOfLabel(next); key != "" {
@@ -805,6 +904,7 @@ func (a *application) propertyAddRow(c *ui.Context, tab *manuscriptTab, metadata
 		}
 		if next == "" {
 			p.adding = false
+			a.bumpPanels()
 			return
 		}
 		if existing[next] {
@@ -814,30 +914,27 @@ func (a *application) propertyAddRow(c *ui.Context, tab *manuscriptTab, metadata
 		current, _ := tabMetadata(tab)
 		kind := typeOf(next)
 		added, err := properties.Add(current, next, kind, properties.EmptyValue(kind))
-		a.writeMetadata(tab, added, err)
 		// After adding, the caret goes into the new row's value.
 		p.focusKey = next
+		a.writeMetadata(tab, added, err)
 	}
-	ui.Row(c.Key("adding")).Gap(4).Padding(1, 0).Radius(5).Background(colors.strong).AlignItems(ui.Start).Children(func() {
-		ui.Box(c).Size(28, 28).Shrink(0).Children(func() {
-			ui.Box(c).Padding(6.5).Children(func() { panelIcon(c, typeIcon(typeOf(typed)), 15, t.TextMuted) })
+	ui.Row().Key("adding").Style(s.Gap(4), s.Padding(1, 0), s.Radius(5), s.Background(colors.strong), s.Align(s.Start)).Children(func() {
+		ui.Box().Style(s.Width(28), s.Height(28), s.NoShrink(true)).Children(func() {
+			ui.Box().Style(s.Padding(6.5)).Children(func() {
+				ui.Dynamic(func() {
+					panelIcon(typeIcon(typeOf(typedKey(nameSig.Get()))), 15, s.Palette.TextMuted)
+				})
+			})
 		})
-		ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-			input := ui.TextInputBase(c.Key("name"), &p.addName).Label("新しいプロパティ名").Placeholder("名前").FontSize(13).
-				Height(28).Padding(4, 7).Radius(5).FillWidth().Border(1, colors.border).Background(t.Background).
-				AutoFocus().Disabled(disabled).Invalid(duplicate).Expanded(len(suggestions) > 0)
-			if duplicate {
-				input.Border(1, dangerInk(t.Dark)).Tooltip("同じ名前のプロパティがあります")
-			}
-			if input.Changed() {
-				p.addActive = 0
-			}
-			if len(suggestions) > 0 {
-				input.OnShortcut(0, ui.KeyDown, func() { p.addActive = (p.addActive + 1) % len(suggestions) })
-				input.OnShortcut(0, ui.KeyUp, func() { p.addActive = (p.addActive - 1 + len(suggestions)) % len(suggestions) })
-			}
-			input.OnShortcut(0, ui.KeyEscape, func() { p.adding = false })
-			if !input.Composing() && input.Submitted() {
+		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+			input := ui.TextInputBase(nameSig)
+			input.Placeholder("名前")
+			input.OnSubmit(func() {
+				if input.Composing() {
+					return
+				}
+				trimmed := strings.TrimSpace(p.addName)
+				suggestions := suggestionsFor(p.addName)
 				name := p.addName
 				if len(suggestions) > 0 && p.addActive < len(suggestions) {
 					picked := suggestions[p.addActive]
@@ -846,37 +943,78 @@ func (a *application) propertyAddRow(c *ui.Context, tab *manuscriptTab, metadata
 					}
 				}
 				finish(name)
-			}
-			focused := input.Focused()
-			blurred := p.addFocused && !focused
-			p.addFocused = focused
-			if blurred && p.adding {
-				if trimmed == "" {
+			})
+			input.Key("name").Label("新しいプロパティ名").Style(
+				s.FontSize(13), s.Height(28), s.Padding(4, 7), s.Radius(5), s.Width(s.Fill),
+				s.BorderWidth(1), s.BorderColor(colors.border), s.Background(s.Palette.Background),
+				s.Invalid(s.BorderWidth(1), s.BorderColor(dangerInk(t.Dark))),
+			).AutoFocus().Disabled(disabled).Invalid(isDuplicate).
+				Expanded(func() bool { return len(suggestionsFor(nameSig.Get())) > 0 }).
+				Tooltip(func() string {
+					if isDuplicate() {
+						return "同じ名前のプロパティがあります"
+					}
+					return ""
+				}).
+				OnShortcut(0, ui.KeyDown, func() {
+					suggestions := suggestionsFor(p.addName)
+					if len(suggestions) > 0 {
+						p.addActive = (p.addActive + 1) % len(suggestions)
+						activeSig.Set(p.addActive)
+					}
+				}).
+				OnShortcut(0, ui.KeyUp, func() {
+					suggestions := suggestionsFor(p.addName)
+					if len(suggestions) > 0 {
+						p.addActive = (p.addActive - 1 + len(suggestions)) % len(suggestions)
+						activeSig.Set(p.addActive)
+					}
+				}).
+				OnShortcut(0, ui.KeyEscape, func() {
 					p.adding = false
-				} else if !duplicate {
-					finish(p.addName)
+					a.bumpPanels()
+				}).
+				OnFocusLeave(func() {
+					if !p.adding {
+						return
+					}
+					trimmed := strings.TrimSpace(p.addName)
+					if trimmed == "" {
+						p.adding = false
+						a.bumpPanels()
+					} else if !existing[typedKey(p.addName)] {
+						finish(p.addName)
+					}
+				})
+			ui.Dynamic(func() {
+				suggestions := suggestionsFor(nameSig.Get())
+				if len(suggestions) == 0 {
+					return
 				}
-			}
-			if len(suggestions) > 0 {
-				ui.Column(c.Key("suggestions")).Padding(4).Margin(4, 0, 0).Background(colors.strong).Border(1, colors.border).
-					Radius(7).Role(ui.RoleListBox).Children(func() {
+				act := activeSig.Get()
+				ui.Column().Key("suggestions").Style(s.Padding(4), s.Background(colors.strong), s.BorderWidth(1), s.BorderColor(colors.border), s.Radius(7), s.Margin(4, 0, 0)).
+					Role(ui.RoleListBox).Children(func() {
 					for i, key := range suggestions {
-						option := ui.ButtonBase(c.Key(key)).Role(ui.RoleOption).Selected(i == p.addActive).Label(labelOrKey(key)).
-							Row().Gap(10).Padding(6, 9).Radius(4).FillWidth().TabStop(false).KeepFocus()
-						if i == p.addActive || option.Hovered() {
-							option.Background(colors.sidebar)
+						optStyle := []s.Attr{
+							s.Direction(s.Horizontal), s.Gap(10), s.Padding(6, 9), s.Radius(4), s.Width(s.Fill),
+							s.Hover(s.Background(colors.sidebar)),
 						}
+						if i == act {
+							optStyle = append(optStyle, s.Background(colors.sidebar))
+						}
+						option := ui.ButtonBase().Key(key).Role(ui.RoleOption).AccessSelected(i == act).Label(labelOrKey(key)).
+							Style(optStyle...).TabStop(false).KeepFocus()
 						suggested := types[key]
 						option.Children(func() {
-							panelIcon(c, typeIcon(suggested), 15, t.TextMuted)
-							ui.Text(c, labelOrKey(key)).FontSize(13).TextColor(colors.secondary).SingleLine().Role(ui.RoleNone)
-							ui.Box(c).Grow(1)
-							ui.Text(c, properties.TypeLabel(suggested)).FontSize(11).TextColor(t.TextMuted).Role(ui.RoleNone)
+							panelIcon(typeIcon(suggested), 15, s.Palette.TextMuted)
+							ui.Text(labelOrKey(key)).Style(s.FontSize(13), s.TextColor(colors.secondary), s.SingleLine(true)).Role(ui.RoleNone)
+							ui.Box().Style(s.Grow(1))
+							ui.Text(properties.TypeLabel(suggested)).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted)).Role(ui.RoleNone)
 						}).OnClick(func() { finish(key) })
 					}
 				})
-			}
+			})
 		})
-		ui.Box(c).Size(26, 28).Shrink(0)
+		ui.Box().Style(s.Width(26), s.Height(28), s.NoShrink(true))
 	})
 }

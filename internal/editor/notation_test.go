@@ -25,7 +25,7 @@ func TestNotationActiveLineAndSourceEditing(t *testing.T) {
 	text := e.Text()
 	cell := e.geometry.Cell(1, 2)
 	want := e.layout.Column(text, 1).Position(2).Index
-	view.ClickAt(cell.X+cell.W/2, cell.Y)
+	view.ClickAt(ui.Point{X: cell.X + cell.W/2, Y: cell.Y})
 	if e.doc.Caret != want || !strings.Contains(visible(1), "《とうだい》") {
 		t.Fatalf("pointer opens source line with caret %d (want %d): %q", e.doc.Caret, want, visible(1))
 	}

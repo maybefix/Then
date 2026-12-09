@@ -41,44 +41,47 @@ func (e *Editor) move(to vertical.Position, extend, reveal bool) {
 	if reveal {
 		e.reveal()
 	}
+	e.repaint()
+	if e.OnCursorChange != nil {
+		e.OnCursorChange()
+	}
 }
 
-func (e *Editor) handleInput(ev ui.InputEvent) bool {
+func (e *Editor) handlePointer(ev ui.PointerEvent) {
 	switch ev.Kind {
-	case ui.InputPointerDown:
+	case ui.PointerPress:
 		if ev.Button != 0 {
-			return false
+			return
 		}
 		e.claimSelection()
 		e.beginLinkPress(ev)
 		e.beginLinePress(ev)
 		e.scroll.follow = caretFollow{}
-		e.links.suggest = linkSuggest{}
+		e.clearSuggest()
 		e.UnmarkText()
 		e.pending = nil
 		e.dragging, e.dragStart, e.dragUpstream = true, e.doc.Selection, e.upstream
 		e.dragTableColumn = e.tableColumn
 		e.preferredRow = -1
 		e.move(e.positionAt(ev.X, ev.Y), ev.Mods&ui.Shift != 0, false)
-		return true
-	case ui.InputPointerMove:
+	case ui.PointerMove:
 		if e.dragging {
 			e.updateLinkPress(ev)
 			point := e.geometry.BlockPoint(ev.X, ev.Y)
 			e.setScroll(e.scroll.offset + (min(0, point)+max(0, point-e.geometry.BlockExtent()))*.35)
 			e.move(e.positionAt(ev.X, ev.Y), true, false)
-			return true
 		}
-	case ui.InputPointerUp:
-		if ev.Button == 0 && e.dragging {
-			if ev.Canceled {
+	case ui.PointerRelease, ui.PointerCancel:
+		if (ev.Kind == ui.PointerCancel || ev.Button == 0) && e.dragging {
+			canceled := ev.Kind == ui.PointerCancel
+			if canceled {
 				e.doc.Selection, e.upstream = e.dragStart, e.dragUpstream
 				e.tableColumn = e.dragTableColumn
 			} else {
 				e.move(e.positionAt(ev.X, ev.Y), true, false)
 			}
 			e.updateLinkPress(ev)
-			e.finishLinePress(ev)
+			e.finishLinePress(ev, canceled)
 			e.dragging = false
 			before, _ := e.caret()
 			block := e.geometry.LineStart(before)
@@ -88,30 +91,71 @@ func (e *Editor) handleInput(ev ui.InputEvent) bool {
 			} else {
 				e.setScroll(e.scroll.offset)
 			}
-			e.finishLinkPress(ev)
-			return true
+			e.finishLinkPress(ev, canceled)
+			e.repaint()
 		}
-	case ui.InputScroll:
-		return e.wheel(ev)
-	case ui.InputKeyDown:
-		e.claimSelection()
-		return e.key(ev)
-	case ui.InputCommand:
-		e.claimSelection()
-		return e.command(ev.Text)
-	case ui.InputSelect:
-		e.claimSelection()
-		e.UnmarkText()
-		e.pending = nil
-		n := e.Text().Len()
-		e.doc.Anchor = min(max(0, ev.Start), n)
-		e.move(vertical.Position{Index: min(max(0, ev.End), n)}, true, true)
+	}
+}
+
+func (e *Editor) handleScroll(ev ui.ScrollEvent) bool {
+	if e.wheel(ev) {
+		e.repaint()
 		return true
 	}
 	return false
 }
 
-func (e *Editor) key(ev ui.InputEvent) bool {
+func (e *Editor) handleKey(ev ui.KeyEvent) bool {
+	e.claimSelection()
+	if e.key(ev) {
+		e.repaint()
+		return true
+	}
+	return false
+}
+
+// SetTextSelection implements ui.TextInputSelectionSetter.
+func (e *Editor) SetTextSelection(r ui.TextInputRange) {
+	e.claimSelection()
+	e.UnmarkText()
+	e.pending = nil
+	a, b := document.RuneRange(e.Text(), r)
+	e.doc.Anchor = a
+	e.move(vertical.Position{Index: b}, true, true)
+}
+
+// Command handles Edit menu commands while the editor has focus.
+func (e *Editor) Command(name string, run bool) bool {
+	switch name {
+	case "selectAll", "paste", "pasteAndMatchStyle", "delete":
+		if !run {
+			return true
+		}
+	case "copy", "cut":
+		a, b := e.doc.Range()
+		if !run {
+			return a < b
+		}
+	case "undo":
+		if !run {
+			return e.doc.CanUndo()
+		}
+	case "redo":
+		if !run {
+			return e.doc.CanRedo()
+		}
+	default:
+		return false
+	}
+	e.claimSelection()
+	ok := e.command(name)
+	if ok {
+		e.repaint()
+	}
+	return ok
+}
+
+func (e *Editor) key(ev ui.KeyEvent) bool {
 	extend := ev.Mods&ui.Shift != 0
 	if ev.Mods == ui.Cmd || ev.Mods == ui.Cmd|ui.Shift {
 		switch ev.Key {
@@ -285,7 +329,7 @@ func (e *Editor) command(name string) bool {
 	e.UnmarkText()
 	e.pending = nil
 	e.preferredRow = -1
-	e.links.suggest = linkSuggest{}
+	e.clearSuggest()
 	switch name {
 	case "selectAll":
 		e.doc.Anchor = 0
@@ -293,14 +337,18 @@ func (e *Editor) command(name string) bool {
 	case "copy", "cut":
 		a, b := e.doc.Range()
 		if a < b {
-			e.services.WriteClipboard(e.Text().Slice(a, b))
+			if e.ctx != nil {
+				e.ctx.Clipboard().SetText(e.Text().Slice(a, b))
+			}
 			if name == "cut" {
 				e.ReplaceText(nil, "")
 			}
 		}
 	case "paste", "pasteAndMatchStyle":
-		if text := e.services.ReadClipboard(); text != "" {
-			e.ReplaceText(nil, text)
+		if e.ctx != nil {
+			if text := e.ctx.Clipboard().Text(); text != "" {
+				e.ReplaceText(nil, text)
+			}
 		}
 	case "delete":
 		e.delete(false)
@@ -338,43 +386,48 @@ func (e *Editor) contextMenu(m *ui.Menu) {
 	} {
 		if item.label == "" {
 			m.Separator()
-		} else if m.Item(item.label).Shortcut(item.mods, item.key).Disabled(item.disabled).Chosen() {
-			e.command(item.command)
-			e.Focus()
+		} else {
+			cmd := item.command
+			m.Item(item.label).Shortcut(item.mods, item.key).Disabled(item.disabled).OnClick(func() {
+				e.command(cmd)
+				e.Focus()
+			})
 		}
 	}
 	// Then's context menu groups its notations (EditorContextMenu.tsx).
 	m.Separator()
 	wrap := e.CanWrapInline()
 	m.Submenu("独自記法", func(m *ui.Menu) {
-		if m.Item("ルビ...").Disabled(!wrap).Tooltip("[本文(rb,ルビ)]").Chosen() {
+		m.Item("ルビ...").Disabled(!wrap).Tooltip("[本文(rb,ルビ)]").OnClick(func() {
 			e.RequestRuby()
-		}
-		if m.Item("縦中横").Disabled(!wrap).Tooltip("[本文(tcy)]").Chosen() {
+		})
+		m.Item("縦中横").Disabled(!wrap).Tooltip("[本文(tcy)]").OnClick(func() {
 			e.ToggleTcy()
-		}
-		if m.Item("圏点").Disabled(!wrap).Tooltip("[本文(em,goma)]").Chosen() {
+		})
+		m.Item("圏点").Disabled(!wrap).Tooltip("[本文(em,goma)]").OnClick(func() {
 			e.ToggleEmphasis(true)
-		}
-		if m.Item("記法をクリア").Tooltip("選択範囲または行の独自記法を外します").Chosen() {
+		})
+		m.Item("記法をクリア").Tooltip("選択範囲または行の独自記法を外します").OnClick(func() {
 			e.ClearNotation()
-		}
+		})
 	})
 	m.Submenu("行の操作", func(m *ui.Menu) {
-		if m.Item("文章方向...").Tooltip("[(al:start|center|end)]").Chosen() {
+		m.Item("文章方向...").Tooltip("[(al:start|center|end)]").OnClick(func() {
 			e.RequestDirection()
-		}
-		if m.Item("原稿を整える...").Chosen() {
+		})
+		m.Item("原稿を整える...").OnClick(func() {
 			e.RequestTidy()
-		}
+		})
 	})
 	if a != b && len(e.pluginMenuItems) > 0 {
 		m.Submenu("プラグイン", func(m *ui.Menu) {
 			for _, item := range e.pluginMenuItems {
 				it := item
-				if m.Item(it.Label).Chosen() && it.Run != nil {
-					it.Run()
-				}
+				m.Item(it.Label).OnClick(func() {
+					if it.Run != nil {
+						it.Run()
+					}
+				})
 			}
 		})
 	}

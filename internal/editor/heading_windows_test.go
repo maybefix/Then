@@ -52,9 +52,9 @@ func TestHeadingDrawingAndSourceMapping(t *testing.T) {
 			clickCell := func(column, row int) {
 				cell := e.geometry.Cell(column, row)
 				if mode.horizontal {
-					view.ClickAt(cell.X, cell.Y+cell.H/2)
+					view.ClickAt(ui.Point{X: cell.X, Y: cell.Y + cell.H/2})
 				} else {
-					view.ClickAt(cell.X+cell.W/2, cell.Y)
+					view.ClickAt(ui.Point{X: cell.X + cell.W/2, Y: cell.Y})
 				}
 			}
 			clickCell(2, 0)

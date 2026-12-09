@@ -31,7 +31,7 @@ func TestJoinAcrossFoldedComments(t *testing.T) {
 			if tc.backward {
 				key, pos = ui.KeyBackspace, start
 			}
-			e.handleInput(ui.InputEvent{Kind: ui.InputSelect, Start: pos, End: pos})
+			e.SetTextSelection(document.UTF16Range(e.Text(), pos, pos))
 			before := e.doc.Selection
 			view.Key(0, key)
 			if tc.unchanged {
@@ -73,7 +73,7 @@ func TestFoldedCommentJoinKeepsNormalDeletion(t *testing.T) {
 			e := New("本文\n// 注記\n結び", platform.DefaultFont(), 22)
 			e.SetViewOptions(ViewOptions{HideComments: tc.hide})
 			view := newTester(e)
-			e.handleInput(ui.InputEvent{Kind: ui.InputSelect, Start: tc.start, End: tc.end})
+			e.SetTextSelection(document.UTF16Range(e.Text(), tc.start, tc.end))
 			view.Key(0, tc.key)
 			if got := e.Text().String(); got != tc.want {
 				t.Fatalf("got %q, want %q", got, tc.want)

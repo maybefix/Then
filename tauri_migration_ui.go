@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/proofread"
 )
@@ -48,10 +49,12 @@ func (a *application) reloadTauriMigrationPreview(path string) {
 		m.preview = preview
 		m.selection = tauriMigrationSelection{}
 		m.err = err.Error()
+		a.bumpModals()
 		return
 	}
 	m.preview = preview
 	m.selection = preview.defaultSelection()
+	a.bumpModals()
 }
 
 func (a *application) pickTauriMigrationFile() {
@@ -59,6 +62,7 @@ func (a *application) pickTauriMigrationFile() {
 		return
 	}
 	a.busy = true
+	a.bumpModals()
 	defaultPath := a.tauriMigration.sourcePath
 	if defaultPath != "" {
 		defaultPath = filepath.Dir(defaultPath)
@@ -77,11 +81,14 @@ func (a *application) pickTauriMigrationFile() {
 			a.busy = false
 			if err != nil {
 				a.tauriMigration.err = "ファイルを選べませんでした: " + err.Error()
+				a.bumpModals()
 				return
 			}
 			if len(paths) > 0 && strings.TrimSpace(paths[0]) != "" {
 				a.reloadTauriMigrationPreview(paths[0])
+				return
 			}
+			a.bumpModals()
 		})
 	}()
 }
@@ -95,6 +102,7 @@ func (a *application) executeTauriMigration() {
 	backupPath, hadExisting, prevBytes, backupErr := createGoStateBackup(a.statePath, now)
 	if backupErr != nil {
 		m.err = "取り込み前の設定をバックアップできませんでした: " + backupErr.Error()
+		a.bumpModals()
 		return
 	}
 
@@ -115,6 +123,7 @@ func (a *application) executeTauriMigration() {
 	updated, res, err := mergeTauriState(a.state, m.preview, m.selection, stateDir, now)
 	if err != nil {
 		m.err = err.Error()
+		a.bumpModals()
 		return
 	}
 
@@ -149,6 +158,8 @@ func (a *application) executeTauriMigration() {
 	m.err = ""
 	m.result = &res
 	m.phase = "result"
+	a.applyAllEditorSettings()
+	a.bumpAll()
 }
 
 func (a *application) rollbackTauriMigration() {
@@ -162,6 +173,7 @@ func (a *application) rollbackTauriMigration() {
 		if res.HadExistingState {
 			if err := writeReplacing(a.statePath, res.PreviousStateBytes); err != nil {
 				m.err = "取り込み前の設定ファイルを戻せませんでした: " + err.Error()
+				a.bumpModals()
 				return
 			}
 		} else {
@@ -187,6 +199,8 @@ func (a *application) rollbackTauriMigration() {
 	res.RolledBack = true
 	m.err = ""
 	a.showToast("取り込み前の状態に戻しました")
+	a.applyAllEditorSettings()
+	a.bumpAll()
 }
 
 func (a *application) closeTauriMigration() {
@@ -199,157 +213,156 @@ func (a *application) closeTauriMigration() {
 	m.open = false
 	if returnToSettings && !a.portalOpen() {
 		a.settingsOpen = true
+		a.bumpAll()
 		return
 	}
 	if !a.portalOpen() {
 		a.focusManuscript()
 	}
+	a.bumpAll()
 }
 
-func (a *application) tauriMigrationDialog(c *ui.Context) {
+func (a *application) tauriMigrationDialog() {
+	c := ui.Current()
 	m := &a.tauriMigration
 	if !m.open {
 		return
 	}
-	t := c.Theme()
-	p := portalColors(c)
-	width, height := c.Size()
-	panelW := min(float32(580), max(float32(300), width-32))
-	panelH := min(float32(600), max(float32(300), height-32))
 
-	ui.DialogBase(c.Key("tauri migration dialog"), &m.open, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.Hex("#000000").Alpha(.40))
+	p := portalColors()
+	size := c.Size()
+	openSig := bindDialogOpen(&m.open, a.closeTauriMigration)
+	ui.DialogBase(openSig, func(backdrop, panel ui.Element) {
+		backdrop.Style(s.Background(s.Hex("#000000").Alpha(.40)))
 		modalRadius := min(float32(14), max(a.palette.def.radiusCard, 8))
-		panel.Label("Tauri 版 Then からの引き継ぎ").Width(panelW).MaxHeight(panelH).
-			Background(t.Background).Border(1, t.Border).Radius(modalRadius).Clip()
+		panel.Key("tauri migration dialog").Label("Tauri 版 Then からの引き継ぎ").Style(
+			s.Width(func() float32 { return min(float32(580), max(float32(300), size.Get().Width-32)) }),
+			s.MaxHeight(func() float32 { return min(float32(600), max(float32(300), size.Get().Height-32)) }),
+			s.Background(s.Palette.Background),
+			s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+			s.Radius(modalRadius), s.Overflow(s.Clip),
+		)
 		applyThemeShadow(panel, a.palette.def.shadowModal)
 
 		// Header
-		ui.Row(c).FillWidth().Height(52).Shrink(0).AlignItems(ui.Center).Padding(0, 16).
-			BorderColor(t.Border).BorderWidth(0, 0, 1, 0).Children(func() {
-			ui.Text(c, "Tauri 版 Then からの引き継ぎ").Role(ui.RoleHeading).FontSize(17).FontWeight(650).Grow(1)
-			if chromeButton(c, "×", "引き継ぎ画面を閉じる", 30, 30, false).Clicked() {
+		ui.Row().Style(s.Width(s.Fill), s.Height(52), s.NoShrink(true), s.Align(s.Center), s.Padding(0, 16), s.BorderColor(s.Palette.
+			Border), s.BorderWidth(0, 0, 1, 0)).Children(func() {
+			ui.Text("Tauri 版 Then からの引き継ぎ").Role(ui.RoleHeading).Style(s.FontSize(17), s.FontWeight(650), s.Grow(1))
+			chromeButton("×", "引き継ぎ画面を閉じる", 30, 30, false).OnClick(func() {
 				a.closeTauriMigration()
-			}
+			})
 		})
 
 		// Body
-		ui.Scroll(c.Key("tauri migration scroll")).Shrink(1).MinHeight(0).FillWidth().ScrollbarAxes(false, true).Children(func() {
-			ui.Column(c).FillWidth().Padding(16, 18).Gap(12).Children(func() {
+		ui.ScrollView().Key("tauri migration scroll").Style(s.Shrink(1), s.MinHeight(0), s.Width(s.Fill)).ScrollbarAxes(false, true).TrackScroll(a.scrollState("modal:tauri-migration:" + m.phase)).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Padding(16, 18), s.Gap(12)).Children(func() {
 				if m.phase == "result" && m.result != nil {
-					a.tauriMigrationResultView(c, p, m.result)
+					a.tauriMigrationResultView(p, m.result)
 				} else {
-					a.tauriMigrationConfigureView(c, p)
+					a.tauriMigrationConfigureView(p)
 				}
 			})
 		})
 
 		// Footer
-		ui.Row(c).Height(54).FillWidth().Shrink(0).Gap(8).Justify(ui.End).AlignItems(ui.Center).Padding(0, 16).
-			BorderColor(t.Border).BorderWidth(1, 0, 0, 0).Children(func() {
+		ui.Row().Style(s.Height(54), s.Width(s.Fill), s.NoShrink(true), s.Gap(8), s.Justify(s.End), s.Align(s.Center), s.Padding(0, 16), s.BorderColor(s.Palette.
+			Border), s.BorderWidth(1, 0, 0, 0)).Children(func() {
 			if m.phase == "result" && m.result != nil {
 				if !m.result.RolledBack {
-					if setupButton(c, p, "取り込み前の状態に戻す", a.busy, false).Clicked() {
+					setupButton(p, "取り込み前の状態に戻す", a.busy, false).OnClick(func() {
 						a.rollbackTauriMigration()
-					}
+					})
 				}
-				if setupButton(c, p, "閉じる", false, true).AutoFocus().Clicked() {
+				setupButton(p, "閉じる", false, true).AutoFocus().OnClick(func() {
 					a.closeTauriMigration()
-				}
+				})
 				return
 			}
-			if setupButton(c, p, "キャンセル", false, false).Clicked() {
+			setupButton(p, "キャンセル", false, false).OnClick(func() {
 				a.closeTauriMigration()
-			}
+			})
 			canImport := m.preview.Exists && m.err == "" && m.selection.anySelected(m.preview) && !a.busy
-			if setupButton(c, p, "選んだ項目を引き継ぐ", !canImport, true).Clicked() {
+			setupButton(p, "選んだ項目を引き継ぐ", !canImport, true).OnClick(func() {
 				a.executeTauriMigration()
-			}
+			})
 		})
 	})
-
-	// Closed via Esc or backdrop click.
-	if !m.open {
-		m.open = true
-		a.closeTauriMigration()
-	}
 }
 
-func accentBanner(c *ui.Context, accent ui.Color, body func()) {
-	t := c.Theme()
-	ui.Row(c).FillWidth().Radius(6).Background(t.Surface).Border(1, t.Border).Clip().Children(func() {
-		ui.Box(c).Width(3).FillHeight().Shrink(0).Background(accent)
-		ui.Column(c).Grow(1).MinWidth(0).Padding(10, 12).Gap(4).Children(body)
+func accentBanner(accent s.Color, body func()) {
+	ui.Row().Style(s.Width(s.Fill), s.Radius(6), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Overflow(s.Clip)).Children(func() {
+		ui.Box().Style(s.Width(3), s.Height(s.Fill), s.NoShrink(true), s.Background(accent))
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Padding(10, 12), s.Gap(4)).Children(body)
 	})
 }
 
-func (a *application) tauriMigrationConfigureView(c *ui.Context, p portalPalette) {
+func (a *application) tauriMigrationConfigureView(p portalPalette) {
 	m := &a.tauriMigration
-	t := c.Theme()
 
 	// Read-only guarantee banner
-	accentBanner(c, t.Accent, func() {
-		ui.Text(c, "Tauri 版のファイルは書き換えません").FontSize(13).FontWeight(650)
-		ui.Text(c, "選んだ項目だけをこのアプリの設定へコピーします。取り込み前に現在の設定を自動バックアップするため、あとから元に戻せます。").
-			FontSize(12).LineHeight(1.55).TextColor(t.TextMuted)
+	accentBanner(s.Palette.Accent, func() {
+		ui.Text("Tauri 版のファイルは書き換えません").Style(s.FontSize(13), s.FontWeight(650))
+		ui.Text("選んだ項目だけをこのアプリの設定へコピーします。取り込み前に現在の設定を自動バックアップするため、あとから元に戻せます。").
+			Style(s.FontSize(12), s.LineHeight(1.55), s.TextColor(s.Palette.TextMuted))
 	})
 
 	// Source file selector
-	ui.Column(c).FillWidth().Gap(6).Children(func() {
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
-			ui.Text(c, "読み込み元の設定ファイル").FontSize(12).FontWeight(600).Grow(1)
-			badgeText, badgeColor := "未検出", t.Warning
+	ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
+			ui.Text("読み込み元の設定ファイル").Style(s.FontSize(12), s.FontWeight(600), s.Grow(1))
+			badgeText, badgeColor := "未検出", s.Palette.Warning
 			switch {
 			case m.err != "":
-				badgeText, badgeColor = "読込エラー", t.Danger
+				badgeText, badgeColor = "読込エラー", s.Palette.Danger
 			case m.preview.Exists:
-				badgeText, badgeColor = "検出済み", t.Success
+				badgeText, badgeColor = "検出済み", s.Palette.Success
 			}
-			ui.Text(c, badgeText).FontSize(11).FontWeight(600).TextColor(badgeColor).
-				Padding(2, 8).Radius(999).Border(1, badgeColor.Alpha(.45)).Shrink(0)
+			ui.Text(badgeText).Style(s.FontSize(11), s.FontWeight(600), s.TextColor(badgeColor), s.Padding(2, 8), s.Radius(999), s.BorderWidth(1), s.BorderColor(badgeColor.Alpha(.45)), s.NoShrink(true))
 		})
 		displayPath := cmpOr(m.sourcePath, "既定の保存先が見つかりません")
-		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, displayPath).FontSize(12).TextColor(t.TextMuted).SingleLine().Ellipsis("…").Tooltip(displayPath).
-				Grow(1).MinWidth(0).Padding(7, 10).Radius(6).Border(1, t.Border).Background(t.Surface).
+		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
+			ui.Text(displayPath).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.Ellipsis("…"), s.Grow(1), s.MinWidth(0), s.Padding(7, 10), s.Radius(6), s.BorderWidth(1), s.BorderColor(s.Palette.
+				Border), s.Background(s.Palette.
+				Surface)).Tooltip(displayPath).
 				Label("読み込み元 " + displayPath)
-			if setupButton(c, p, "別のファイル…", a.busy, false).Clicked() {
+			setupButton(p, "別のファイル…", a.busy, false).OnClick(func() {
 				a.pickTauriMigrationFile()
-			}
-			if setupButton(c, p, "再読込", a.busy || m.sourcePath == "", false).Clicked() {
+			})
+			setupButton(p, "再読込", a.busy || m.sourcePath == "", false).OnClick(func() {
 				a.reloadTauriMigrationPreview(m.sourcePath)
-			}
+			})
 		})
 	})
 
 	if m.err != "" {
-		ui.Text(c, m.err).FontSize(12).LineHeight(1.55).TextColor(t.Danger).Role(ui.RoleAlert)
+		ui.Text(m.err).Style(s.FontSize(12), s.LineHeight(1.55), s.TextColor(s.Palette.Danger)).Role(ui.RoleAlert)
 		return
 	}
 
 	if !m.preview.Exists {
-		ui.Column(c).FillWidth().Padding(12).Gap(6).Radius(6).Background(t.Surface).Border(1, t.Border).Children(func() {
-			ui.Text(c, "Tauri 版 Then の設定ファイルが見つかりませんでした。").FontSize(13).FontWeight(600)
-			ui.Text(c, "通常の保存先（Windows は %AppData%\\local.then\\app-state.json）にファイルがない場合は、「別のファイル…」から app-state.json を直接指定してください。").
-				FontSize(12).LineHeight(1.55).TextColor(t.TextMuted)
+		ui.Column().Style(s.Width(s.Fill), s.Padding(12), s.Gap(6), s.Radius(6), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).Children(func() {
+			ui.Text("Tauri 版 Then の設定ファイルが見つかりませんでした。").Style(s.FontSize(13), s.FontWeight(600))
+			ui.Text("通常の保存先（Windows は %AppData%\\local.then\\app-state.json）にファイルがない場合は、「別のファイル…」から app-state.json を直接指定してください。").
+				Style(s.FontSize(12), s.LineHeight(1.55), s.TextColor(s.Palette.TextMuted))
 		})
 		return
 	}
 
 	// Category checkboxes
-	ui.Text(c, "引き継ぐ項目を選択").FontSize(13).FontWeight(650)
+	ui.Text("引き継ぐ項目を選択").Style(s.FontSize(13), s.FontWeight(650))
 
 	categoryCard := func(key string, checked *bool, enabled bool, title, summary, detail string) {
-		card := ui.Column(c.Key(key)).FillWidth().Padding(10, 12).Gap(4).Radius(6).
-			Background(t.Surface).Border(1, t.Border)
+		card := ui.Column().Key(key).Style(s.Width(s.Fill), s.Padding(10, 12), s.Gap(4), s.Radius(6), s.Background(s.Palette.
+			Surface), s.BorderWidth(1), s.BorderColor(s.Palette.
+			Border))
 		if !enabled {
-			card.Opacity(.55)
+			card.Style(s.Opacity(float32(.55)))
 		}
 		card.Children(func() {
-			ui.Checkbox(c, checked, title).Disabled(!enabled)
-			ui.Text(c, summary).FontSize(12).FontWeight(600).TextColor(t.Text).Padding(0, 0, 0, 26)
+			ui.Checkbox(bindField(checked, a.bumpModals), title).Disabled(!enabled)
+			ui.Text(summary).Style(s.FontSize(12), s.FontWeight(600), s.TextColor(s.Palette.Text), s.Padding(0, 0, 0, 26))
 			if detail != "" {
-				ui.Text(c, detail).FontSize(11).LineHeight(1.5).TextColor(t.TextMuted).Padding(0, 0, 0, 26)
+				ui.Text(detail).Style(s.FontSize(11), s.LineHeight(1.5), s.TextColor(s.Palette.TextMuted), s.Padding(0, 0, 0, 26))
 			}
 		})
 	}
@@ -436,44 +449,42 @@ func (a *application) tauriMigrationConfigureView(c *ui.Context, p portalPalette
 
 	// Warnings if any
 	if len(m.preview.Warnings) > 0 {
-		accentBanner(c, t.Warning, func() {
-			ui.Text(c, "確認事項").FontSize(12).FontWeight(650)
+		accentBanner(s.Palette.Warning, func() {
+			ui.Text("確認事項").Style(s.FontSize(12), s.FontWeight(650))
 			for _, w := range m.preview.Warnings {
-				ui.Text(c, "・"+w).FontSize(11).LineHeight(1.5).TextColor(t.TextMuted)
+				ui.Text("・"+w).Style(s.FontSize(11), s.LineHeight(1.5), s.TextColor(s.Palette.TextMuted))
 			}
 		})
 	}
 
 	// Scope note
-	ui.Text(c, "※ 浮動パネルの配置は Tauri 版の WebView2 プロファイル内に保存されるため引き継ぎ対象外です。各作品フォルダー内の原稿・チェックポイント・キャンバス・Ticket データ（.then）は両版で共通のため、コピーせずそのまま開けます。").
-		FontSize(11).LineHeight(1.55).TextColor(t.TextMuted)
+	ui.Text("※ 浮動パネルの配置は Tauri 版の WebView2 プロファイル内に保存されるため引き継ぎ対象外です。各作品フォルダー内の原稿・チェックポイント・キャンバス・Ticket データ（.then）は両版で共通のため、コピーせずそのまま開けます。").
+		Style(s.FontSize(11), s.LineHeight(1.55), s.TextColor(s.Palette.TextMuted))
 }
 
-func (a *application) tauriMigrationResultView(c *ui.Context, p portalPalette, res *tauriMigrationResult) {
-	t := c.Theme()
-
+func (a *application) tauriMigrationResultView(p portalPalette, res *tauriMigrationResult) {
 	if res.RolledBack {
-		accentBanner(c, t.Accent, func() {
-			ui.Text(c, "取り込み前の状態に戻しました").FontSize(14).FontWeight(650).Role(ui.RoleStatus)
-			ui.Text(c, "設定とテンプレートは引き継ぎ前の状態に復元されています。Tauri 版のファイルも変更されていません。").
-				FontSize(12).LineHeight(1.55).TextColor(t.TextMuted)
+		accentBanner(s.Palette.Accent, func() {
+			ui.Text("取り込み前の状態に戻しました").Style(s.FontSize(14), s.FontWeight(650)).Role(ui.RoleStatus)
+			ui.Text("設定とテンプレートは引き継ぎ前の状態に復元されています。Tauri 版のファイルも変更されていません。").
+				Style(s.FontSize(12), s.LineHeight(1.55), s.TextColor(s.Palette.TextMuted))
 		})
 		return
 	}
 
-	accentBanner(c, t.Success, func() {
-		ui.Text(c, "Tauri 版からの引き継ぎが完了しました").FontSize(14).FontWeight(650).Role(ui.RoleStatus)
-		ui.Text(c, "Tauri 版のファイルは書き換えていません。引き継いだ設定はすでに反映されています。").
-			FontSize(12).LineHeight(1.55).TextColor(t.TextMuted)
+	accentBanner(s.Palette.Success, func() {
+		ui.Text("Tauri 版からの引き継ぎが完了しました").Style(s.FontSize(14), s.FontWeight(650)).Role(ui.RoleStatus)
+		ui.Text("Tauri 版のファイルは書き換えていません。引き継いだ設定はすでに反映されています。").
+			Style(s.FontSize(12), s.LineHeight(1.55), s.TextColor(s.Palette.TextMuted))
 	})
 
 	// Itemized summary
-	ui.Column(c).FillWidth().Padding(12).Gap(8).Radius(6).Background(t.Surface).Border(1, t.Border).Children(func() {
-		ui.Text(c, "引き継ぎ結果").FontSize(13).FontWeight(650)
+	ui.Column().Style(s.Width(s.Fill), s.Padding(12), s.Gap(8), s.Radius(6), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).Children(func() {
+		ui.Text("引き継ぎ結果").Style(s.FontSize(13), s.FontWeight(650))
 		addRow := func(label, value string) {
-			ui.Row(c).FillWidth().Gap(10).AlignItems(ui.Start).Children(func() {
-				ui.Text(c, label).FontSize(12).FontWeight(600).Width(168).Shrink(0)
-				ui.Text(c, value).FontSize(12).LineHeight(1.45).TextColor(t.TextMuted).Grow(1).MinWidth(0)
+			ui.Row().Style(s.Width(s.Fill), s.Gap(10), s.Align(s.Start)).Children(func() {
+				ui.Text(label).Style(s.FontSize(12), s.FontWeight(600), s.Width(168), s.NoShrink(true))
+				ui.Text(value).Style(s.FontSize(12), s.LineHeight(1.45), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.MinWidth(0))
 			})
 		}
 		if res.HistoryImported {
@@ -508,32 +519,32 @@ func (a *application) tauriMigrationResultView(c *ui.Context, p portalPalette, r
 	})
 
 	if len(res.Warnings) > 0 {
-		accentBanner(c, t.Warning, func() {
-			ui.Text(c, "注意事項").FontSize(12).FontWeight(650)
+		accentBanner(s.Palette.Warning, func() {
+			ui.Text("注意事項").Style(s.FontSize(12), s.FontWeight(650))
 			for _, w := range res.Warnings {
-				ui.Text(c, "・"+w).FontSize(11).LineHeight(1.5).TextColor(t.TextMuted)
+				ui.Text("・"+w).Style(s.FontSize(11), s.LineHeight(1.5), s.TextColor(s.Palette.TextMuted))
 			}
 		})
 	}
 
 	if a.tauriMigration.err != "" {
-		ui.Text(c, a.tauriMigration.err).FontSize(12).TextColor(t.Danger).Role(ui.RoleAlert)
+		ui.Text(a.tauriMigration.err).Style(s.FontSize(12), s.TextColor(s.Palette.Danger)).Role(ui.RoleAlert)
 	}
 
 	// Backup / recovery guidance
-	ui.Column(c).FillWidth().Padding(10, 12).Gap(4).Radius(6).Background(t.Surface).Border(1, t.Border).Children(func() {
-		ui.Text(c, "復旧経路（バックアップ）").FontSize(12).FontWeight(650)
+	ui.Column().Style(s.Width(s.Fill), s.Padding(10, 12), s.Gap(4), s.Radius(6), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).Children(func() {
+		ui.Text("復旧経路（バックアップ）").Style(s.FontSize(12), s.FontWeight(650))
 		if res.BackupPath != "" {
-			ui.Text(c, "取り込み前の設定を自動保存しました。戻したい場合は下の「取り込み前の状態に戻す」を押すか、次のファイルを app-state.json に戻してください。").
-				FontSize(11).LineHeight(1.5).TextColor(t.TextMuted)
-			ui.Text(c, res.BackupPath).FontSize(11).TextColor(t.TextMuted).SingleLine().Ellipsis("…").Tooltip(res.BackupPath)
+			ui.Text("取り込み前の設定を自動保存しました。戻したい場合は下の「取り込み前の状態に戻す」を押すか、次のファイルを app-state.json に戻してください。").
+				Style(s.FontSize(11), s.LineHeight(1.5), s.TextColor(s.Palette.TextMuted))
+			ui.Text(res.BackupPath).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.Ellipsis("…")).Tooltip(res.BackupPath)
 		} else {
-			ui.Text(c, "初回起動のため取り込み前の設定ファイルはありませんでした。やり直したい場合は下の「取り込み前の状態に戻す」を押してください。").
-				FontSize(11).LineHeight(1.5).TextColor(t.TextMuted)
+			ui.Text("初回起動のため取り込み前の設定ファイルはありませんでした。やり直したい場合は下の「取り込み前の状態に戻す」を押してください。").
+				Style(s.FontSize(11), s.LineHeight(1.5), s.TextColor(s.Palette.TextMuted))
 		}
 		if res.SessionImported {
-			ui.Text(c, "※ 引き継いだタブとカーソル位置は、各作品を次に開いたときに復元されます。").
-				FontSize(11).LineHeight(1.5).TextColor(t.TextMuted)
+			ui.Text("※ 引き継いだタブとカーソル位置は、各作品を次に開いたときに復元されます。").
+				Style(s.FontSize(11), s.LineHeight(1.5), s.TextColor(s.Palette.TextMuted))
 		}
 	})
 }

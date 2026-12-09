@@ -3,6 +3,7 @@ package editor
 import (
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/vertical"
 )
@@ -14,7 +15,7 @@ func rubyOf(cell vertical.Cell) *vertical.Ruby {
 	return cell.Decoration.Ruby
 }
 
-func (e *Editor) drawRuby(p *ui.Painter, deco *vertical.Decoration, count int, baseSize float32, rect, clip ui.Rect, color ui.Color) {
+func (e *Editor) drawRuby(p *ui.Painter, deco *vertical.Decoration, count int, baseSize float32, rect, clip ui.Rect, color s.Color) {
 	ruby := deco.Ruby
 	// Divide a reading at the same base-cell boundary if it wraps.
 	boundary := func(i int) int { return (i*len(ruby.Reading) + ruby.Cells/2) / ruby.Cells }
@@ -48,12 +49,12 @@ func (e *Editor) drawRuby(p *ui.Painter, deco *vertical.Decoration, count int, b
 	}
 }
 
-func (e *Editor) drawReading(p *ui.Painter, char string, size, step, x, y float32, color ui.Color) {
+func (e *Editor) drawReading(p *ui.Painter, char string, size, step, x, y float32, color s.Color) {
 	g := e.rubyGlyphs.get(char)
 	shapedSize := e.rubyGlyphs.font.Size
 	if target := min(size, step); target != shapedSize {
 		scale := target / shapedSize
-		p.Transform(ui.Scaling(scale, scale), x, y, func() {
+		p.Transform(ui.Scaling(scale, scale).Around(x, y), func() {
 			drawGlyph(p, g, shapedSize, x, y, color)
 		})
 	} else {
@@ -80,7 +81,7 @@ func classifyTCY(text string) tcyKind {
 	return tcyText
 }
 
-func (e *Editor) drawTCY(p *ui.Painter, text string, size float32, rect ui.Rect, color ui.Color) {
+func (e *Editor) drawTCY(p *ui.Painter, text string, size float32, rect ui.Rect, color s.Color) {
 	kind := classifyTCY(text)
 	cache := &e.tcyGlyphs[kind]
 	g := cache.get(text)
@@ -97,7 +98,7 @@ func (e *Editor) drawTCY(p *ui.Painter, text string, size float32, rect ui.Rect,
 		scaleX = size / g.width
 	}
 	if scaleX != 1 || scaleY != 1 {
-		p.Transform(ui.Scaling(scaleX, scaleY), x, y, func() {
+		p.Transform(ui.Scaling(scaleX, scaleY).Around(x, y), func() {
 			drawGlyph(p, g, shapedSize, x, y, color)
 		})
 	} else {
@@ -105,7 +106,7 @@ func (e *Editor) drawTCY(p *ui.Painter, text string, size float32, rect ui.Rect,
 	}
 }
 
-func drawEmphasis(p *ui.Painter, style string, size float32, rect ui.Rect, horizontal bool, color ui.Color) {
+func drawEmphasis(p *ui.Painter, style string, size float32, rect ui.Rect, horizontal bool, color s.Color) {
 	x, y := rect.X+rect.W/2+size*.61, rect.Y+size*.5
 	if horizontal {
 		x, y = rect.X+rect.W/2, rect.Y+rect.H/2-size*.63

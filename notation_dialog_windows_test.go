@@ -4,8 +4,8 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
-	"slices"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
@@ -31,8 +31,17 @@ func TestNotationCommands(t *testing.T) {
 		if err := view.RightClick("縦書き本文"); err != nil {
 			t.Fatal(err)
 		}
-		if err := view.ChooseMenuItem(path...); err != nil {
-			t.Fatalf("%v: %v (menu %q)", path, err, view.Menu())
+		for i, label := range path {
+			if i < len(path)-1 {
+				if err := view.Hover(label); err != nil {
+					t.Fatalf("%v hover %q: %v", path, label, err)
+				}
+				view.Advance(250 * time.Millisecond)
+			} else {
+				if err := view.Click(label); err != nil {
+					t.Fatalf("%v click %q: %v", path, label, err)
+				}
+			}
 		}
 		view.Frame()
 	}
@@ -77,11 +86,11 @@ func TestNotationCommands(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, label := range []string{"独自記法", "行の操作"} {
-		if !slices.Contains(view.Menu(), label) {
-			t.Fatalf("menu %q lacks %q", view.Menu(), label)
+		if !view.HasText(label) {
+			t.Fatalf("menu lacks %q in %q", label, view.Texts())
 		}
 	}
-	view.CloseMenu()
+	view.Key(0, ui.KeyEscape)
 	menu("独自記法", "ルビ...")
 	if _, ok := view.Find("ルビを追加"); !ok {
 		t.Fatal("ルビ... did not open the dialog")
@@ -151,10 +160,15 @@ func TestNotationCommands(t *testing.T) {
 		if err := view.RightClick("縦書き本文"); err != nil {
 			t.Fatal(err)
 		}
-		if err := view.ChooseMenuItem("独自記法", label); err == nil {
-			t.Fatalf("%s was enabled without a range", label)
+		if err := view.Hover("独自記法"); err != nil {
+			t.Fatal(err)
 		}
-		view.CloseMenu()
+		view.Advance(250 * time.Millisecond)
+		if info, ok := view.AccessNamed(label); !ok || !info.Disabled {
+			t.Fatalf("%s was enabled without a range (ok=%v disabled=%v)", label, ok, info.Disabled)
+		}
+		view.Key(0, ui.KeyEscape)
+		view.Frame()
 	}
 	view.Frame()
 	if _, ok := view.Find("ルビを追加"); ok || text() != "本文の行です。[(al:end)]\n二行目[(al:end)]" {

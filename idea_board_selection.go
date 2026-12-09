@@ -3,6 +3,7 @@ package main
 import (
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
 )
@@ -27,39 +28,40 @@ func boardMarqueeHits(cards []document.CanvasCard, x, y, width, height float32) 
 	return hits
 }
 
-func boardBarButton(c *ui.Context, label, icon, text string, disabled, active bool) ui.Element {
-	t := c.Theme()
+func boardBarButton(label, icon, text string, disabled, active bool) ui.Element {
 	width := float32(32)
 	if text != "" {
 		width = max(32, float32(len([]rune(text)))*12+8)
 	}
-	button := ui.ButtonBase(c.Key(label)).Label(label).Tooltip(label).Size(width, 30).Radius(5).Disabled(disabled).AccessSelected(active)
-	ink := t.TextMuted
+	attrs := []s.Attr{s.Width(width), s.Height(30), s.Radius(5)}
 	switch {
 	case active:
-		button.Background(t.Accent)
-		ink = t.AccentText
-	case !disabled && (button.Hovered() || button.Focused()):
-		button.Background(t.SurfaceHover)
-		ink = t.Text
+		attrs = append(attrs, s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText))
+	case !disabled:
+		attrs = append(attrs,
+			s.TextColor(s.Palette.TextMuted),
+			s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)),
+			s.Focused(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)),
+		)
+	default:
+		attrs = append(attrs, s.TextColor(s.Palette.TextMuted), s.Opacity(float32(.4)))
 	}
-	if disabled {
-		button.Opacity(.4)
-	}
+	button := ui.ButtonBase().Key(label).Label(label).Tooltip(label).Style(attrs...).Disabled(disabled).AccessSelected(active)
 	return button.Children(func() {
 		if text != "" {
-			ui.Text(c, text).FontSize(12).TextColor(ink).SingleLine().Role(ui.RoleNone)
+			ui.Text(text).Style(s.FontSize(12), s.SingleLine(true)).Role(ui.RoleNone)
 		} else {
-			ui.Icon(c, canvasGlyphs[icon]).Size(15, 15).TextColor(ink)
+			ui.Icon(canvasGlyphs[icon]).Style(s.Width(15), s.Height(15))
 		}
 	})
 }
 
-func boardBarDivider(c *ui.Context, key string) {
-	ui.Box(c.Key(key)).Size(1, 18).Margin(0, 3).Shrink(0).Background(c.Theme().Border)
+func boardBarDivider(key string) {
+	ui.Box().Key(key).Style(s.Width(1), s.Height(18), s.Margin(0, 3), s.NoShrink(true), s.Background(s.Palette.Border))
 }
 
-func (a *application) boardCardBar(c *ui.Context, board document.CanvasBoardInfo, selected []document.CanvasCard) {
+func (a *application) boardCardBar(board document.CanvasBoardInfo, selected []document.CanvasCard) {
+	c := ui.Current()
 	var changes []document.CanvasCardChange
 	var ids []string
 	canConvert := false
@@ -68,34 +70,44 @@ func (a *application) boardCardBar(c *ui.Context, board document.CanvasBoardInfo
 		ids = append(ids, card.ID)
 		canConvert = canConvert || card.Type == "text" && strings.TrimSpace(card.Text) != ""
 	}
-	boardBarButton(c, "選択を複製", "copy", "", false, false).OnClick(func() { a.duplicateBoardCards(board, ids) })
+	boardBarButton("選択を複製", "copy", "", false, false).OnClick(func() { a.duplicateBoardCards(board, ids) })
 	if len(selected) == 1 {
-		boardBarButton(c, "このカードから接続線を引く", "edge", "", false, false).OnClick(func() {
+		boardBarButton("このカードから接続線を引く", "edge", "", false, false).OnClick(func() {
 			a.home.view.tool, a.home.boardFrom = "edge", selected[0].ID
 			a.home.view.status = "接続先のカードをクリック"
+			a.bumpScreen()
 		})
 	}
-	boardBarDivider(c, "divider posts")
-	boardBarButton(c, "投稿にする", "send", "", !canConvert, false).OnClick(func() { a.convertBoardPosts(board, selected) })
-	boardBarButton(c, "この順で原稿を作る", "manuscript", "", len(manuscriptSourceCards(board, a.home.boardSelection)) == 0, false).
+	boardBarDivider("divider posts")
+	boardBarButton("投稿にする", "send", "", !canConvert, false).OnClick(func() { a.convertBoardPosts(board, selected) })
+	boardBarButton("この順で原稿を作る", "manuscript", "", len(manuscriptSourceCards(board, a.home.boardSelection)) == 0, false).
 		OnClick(func() { a.openManuscriptDialog(board) })
-	boardBarDivider(c, "divider delete")
+	boardBarDivider("divider delete")
 	remove := func() {
 		if a.applyBoardChanges(board, changes, nil, nil) {
 			a.home.boardSelection = nil
+			a.home.view.styleOpen = false
+			a.home.view.bumpSelection()
 		}
 	}
-	boardBarButton(c, "削除", "trash", "", false, false).OnClick(remove)
-	if !c.FocusTakesText() {
-		c.OnWindowShortcut(0, ui.KeyDelete, remove)
-		c.OnWindowShortcut(0, ui.KeyBackspace, remove)
-	}
+	boardBarButton("削除", "trash", "", false, false).OnClick(remove)
+	ui.Shortcut(0, ui.KeyDelete, func() {
+		if !c.FocusTakesText() {
+			remove()
+		}
+	})
+	ui.Shortcut(0, ui.KeyBackspace, func() {
+		if !c.FocusTakesText() {
+			remove()
+		}
+	})
 }
 
-func (a *application) boardEdgeBar(c *ui.Context, board document.CanvasBoardInfo, edge document.CanvasEdge) {
+func (a *application) boardEdgeBar(board document.CanvasBoardInfo, edge document.CanvasEdge) {
+	c := ui.Current()
 	for _, connector := range boardConnectors {
 		current := canvasConnector(edge) == connector.value
-		boardBarButton(c, connector.title, "", connector.label, false, current).OnClick(func() {
+		boardBarButton(connector.title, "", connector.label, false, current).OnClick(func() {
 			if !current {
 				next := edge
 				next.Connector = connector.value
@@ -103,9 +115,7 @@ func (a *application) boardEdgeBar(c *ui.Context, board document.CanvasBoardInfo
 			}
 		})
 	}
-	t := c.Theme()
-	input := ui.TextInput(c.Key("label:"+edge.ID), &a.home.boardEdgeDraft).Size(110, 28).FontSize(11).
-		Placeholder("ラベル").Label("接続線のラベル").Border(1, t.Border).Radius(4)
+
 	save := func() {
 		if a.home.boardEdgeDraft != edge.Label {
 			next := edge
@@ -113,21 +123,30 @@ func (a *application) boardEdgeBar(c *ui.Context, board document.CanvasBoardInfo
 			a.applyBoardChanges(board, nil, &document.CanvasEdgeChange{Before: edge, After: next}, nil)
 		}
 	}
-	input.OnSubmit(save)
-	if input.FocusLeft() {
+	input := ui.TextInput(bindField(&a.home.boardEdgeDraft)).
+		Placeholder("ラベル").OnSubmit(save).
+		Key("label:"+edge.ID).Style(s.Width(110), s.Height(28), s.FontSize(11), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(4)).Label("接続線のラベル")
+	input.OnFocusLeave(func() {
 		save()
-	}
-	boardBarDivider(c, "divider delete")
+	})
+	boardBarDivider("divider delete")
 	remove := func() {
 		if a.applyBoardChanges(board, nil, &document.CanvasEdgeChange{Before: edge}, nil) {
 			a.home.boardEdge = ""
+			a.home.view.bumpSelection()
 		}
 	}
-	boardBarButton(c, "接続線を削除", "trash", "", false, false).OnClick(remove)
-	if !c.FocusTakesText() {
-		c.OnWindowShortcut(0, ui.KeyDelete, remove)
-		c.OnWindowShortcut(0, ui.KeyBackspace, remove)
-	}
+	boardBarButton("接続線を削除", "trash", "", false, false).OnClick(remove)
+	ui.Shortcut(0, ui.KeyDelete, func() {
+		if !c.FocusTakesText() {
+			remove()
+		}
+	})
+	ui.Shortcut(0, ui.KeyBackspace, func() {
+		if !c.FocusTakesText() {
+			remove()
+		}
+	})
 }
 
 // duplicateBoardCards copies the selection 36 DIP right and down, with the
@@ -139,6 +158,7 @@ func (a *application) duplicateBoardCards(board document.CanvasBoardInfo, ids []
 		if latest, readErr := document.ReadCanvasBoard(board.Root, board.Path); readErr == nil {
 			a.home.board = &latest
 			a.home.boardUndo, a.home.boardRedo = nil, nil
+			a.bumpScreen()
 		}
 		return
 	}
@@ -148,4 +168,5 @@ func (a *application) duplicateBoardCards(board document.CanvasBoardInfo, ids []
 		a.home.boardSelection[id] = true
 	}
 	a.home.boardEdge = ""
+	a.home.view.bumpSelection()
 }

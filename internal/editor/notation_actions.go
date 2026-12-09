@@ -35,7 +35,7 @@ func (e *Editor) RequestRuby() {
 	text := e.Text().String()
 	a, b := e.doc.Range()
 	if !notation.CanWrapInline(text, a, b) {
-		e.notice = "ルビを付ける単一行の範囲を選択してください"
+		e.setNotice("ルビを付ける単一行の範囲を選択してください")
 		return
 	}
 	r := []rune(text)
@@ -44,6 +44,9 @@ func (e *Editor) RequestRuby() {
 		request.Reading = ruby.Reading
 	}
 	e.notationRequest = request
+	if e.OnRequest != nil {
+		e.OnRequest()
+	}
 }
 
 // RequestDirection is 文章方向….
@@ -53,6 +56,9 @@ func (e *Editor) RequestDirection() {
 	}
 	a, b := e.doc.Range()
 	e.notationRequest = &NotationRequest{Direction: true, From: a, To: b}
+	if e.OnRequest != nil {
+		e.OnRequest()
+	}
 }
 
 // clamp is Then's normalizeSelectionRange on the current text.
@@ -72,7 +78,7 @@ func (e *Editor) ApplyRuby(from, to int, reading string) (string, bool) {
 	}
 	text, a, b := e.clamp(from, to)
 	if !notation.CanWrapInline(text, a, b) {
-		e.notice = "単一行の範囲を選択してください"
+		e.setNotice("単一行の範囲を選択してください")
 		return "", false
 	}
 	reading = notation.SanitizeArgument(reading)
@@ -80,7 +86,7 @@ func (e *Editor) ApplyRuby(from, to int, reading string) (string, bool) {
 		return "ルビを入力してください", false
 	}
 	e.applyFormat(notation.ApplyRuby(text, a, b, reading))
-	e.notice = "ルビを反映しました"
+	e.setNotice("ルビを反映しました")
 	return "", true
 }
 
@@ -92,14 +98,15 @@ func (e *Editor) ToggleTcy() {
 	a, b := e.doc.Range()
 	edit, ok := notation.ToggleTcy(e.Text().String(), a, b)
 	if !ok {
-		e.notice = "単一行の範囲を選択してください"
+		e.setNotice("単一行の範囲を選択してください")
 		return
 	}
 	e.applyFormat(edit)
-	e.notice = "縦中横を反映しました"
+	msg := "縦中横を反映しました"
 	if edit.Removed() {
-		e.notice = "縦中横を解除しました"
+		msg = "縦中横を解除しました"
 	}
+	e.setNotice(msg)
 }
 
 // ClearNotation is 記法をクリア.
@@ -110,11 +117,11 @@ func (e *Editor) ClearNotation() {
 	a, b := e.doc.Range()
 	edit, ok := notation.ClearNotation(e.Text().String(), a, b)
 	if !ok {
-		e.notice = "クリアできる記法がありません"
+		e.setNotice("クリアできる記法がありません")
 		return
 	}
 	e.applyFormat(edit)
-	e.notice = "記法をクリアしました"
+	e.setNotice("記法をクリアしました")
 }
 
 // ApplyDirection is the 文章方向 dialog's choice (start, center or end) on
@@ -125,5 +132,5 @@ func (e *Editor) ApplyDirection(from, to int, direction string) {
 	}
 	text, a, b := e.clamp(from, to)
 	e.applyFormat(notation.ApplyDirection(text, a, b, direction))
-	e.notice = "文章方向を反映しました"
+	e.setNotice("文章方向を反映しました")
 }

@@ -28,7 +28,7 @@ func (h *portalHarness) checkpointCapture(state string) {
 		"standard-vertical/panel": true}[h.mode.name+"/"+state] {
 		return
 	}
-	h.view.Move(0, 0)
+	h.view.MoveTo(ui.Point{X: 0, Y: 0})
 	h.view.Frame()
 	f, err := os.Create(filepath.Join(dir, "go-checkpoint-"+state+"-"+h.mode.name+".png"))
 	if err != nil {
@@ -92,7 +92,7 @@ func (h *portalHarness) revealStudio(label string) {
 		if r.Y < 60 {
 			dy = -80
 		}
-		h.view.Scroll(float32(h.mode.width)/2, height/2, 0, dy)
+		h.view.Scroll(ui.Point{X: float32(h.mode.width) / 2, Y: height / 2}, 0, dy)
 		h.view.Frame()
 	}
 	h.t.Fatalf("%q stays outside the window", label)
@@ -104,7 +104,7 @@ func TestCheckpointCreateCompareRestore(t *testing.T) {
 		t.Run(mode.name, func(t *testing.T) {
 			fx := newSessionFixture(t)
 			h := startSessionWork(t, mode, fx)
-			clock := &testClock{portalNow}
+			clock := &testClock{now: portalNow, app: h.app}
 			h.app.clock = clock.get
 			original, _ := os.ReadFile(fx.first)
 			h.view.Frame()
@@ -410,7 +410,7 @@ func TestBreadcrumbDragReorders(t *testing.T) {
 			if !ok {
 				t.Fatal("no folder crumb")
 			}
-			h.view.ClickAt(crumb.Bounds.X+crumb.Bounds.W/2, crumb.Bounds.Y+crumb.Bounds.H/2)
+			h.view.ClickAt(ui.Point{X: crumb.Bounds.X + crumb.Bounds.W/2, Y: crumb.Bounds.Y + crumb.Bounds.H/2})
 			h.view.Frame()
 			row := func(name string) ui.Rect {
 				t.Helper()
@@ -427,17 +427,17 @@ func TestBreadcrumbDragReorders(t *testing.T) {
 				a, b := row(from), row(to)
 				x0, y0 := a.X+a.W/4, a.Y+a.H/2
 				x1, y1 := b.X+b.W/4, b.Y+b.H*part
-				h.view.Press(x0, y0)
+				h.view.Press(ui.Point{X: x0, Y: y0}, 0)
 				if from == to {
 					// Away and back, so the press is a drag and not a click.
-					h.view.Move(x0, y0+30)
+					h.view.MoveTo(ui.Point{X: x0, Y: y0 + 30})
 					h.view.Frame()
 				}
 				for i := 1; i <= 8; i++ {
-					h.view.Move(x0+(x1-x0)*float32(i)/8, y0+(y1-y0)*float32(i)/8)
+					h.view.MoveTo(ui.Point{X: x0 + (x1-x0)*float32(i)/8, Y: y0 + (y1-y0)*float32(i)/8})
 					h.view.Frame()
 				}
-				h.view.Release(x1, y1)
+				h.view.Release(ui.Point{X: x1, Y: y1})
 				h.view.Frame()
 			}
 			// Onto its own row: nothing.
@@ -534,7 +534,7 @@ func TestCheckpointDockHeaderAndNoMeasurementMenus(t *testing.T) {
 	pngDir := filepath.Join(".tmp", "checkpoint-dock-fix-20261201")
 	_ = os.MkdirAll(pngDir, 0o755)
 	savePNG := func(name string) {
-		h.view.Move(0, 0)
+		h.view.MoveTo(ui.Point{X: 0, Y: 0})
 		h.view.Frame()
 		f, err := os.Create(filepath.Join(pngDir, name))
 		if err != nil {

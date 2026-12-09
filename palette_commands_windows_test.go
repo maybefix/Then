@@ -76,7 +76,7 @@ func TestPaletteCheckpointCommands(t *testing.T) {
 	t.Setenv("THEN_NATIVE_NO_SYSTEM_TRASH", "1")
 	fx := newSessionFixture(t)
 	h := startSessionWork(t, portalModes[0], fx)
-	clock := &testClock{portalNow}
+	clock := &testClock{now: portalNow, app: h.app}
 	h.app.clock = clock.get
 	h.view.Frame()
 	h.view.Key(ui.Cmd, ui.KeyP)

@@ -64,7 +64,8 @@ func TestBinderBodyLinks(t *testing.T) {
 			view := h.view
 			click := func(needle string, mods ui.Modifiers) {
 				x, y := h.bodyLinkPoint(needle)
-				view.ClickAtWith(mods, x, y)
+				view.Press(ui.Point{X: x, Y: y}, mods)
+				view.Release(ui.Point{X: x, Y: y})
 				h.settle()
 				view.Advance(time.Second)
 			}
@@ -109,12 +110,12 @@ func TestBinderBodyLinks(t *testing.T) {
 			draft.editor.JumpToLine(0)
 			x, y := h.bodyLinkPoint("汐見#")
 			x2, y2 := h.bodyLinkPoint("|人")
-			view.Move(x, y)
-			view.Press(x, y)
+			view.MoveTo(ui.Point{X: x, Y: y})
+			view.Press(ui.Point{X: x, Y: y}, 0)
 			down := draft.editor.Selection()
-			view.Move(x2, y2)
+			view.MoveTo(ui.Point{X: x2, Y: y2})
 			move := draft.editor.Selection()
-			view.Release(x2, y2)
+			view.Release(ui.Point{X: x2, Y: y2})
 			h.settle()
 			if h.app.linkChoice.open || draft.editor.SelectedLength() == 0 {
 				t.Fatalf("drag (%v,%v) to (%v,%v): down %v move %v final %v, choice %v", x, y, x2, y2, down, move, draft.editor.Selection(), h.app.linkChoice.open)
@@ -153,7 +154,7 @@ func TestBinderBodyLinks(t *testing.T) {
 			draft.editor.JumpToLine(4)
 			h.settle()
 			view.Type("[[")
-			if _, ok := view.AccessByRole(ui.RoleListBox, "ノートの名前"); ok {
+			if _, ok := view.AccessByRole(ui.RoleList, "ノートの名前"); ok {
 				t.Fatal("suggestions in a plain manuscript line")
 			}
 			view.Key(ui.Cmd, ui.KeyZ)
@@ -162,15 +163,15 @@ func TestBinderBodyLinks(t *testing.T) {
 			h.find("ノートの名前")
 			view.Compose("こう", 2)
 			view.Frame()
-			if _, ok := view.AccessByRole(ui.RoleListBox, "ノートの名前"); ok {
+			if _, ok := view.AccessByRole(ui.RoleList, "ノートの名前"); ok {
 				t.Fatal("suggestions covered the IME composition")
 			}
 			view.Type("航")
 			view.Frame()
-			if _, ok := view.AccessByRole(ui.RoleOption, "航路"); !ok {
+			if info, ok := view.AccessByRole(ui.RoleListItem, "航路"); !ok || !info.Selectable {
 				t.Fatalf("no suggestion after IME commit: %q", view.Texts())
 			}
-			if _, ok := view.AccessByRole(ui.RoleOption, "人物/汐見"); ok {
+			if _, ok := view.AccessByRole(ui.RoleListItem, "人物/汐見"); ok {
 				t.Fatal("unfiltered suggestion after IME commit")
 			}
 			h.linkCapture("body-link-suggest")

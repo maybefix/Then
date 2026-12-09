@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
 	"thennative/internal/notation"
@@ -37,9 +38,10 @@ func entryTrail(entries []document.ProjectEntry, path string) []document.Project
 	return nil
 }
 
-func (a *application) breadcrumbs(c *ui.Context, captionWidth float32) {
-	t, state := c.Theme(), &a.breadcrumb
-	width, _ := c.Size()
+func (a *application) breadcrumbs(captionWidth float32) {
+	c := ui.Current()
+	state := &a.breadcrumb
+	width := c.Size().Peek().Width
 	available := max(0, width-captionWidth-134)
 	if a.libraryGate {
 		available = min(available, max(0, width-443))
@@ -78,42 +80,60 @@ func (a *application) breadcrumbs(c *ui.Context, captionWidth float32) {
 	var hidden []item
 	if compact {
 		for i, entry := range trail {
+			entry := entry
 			if len(chain) == 0 && i == len(trail)-1 {
 				continue
 			}
-			mark, choose := "▤", func() { a.openPath(entry.Path, nil) }
+			mark, choose := "▤", func() {
+				if a.handleContinuousFileClick(entry.Path) {
+					return
+				}
+				a.openPath(entry.Path, nil)
+			}
 			if entry.Folder {
 				mark, choose = "▸", func() { a.focusBreadcrumbFolder(entry.Path) }
 			}
 			hidden = append(hidden, item{entry.Name, mark, choose})
 		}
 		for _, h := range chain[:max(0, len(chain)-1)] {
-			hidden = append(hidden, item{h.Title, "#", func() { tab.editor.JumpToLine(h.Line) }})
+			h := h
+			hidden = append(hidden, item{h.Title, "#", func() {
+				tab.editor.JumpToLine(h.Line)
+				if a.continuous.open && a.continuous.view != nil {
+					a.continuous.view.Focus()
+					a.bumpContinuousSelection()
+				}
+			}})
 		}
 	}
-	ui.Row(c.Key("breadcrumbs")).Role(ui.RoleNavigation).Label("パンくず").Grow(1).
-		MinWidth(0).FillHeight().Padding(0, 0, 0, 8).AlignItems(ui.Center).Clip().Children(func() {
+	ui.Row().Key("breadcrumbs").Role(ui.RoleNavigation).Label("パンくず").Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Padding(0, 0, 0, 8), s.Align(s.Center), s.Overflow(s.Clip)).Children(func() {
 		gap := func(label string) {
-			ui.Text(c, label).FontSize(12).Width(18).Shrink(0).TextAlign(ui.Center).TextColor(t.TextMuted).Role(ui.RoleNone)
+			ui.Text(label).Style(s.FontSize(12), s.Width(18), s.NoShrink(true), s.TextAlign(s.Center), s.TextColor(s.Palette.TextMuted)).Role(ui.RoleNone)
 		}
 		overflow := func() {
-			a.breadcrumbPopover(c.Key("overflow"), "…", "省略されたパンくずを表示", "", "overflow", 230, func() {
+			a.breadcrumbPopover("…", "省略されたパンくずを表示", "", "overflow", 230, func() {
 				if minimal {
 					mark := "▸"
 					if scope == nil {
 						mark = "⌂"
 					}
-					a.breadcrumbRow(c, title, mark, 0, func() {
+					a.breadcrumbRow(title, mark, 0, func() {
 						state.open = false
+						a.bumpTopbar()
 						if scope != nil {
 							a.focusBreadcrumbFolder(scope.Path)
 						} else {
 							a.openProject()
 						}
-					})
+					}).Key("scope")
 				}
 				for i, entry := range hidden {
-					a.breadcrumbRow(c.Key(i), entry.label, entry.mark, 0, func() { state.open = false; entry.choose() })
+					entry := entry
+					a.breadcrumbRow(entry.label, entry.mark, 0, func() {
+						state.open = false
+						a.bumpTopbar()
+						entry.choose()
+					}).Key(i)
 				}
 			})
 		}
@@ -122,128 +142,162 @@ func (a *application) breadcrumbs(c *ui.Context, captionWidth float32) {
 		}
 		if scope != nil && scope.LibraryRoot != "" && !samePath(scope.LibraryRoot, scope.Path) {
 			name := cmpOr(a.libraryDisplayName, filepath.Base(scope.LibraryRoot))
-			homeButton(c.Key("library"), name, 26, 12, a.busy).Padding(0, 6).MaxWidth(134).
+			homeButton(name, 26, 12, a.busy).Key("library").Style(s.Padding(0, 6), s.MaxWidth(134)).
 				Tooltip("ライブラリ「" + name + "」へ戻る").OnClick(func() { a.openWorkspace(scope.LibraryRoot) })
 			gap("›")
 		}
 		if !minimal {
-			a.breadcrumbPopover(c.Key("workspace"), title, "プロジェクトを切り替え", "book", "workspace", 326, func() { a.workspaceSwitcher(c, title) })
+			a.breadcrumbPopover(title, "プロジェクトを切り替え", "book", "workspace", 326, func() { a.workspaceSwitcher(title) })
 			if len(hidden) > 0 {
 				overflow()
 			}
 		}
 		for i, entry := range trail {
+			entry := entry
 			if compact && (len(chain) > 0 || i != len(trail)-1) {
 				continue
 			}
 			gap("›")
 			if entry.Folder {
-				a.breadcrumbPopover(c.Key(entry.Path), entry.Name, entry.Name+" の項目", "", entry.Path, 326, func() { a.folderBreadcrumb(c, entry.Path) })
+				a.breadcrumbPopover(entry.Name, entry.Name+" の項目", "", entry.Path, 326, func() { a.folderBreadcrumb(entry.Path) })
 			} else {
-				ui.Text(c, entry.Name).FontSize(12).FontWeight(600).SingleLine().Ellipsis("…").Tooltip(entry.Name).MinWidth(0).Shrink(1)
+				ui.Text(entry.Name).Style(s.FontSize(12), s.FontWeight(600), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Shrink(1)).Tooltip(entry.Name)
 			}
 		}
 		if len(chain) > 0 {
 			gap("/")
 			for i, h := range chain {
+				h := h
 				if compact && i != len(chain)-1 {
 					continue
 				}
 				if !compact && i > 0 {
 					gap("›")
 				}
-				a.breadcrumbPopover(c.Key(h.Line), h.Title, h.Title+" のアウトライン", "", "outline:"+h.Title, min(360, width-240), func() { a.outlineBreadcrumb(c, tab) })
+				a.breadcrumbPopover(h.Title, h.Title+" のアウトライン", "", "outline:"+h.Title, min(360, width-240), func() { a.outlineBreadcrumb(tab) })
 			}
 		}
-		ui.Box(c).Grow(1).FillHeight().DragWindow()
+		ui.Box().Style(s.Grow(1), s.Height(s.Fill)).DragWindow()
 	})
 }
 
-func (a *application) breadcrumbPopover(c *ui.Context, name, label, icon, key string, width float32, content func()) {
+func (a *application) breadcrumbPopover(name, label, icon, key string, width float32, content func()) {
+	c := ui.Current()
 	b := &a.breadcrumb
 	showing := b.open && b.menu == key
-	t := c.Theme()
-	button := ui.ButtonBase(c).Label(label).Tooltip(name).Expanded(showing).Disabled(a.navigationDisabled()).
-		Height(26).MaxWidth(150).MinWidth(24).Shrink(1).Padding(0, 7).Gap(6).Radius(5)
-	if button.Hovered() || showing {
-		button.Background(t.SurfaceHover)
+	openSig := ui.NewSignal(showing)
+	first := true
+	ui.Watch(openSig.Get, func(v, _ bool) {
+		if first {
+			first = false
+			return
+		}
+		if !v && b.open && b.menu == key {
+			b.open = false
+			a.bumpTopbar()
+		}
+	})
+	btnAttrs := []s.Attr{s.Height(26), s.MaxWidth(150), s.MinWidth(24), s.Shrink(1), s.Padding(0, 7), s.Gap(6), s.Radius(5)}
+	if showing {
+		btnAttrs = append(btnAttrs, s.Background(s.Palette.SurfaceHover))
+	} else {
+		btnAttrs = append(btnAttrs, s.Hover(s.Background(s.Palette.SurfaceHover)))
 	}
+	button := ui.ButtonBase().Key(key).Label(label).Tooltip(name).Expanded(showing).Disabled(a.navigationDisabled()).
+		Style(btnAttrs...)
 	button.Children(func() {
 		if icon != "" {
-			panelIcon(c, icon, 15, t.TextMuted)
+			panelIcon(icon, 15, s.Palette.TextMuted)
 		}
-		ui.Text(c, name).FontSize(12).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Role(ui.RoleNone)
+		ui.Text(name).Style(s.FontSize(12), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Shrink(1)).Role(ui.RoleNone)
 	}).OnClick(func() {
 		b.open, b.menu, b.folder, b.query = !showing, key, key, ""
+		a.bumpTopbar()
 	})
-	if showing {
-		_, height := c.Size()
-		ui.PopoverBase(c, button, &b.open, func(popup ui.Element) {
-			popup.Width(width).MaxHeight(max(0, height-52)).Padding(5).Gap(4).Radius(8).
-				Background(t.Background).Border(1, t.Border).Shadow(0, 8, 22, 0, ui.Hex("#000000").Alpha(.22))
-			ui.Scroll(c).MinHeight(0).Shrink(1).Children(func() {
-				ui.Column(c).FillWidth().Gap(2).Children(content)
-			})
+	ui.PopoverBase(button, openSig, func(popup ui.Element) {
+		popup.Key("breadcrumb-popup:"+key).Style(
+			s.Width(width),
+			s.MaxHeight(func() s.Length { return s.Px(max(0, c.Size().Get().Height-52)) }),
+			s.Padding(5), s.Gap(4), s.Radius(8),
+			s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+			s.Shadow(s.BoxShadow{Y: 8, Blur: 22, Color: s.Hex("#000000").Alpha(.22)}),
+		)
+		ui.ScrollView().Style(s.MinHeight(0), s.Shrink(1)).TrackScroll(a.scrollState("breadcrumb:" + key)).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(content)
 		})
-	}
+	})
 }
 
-func (a *application) breadcrumbRow(c *ui.Context, label, icon string, indent float32, action func()) {
-	t := c.Theme()
-	button := ui.ButtonBase(c).Label(label).Role(ui.RoleButton).Height(28).FillWidth().
-		Padding(0, 8, 0, 8+indent).Gap(6).Radius(4).Justify(ui.Start)
-	if button.Hovered() || button.Focused() {
-		button.Background(t.SurfaceHover)
-	}
-	button.Children(func() {
+func (a *application) breadcrumbRow(label, icon string, indent float32, action func()) ui.Element {
+	button := ui.ButtonBase().Label(label).Role(ui.RoleButton).Style(
+		s.Height(28), s.Width(s.Fill), s.Padding(0, 8, 0, 8+indent), s.Gap(6), s.Radius(4), s.Justify(s.Start),
+		s.Hover(s.Background(s.Palette.SurfaceHover)),
+		s.Focused(s.Background(s.Palette.SurfaceHover)),
+	)
+	return button.Children(func() {
 		switch icon {
 		case "▸", "▤", "#", "⌂":
-			ui.Text(c, icon).Width(16).Shrink(0).FontSize(11).TextAlign(ui.Center).TextColor(panelTheme(c).faint).Role(ui.RoleNone)
+			ui.Text(icon).Style(s.Width(16), s.NoShrink(true), s.FontSize(11), s.TextAlign(s.Center), s.TextColor(panelTheme().faint)).Role(ui.RoleNone)
 		case "":
 		default:
-			panelIcon(c, icon, 15, t.TextMuted)
+			panelIcon(icon, 15, s.Palette.TextMuted)
 		}
-		ui.Text(c, label).FontSize(12).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Role(ui.RoleNone)
+		ui.Text(label).Style(s.FontSize(12), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Shrink(1)).Role(ui.RoleNone)
 	}).OnClick(action)
 }
 
-func (a *application) workspaceSwitcher(c *ui.Context, title string) {
-	t, b := c.Theme(), &a.breadcrumb
-	ui.Text(c, title).FontSize(13).FontWeight(650).Padding(4, 8)
+func (a *application) workspaceSwitcher(title string) {
+	b := &a.breadcrumb
+	querySig := bindField(&b.query)
+	expandRev := ui.NewSignal(uint64(0))
+	bumpExpand := func() { bumpSig(expandRev) }
+	ui.Text(title).Style(s.FontSize(13), s.FontWeight(650), s.Padding(4, 8))
 	if a.project != nil && a.showWorkspacePaths() {
-		ui.Text(c, a.project.Path).FontSize(11).TextColor(t.TextMuted).SingleLine().Ellipsis("…").Padding(0, 8)
+		ui.Text(a.project.Path).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.Ellipsis("…"), s.Padding(0, 8))
 	}
-	ui.TextInput(c, &b.query).Label("プロジェクトを検索").Placeholder("プロジェクトを検索").Height(30).Margin(4, 5)
+	ui.TextInput(querySig).Placeholder("プロジェクトを検索").Label("プロジェクトを検索").Style(s.Height(30), s.Margin(4, 5))
 	if a.project != nil {
-		ui.Text(c, "現在のプロジェクト").FontSize(11).TextColor(t.TextMuted).Padding(4, 8)
-		a.breadcrumbRow(c.Key("current"), title, "book", 0, func() { a.focusedFolder = a.project.Path })
-		a.workspaceRows(c, a.scopeEntries(), 1)
+		ui.Text("現在のプロジェクト").Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.Padding(4, 8))
+		a.breadcrumbRow(title, "book", 0, func() {
+			a.focusedFolder = a.project.Path
+			a.bumpPanels()
+		}).Key("current-project")
+		ui.Dynamic(func() {
+			_ = expandRev.Get()
+			a.workspaceRows(a.scopeEntries(), 1, bumpExpand)
+		})
 	}
-	ui.Text(c, "最近開いたプロジェクト").FontSize(11).TextColor(t.TextMuted).Padding(6, 8, 2)
-	query := strings.ToLower(strings.TrimSpace(b.query))
-	matched := false
-	for _, recent := range a.sortedRecent() {
-		if recent.Library != nil && recent.Library.Role == "root" || !strings.Contains(strings.ToLower(recent.Name+" "+recent.Path), query) {
-			continue
+	ui.Text("最近開いたプロジェクト").Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.Padding(6, 8, 2))
+	ui.Dynamic(func() {
+		query := strings.ToLower(strings.TrimSpace(querySig.Get()))
+		matched := false
+		for _, recent := range a.sortedRecent() {
+			if recent.Library != nil && recent.Library.Role == "root" || !strings.Contains(strings.ToLower(recent.Name+" "+recent.Path), query) {
+				continue
+			}
+			matched = true
+			a.workspaceRecordRow(recent, "folder")
 		}
-		matched = true
-		a.workspaceRecordRow(c.Key(recent.Path), recent, "folder")
-	}
-	if !matched {
-		ui.Text(c, "一致するプロジェクトがありません").FontSize(12).TextColor(t.TextMuted).Padding(4, 8)
-	}
-	if libraries := a.knownLibraries(); len(libraries) > 0 {
-		ui.Text(c, "ライブラリ").FontSize(11).TextColor(t.TextMuted).Padding(6, 8, 2)
-		for _, library := range libraries {
-			if strings.Contains(strings.ToLower(library.Name+" "+library.Path), query) {
-				a.workspaceRecordRow(c.Key(library.Path), library, "book")
+		if !matched {
+			ui.Text("一致するプロジェクトがありません").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Padding(4, 8))
+		}
+		if libraries := a.knownLibraries(); len(libraries) > 0 {
+			ui.Text("ライブラリ").Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.Padding(6, 8, 2))
+			for _, library := range libraries {
+				if strings.Contains(strings.ToLower(library.Name+" "+library.Path), query) {
+					a.workspaceRecordRow(library, "book")
+				}
 			}
 		}
-	}
-	a.breadcrumbRow(c.Key("pick folder"), "別のフォルダを開く...", "folder", 0, func() { b.open = false; a.openProject() })
+	})
+	a.breadcrumbRow("別のフォルダを開く...", "folder", 0, func() {
+		b.open = false
+		a.bumpTopbar()
+		a.openProject()
+	}).Key("open-another-folder")
 }
 
-func (a *application) workspaceRecordRow(c *ui.Context, record workspaceRecord, icon string) {
+func (a *application) workspaceRecordRow(record workspaceRecord, icon string) {
 	label := record.Name
 	current := a.project != nil && samePath(a.project.Path, record.Path)
 	if current {
@@ -251,61 +305,72 @@ func (a *application) workspaceRecordRow(c *ui.Context, record workspaceRecord, 
 	}
 	action := func() {
 		a.breadcrumb.open = false
+		a.bumpTopbar()
 		if !current {
 			a.openWorkspace(record.Path)
 		}
 	}
 	if !a.showWorkspacePaths() {
-		a.breadcrumbRow(c, label, icon, 0, action)
+		a.breadcrumbRow(label, icon, 0, action).Key(record.Path)
 		return
 	}
 	// Then's workspaceRecordButton: the name over its path, 現在 at the end.
-	t := c.Theme()
-	button := ui.ButtonBase(c).Label(label).Description(record.Path).Role(ui.RoleButton).MinHeight(28).FillWidth().
-		Padding(4, 8, 4, 8).Gap(6).Radius(4).Justify(ui.Start).AlignItems(ui.Center)
-	if button.Hovered() || button.Focused() {
-		button.Background(t.SurfaceHover)
-	}
+	button := ui.ButtonBase().Key(record.Path).Label(label).Description(record.Path).Role(ui.RoleButton).Style(
+		s.MinHeight(28), s.Width(s.Fill), s.Padding(4, 8, 4, 8), s.Gap(6), s.Radius(4),
+		s.Justify(s.Start), s.Align(s.Center),
+		s.Hover(s.Background(s.Palette.SurfaceHover)),
+		s.Focused(s.Background(s.Palette.SurfaceHover)),
+	)
 	button.Children(func() {
-		panelIcon(c, icon, 15, t.TextMuted)
-		ui.Column(c).Grow(1).MinWidth(0).Shrink(1).Gap(2).Children(func() {
-			ui.Text(c, record.Name).FontSize(12).SingleLine().Ellipsis("…").Role(ui.RoleNone)
-			ui.Text(c, record.Path).FontSize(11).TextColor(panelTheme(c).faint).SingleLine().Ellipsis("…").Role(ui.RoleNone)
+		panelIcon(icon, 15, s.Palette.TextMuted)
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Shrink(1), s.Gap(2)).Children(func() {
+			ui.Text(record.Name).Style(s.FontSize(12), s.SingleLine(true), s.Ellipsis("…")).Role(ui.RoleNone)
+			ui.Text(record.Path).Style(s.FontSize(11), s.TextColor(panelTheme().faint), s.SingleLine(true), s.Ellipsis("…")).Role(ui.RoleNone)
 		})
 		if current {
-			ui.Text(c, "現在").FontSize(11).TextColor(t.TextMuted).Shrink(0).Role(ui.RoleNone)
+			ui.Text("現在").Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.NoShrink(true)).Role(ui.RoleNone)
 		}
 	}).OnClick(action)
 }
 
-func (a *application) workspaceRows(c *ui.Context, entries []document.ProjectEntry, depth int) {
+func (a *application) workspaceRows(entries []document.ProjectEntry, depth int, onToggle func()) {
 	for _, entry := range entries {
-		row := c.Key(entry.Path)
+		entry := entry
 		if !entry.Folder {
-			a.breadcrumbRow(row, entry.Name, "file", float32(depth*14), func() { a.breadcrumb.open = false; a.openPath(entry.Path, nil) })
+			a.breadcrumbRow(entry.Name, "file", float32(depth*14), func() {
+				a.breadcrumb.open = false
+				a.bumpTopbar()
+				if a.handleContinuousFileClick(entry.Path) {
+					return
+				}
+				a.openPath(entry.Path, nil)
+			}).Key(entry.Path)
 			continue
 		}
 		b := &a.breadcrumb
-		ui.Row(row).Padding(0, 0, 0, float32(depth*14)).Height(28).Children(func() {
+		ui.Row().Key(entry.Path).Style(s.Padding(0, 0, 0, float32(depth*14)), s.Height(28)).Children(func() {
 			label, mark := entry.Name+" を展開", "›"
 			if b.expanded[entry.Path] {
 				label, mark = entry.Name+" を折りたたむ", "⌄"
 			}
-			chromeButton(c, mark, label, 22, 28, len(entry.Children) == 0).OnClick(func() {
+			chromeButton(mark, label, 22, 28, len(entry.Children) == 0).OnClick(func() {
 				if b.expanded == nil {
 					b.expanded = make(map[string]bool)
 				}
 				b.expanded[entry.Path] = !b.expanded[entry.Path]
+				onToggle()
 			})
-			a.breadcrumbRow(c, entry.Name, "folder", 0, func() {
+			a.breadcrumbRow(entry.Name, "folder", 0, func() {
 				if b.expanded == nil {
 					b.expanded = make(map[string]bool)
 				}
 				b.expanded[entry.Path], a.focusedFolder = true, entry.Path
+				onToggle()
+				a.bumpPanels()
 			})
 		})
 		if b.expanded[entry.Path] {
-			a.workspaceRows(row, entry.Children, depth+1)
+			a.workspaceRows(entry.Children, depth+1, onToggle)
 		}
 	}
 }
@@ -330,63 +395,80 @@ func (a *application) focusBreadcrumbFolder(path string) {
 	}
 	delete(a.collapsedFolders, path)
 	a.showToast("「" + filepath.Base(path) + "」へ移動しました")
+	a.bumpApp()
 }
 
-func (a *application) folderBreadcrumb(c *ui.Context, anchor string) {
+func (a *application) folderBreadcrumb(anchor string) {
 	b := &a.breadcrumb
-	path := b.folder
-	entries := a.scopeEntries()
-	if !samePath(a.project.Path, path) {
-		trail := entryTrail(entries, path)
-		if len(trail) == 0 {
-			return
-		}
-		entries = trail[len(trail)-1].Children
-	}
-	if !samePath(path, anchor) {
-		ui.Row(c).Height(28).Gap(5).AlignItems(ui.Center).Children(func() {
-			parent := filepath.Dir(path)
-			chromeButton(c, "‹", filepath.Base(parent)+" に戻る", 25, 26, false).OnClick(func() { b.folder = parent })
-			ui.Text(c, filepath.Base(path)).FontSize(12).SingleLine().Ellipsis("…").MinWidth(0)
-		})
-	}
-	for i, entry := range entries {
-		row := ui.Row(c.Key(entry.Path)).Height(28).AlignItems(ui.Center).Radius(3).Role(ui.RoleGroup).Label(entry.Name).Description(entry.Path)
-		a.breadcrumbRowDrag(row, path, entry)
-		row.Children(func() {
-			ui.Box(c).Grow(1).MinWidth(0).Children(func() {
-				icon := "file"
-				if entry.Folder {
-					icon = "folder"
-				}
-				a.breadcrumbRow(c, entry.Name, icon, 0, func() {
-					if entry.Folder {
-						b.folder = entry.Path
-						a.focusBreadcrumbFolder(entry.Path)
-					} else {
-						b.open = false
-						a.openPath(entry.Path, nil)
-					}
-				})
-			})
-			for _, move := range []struct {
-				mark, label, position string
-				n                     int
-			}{{"↑", "上", "before", i - 1}, {"↓", "下", "after", i + 1}} {
-				chromeButton(c.Key(move.mark), move.mark, entry.Name+" を"+move.label+"へ移動", 23, 24,
-					move.n < 0 || move.n >= len(entries)).OnClick(func() {
-					a.moveEntry(treeDrag{path: entry.Path, folder: entry.Folder}, treeDrop{target: entries[move.n].Path, position: move.position})
-				})
+	navRev := ui.NewSignal(uint64(0))
+	bumpNav := func() { bumpSig(navRev) }
+	ui.Dynamic(func() {
+		_ = navRev.Get()
+		path := b.folder
+		entries := a.scopeEntries()
+		if !samePath(a.project.Path, path) {
+			trail := entryTrail(entries, path)
+			if len(trail) == 0 {
+				return
 			}
-			chromeButton(c, "✎", entry.Name+" をリネーム", 23, 24, false).OnClick(func() { b.open = false; a.askRename(entry) })
-			chromeButton(c, "×", entry.Name+" を削除", 23, 24, false).OnClick(func() { b.open = false; a.askDelete(entry) })
-		})
-	}
-	if len(entries) == 0 {
-		ui.Text(c, "テキストファイルまたはフォルダがありません").FontSize(12).TextColor(c.Theme().TextMuted).Padding(5, 8)
-	}
-	a.breadcrumbRow(c.Key("new file"), "新規ファイルを作成", "", 0, func() { b.open = false; a.askCreateFile(path) })
-	a.breadcrumbRow(c.Key("new folder"), "新規フォルダを作成", "", 0, func() { b.open = false; a.askCreateFolder(path) })
+			entries = trail[len(trail)-1].Children
+		}
+		if !samePath(path, anchor) {
+			ui.Row().Style(s.Height(28), s.Gap(5), s.Align(s.Center)).Children(func() {
+				parent := filepath.Dir(path)
+				chromeButton("‹", filepath.Base(parent)+" に戻る", 25, 26, false).OnClick(func() {
+					b.folder = parent
+					bumpNav()
+				})
+				ui.Text(filepath.Base(path)).Style(s.FontSize(12), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
+			})
+		}
+		for i, entry := range entries {
+			entry := entry
+			row := ui.Row().Key(entry.Path).Style(s.Height(28), s.Align(s.Center), s.Radius(3)).Role(ui.RoleGroup).Label(entry.Name).Description(entry.Path)
+			a.breadcrumbRowDrag(row, path, entry, bumpNav)
+			row.Children(func() {
+				ui.Box().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+					icon := "file"
+					if entry.Folder {
+						icon = "folder"
+					}
+					a.breadcrumbRow(entry.Name, icon, 0, func() {
+						if entry.Folder {
+							b.folder = entry.Path
+							bumpNav()
+							a.focusBreadcrumbFolder(entry.Path)
+						} else {
+							b.open = false
+							a.bumpTopbar()
+							if a.handleContinuousFileClick(entry.Path) {
+								return
+							}
+							a.openPath(entry.Path, nil)
+						}
+					})
+				})
+				for _, move := range []struct {
+					mark, label, position string
+					n                     int
+				}{{"↑", "上", "before", i - 1}, {"↓", "下", "after", i + 1}} {
+					move := move
+					chromeButton(move.mark, entry.Name+" を"+move.label+"へ移動", 23, 24,
+						move.n < 0 || move.n >= len(entries)).Key(move.position).OnClick(func() {
+						a.moveEntry(treeDrag{path: entry.Path, folder: entry.Folder}, treeDrop{target: entries[move.n].Path, position: move.position})
+						bumpNav()
+					})
+				}
+				chromeButton("✎", entry.Name+" をリネーム", 23, 24, false).OnClick(func() { b.open = false; a.bumpTopbar(); a.askRename(entry) })
+				chromeButton("×", entry.Name+" を削除", 23, 24, false).OnClick(func() { b.open = false; a.bumpTopbar(); a.askDelete(entry) })
+			})
+		}
+		if len(entries) == 0 {
+			ui.Text("テキストファイルまたはフォルダがありません").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Padding(5, 8))
+		}
+		a.breadcrumbRow("新規ファイルを作成", "", 0, func() { b.open = false; a.bumpTopbar(); a.askCreateFile(path) }).Key("new-file")
+		a.breadcrumbRow("新規フォルダを作成", "", 0, func() { b.open = false; a.bumpTopbar(); a.askCreateFolder(path) }).Key("new-folder")
+	})
 }
 
 // breadcrumbDrag is a row of a folder crumb's list being dragged.
@@ -399,43 +481,87 @@ type breadcrumbDrag struct {
 // crumb's list can be dragged before or after another row of the same list,
 // which saves the folder's order. Rows of other lists and the tree do not
 // take it.
-func (a *application) breadcrumbRowDrag(row ui.Element, folder string, entry document.ProjectEntry) {
+func (a *application) breadcrumbRowDrag(row ui.Element, folder string, entry document.ProjectEntry, onMoved func()) {
 	if a.navigationDisabled() {
 		return
 	}
-	row.Drag(breadcrumbDrag{folder: folder, path: entry.Path, isFolder: entry.Folder})
-	if row.Dragging() {
-		row.Opacity(.45)
-	}
-	position := func() string {
-		_, y, _ := row.PointerPosition()
-		if h := row.LayoutBounds().H; h > 0 && y < h/2 || h <= 0 && y < 14 {
-			return "before"
-		}
-		return "after"
-	}
-	if drag, ok := ui.DragOver[breadcrumbDrag](row); ok && samePath(drag.folder, folder) {
-		before := position() == "before"
-		accent := ui.Hex("#2f6feb")
-		row.Draw(func(p *ui.Painter, r ui.Rect) {
-			y := r.Y + r.H - 1
-			if before {
-				y = r.Y - 1
+	dragging := ui.NewSignal(false)
+	row.Drag(breadcrumbDrag{folder: folder, path: entry.Path, isFolder: entry.Folder}).
+		OnDragging(func(d bool) { dragging.Set(d) }).
+		Style(s.Opacity(func() float32 {
+			if dragging.Get() {
+				return .45
 			}
-			p.Fill(ui.Rect{X: r.X + 7, Y: y, W: r.W - 14, H: 2}, accent, 2)
-		})
+			return 1
+		}))
+	isBefore := func(at ui.Point) bool {
+		_, y, ok := row.WindowToLocal(at.X, at.Y)
+		if !ok {
+			return false
+		}
+		if h := row.LayoutBounds().H; h > 0 && y < h/2 || h <= 0 && y < 14 {
+			return true
+		}
+		return false
 	}
-	if drag, ok := ui.Drop[breadcrumbDrag](row); ok && samePath(drag.folder, folder) && !samePath(drag.path, entry.Path) {
-		a.moveEntry(treeDrag{path: drag.path, folder: drag.isFolder}, treeDrop{target: entry.Path, position: position()})
-	}
+	var over, before bool
+	row.OnDragOver(func(drag breadcrumbDrag, in bool) {
+		over = in && samePath(drag.folder, folder)
+		row.Repaint()
+	}).OnDragMove(func(drag breadcrumbDrag, at ui.Point) {
+		if !samePath(drag.folder, folder) {
+			return
+		}
+		next := isBefore(at)
+		if !over || next != before {
+			over, before = true, next
+			row.Repaint()
+		}
+	}).DrawOver(func(p *ui.Painter, r ui.Rect) {
+		if !over {
+			return
+		}
+		accent := s.Hex("#2f6feb")
+		y := r.Y + r.H - 1
+		if before {
+			y = r.Y - 1
+		}
+		p.Fill(ui.Rect{X: r.X + 7, Y: y, W: r.W - 14, H: 2}, accent, 2)
+	}).OnDrop(func(drag breadcrumbDrag, at ui.Point) {
+		over = false
+		row.Repaint()
+		if samePath(drag.folder, folder) && !samePath(drag.path, entry.Path) {
+			position := "after"
+			if isBefore(at) {
+				position = "before"
+			}
+			a.moveEntry(treeDrag{path: drag.path, folder: drag.isFolder}, treeDrop{target: entry.Path, position: position})
+			if onMoved != nil {
+				onMoved()
+			}
+		}
+	})
 }
 
-func (a *application) outlineBreadcrumb(c *ui.Context, tab *manuscriptTab) {
+func (a *application) outlineBreadcrumb(tab *manuscriptTab) {
 	b := &a.breadcrumb
-	ui.TextInput(c, &b.query).Label("見出しを検索").Placeholder("見出しを検索").Height(30).Margin(4, 5)
-	for _, h := range a.outline.headings {
-		if strings.Contains(strings.ToLower(h.Title), strings.ToLower(b.query)) {
-			a.breadcrumbRow(c.Key(h.Line), h.Title, "", float32(h.Level-1)*18, func() { b.open = false; tab.editor.JumpToLine(h.Line) })
+	querySig := bindField(&b.query)
+	ui.TextInput(querySig).Placeholder("見出しを検索").Label("見出しを検索").Style(s.Height(30), s.Margin(4, 5))
+	ui.Dynamic(func() {
+		q := strings.ToLower(querySig.Get())
+		for _, h := range a.outline.headings {
+			h := h
+			if strings.Contains(strings.ToLower(h.Title), q) {
+				a.breadcrumbRow(h.Title, "", float32(h.Level-1)*18, func() {
+					b.open = false
+					a.bumpTopbar()
+					tab.editor.JumpToLine(h.Line)
+					if a.continuous.open && a.continuous.view != nil {
+						a.continuous.view.Focus()
+						a.bumpContinuousSelection()
+					}
+				}).Key(h.Line)
+			}
 		}
-	}
+	})
 }

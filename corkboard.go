@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
 	"thennative/internal/notation"
@@ -21,16 +22,20 @@ import (
 // its front-matter synopsis (edited inline), and its character count. Dragging a
 // card reorders the files in the folder's order.
 
+const corkboardDoubleClick = 450 * time.Millisecond
+
 type corkboardState struct {
-	open        bool
-	folder      string
-	selected    string
-	editing     string
-	draft       string
-	focusEdit   bool
-	editFocused bool
-	editBase    *corkboardDiskSource
-	sources     map[string]*corkboardDiskSource
+	open          bool
+	folder        string
+	selected      string
+	editing       string
+	draft         string
+	focusEdit     bool
+	editFocused   bool
+	editBase      *corkboardDiskSource
+	sources       map[string]*corkboardDiskSource
+	lastClickPath string
+	lastClickAt   time.Time
 }
 
 type corkboardDiskSource struct {
@@ -107,6 +112,9 @@ func (a *application) openCorkboard() {
 	a.corkboard.focusEdit = false
 	a.corkboard.editFocused = false
 	a.corkboard.editBase = nil
+	a.corkboard.lastClickPath = ""
+	a.corkboard.lastClickAt = time.Time{}
+	a.bumpApp()
 }
 
 func (a *application) currentCorkboardFolder() string {
@@ -201,19 +209,25 @@ func (a *application) handleCorkboardFolderClick(path string) bool {
 	a.focusedFolder = folder
 	a.corkboard.folder = folder
 	a.corkboard.selected = ""
+	a.corkboard.lastClickPath = ""
+	a.corkboard.lastClickAt = time.Time{}
 	if a.collapsedFolders[folder] {
 		delete(a.collapsedFolders, folder)
 	}
+	a.bumpScreen()
+	a.bumpPanels()
 	return true
 }
 
 func (a *application) openFromCorkboard(path string) {
 	a.commitCorkboardEdit()
 	a.corkboard.open = false
+	a.bumpApp()
 	a.openPath(path, func(tab *manuscriptTab) {
 		if tab != nil {
 			tab.editor.Focus()
 		}
+		a.bumpApp()
 	})
 }
 
@@ -302,6 +316,7 @@ func (a *application) startCorkboardEdit(path, initial string, base *corkboardDi
 	cb.focusEdit = true
 	cb.editFocused = false
 	cb.editBase = base
+	a.bumpScreen()
 }
 
 func (a *application) cancelCorkboardEdit() {
@@ -311,6 +326,7 @@ func (a *application) cancelCorkboardEdit() {
 	cb.focusEdit = false
 	cb.editFocused = false
 	cb.editBase = nil
+	a.bumpScreen()
 }
 
 func (a *application) commitCorkboardEdit() {
@@ -327,6 +343,7 @@ func (a *application) commitCorkboardEdit() {
 	cb.editFocused = false
 	cb.editBase = nil
 	a.saveCorkboardSynopsis(path, text, base)
+	a.bumpScreen()
 }
 
 // saveCorkboardSynopsis implements synopsisWriter.ts (saveSynopsis / overwriteSynopsis)
@@ -389,20 +406,27 @@ func (a *application) saveCorkboardSynopsis(path, text string, base *corkboardDi
 				secondLabel:  "この概要で上書きする",
 				confirm: func() {
 					a.corkboardDiskRead(path, true)
+					a.bumpScreen()
 				},
 				secondary: func() {
 					a.overwriteCorkboardSynopsis(path, value, currentBody, currentFile)
+					a.bumpScreen()
 				},
 			}
+			a.bumpModals()
 			return
 		}
 		a.status = err.Error()
 		a.showToast(err.Error())
 		a.corkboardDiskRead(path, true)
+		a.bumpStatus()
+		a.bumpScreen()
 		return
 	}
 	a.corkboardDiskRead(path, true)
 	a.invalidateTreeData()
+	a.bumpPanels()
+	a.bumpScreen()
 }
 
 func (a *application) overwriteCorkboardSynopsis(path, value, currentBody string, currentFile document.File) {
@@ -412,6 +436,7 @@ func (a *application) overwriteCorkboardSynopsis(path, value, currentBody string
 		a.status = err.Error()
 		a.showToast(err.Error())
 		a.corkboardDiskRead(path, true)
+		a.bumpStatus()
 		return
 	}
 	updated := currentFile.WithMetadata(currentBody, nextMeta)
@@ -423,15 +448,19 @@ func (a *application) overwriteCorkboardSynopsis(path, value, currentBody string
 		if errors.Is(err, document.ErrFileChanged) && !errors.Is(err, document.ErrFileMissing) {
 			a.showToast("ほかのアプリでまた変更されたため、概要を書き込みませんでした")
 			a.corkboardDiskRead(path, true)
+			a.bumpStatus()
 			return
 		}
 		a.status = err.Error()
 		a.showToast(err.Error())
 		a.corkboardDiskRead(path, true)
+		a.bumpStatus()
 		return
 	}
 	a.corkboardDiskRead(path, true)
 	a.invalidateTreeData()
+	a.bumpPanels()
+	a.bumpScreen()
 }
 
 func corkboardGridColumns(availWidth float32) int {
@@ -445,7 +474,7 @@ func corkboardGridColumns(availWidth float32) int {
 	return max(1, int(math.Floor((float64(availWidth)+gap)/(minCard+gap))))
 }
 
-func (a *application) corkboardView(c *ui.Context, width float32) {
+func (a *application) corkboardView(width float32) {
 	if a.project == nil {
 		a.corkboard.open = false
 		return
@@ -471,22 +500,19 @@ func (a *application) corkboardView(c *ui.Context, width float32) {
 		}
 	}
 
-	t := c.Theme()
-	colors := panelTheme(c)
+	colors := panelTheme()
 	disabled := a.busy
 
 	// Matches .corkboard (padding: 18px 24px 28px; background: var(--bg-root)).
-	ui.Scroll(c.Key("corkboard")).Role(ui.RoleMain).Label("コルクボード").
-		Grow(1).MinHeight(0).FillWidth().Background(t.Background).
-		ScrollbarAxes(false, true).Children(func() {
-		ui.Column(c).FillWidth().Padding(18, 24, 28, 24).Children(func() {
+	ui.ScrollView().Key("corkboard").Role(ui.RoleMain).Label("コルクボード").
+		Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill), style.Background(style.Palette.Background)).
+		ScrollbarAxes(false, true).TrackScroll(a.scrollState("corkboard:" + folder)).Children(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Padding(18, 24, 28, 24)).Children(func() {
 			// .corkboardHeader: align-items: baseline; gap: 12px; margin-bottom: 16px
-			ui.Row(c.Key("corkboard header")).FillWidth().Gap(12).Margin(0, 0, 16, 0).
-				AlignItems(ui.End).Children(func() {
-				ui.Text(c, folderName).FontSize(15).FontWeight(600).TextColor(t.Text).
-					MinWidth(0).Shrink(1).SingleLine().Ellipsis("…").Role(ui.RoleHeading)
+			ui.Row().Key("corkboard header").Style(style.Width(style.Fill), style.Gap(12), style.Margin(0, 0, 16, 0), style.Align(style.End)).Children(func() {
+				ui.Text(folderName).Style(style.FontSize(15), style.FontWeight(600), style.TextColor(style.Palette.Text), style.MinWidth(0), style.Shrink(1), style.SingleLine(true), style.Ellipsis("…")).Role(ui.RoleHeading)
 				summary := fmt.Sprintf("%d ファイル · %s字", len(files), formatCount(totalChars))
-				ui.Text(c, summary).FontSize(12).TextColor(t.TextMuted).Shrink(0).SingleLine()
+				ui.Text(summary).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.NoShrink(true), style.SingleLine(true))
 			})
 
 			// .corkboardGrid: repeat(auto-fill, minmax(200px, 1fr)), gap: 16px
@@ -498,13 +524,12 @@ func (a *application) corkboardView(c *ui.Context, width float32) {
 				if rowEnd >= len(files) {
 					bottomMargin = 0
 				}
-				ui.Row(c.Key(fmt.Sprintf("corkboard-row-%d", rowStart))).FillWidth().Gap(16).
-					Margin(0, 0, bottomMargin, 0).AlignItems(ui.Stretch).Children(func() {
+				ui.Row().Key(fmt.Sprintf("corkboard-row-%d", rowStart)).Style(style.Width(style.Fill), style.Gap(16), style.Margin(0, 0, bottomMargin, 0), style.Align(style.Stretch)).Children(func() {
 					for i := rowStart; i < rowEnd; i++ {
-						a.corkboardCardView(c, folder, files[i], infos[i], counts[i], hasCount[i], disabled, colors)
+						a.corkboardCardView(folder, files[i], infos[i], counts[i], hasCount[i], disabled, colors)
 					}
 					for pad := rowEnd - rowStart; pad < cols; pad++ {
-						ui.Box(c.Key(fmt.Sprintf("corkboard-pad-%d-%d", rowStart, pad))).Grow(1).Basis(0).MinWidth(0)
+						ui.Box().Key(fmt.Sprintf("corkboard-pad-%d-%d", rowStart, pad)).Style(style.Grow(1), style.Basis(0), style.MinWidth(0))
 					}
 				})
 			}
@@ -513,7 +538,6 @@ func (a *application) corkboardView(c *ui.Context, width float32) {
 }
 
 func (a *application) corkboardCardView(
-	c *ui.Context,
 	folder string,
 	file document.ProjectEntry,
 	info corkboardCardInfo,
@@ -522,6 +546,7 @@ func (a *application) corkboardCardView(
 	disabled bool,
 	colors panelColors,
 ) {
+	c := ui.Current()
 	t := c.Theme()
 	cb := &a.corkboard
 	name := file.Title()
@@ -538,82 +563,118 @@ func (a *application) corkboardCardView(
 		statusInk = colors.faint
 	}
 
-	borderColor := t.Border
+	borderColor := style.Palette.Border
 	if selected || editing {
-		borderColor = t.Accent
+		borderColor = style.Palette.Accent
 	}
-	card := ui.Column(c.Key("card:"+file.Path)).Role(ui.RoleGroup).Label(name).Description(file.Path).
-		Grow(1).Basis(0).MinWidth(0).MinHeight(176).
-		Background(t.Surface).Border(1, borderColor).Radius(6)
+	dragging := ui.NewSignal(false)
+	card := ui.Column().Key("card:"+file.Path).Role(ui.RoleGroup).Label(name).Description(file.Path).
+		Style(
+			style.Grow(1), style.Basis(0), style.MinWidth(0), style.MinHeight(176),
+			style.Background(style.Palette.Surface),
+			style.BorderWidth(1), style.BorderColor(borderColor), style.Radius(6),
+			style.Opacity(func() float32 {
+				if dragging.Get() {
+					return 0.5
+				}
+				return 1
+			}),
+		)
 
 	if !editing && !disabled {
-		card.Drag(corkboardDrag{folder: folder, path: file.Path})
-	}
-	if card.Dragging() {
-		card.Opacity(.5)
+		card.Drag(corkboardDrag{folder: folder, path: file.Path}).OnDragging(dragging.Set)
 	}
 
-	dropPosition := func() string {
-		x, _, _ := card.PointerPosition()
-		if w := card.LayoutBounds().W; w > 0 && x < w/2 || w <= 0 && x < 100 {
+	var overPos string
+	dropPositionAt := func(at ui.Point) string {
+		r := card.LayoutBounds()
+		x := at.X - r.X
+		if r.W > 0 && x < r.W/2 || r.W <= 0 && x < 100 {
 			return "before"
 		}
 		return "after"
 	}
-	if drag, ok := ui.DragOver[corkboardDrag](card); ok && samePath(drag.folder, folder) && !samePath(drag.path, file.Path) {
-		pos := dropPosition()
-		accent := t.Accent
-		card.Draw(func(p *ui.Painter, r ui.Rect) {
-			x := r.X + r.W + 7
-			if pos == "before" {
-				x = r.X - 9
+	card.OnDragOver(func(drag corkboardDrag, over bool) {
+		if !over || !samePath(drag.folder, folder) || samePath(drag.path, file.Path) {
+			if overPos != "" {
+				overPos = ""
+				card.Repaint()
 			}
-			p.Fill(ui.Rect{X: x, Y: r.Y + 6, W: 2, H: max(0, r.H-12)}, accent, 1)
-		})
-	}
-	if drag, ok := ui.Drop[corkboardDrag](card); ok && samePath(drag.folder, folder) && !samePath(drag.path, file.Path) {
-		a.moveEntry(treeDrag{path: drag.path, folder: false}, treeDrop{target: file.Path, position: dropPosition()})
+		}
+	}).OnDragMove(func(drag corkboardDrag, at ui.Point) {
+		if samePath(drag.folder, folder) && !samePath(drag.path, file.Path) {
+			next := dropPositionAt(at)
+			if next != overPos {
+				overPos = next
+				card.Repaint()
+			}
+		}
+	}).OnDrop(func(drag corkboardDrag, at ui.Point) {
+		overPos = ""
+		card.Repaint()
+		if samePath(drag.folder, folder) && !samePath(drag.path, file.Path) {
+			a.moveEntry(treeDrag{path: drag.path, folder: false}, treeDrop{target: file.Path, position: dropPositionAt(at)})
+			a.bumpScreen()
+			a.bumpPanels()
+		}
+	})
+	card.Draw(func(p *ui.Painter, r ui.Rect) {
+		if overPos == "" {
+			return
+		}
+		x := r.X + r.W + 7
+		if overPos == "before" {
+			x = r.X - 9
+		}
+		p.Fill(ui.Rect{X: x, Y: r.Y + 6, W: 2, H: max(0, r.H-12)}, style.Palette.Accent, 1)
+	})
+
+	handleCardSelectOrOpen := func() {
+		now := c.Now()
+		if samePath(cb.lastClickPath, file.Path) && !cb.lastClickAt.IsZero() && now.Sub(cb.lastClickAt) <= corkboardDoubleClick {
+			cb.lastClickPath = ""
+			cb.lastClickAt = time.Time{}
+			a.openFromCorkboard(file.Path)
+			return
+		}
+		cb.lastClickPath = file.Path
+		cb.lastClickAt = now
+		if editing {
+			a.commitCorkboardEdit()
+		}
+		if !samePath(cb.selected, file.Path) {
+			cb.selected = file.Path
+			a.bumpScreen()
+		}
 	}
 
 	card.Children(func() {
 		// .corkboardCardHead: padding 8 10 7 12, gap 8, border-bottom 1px
-		headRow := ui.Row(c.Key("card head row:"+file.Path)).FillWidth().
-			Padding(8, 10, 7, 12).Gap(8).AlignItems(ui.Center).
-			BorderColor(t.Border).BorderWidth(0, 0, 1, 0)
+		headRow := ui.Row().Key("card head row:"+file.Path).Style(style.Width(style.Fill), style.Padding(8, 10, 7, 12), style.Gap(8), style.Align(style.Center), style.BorderColor(style.Palette.
+			Border), style.BorderWidth(0, 0, 1, 0))
 		headRow.Children(func() {
-			head := ui.ButtonBase(c.Key("card head:" + file.Path)).Role(ui.RoleButton).Label(name).Tooltip(file.Name).
-				Grow(1).Shrink(1).MinWidth(0).AlignItems(ui.Center).Justify(ui.Start).
+			head := ui.ButtonBase().Key("card head:"+file.Path).Role(ui.RoleButton).Label(name).Tooltip(file.Name).
+				Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Align(style.Center), style.Justify(style.Start)).
 				FocusRingOffset(-2).Disabled(disabled)
 			head.Children(func() {
-				ui.Text(c, name).FontSize(13).FontWeight(600).TextColor(t.Text).
-					Grow(1).Shrink(1).MinWidth(0).SingleLine().Ellipsis("…").Role(ui.RoleNone)
+				ui.Text(name).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(style.Palette.Text), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…")).Role(ui.RoleNone)
 			})
-			if head.Clicked() {
-				if editing {
-					a.commitCorkboardEdit()
-				}
-				cb.selected = file.Path
-			}
-			if head.DoubleClicked() {
-				a.openFromCorkboard(file.Path)
-			}
+			head.OnClick(handleCardSelectOrOpen)
 			head.OnShortcut(0, ui.KeyEnter, func() {
 				a.openFromCorkboard(file.Path)
 			})
 			statusLabel := treeProgressLabels[status]
-			ui.Text(c, treeProgressMarkers[status]).FontSize(11.5).FontWeight(500).
-				LineHeight(1).TextColor(statusInk).Shrink(0).SingleLine().
+			ui.Text(treeProgressMarkers[status]).Style(style.FontSize(11.5), style.FontWeight(500), style.LineHeight(1), style.TextColor(statusInk), style.NoShrink(true), style.SingleLine(true)).
 				Role(ui.RoleText).Label(statusLabel).Tooltip(statusLabel)
 		})
 
 		// .corkboardSynopsis / .corkboardSynopsisInput
 		if editing {
-			before := cb.draft
-			area := ui.TextAreaBase(c.Key("card synopsis edit:"+file.Path), &cb.draft).
-				Label("概要").FontSize(12.5).LineHeight(1.75).Lines(3, 10).
-				Grow(1).FillWidth().Padding(8, 12).
-				TextColor(colors.secondary).Background(t.Background).Border(1, t.Accent).
-				Disabled(disabled).
+			prevDraft := cb.draft
+			draftSig := bindFieldSynced(&cb.draft, a.ui.screen)
+			var area *ui.TextAreaElement
+			area = ui.TextAreaBase(draftSig).
+				Lines(3, 10).
 				OnTextKey(func(k ui.TextKey) bool {
 					if k.Mods != 0 {
 						return false
@@ -627,50 +688,70 @@ func (a *application) corkboardCardView(
 						return true
 					}
 					return false
+				}).
+				OnChange(func() {
+					cur := draftSig.Peek()
+					if area.Composing() {
+						prevDraft = cur
+						return
+					}
+					if strings.Contains(cur, "\n") || strings.Contains(cur, "\r") {
+						entered := strings.Contains(cur, "\n") && !strings.Contains(prevDraft, "\n")
+						cleaned := corkboardLineBreaks.Replace(cur)
+						cb.draft = cleaned
+						prevDraft = cleaned
+						if cleaned != cur {
+							draftSig.Set(cleaned)
+						}
+						if entered {
+							a.commitCorkboardEdit()
+						}
+						return
+					}
+					cb.draft = cur
+					prevDraft = cur
 				})
+			area.Key("card synopsis edit:"+file.Path).
+				Label("概要").
+				Style(
+					style.FontSize(12.5), style.LineHeight(1.75), style.Grow(1), style.Width(style.Fill),
+					style.Padding(8, 12), style.TextColor(colors.secondary),
+					style.Background(style.Palette.Background),
+					style.BorderWidth(1), style.BorderColor(style.Palette.Accent),
+				).
+				Disabled(disabled).
+				OnFocusLeave(func() {
+					if !area.Composing() && samePath(cb.editing, file.Path) {
+						a.commitCorkboardEdit()
+					}
+				})
+
 			if cb.focusEdit {
 				n := len([]rune(cb.draft))
-				area.Focus().SetTextSelection(n, n)
+				area.AutoFocus()
+				area.SetTextSelection(n, n)
 				cb.focusEdit = false
 				cb.editFocused = true
 			}
-			focused := area.Focused()
-			blurred := cb.editFocused && !focused
-			cb.editFocused = focused
-			if !area.Composing() {
-				if strings.Contains(cb.draft, "\n") || strings.Contains(cb.draft, "\r") {
-					entered := strings.Contains(cb.draft, "\n") && !strings.Contains(before, "\n")
-					cb.draft = corkboardLineBreaks.Replace(cb.draft)
-					if entered {
-						a.commitCorkboardEdit()
-					}
-				} else if blurred {
-					a.commitCorkboardEdit()
-				}
-			}
 		} else if editable {
-			syn := ui.ButtonBase(c.Key("card synopsis:"+file.Path)).Role(ui.RoleButton).Label("概要").
-				Grow(1).FillWidth().MinHeight(77).MaxHeight(170).Clip().
-				Padding(8, 12).AlignItems(ui.Start).Justify(ui.Start).
-				Cursor(ui.CursorText).FocusRingOffset(-1).Disabled(disabled)
+			syn := ui.ButtonBase().Key("card synopsis:"+file.Path).Role(ui.RoleButton).Label("概要").
+				Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(77), style.MaxHeight(170), style.Overflow(style.Clip), style.Padding(8, 12), style.Align(style.Start), style.Justify(style.Start), style.Cursor(style.CursorText)).FocusRingOffset(-1).Disabled(disabled)
 			syn.Children(func() {
 				if synopsisText != "" {
-					ui.Text(c, synopsisText).FontSize(12.5).LineHeight(1.75).
-						TextColor(colors.secondary).FillWidth().MinWidth(0).Role(ui.RoleNone)
+					ui.Text(synopsisText).Style(style.FontSize(12.5), style.LineHeight(1.75), style.TextColor(colors.secondary), style.Width(style.Fill), style.MinWidth(0)).Role(ui.RoleNone)
 				}
 			})
-			if syn.Clicked() {
+			syn.OnClick(func() {
 				a.startCorkboardEdit(file.Path, synopsisText, info.disk)
-			}
+			})
 			syn.OnShortcut(0, ui.KeyEnter, func() {
 				a.startCorkboardEdit(file.Path, synopsisText, info.disk)
 			})
 		} else {
-			ui.Column(c.Key("card synopsis readonly:"+file.Path)).Role(ui.RoleText).Label("概要").
-				Grow(1).FillWidth().MinHeight(77).MaxHeight(170).Clip().Padding(8, 12).Children(func() {
+			ui.Column().Key("card synopsis readonly:"+file.Path).Role(ui.RoleText).Label("概要").
+				Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(77), style.MaxHeight(170), style.Overflow(style.Clip), style.Padding(8, 12)).Children(func() {
 				if synopsisText != "" {
-					ui.Text(c, synopsisText).FontSize(12.5).LineHeight(1.75).
-						TextColor(colors.secondary).FillWidth().MinWidth(0).Role(ui.RoleNone)
+					ui.Text(synopsisText).Style(style.FontSize(12.5), style.LineHeight(1.75), style.TextColor(colors.secondary), style.Width(style.Fill), style.MinWidth(0)).Role(ui.RoleNone)
 				}
 			})
 		}
@@ -680,22 +761,14 @@ func (a *application) corkboardCardView(
 		if hasCount {
 			footLabel = formatCount(chars) + "字"
 		}
-		foot := ui.ButtonBase(c.Key("card foot:"+file.Path)).Role(ui.RoleNone).
-			FillWidth().MinHeight(26).Padding(5, 12).AlignItems(ui.Center).Justify(ui.End).
+		foot := ui.ButtonBase().Key("card foot:"+file.Path).Role(ui.RoleNone).
+			Style(style.Width(style.Fill), style.MinHeight(26), style.Padding(5, 12), style.Align(style.Center), style.Justify(style.End)).
 			Disabled(disabled)
 		foot.Children(func() {
 			if footLabel != "" {
-				ui.Text(c, footLabel).FontSize(10.5).TextColor(colors.faint).SingleLine()
+				ui.Text(footLabel).Style(style.FontSize(10.5), style.TextColor(colors.faint), style.SingleLine(true))
 			}
 		})
-		if foot.Clicked() {
-			if editing {
-				a.commitCorkboardEdit()
-			}
-			cb.selected = file.Path
-		}
-		if foot.DoubleClicked() {
-			a.openFromCorkboard(file.Path)
-		}
+		foot.OnClick(handleCardSelectOrOpen)
 	})
 }

@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
 	"thennative/internal/notation"
@@ -89,6 +90,7 @@ func (a *application) refreshScopeHome() {
 	}
 	if !samePath(a.project.Path, a.project.LibraryRoot) {
 		a.home.recent = projectRecent(a.project, 5)
+		a.bumpScreen()
 		return
 	}
 	paths, err := document.LibraryProjectPaths(a.project.Path)
@@ -128,6 +130,7 @@ func (a *application) refreshScopeHome() {
 		works = append(works, work)
 	}
 	a.home.works = works
+	a.bumpScreen()
 }
 
 func homeCharacterCount(body string) int {
@@ -157,73 +160,73 @@ func homeDate(now, modified time.Time, includeYear bool) string {
 	}
 }
 
-func homeButton(c *ui.Context, label string, height, size float32, disabled bool) ui.Element {
-	t := c.Theme()
-	button := ui.ButtonBase(c).Label(label).Height(height).Padding(0, 10).Radius(6).MinWidth(0).Disabled(disabled)
-	if button.Hovered() || button.Focused() {
-		button.Background(t.SurfaceHover)
-	}
+func homeButton(label string, height, size float32, disabled bool) ui.Element {
+	button := ui.ButtonBase().Label(label).Style(
+		style.Height(height), style.Padding(0, 10), style.Radius(6), style.MinWidth(0),
+		style.Hover(style.Background(style.Palette.SurfaceHover)),
+		style.Focused(style.Background(style.Palette.SurfaceHover)),
+	).Disabled(disabled)
 	return button.Children(func() {
-		ui.Text(c, label).FontSize(size).TextColor(t.Text).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Role(ui.RoleNone)
+		ui.Text(label).Style(style.FontSize(size), style.TextColor(style.Palette.Text), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1)).Role(ui.RoleNone)
 	})
 }
 
-func (a *application) scopeHome(c *ui.Context, width, height float32) {
+func (a *application) scopeHome(width, height float32) {
 	render := func() {
 		if samePath(a.project.Path, a.project.LibraryRoot) {
-			a.libraryHome(c, width)
+			a.libraryHome(width)
 			return
 		}
-		a.projectHome(c, width, height)
+		a.projectHome(width, height)
 	}
 	if a.editorTheme != nil {
-		ui.Themed(c.Key("scope home theme"), a.editorTheme).Fill().Background(a.editorTheme.Background).Children(render)
+		ui.Themed(a.editorTheme).Key("scope home theme").Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(a.editorTheme.Background)).Children(render)
 		return
 	}
 	render()
 }
 
-func (a *application) projectHome(c *ui.Context, width, height float32) {
-	t, colors := c.Theme(), panelTheme(c)
+func (a *application) projectHome(width, height float32) {
+	colors := panelTheme()
 	disabled := a.navigationDisabled()
-	scroll := ui.Scroll(c.Key("project home scroll")).Fill().MinHeight(0)
+	scroll := ui.ScrollView().Key("project home scroll").Style(style.Width(style.Fill), style.Height(style.Fill), style.MinHeight(0)).TrackScroll(a.scrollState("scope:project:" + a.project.Path))
 	if font := a.startPageFont(); font != "" {
-		scroll.Font(font)
+		scroll.Style(style.Font(font))
 	}
 	scroll.Children(func() {
-		ui.Column(c).Role(ui.RoleGroup).Label("作品ホーム").Width(min(560, max(0, width-64))).
-			MinHeight(max(360, height)).AlignSelf(ui.Center).Justify(ui.Center).Padding(12, 0).Gap(28).Children(func() {
-			ui.Column(c).Gap(10).Children(func() {
-				ui.Text(c, "PROJECT").FontSize(13).FontWeight(700).TextColor(t.TextMuted)
-				ui.Text(c, a.project.Name).FontSize(32).FontWeight(650).LineHeight(1.35).Role(ui.RoleHeading)
-				ui.Text(c, scopeHomeEmpty+"左のツリーから文書を選ぶか、新しく作成してください。").
-					FontSize(15).LineHeight(1.8).TextColor(t.TextMuted).MaxWidth(520).MinWidth(0)
+		ui.Column().Role(ui.RoleGroup).Label("作品ホーム").Style(style.Width(min(560, max(0, width-64))), style.MinHeight(max(360, height)), style.AlignSelf(style.Center), style.Justify(style.Center), style.Padding(12, 0), style.Gap(28)).Children(func() {
+			ui.Column().Style(style.Gap(10)).Children(func() {
+				ui.Text("PROJECT").Style(style.FontSize(13), style.FontWeight(700), style.TextColor(style.Palette.TextMuted))
+				ui.Text(a.project.Name).Style(style.FontSize(32), style.FontWeight(650), style.LineHeight(1.35)).Role(ui.RoleHeading)
+				ui.Text(scopeHomeEmpty+"左のツリーから文書を選ぶか、新しく作成してください。").
+					Style(style.FontSize(15), style.LineHeight(1.8), style.TextColor(style.Palette.TextMuted), style.MaxWidth(520), style.MinWidth(0))
 			})
-			ui.Row(c).Gap(10).Wrap().Children(func() {
-				homeButton(c, "＋ 新規ファイル", 38, 15, disabled).Width(139).Border(1, colors.border).OnClick(func() { a.askCreateFile(a.project.Path) })
-				homeButton(c, "Canvas を開く", 38, 15, disabled).Width(126).Border(1, colors.border).OnClick(a.openCanvas)
+			ui.Row().Style(style.Gap(10), style.Wrap(true)).Children(func() {
+				homeButton("＋ 新規ファイル", 38, 15, disabled).Style(style.Width(139), style.BorderWidth(1), style.BorderColor(colors.border)).OnClick(func() { a.askCreateFile(a.project.Path) })
+				homeButton("Canvas を開く", 38, 15, disabled).Style(style.Width(126), style.BorderWidth(1), style.BorderColor(colors.border)).OnClick(a.openCanvas)
 				if a.project.LibraryRoot != "" {
-					homeButton(c, "作品情報（状態・あらすじ）", 38, 15, disabled).Width(225).Border(1, colors.border).
+					homeButton("作品情報（状態・あらすじ）", 38, 15, disabled).Style(style.Width(225), style.BorderWidth(1), style.BorderColor(colors.border)).
 						OnClick(func() { a.editWork(a.project.Path, a.project.Name) })
 				}
 			})
 			if len(a.home.recent) == 0 {
 				return
 			}
-			ui.Column(c).Role(ui.RoleGroup).Label("最近編集した文書").FillWidth().Radius(8).Clip().Border(1, t.Border).Children(func() {
+			ui.Column().Role(ui.RoleGroup).Label("最近編集した文書").Style(style.Width(style.Fill), style.Radius(8), style.Overflow(style.Clip), style.BorderWidth(1), style.BorderColor(style.Palette.Border)).Children(func() {
 				for i, entry := range a.home.recent {
-					row := ui.ButtonBase(c.Key(entry.Path)).Label(entry.Title()).Height(42.7).FillWidth().Padding(0, 14).
-						Tooltip(entry.Path).AlignItems(ui.Center).Gap(12).Disabled(disabled)
+					ent := entry
+					row := ui.ButtonBase().Key(ent.Path).Label(ent.Title()).Style(
+						style.Height(42.7), style.Width(style.Fill), style.Padding(0, 14), style.Align(style.Center), style.Gap(12),
+						style.Hover(style.Background(style.Palette.SurfaceHover)),
+						style.Focused(style.Background(style.Palette.SurfaceHover)),
+					).Tooltip(ent.Path).Disabled(disabled)
 					if i > 0 {
-						row.BorderColor(t.Border).BorderWidth(1, 0, 0, 0)
-					}
-					if row.Hovered() || row.Focused() {
-						row.Background(t.SurfaceHover)
+						row.Style(style.BorderColor(style.Palette.Border), style.BorderWidth(1, 0, 0, 0))
 					}
 					row.Children(func() {
-						ui.Text(c, entry.Title()).FontSize(13).Grow(1).MinWidth(0).SingleLine().Ellipsis("…").Role(ui.RoleNone)
-						ui.Text(c, homeDate(a.now(), entry.modified, false)).FontSize(11).TextColor(t.TextMuted)
-					}).OnClick(func() { a.openPath(entry.Path, nil) })
+						ui.Text(ent.Title()).Style(style.FontSize(13), style.Grow(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…")).Role(ui.RoleNone)
+						ui.Text(homeDate(a.now(), ent.modified, false)).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
+					}).OnClick(func() { a.openPath(ent.Path, nil) })
 				}
 			})
 		})
@@ -239,109 +242,131 @@ func statusLabel(key string) string {
 	return workStatuses[0].label
 }
 
-func (a *application) libraryHome(c *ui.Context, width float32) {
-	h, t := &a.home, c.Theme()
+func (a *application) libraryHome(width float32) {
+	h := &a.home
 	name := a.scopeName()
-	var visible []libraryWork
 	counts := map[string]int{}
 	total := 0
-	query := strings.ToLower(strings.TrimSpace(h.query))
 	for _, work := range h.works {
 		total += work.chars
 		status := cmpOr(work.info.Status, "planning")
 		counts[status]++
-		if (h.filter == "" || status == h.filter) && strings.Contains(strings.ToLower(work.name+"\n"+work.info.Summary), query) {
-			visible = append(visible, work)
-		}
 	}
-	slices.SortStableFunc(visible, func(left, right libraryWork) int {
-		switch h.order {
-		case "作品名":
-			return strings.Compare(left.name, right.name)
-		case "字数":
-			return cmp.Compare(right.chars, left.chars)
-		default:
-			return cmp.Compare(max(right.modified.UnixMilli(), right.info.UpdatedAt), max(left.modified.UnixMilli(), left.info.UpdatedAt))
-		}
-	})
 	if h.order == "" {
 		h.order = workSortLabels[0]
 	}
+	querySig := bindField(&h.query)
+	filterSig := bindField(&h.filter)
+	orderSig := bindField(&h.order)
+	tableSig := bindField(&h.table)
+
 	disabled := a.navigationDisabled()
-	scroll := ui.Scroll(c.Key("library home scroll")).Fill().MinHeight(0)
+	scroll := ui.ScrollView().Key("library home scroll").Style(style.Width(style.Fill), style.Height(style.Fill), style.MinHeight(0)).TrackScroll(a.scrollState("scope:library:" + a.project.Path))
 	if font := a.startPageFont(); font != "" {
-		scroll.Font(font)
+		scroll.Style(style.Font(font))
 	}
 	scroll.Children(func() {
-		ui.Column(c).Role(ui.RoleGroup).Label("ライブラリ「"+name+"」の作品").Width(min(980, max(0, width-48))).
-			AlignSelf(ui.Center).Gap(16).Padding(40, 0, 40).Children(func() {
-			ui.Row(c).Wrap().Gap(12).AlignItems(ui.End).Justify(ui.SpaceBetween).Children(func() {
-				ui.Column(c).Gap(10).Children(func() {
-					ui.Text(c, "LIBRARY").FontSize(13).FontWeight(700).TextColor(t.TextMuted)
-					ui.Text(c, name).FontSize(26).FontWeight(650).Role(ui.RoleHeading)
-					ui.Text(c, fmt.Sprintf("%d作品 · 合計 %s字", len(h.works), formatCount(total))).FontSize(13).TextColor(t.TextMuted)
+		ui.Column().Role(ui.RoleGroup).Label("ライブラリ「"+name+"」の作品").Style(style.Width(min(980, max(0, width-48))), style.AlignSelf(style.Center), style.Gap(16), style.Padding(40, 0, 40)).Children(func() {
+			ui.Row().Style(style.Wrap(true), style.Gap(12), style.Align(style.End), style.Justify(style.SpaceBetween)).Children(func() {
+				ui.Column().Style(style.Gap(10)).Children(func() {
+					ui.Text("LIBRARY").Style(style.FontSize(13), style.FontWeight(700), style.TextColor(style.Palette.TextMuted))
+					ui.Text(name).Style(style.FontSize(26), style.FontWeight(650)).Role(ui.RoleHeading)
+					ui.Textf("%d作品 · 合計 %s字", len(h.works), formatCount(total)).Style(style.FontSize(13), style.TextColor(style.Palette.TextMuted))
 				})
-				ui.Row(c).Gap(6).Children(func() {
-					homeButton(c, "再集計", 30, 12, disabled).Border(1, t.Border).OnClick(a.refreshScopeHome)
-					homeButton(c, "＋ 新しい作品", 30, 12, disabled).Border(1, t.Border).OnClick(func() {
+				ui.Row().Style(style.Gap(6)).Children(func() {
+					homeButton("再集計", 30, 12, disabled).Style(style.BorderWidth(1), style.BorderColor(style.Palette.Border)).OnClick(a.refreshScopeHome)
+					homeButton("＋ 新しい作品", 30, 12, disabled).Style(style.BorderWidth(1), style.BorderColor(style.Palette.Border)).OnClick(func() {
 						h.createOpen, h.createName, h.createErr = true, "", ""
+						a.bumpModals()
 					})
 				})
 			})
-			ui.Row(c).Wrap().AlignItems(ui.Center).Gap(8).Children(func() {
-				ui.TextInput(c, &h.query).Label("作品を絞り込み").Placeholder("作品名・あらすじで絞り込み").
-					Height(30).Grow(1).MinWidth(175).FontSize(12)
-				homeButton(c, "すべて", 30, 12, disabled).Border(1, t.Border).Checked(h.filter == "").OnClick(func() { h.filter = "" })
+			ui.Row().Style(style.Wrap(true), style.Align(style.Center), style.Gap(8)).Children(func() {
+				ui.TextInput(querySig).Placeholder("作品名・あらすじで絞り込み").Label("作品を絞り込み").
+					Style(style.Height(30), style.Grow(1), style.MinWidth(175), style.FontSize(12))
+				homeButton("すべて", 30, 12, disabled).Style(style.BorderWidth(1), style.BorderColor(style.Palette.Border)).
+					Checked(func() bool { return filterSig.Get() == "" }).
+					OnClick(func() { filterSig.Set("") })
 				for _, status := range workStatuses {
-					if count := counts[status.key]; count > 0 {
-						homeButton(c.Key(status.key), fmt.Sprintf("%s %d", status.label, count), 30, 12, disabled).
-							Border(1, t.Border).Checked(h.filter == status.key).OnClick(func() { h.filter = status.key })
+					st := status
+					if count := counts[st.key]; count > 0 {
+						homeButton(fmt.Sprintf("%s %d", st.label, count), 30, 12, disabled).Key(st.key).
+							Style(style.BorderWidth(1), style.BorderColor(style.Palette.Border)).
+							Checked(func() bool { return filterSig.Get() == st.key }).
+							OnClick(func() { filterSig.Set(st.key) })
 					}
 				}
-				ui.Text(c, "並び").FontSize(12).TextColor(t.TextMuted)
-				ui.Select(c, &h.order, workSortLabels).Label("並び").Width(84).Height(30).FontSize(12)
-				homeButton(c, "カード", 30, 12, disabled).Border(1, t.Border).Checked(!h.table).OnClick(func() { h.table = false })
-				homeButton(c, "表", 30, 12, disabled).Border(1, t.Border).Checked(h.table).OnClick(func() { h.table = true })
+				ui.Text("並び").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+				ui.Select(orderSig, workSortLabels).Label("並び").Style(style.Width(84), style.Height(30), style.FontSize(12))
+				homeButton("カード", 30, 12, disabled).Style(style.BorderWidth(1), style.BorderColor(style.Palette.Border)).
+					Checked(func() bool { return !tableSig.Get() }).
+					OnClick(func() { tableSig.Set(false) })
+				homeButton("表", 30, 12, disabled).Style(style.BorderWidth(1), style.BorderColor(style.Palette.Border)).
+					Checked(tableSig).
+					OnClick(func() { tableSig.Set(true) })
 			})
-			switch {
-			case len(h.works) == 0:
-				ui.Text(c, "まだ作品がありません。「＋ 新しい作品」か、「フォルダを開く」から始めてください。").FontSize(13).TextColor(t.TextMuted)
-			case len(visible) == 0:
-				ui.Text(c, "条件に合う作品はありません。").FontSize(13).TextColor(t.TextMuted)
-			case h.table:
-				a.libraryTable(c, visible)
-			default:
-				ui.Row(c).Wrap().Gap(12).Children(func() {
-					bodyWidth := min(980, width-48)
-					cols := max(1, int((bodyWidth+12)/232))
-					for _, work := range visible {
-						a.libraryCard(c.Key(work.path), work, (bodyWidth-float32(cols-1)*12)/float32(cols))
+			ui.Dynamic(func() {
+				query := strings.ToLower(strings.TrimSpace(querySig.Get()))
+				filter := filterSig.Get()
+				order := orderSig.Get()
+				table := tableSig.Get()
+				var visible []libraryWork
+				for _, work := range h.works {
+					status := cmpOr(work.info.Status, "planning")
+					if (filter == "" || status == filter) && strings.Contains(strings.ToLower(work.name+"\n"+work.info.Summary), query) {
+						visible = append(visible, work)
+					}
+				}
+				slices.SortStableFunc(visible, func(left, right libraryWork) int {
+					switch order {
+					case "作品名":
+						return strings.Compare(left.name, right.name)
+					case "字数":
+						return cmp.Compare(right.chars, left.chars)
+					default:
+						return cmp.Compare(max(right.modified.UnixMilli(), right.info.UpdatedAt), max(left.modified.UnixMilli(), left.info.UpdatedAt))
 					}
 				})
-			}
+				switch {
+				case len(h.works) == 0:
+					ui.Text("まだ作品がありません。「＋ 新しい作品」か、「フォルダを開く」から始めてください。").Style(style.FontSize(13), style.TextColor(style.Palette.TextMuted))
+				case len(visible) == 0:
+					ui.Text("条件に合う作品はありません。").Style(style.FontSize(13), style.TextColor(style.Palette.TextMuted))
+				case table:
+					a.libraryTable(visible)
+				default:
+					ui.Row().Style(style.Wrap(true), style.Gap(12)).Children(func() {
+						bodyWidth := min(980, width-48)
+						cols := max(1, int((bodyWidth+12)/232))
+						for _, work := range visible {
+							a.libraryCard(work, (bodyWidth-float32(cols-1)*12)/float32(cols))
+						}
+					})
+				}
+			})
 		})
 	})
 }
 
-func (a *application) libraryCard(c *ui.Context, work libraryWork, width float32) {
-	t := c.Theme()
-	ui.Column(c).Width(width).MinWidth(0).Border(1, t.Border).Radius(8).Background(panelTheme(c).strong).Children(func() {
-		row := ui.ButtonBase(c).Label(work.name).Column().FillWidth().Gap(8).Padding(12).MinHeight(124).
-			Justify(ui.Start).AlignItems(ui.Start).Disabled(a.navigationDisabled()).OnClick(func() { a.openWorkspace(work.path) })
-		if row.Hovered() || row.Focused() {
-			row.Background(t.SurfaceHover)
-		}
+func (a *application) libraryCard(work libraryWork, width float32) {
+	ui.Column().Key(work.path).Style(style.Width(width), style.MinWidth(0), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Radius(8), style.Background(panelTheme().strong)).Children(func() {
+		row := ui.ButtonBase().Label(work.name).Style(
+			style.Direction(style.Vertical), style.Width(style.Fill), style.Gap(8), style.Padding(12),
+			style.MinHeight(124), style.Justify(style.Start), style.Align(style.Start),
+			style.Hover(style.Background(style.Palette.SurfaceHover)),
+			style.Focused(style.Background(style.Palette.SurfaceHover)),
+		).Disabled(a.navigationDisabled()).OnClick(func() { a.openWorkspace(work.path) })
 		row.Children(func() {
-			ui.Text(c, work.name).FontSize(15).FontWeight(650).SingleLine().Ellipsis("…").MaxWidth(max(0, width-60)).Role(ui.RoleNone)
-			ui.Text(c, statusLabel(work.info.Status)).FontSize(11).TextColor(t.Accent)
-			ui.Text(c, cmpOr(work.info.Summary, "（あらすじ未設定）")).FontSize(12).SingleLine().Ellipsis("…").TextColor(t.TextMuted)
-			workProgress(c, work)
-			ui.Row(c).FillWidth().Justify(ui.SpaceBetween).Children(func() {
-				ui.Text(c, formatCount(work.chars)+"字").FontSize(12)
-				ui.Text(c, homeDate(a.now(), workUpdated(work), true)).FontSize(12).TextColor(t.TextMuted)
+			ui.Text(work.name).Style(style.FontSize(15), style.FontWeight(650), style.SingleLine(true), style.Ellipsis("…"), style.MaxWidth(max(0, width-60))).Role(ui.RoleNone)
+			ui.Text(statusLabel(work.info.Status)).Style(style.FontSize(11), style.TextColor(style.Palette.Accent))
+			ui.Text(cmpOr(work.info.Summary, "（あらすじ未設定）")).Style(style.FontSize(12), style.SingleLine(true), style.Ellipsis("…"), style.TextColor(style.Palette.TextMuted))
+			workProgress(work)
+			ui.Row().Style(style.Width(style.Fill), style.Justify(style.SpaceBetween)).Children(func() {
+				ui.Text(formatCount(work.chars) + "字").Style(style.FontSize(12))
+				ui.Text(homeDate(a.now(), workUpdated(work), true)).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 			})
 		})
-		homeButton(c, "編集", 28, 12, a.navigationDisabled()).Absolute().Top(5).Right(5).
+		homeButton("編集", 28, 12, a.navigationDisabled()).Style(style.Position(style.Absolute), style.Top(5), style.Right(5)).
 			Tooltip("状態とあらすじを編集").OnClick(func() { a.editWork(work.path, work.name) })
 	})
 }
@@ -353,33 +378,34 @@ func workUpdated(work libraryWork) time.Time {
 	return time.UnixMilli(work.info.UpdatedAt)
 }
 
-func workProgress(c *ui.Context, work libraryWork) {
-	colors := []ui.Color{ui.Hex("#689b80"), ui.Hex("#9b7da7"), ui.Hex("#b79245"), ui.Hex("#777777")}
-	ui.Row(c).FillWidth().Height(6).Border(1, c.Theme().Border).Radius(3).Clip().Children(func() {
+func workProgress(work libraryWork) {
+	colors := []style.Color{style.Hex("#689b80"), style.Hex("#9b7da7"), style.Hex("#b79245"), style.Hex("#777777")}
+	ui.Row().Style(style.Width(style.Fill), style.Height(6), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Radius(3), style.Overflow(style.Clip)).Children(func() {
 		for i, n := range work.progress {
 			if n > 0 {
-				ui.Box(c.Key(i)).Grow(float32(n)).FillHeight().Background(colors[i])
+				ui.Box().Key(i).Style(style.Grow(float32(n)), style.Height(style.Fill), style.Background(colors[i]))
 			}
 		}
 	})
 }
 
-func (a *application) libraryTable(c *ui.Context, works []libraryWork) {
-	ui.Column(c).FillWidth().Gap(2).Children(func() {
-		ui.Row(c).Height(28).Gap(6).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "作品名").Grow(1).FontSize(12)
+func (a *application) libraryTable(works []libraryWork) {
+	ui.Column().Style(style.Width(style.Fill), style.Gap(2)).Children(func() {
+		ui.Row().Style(style.Height(28), style.Gap(6), style.Align(style.Center)).Children(func() {
+			ui.Text("作品名").Style(style.Grow(1), style.FontSize(12))
 			for i, label := range []string{"状態", "字数", "進捗", "更新", ""} {
-				ui.Text(c.Key(i), label).Width(55).FontSize(12)
+				ui.Text(label).Key(i).Style(style.Width(55), style.FontSize(12))
 			}
 		})
 		for _, work := range works {
-			ui.Row(c.Key(work.path)).Height(34).Gap(6).AlignItems(ui.Center).Children(func() {
-				homeButton(c, work.name, 32, 12, a.busy).Grow(1).Justify(ui.Start).OnClick(func() { a.openWorkspace(work.path) })
-				ui.Text(c, statusLabel(work.info.Status)).Width(55).FontSize(11)
-				ui.Text(c, formatCount(work.chars)+"字").Width(55).FontSize(11)
-				ui.Box(c).Width(55).Children(func() { workProgress(c, work) })
-				ui.Text(c, homeDate(a.now(), workUpdated(work), true)).Width(55).FontSize(11)
-				homeButton(c, "編集", 28, 12, a.busy).Width(55).OnClick(func() { a.editWork(work.path, work.name) })
+			w := work
+			ui.Row().Key(w.path).Style(style.Height(34), style.Gap(6), style.Align(style.Center)).Children(func() {
+				homeButton(w.name, 32, 12, a.busy).Style(style.Grow(1), style.Justify(style.Start)).OnClick(func() { a.openWorkspace(w.path) })
+				ui.Text(statusLabel(w.info.Status)).Style(style.Width(55), style.FontSize(11))
+				ui.Text(formatCount(w.chars)+"字").Style(style.Width(55), style.FontSize(11))
+				ui.Box().Style(style.Width(55)).Children(func() { workProgress(w) })
+				ui.Text(homeDate(a.now(), workUpdated(w), true)).Style(style.Width(55), style.FontSize(11))
+				homeButton("編集", 28, 12, a.busy).Style(style.Width(55)).OnClick(func() { a.editWork(w.path, w.name) })
 			})
 		}
 	})
@@ -392,65 +418,85 @@ func (a *application) editWork(path, name string) {
 		return
 	}
 	a.home.work = workDialog{open: true, path: path, name: name, status: statusLabel(info.Status), summary: info.Summary}
+	a.bumpModals()
 }
 
-func (a *application) scopeDialogs(c *ui.Context) {
-	h, t := &a.home, c.Theme()
+func (a *application) scopeDialogs() {
+	h := &a.home
 	if h.work.open {
 		d := &h.work
 		title := "「" + d.name + "」の作品情報"
-		ui.Modal(c.Key("work info"), &d.open, func() {
-			ui.Column(c).Width(410).Gap(12).Children(func() {
-				ui.Text(c, title).FontSize(15).FontWeight(650).Role(ui.RoleHeading)
-				ui.Text(c, "状態").FontSize(13)
+		openSig := bindDialogOpen(&d.open, func() {
+			a.bumpModals()
+		})
+		ui.Dialog(openSig, func(panel ui.Element) {
+			panel.Key("work info")
+			statusSig := bindField(&d.status)
+			summarySig := bindField(&d.summary)
+			errSig := bindField(&d.err)
+			ui.Column().Style(style.Width(410), style.Gap(12)).Children(func() {
+				ui.Text(title).Style(style.FontSize(15), style.FontWeight(650)).Role(ui.RoleHeading)
+				ui.Text("状態").Style(style.FontSize(13))
 				labels := make([]string, 0, len(workStatuses))
 				for _, status := range workStatuses {
 					labels = append(labels, status.label)
 				}
-				ui.Select(c, &d.status, labels).Label("状態").Height(34)
-				ui.Text(c, "あらすじ").FontSize(13)
-				ui.TextArea(c, &d.summary).Label("あらすじ").Height(128)
-				if d.err != "" {
-					ui.Text(c, d.err).FontSize(12).TextColor(t.Danger).Role(ui.RoleAlert)
-				}
-				ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
-					homeButton(c, "キャンセル", 32, 13, false).Border(1, t.Border).OnClick(func() { d.open = false })
-					homeButton(c, "保存", 32, 13, false).Border(1, t.Accent).OnClick(func() {
+				ui.Select(statusSig, labels).Label("状態").Style(style.Height(34))
+				ui.Text("あらすじ").Style(style.FontSize(13))
+				ui.TextArea(summarySig).Label("あらすじ").Style(style.Height(128))
+				ui.Show(func() bool { return errSig.Get() != "" }, func() {
+					ui.Text(errSig).Style(style.FontSize(12), style.TextColor(style.Palette.Danger)).Role(ui.RoleAlert)
+				})
+				ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
+					homeButton("キャンセル", 32, 13, false).Style(style.BorderWidth(1), style.BorderColor(style.Palette.Border)).OnClick(func() { openSig.Set(false) })
+					homeButton("保存", 32, 13, false).Style(style.BorderWidth(1), style.BorderColor(style.Palette.Accent)).OnClick(func() {
 						i := max(0, slices.Index(labels, d.status))
 						if err := document.SaveWork(d.path, workStatuses[i].key, d.summary, a.now()); err != nil {
-							d.err = "作品情報を保存できませんでした。" + err.Error()
+							errSig.Set("作品情報を保存できませんでした。" + err.Error())
 							return
 						}
 						d.open = false
 						a.refreshScopeHome()
 						a.showToast("作品情報を保存しました")
+						a.bumpModals()
 					})
 				})
 			})
 		})
 	}
 	if h.createOpen {
-		create := func() {
-			path, err := document.CreateLibraryProject(a.project.Path, h.createName)
-			if err != nil {
-				h.createErr = err.Error()
-				return
-			}
-			h.createOpen = false
-			a.openWorkspace(path)
-		}
-		ui.Modal(c.Key("create work"), &h.createOpen, func() {
-			ui.Column(c).Width(410).Gap(12).Children(func() {
-				ui.Text(c, "新しい作品").FontSize(15).FontWeight(650).Role(ui.RoleHeading)
-				ui.Text(c, "作品名").FontSize(13)
-				ui.TextInput(c, &h.createName).Label("作品名").Placeholder("作品のフォルダ名").Height(34).
-					OnShortcut(0, ui.KeyEnter, create)
-				if h.createErr != "" {
-					ui.Text(c, h.createErr).FontSize(12).TextColor(t.Danger).Role(ui.RoleAlert)
+		createOpenSig := bindDialogOpen(&h.createOpen, func() {
+			a.bumpModals()
+		})
+		ui.Dialog(createOpenSig, func(panel ui.Element) {
+			panel.Key("create work")
+			errSig := bindField(&h.createErr)
+			nameSig := bindField(&h.createName, func() {
+				if errSig.Peek() != "" {
+					errSig.Set("")
 				}
-				ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
-					homeButton(c, "キャンセル", 32, 13, false).Border(1, t.Border).OnClick(func() { h.createOpen = false })
-					homeButton(c, "作成", 32, 13, false).Border(1, t.Accent).OnClick(create)
+			})
+			create := func() {
+				path, err := document.CreateLibraryProject(a.project.Path, h.createName)
+				if err != nil {
+					errSig.Set(err.Error())
+					return
+				}
+				h.createOpen = false
+				a.bumpModals()
+				a.openWorkspace(path)
+			}
+			ui.Column().Style(style.Width(410), style.Gap(12)).Children(func() {
+				ui.Text("新しい作品").Style(style.FontSize(15), style.FontWeight(650)).Role(ui.RoleHeading)
+				ui.Text("作品名").Style(style.FontSize(13))
+				input := ui.TextInput(nameSig).Placeholder("作品のフォルダ名").OnSubmit(create)
+				input.Label("作品名").Style(style.Height(34)).AutoFocus()
+				ui.Show(func() bool { return errSig.Get() != "" }, func() {
+					ui.Text(errSig).Style(style.FontSize(12), style.TextColor(style.Palette.Danger)).Role(ui.RoleAlert)
+				})
+				ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
+					homeButton("キャンセル", 32, 13, false).Style(style.BorderWidth(1), style.BorderColor(style.Palette.Border)).OnClick(func() { createOpenSig.Set(false) })
+					homeButton("作成", 32, 13, false).Style(style.BorderWidth(1), style.BorderColor(style.Palette.Accent)).OnClick(create)
 				})
 			})
 		})
@@ -473,8 +519,9 @@ func (a *application) openCanvas() {
 	if len(a.home.boards) > 0 {
 		a.openIdeaBoard(a.home.boards[0], "")
 	}
+	a.bumpApp()
 }
 
-func (a *application) canvasView(c *ui.Context) {
-	a.boardCanvas(c, false)
+func (a *application) canvasView() {
+	a.boardCanvas(false)
 }

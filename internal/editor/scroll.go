@@ -67,8 +67,16 @@ func (e *Editor) setScroll(offset float32) {
 		return
 	}
 	lo, hi := e.scrollLimits()
-	e.scroll.offset = max(lo, min(hi, offset))
+	next := max(lo, min(hi, offset))
+	changed := next != e.scroll.offset
+	e.scroll.offset = next
 	e.geometry.Scroll = e.scroll.offset
+	if changed {
+		e.repaint()
+		if e.OnScrollChange != nil {
+			e.OnScrollChange()
+		}
+	}
 }
 
 func (e *Editor) SetTypewriter(on bool) {
@@ -208,7 +216,7 @@ func (e *Editor) advanceCaretFollow(now time.Time, scale float32) bool {
 	return true
 }
 
-func (e *Editor) wheel(ev ui.InputEvent) bool {
+func (e *Editor) wheel(ev ui.ScrollEvent) bool {
 	if e.geometry.Paged {
 		return e.pageWheel(ev)
 	}

@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
 	"thennative/internal/metrics"
@@ -278,7 +279,7 @@ func (e *Editor) draw(p *ui.Painter, bounds ui.Rect, focused bool, theme *ui.The
 // drawManuscriptCells is the manuscript grid of one line (Then's
 // data-manuscript-grid background): a square of one em per character,
 // centred in the line pitch.
-func (e *Editor) drawManuscriptCells(p *ui.Painter, bounds, first ui.Rect, chars int, color ui.Color) {
+func (e *Editor) drawManuscriptCells(p *ui.Painter, bounds, first ui.Rect, chars int, color s.Color) {
 	g := e.geometry
 	size := g.Size
 	start, _ := g.InlineStart()
@@ -304,7 +305,7 @@ func (e *Editor) drawManuscriptCells(p *ui.Painter, bounds, first ui.Rect, chars
 // drawPageEnds marks where each manuscript page ends (Then's
 // manuscriptPageBoundary): a dashed line after every page's last line but
 // the document's, labelled "Nページ終了 / N+1ページ開始".
-func (e *Editor) drawPageEnds(p *ui.Painter, bounds ui.Rect, first, end int, m *Manuscript, color ui.Color) {
+func (e *Editor) drawPageEnds(p *ui.Painter, bounds ui.Rect, first, end int, m *Manuscript, color s.Color) {
 	g := e.geometry
 	total := e.layout.Columns()
 	start, length := g.InlineStart()
@@ -345,7 +346,7 @@ func (e *Editor) drawPageEnds(p *ui.Painter, bounds ui.Rect, first, end int, m *
 
 // drawLineBreakMark is Then's showLineBreakMarks: an 11px ↵ 8px past the end
 // of each paragraph, or in the middle of a blank line.
-func (e *Editor) drawLineBreakMark(p *ui.Painter, bounds ui.Rect, cellRect func(int) ui.Rect, column vertical.Column, active bool, color ui.Color) {
+func (e *Editor) drawLineBreakMark(p *ui.Painter, bounds ui.Rect, cellRect func(int) ui.Rect, column vertical.Column, active bool, color s.Color) {
 	n := len(column.Cells)
 	end := cellRect(n)
 	var x, y float32
@@ -450,7 +451,7 @@ func (e *Editor) drawTableRow(p *ui.Painter, bounds, first ui.Rect, unit float32
 	}
 }
 
-func drawDottedUnderline(p *ui.Painter, rect ui.Rect, size float32, color ui.Color, horizontal bool) {
+func drawDottedUnderline(p *ui.Painter, rect ui.Rect, size float32, color s.Color, horizontal bool) {
 	if horizontal {
 		rect.Y, rect.H = rect.Y+(rect.H+size)/2+1, 1
 	} else {
@@ -467,7 +468,7 @@ func drawDottedUnderline(p *ui.Painter, rect ui.Rect, size float32, color ui.Col
 	}
 }
 
-func drawLinkUnderline(p *ui.Painter, rect ui.Rect, size float32, color ui.Color, horizontal, faint bool) {
+func drawLinkUnderline(p *ui.Painter, rect ui.Rect, size float32, color s.Color, horizontal, faint bool) {
 	if horizontal {
 		rect.Y, rect.H = rect.Y+(rect.H+size)/2+1, 1
 	} else {
@@ -488,7 +489,7 @@ func drawLinkUnderline(p *ui.Painter, rect ui.Rect, size float32, color ui.Color
 	}
 }
 
-func (e *Editor) drawLineNumber(p *ui.Painter, bounds, r ui.Rect, line int, color ui.Color) {
+func (e *Editor) drawLineNumber(p *ui.Painter, bounds, r ui.Rect, line int, color s.Color) {
 	label := strconv.Itoa(line + 1)
 	font := ui.Font{Size: 10}
 	glyphs := ui.Shape(label, font)

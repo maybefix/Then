@@ -38,13 +38,13 @@ func canvasAt(t *testing.T, h *portalHarness, p canvasPoint) (float32, float32) 
 }
 
 func dragCanvas(h *portalHarness, sx, sy, x, y float32) {
-	h.view.Press(sx, sy)
+	h.view.Press(ui.Point{X: sx, Y: sy}, 0)
 	for n := 1; n <= 8; n++ {
 		ratio := float32(n) / 8
-		h.view.Move(sx+(x-sx)*ratio, sy+(y-sy)*ratio)
+		h.view.MoveTo(ui.Point{X: sx + (x-sx)*ratio, Y: sy + (y-sy)*ratio})
 		h.view.Frame()
 	}
-	h.view.Release(x, y)
+	h.view.Release(ui.Point{X: x, Y: y})
 	h.view.Frame()
 	h.view.Frame()
 }
@@ -73,29 +73,29 @@ func TestCanvasMatchesFixedLayout(t *testing.T) {
 		t.Fatalf("initial view: %+v", a.home.view)
 	}
 	for _, label := range []string{"ボードを切り替え", "ボード名を変更", "ボードを作成", "ファイル・見出しを開く", "投稿を追加", "全体を表示", "操作ヘルプ", "作成ツール", "元に戻す", "やり直す", "100%に戻す"} {
-		if _, ok := h.view.Access(label); !ok {
+		if _, ok := h.view.AccessNamed(label); !ok {
 			t.Errorf("%s missing", label)
 		}
 	}
-	tools, _ := h.view.Access("作成ツール")
+	tools, _ := h.view.AccessNamed("作成ツール")
 	if tools.Bounds.W != 248 || tools.Bounds.H != 50 || math.Abs(float64(tools.Bounds.X+124-(port.X+port.W/2))) > 1 {
 		t.Errorf("creation tools at %+v in %+v", tools.Bounds, port)
 	}
-	card, ok := h.view.Access("港の場面を加える")
+	card, ok := h.view.AccessNamed("港の場面を加える")
 	if !ok {
 		t.Fatal("text card missing")
 	}
 	if x, y := canvasAt(t, h, canvasPoint{24, 42}); card.Bounds.X != x || card.Bounds.Y != y || card.Bounds.W != 220 {
 		t.Errorf("card at %+v, want %v,%v", card.Bounds, x, y)
 	}
-	if _, ok := h.view.Access("カードのその他の操作"); ok {
+	if _, ok := h.view.AccessNamed("カードのその他の操作"); ok {
 		t.Error("cards still have the old header bar")
 	}
 	writeTaskShot(t, "canvas-idle", h.view.Image())
 
 	// The wheel zooms around the pointer.
 	before := a.home.view.world(60, 420)
-	h.view.Wheel(port.X+60, port.Y+420, 0, -120)
+	h.view.Wheel(ui.Point{X: port.X + 60, Y: port.Y + 420}, 0, -120, false, 0)
 	h.view.Frame()
 	if a.home.view.zoom <= 1 {
 		t.Fatalf("wheel did not zoom in: %v", a.home.view.zoom)
@@ -120,11 +120,12 @@ func TestCanvasMatchesFixedLayout(t *testing.T) {
 	}
 	h.click("100%に戻す")
 	a.home.view.pan = canvasPoint{180, 120}
+	a.home.view.syncCamera()
 	h.view.Frame()
 
 	// A press on a card selects it; the floating bar shows over it.
 	x, y := canvasAt(t, h, canvasPoint{24 + 110, 42 + 65})
-	h.view.ClickAt(x, y)
+	h.view.ClickAt(ui.Point{X: x, Y: y})
 	h.view.Frame()
 	if !maps.Equal(a.home.boardSelection, map[string]bool{"left": true}) {
 		t.Fatalf("card click: %v", a.home.boardSelection)
@@ -151,7 +152,7 @@ func TestCanvasMatchesFixedLayout(t *testing.T) {
 		t.Fatalf("resize: %+v", card)
 	}
 	// A click on the background clears the selection.
-	h.view.ClickAt(port.X+40, port.Y+430)
+	h.view.ClickAt(ui.Point{X: port.X + 40, Y: port.Y + 430})
 	h.view.Frame()
 	if len(a.home.boardSelection) != 0 {
 		t.Fatalf("background click kept %v", a.home.boardSelection)
@@ -159,7 +160,7 @@ func TestCanvasMatchesFixedLayout(t *testing.T) {
 	// A click on an edge selects it, with its own floating bar.
 	curve, _ := canvasEdgeCurveOf(*a.home.board, a.home.board.Edges[0])
 	ex, ey := canvasAt(t, h, curve.at(.5))
-	h.view.ClickAt(ex, ey)
+	h.view.ClickAt(ui.Point{X: ex, Y: ey})
 	h.view.Frame()
 	if a.home.boardEdge != "e1" {
 		t.Fatalf("edge click at %v,%v: %q", ex, ey, a.home.boardEdge)
@@ -176,8 +177,8 @@ func TestCanvasCreateEditAndConnect(t *testing.T) {
 	a := h.app
 	port := canvasPort(t, h)
 	// A double click on the background makes a text card and edits it.
-	h.view.ClickAt(port.X+120, port.Y+440)
-	h.view.ClickAt(port.X+120, port.Y+440)
+	h.view.ClickAt(ui.Point{X: port.X + 120, Y: port.Y + 440})
+	h.view.ClickAt(ui.Point{X: port.X + 120, Y: port.Y + 440})
 	h.view.Frame()
 	board := *a.home.board
 	created := board.Cards[len(board.Cards)-1]
@@ -186,14 +187,14 @@ func TestCanvasCreateEditAndConnect(t *testing.T) {
 	}
 	h.view.Type("新しい場面")
 	h.view.Frame()
-	h.view.ClickAt(port.X+700, port.Y+440)
+	h.view.ClickAt(ui.Point{X: port.X + 700, Y: port.Y + 440})
 	h.view.Frame()
 	if text := a.home.board.Cards[4].Text; text != "新しい場面" || a.home.view.editing != "" {
 		t.Fatalf("card text: %q editing %q", text, a.home.view.editing)
 	}
 	// The group tool makes a group where the background is clicked.
 	h.click("グループ")
-	h.view.ClickAt(port.X+700, port.Y+440)
+	h.view.ClickAt(ui.Point{X: port.X + 700, Y: port.Y + 440})
 	h.view.Frame()
 	group := a.home.board.Cards[len(a.home.board.Cards)-1]
 	if group.Type != "group" || group.Label != "グループ" || group.Width != 640 || a.home.view.tool != "" {
@@ -204,10 +205,10 @@ func TestCanvasCreateEditAndConnect(t *testing.T) {
 	h.click("接続線")
 	lx, ly := canvasAt(t, h, canvasPoint{300, 270})
 	rx, ry := canvasAt(t, h, canvasPoint{385 + 110, 42 + 65})
-	h.view.ClickAt(lx, ly)
+	h.view.ClickAt(ui.Point{X: lx, Y: ly})
 	h.view.Frame()
 	h.view.Advance(time.Second)
-	h.view.ClickAt(rx, ry)
+	h.view.ClickAt(ui.Point{X: rx, Y: ry})
 	h.view.Frame()
 	edges := a.home.board.Edges
 	if len(edges) != 2 || edges[1].FromNode != "lamp" || edges[1].ToNode != "right" || edges[1].FromSide != "" || a.home.view.tool != "" {
@@ -215,10 +216,11 @@ func TestCanvasCreateEditAndConnect(t *testing.T) {
 	}
 	// Shift adds to the selection; the floating bar turns both into posts.
 	h.view.Advance(time.Second)
-	h.view.ClickAt(lx, ly)
+	h.view.ClickAt(ui.Point{X: lx, Y: ly})
 	h.view.Frame()
 	h.view.Advance(time.Second)
-	h.view.ClickAtWith(ui.Shift, rx, ry)
+	h.view.Press(ui.Point{X: rx, Y: ry}, ui.Shift)
+	h.view.Release(ui.Point{X: rx, Y: ry})
 	h.view.Frame()
 	if !maps.Equal(a.home.boardSelection, map[string]bool{"lamp": true, "right": true}) {
 		t.Fatalf("shift click: %v", a.home.boardSelection)
@@ -288,7 +290,7 @@ func TestCanvasHeadingCardAndDetachedView(t *testing.T) {
 	view := ui.NewTester(detached.detachedBoardView, 960, 640)
 	view.Frame()
 	view.Frame()
-	if _, ok := view.Access("メイン画面に戻す"); !ok {
+	if _, ok := view.AccessNamed("メイン画面に戻す"); !ok {
 		t.Fatal("detached canvas lacks the way back")
 	}
 	writeTaskShot(t, "canvas-detached-view", view.Image())
@@ -298,7 +300,7 @@ func TestCanvasCardStyle(t *testing.T) {
 	h, _ := openCanvasFixture(t, canvasSample)
 	a := h.app
 	x, y := canvasAt(t, h, canvasPoint{385 + 110, 42 + 65})
-	h.view.ClickAt(x, y)
+	h.view.ClickAt(ui.Point{X: x, Y: y})
 	h.view.Frame()
 	h.click("表示設定")
 	if _, ok := h.view.AccessByRole(ui.RoleHeading, "表示設定"); !ok {
@@ -336,12 +338,12 @@ func TestCanvasCardStyle(t *testing.T) {
 	a.settings.canvasVertical, a.settings.canvasEditorFont = true, true
 	port := canvasPort(t, h)
 	h.view.Advance(time.Second)
-	h.view.ClickAt(port.X+120, port.Y+440)
-	h.view.ClickAt(port.X+120, port.Y+440)
+	h.view.ClickAt(ui.Point{X: port.X + 120, Y: port.Y + 440})
+	h.view.ClickAt(ui.Point{X: port.X + 120, Y: port.Y + 440})
 	h.view.Frame()
 	h.view.Type("灯台の灯り、ABC 123。")
 	h.view.Frame()
-	h.view.ClickAt(port.X+700, port.Y+440)
+	h.view.ClickAt(ui.Point{X: port.X + 700, Y: port.Y + 440})
 	h.view.Frame()
 	created := a.home.board.Cards[len(a.home.board.Cards)-1]
 	if created.WritingMode != "vertical-rl" || created.FontSource != "editor" || created.Text != "灯台の灯り、ABC 123。" {
@@ -400,6 +402,7 @@ func TestCanvasBoardMenuAndTrash(t *testing.T) {
 			a.trashBoard(board)
 		}
 	}
+	h.view.Frame()
 	h.click("キャンバスボードのゴミ箱を開く")
 	h.click("完全に削除")
 	h.click("完全に削除")
@@ -414,9 +417,10 @@ func TestCanvasCardsOnDevicePixels(t *testing.T) {
 	h, _ := openCanvasFixture(t, canvasSample)
 	h.view.SetScale(1.25)
 	h.app.home.view.pan = canvasPoint{180.37, 120.61}
+	h.app.home.view.syncCamera()
 	h.view.Frame()
 	h.view.Frame()
-	card, ok := h.view.Access("港の場面を加える")
+	card, ok := h.view.AccessNamed("港の場面を加える")
 	if !ok {
 		t.Fatal("card missing")
 	}
@@ -504,9 +508,9 @@ func TestCanvasThreads(t *testing.T) {
 	// Dropping 岬 on 港's body puts it in 港's thread, indented below it.
 	sx, sy := canvasAt(t, h, canvasPoint{385 + 110, 42 + 20})
 	tx, ty := canvasAt(t, h, canvasPoint{24 + 110, 42 + 65})
-	h.view.Press(sx, sy)
+	h.view.Press(ui.Point{X: sx, Y: sy}, 0)
 	for n := 1; n <= 8; n++ {
-		h.view.Move(sx+(tx-sx)*float32(n)/8, sy+(ty-sy)*float32(n)/8)
+		h.view.MoveTo(ui.Point{X: sx + (tx-sx)*float32(n)/8, Y: sy + (ty-sy)*float32(n)/8})
 		h.view.Frame()
 	}
 	if a.home.view.drag.threadTarget != "left" {
@@ -514,7 +518,7 @@ func TestCanvasThreads(t *testing.T) {
 	}
 	h.find("ここにまとめる")
 	writeTaskShot(t, "canvas-thread-drop", h.view.Image())
-	h.view.Release(tx, ty)
+	h.view.Release(ui.Point{X: tx, Y: ty})
 	h.view.Frame()
 	h.view.Frame()
 	child := card("right")
@@ -538,7 +542,7 @@ func TestCanvasThreads(t *testing.T) {
 	if !card("left").ThreadCollapsed {
 		t.Fatal("not collapsed")
 	}
-	if _, ok := h.view.Access("岬の場面を先にする"); ok {
+	if _, ok := h.view.AccessNamed("岬の場面を先にする"); ok {
 		t.Fatal("collapsed thread still shown")
 	}
 	h.click("スレッドを開く")

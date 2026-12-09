@@ -41,17 +41,17 @@ func TestPagedWriting(t *testing.T) {
 			if horizontal {
 				x, y = 430, 460
 			}
-			view.ClickAt(x, y)
+			view.ClickAt(ui.Point{X: x, Y: y})
 			if e.pages.current != 1 || e.Selection().Caret() != 0 {
 				t.Fatalf("button changed page to %d and selection to %+v", e.pages.current, e.Selection())
 			}
-			view.Scroll(420, 180, 0, 80)
-			view.Scroll(420, 180, 0, -80)
+			view.Scroll(ui.Point{X: 420, Y: 180}, 0, 80)
+			view.Scroll(ui.Point{X: 420, Y: 180}, 0, -80)
 			if e.pages.current != 2 {
 				t.Fatalf("wheel or throttle left page %d", e.pages.current)
 			}
 			view.Advance(300 * time.Millisecond)
-			view.Scroll(420, 180, 0, -80)
+			view.Scroll(ui.Point{X: 420, Y: 180}, 0, -80)
 			if e.pages.current != 1 {
 				t.Fatalf("wheel back left page %d", e.pages.current)
 			}
@@ -59,7 +59,7 @@ func TestPagedWriting(t *testing.T) {
 				t.Fatal("first page caret reported visible on another page")
 			}
 			r := e.geometry.Cell(4, 0)
-			view.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+			view.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 			if col, _ := e.caret(); col != 4 {
 				t.Fatalf("clicked line 4, caret on %d", col)
 			}

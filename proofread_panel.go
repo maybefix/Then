@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
 	"thennative/internal/proofread"
@@ -30,11 +31,14 @@ type proofreadState struct {
 	ignored      map[string][]string
 
 	view       string // "issues" | "rules" | "dictionary"
+	bodyScroll *ui.ScrollState
+	scrollView string
 	result     proofread.Result
 	scanning   bool
 	scanSig    string
 	pendingSig string
 	pendingAt  time.Time
+	scanTimer  func()
 	docKey     string
 
 	selectedKey string
@@ -250,8 +254,10 @@ func (a *application) setProofreadIgnoredForKey(ignoreKey string, keys []string)
 	if a.project != nil {
 		if err := document.SaveProjectProofreadIgnored(a.project.Path, p.ignored); err != nil {
 			a.status = "無視した指摘の保存に失敗しました • " + err.Error()
+			a.bumpStatus()
 		}
 	}
+	a.bumpPanels()
 }
 
 func (a *application) proofreadSignature(tab *manuscriptTab, text string) string {
@@ -282,7 +288,8 @@ func (a *application) proofreadSignature(tab *manuscriptTab, text string) string
 	return b.String()
 }
 
-func (a *application) updateProofreadScan(c *ui.Context, tab *manuscriptTab, text string) {
+func (a *application) updateProofreadScan(tab *manuscriptTab, text string) {
+	c := ui.Current()
 	p := &a.proofread
 	docKey := a.proofreadDocumentKey(tab)
 	if docKey != p.docKey {
@@ -302,24 +309,37 @@ func (a *application) updateProofreadScan(c *ui.Context, tab *manuscriptTab, tex
 		return
 	}
 
+	scheduleScan := func(d time.Duration) {
+		if p.scanTimer != nil {
+			p.scanTimer()
+		}
+		p.scanTimer = c.After(d, func() {
+			p.scanTimer = nil
+			a.bumpPanels()
+		})
+		if a.wake != nil {
+			a.wake(d)
+		}
+	}
+
 	now := c.Now()
 	if sig != p.pendingSig {
 		p.pendingSig = sig
 		p.pendingAt = now.Add(proofreadScanDebounce)
 		p.scanning = true
-		if a.wake != nil {
-			a.wake(proofreadScanDebounce)
-		}
+		scheduleScan(proofreadScanDebounce)
 		return
 	}
 	if now.Before(p.pendingAt) {
 		p.scanning = true
-		if a.wake != nil {
-			a.wake(p.pendingAt.Sub(now))
-		}
+		scheduleScan(p.pendingAt.Sub(now))
 		return
 	}
 
+	if p.scanTimer != nil {
+		p.scanTimer()
+		p.scanTimer = nil
+	}
 	enabled := proofread.EnabledRules(p.settings.DisabledRules)
 	activeTerms := proofread.CombineActiveTerms(p.projectTerms, p.globalTerms)
 	p.result = proofread.Run(text, p.settings.Options(), enabled, activeTerms)
@@ -335,6 +355,7 @@ func (a *application) revealProofreadRange(tab *manuscriptTab, from, to int) {
 	a.corkboard.open = false
 	tab.editor.SelectMatch(document.Match{Start: from, End: to})
 	tab.editor.Focus()
+	a.bumpApp()
 }
 
 func (a *application) replaceProofreadRange(tab *manuscriptTab, from, to int, insert string) {
@@ -350,6 +371,7 @@ func (a *application) replaceProofreadRange(tab *manuscriptTab, from, to int, in
 	} else {
 		a.showToast("該当箇所を削除しました")
 	}
+	a.bumpApp()
 }
 
 func (a *application) addProofreadTermFromIssue(surface string, scope proofread.TermScope) string {
@@ -442,11 +464,15 @@ func (a *application) exportProofreadDictionary() {
 			if err != nil {
 				a.status = err.Error()
 				a.showToast("校正辞書の書き出しに失敗しました")
+				a.bumpStatus()
+				a.bumpPanels()
 				return
 			}
 			if path != "" {
 				a.proofread.dictNotice = path + " に書き出しました。"
 			}
+			a.bumpPanels()
+			a.bumpStatus()
 		}
 		if a.postFileResult != nil {
 			a.postFileResult(finish)
@@ -487,11 +513,15 @@ func (a *application) importProofreadDictionary() {
 			if err != nil {
 				a.status = err.Error()
 				a.showToast("校正辞書の読み込みに失敗しました")
+				a.bumpStatus()
+				a.bumpPanels()
 				return
 			}
 			if len(paths) > 0 {
 				a.importProofreadText(string(data), "ファイルから")
 			}
+			a.bumpPanels()
+			a.bumpStatus()
 		}
 		if a.postFileResult != nil {
 			a.postFileResult(finish)
@@ -523,7 +553,7 @@ func proofreadSourceLabel(rule proofread.Rule) string {
 	return strings.Join(titles, " / ")
 }
 
-func proofreadSeverityColors(t *ui.Theme, sev proofread.Severity) (bg, fg ui.Color) {
+func proofreadSeverityColors(t *ui.Theme, sev proofread.Severity) (bg, fg style.Color) {
 	switch sev {
 	case proofread.SeverityMust:
 		return t.Danger.Alpha(.18), t.Danger
@@ -534,7 +564,7 @@ func proofreadSeverityColors(t *ui.Theme, sev proofread.Severity) (bg, fg ui.Col
 	}
 }
 
-func (a *application) proofreadPanelView(c *ui.Context, disabled bool) {
+func (a *application) proofreadPanelView(disabled bool) {
 	p := &a.proofread
 	hasProject := a.project != nil
 	p.ensureInit(hasProject)
@@ -544,7 +574,7 @@ func (a *application) proofreadPanelView(c *ui.Context, disabled bool) {
 	if tab != nil {
 		text = tab.editor.Text().String()
 	}
-	a.updateProofreadScan(c, tab, text)
+	a.updateProofreadScan(tab, text)
 
 	ignoreKey := a.proofreadIgnoreKey(tab)
 	ignoredKeys := p.ignored[ignoreKey]
@@ -564,13 +594,13 @@ func (a *application) proofreadPanelView(c *ui.Context, disabled bool) {
 		countByRule[iss.RuleID]++
 	}
 
-	t, colors := c.Theme(), panelTheme(c)
-	pane := ui.Column(c.Key("proofread")).Grow(1).MinWidth(0).MinHeight(0).Label(proofreadPanelTitle).Role(ui.RoleGroup)
+	colors := panelTheme()
+	pane := ui.Column().Key("proofread").Style(style.Grow(1), style.MinWidth(0), style.MinHeight(0)).Label(proofreadPanelTitle).Role(ui.RoleGroup)
 	pane.Children(func() {
 		// Top row: view switcher + status.
-		ui.Row(c).FillWidth().Shrink(0).Padding(8, 12).Gap(8).AlignItems(ui.Center).
-			BorderColor(t.Border).BorderWidth(0, 0, 1, 0).Children(func() {
-			ui.Row(c).Gap(2).Padding(2).Radius(7).Border(1, t.Border).Background(colors.strong).
+		ui.Row().Style(style.Width(style.Fill), style.NoShrink(true), style.Padding(8, 12), style.Gap(8), style.Align(style.Center), style.BorderColor(style.Palette.
+			Border), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+			ui.Row().Style(style.Gap(2), style.Padding(2), style.Radius(7), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Background(colors.strong)).
 				Role(ui.RoleTabList).Label("校正の表示").Children(func() {
 				tabs := []struct {
 					id, label string
@@ -582,44 +612,57 @@ func (a *application) proofreadPanelView(c *ui.Context, disabled bool) {
 				}
 				for _, item := range tabs {
 					active := p.view == item.id
-					btn := ui.ButtonBase(c.Key("tab-"+item.id)).Role(ui.RoleTab).Selected(active).
-						Label(item.label).Height(24).Padding(0, 8).Gap(4).Radius(5).Disabled(disabled)
-					ink := t.TextMuted
-					badgeBg, badgeInk := t.SurfaceHover, t.TextMuted
-					if active {
-						btn.Background(t.Background)
-						ink = t.Text
-						badgeBg, badgeInk = t.Accent.Alpha(.20), colors.secondary
-					} else if btn.Hovered() {
-						ink = t.Text
+					btnStyle := []style.Attr{
+						style.Height(24), style.Padding(0, 8), style.Gap(4), style.Radius(5),
+						style.TextColor(style.Palette.TextMuted),
 					}
+					badgeBg, badgeInk := style.Palette.SurfaceHover, style.Palette.TextMuted
+					if active {
+						btnStyle = append(btnStyle, style.Background(style.Palette.Background), style.TextColor(style.Palette.Text))
+						badgeBg, badgeInk = style.Palette.Accent.Alpha(.20), colors.secondary
+					} else {
+						btnStyle = append(btnStyle, style.Hover(style.TextColor(style.Palette.Text)))
+					}
+					btn := ui.ButtonBase().Key("tab-" + item.id).Role(ui.RoleTab).AccessSelected(active).
+						Label(item.label).Style(btnStyle...).Disabled(disabled)
 					id := item.id
 					btn.Children(func() {
-						ui.Text(c, item.label).FontSize(12).TextColor(ink).SingleLine().Role(ui.RoleNone)
-						ui.Box(c).MinWidth(16).Height(15).Padding(0, 4).Radius(8).Background(badgeBg).
-							AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-							ui.Text(c, strconv.Itoa(item.count)).FontSize(10).TextColor(badgeInk).SingleLine().Role(ui.RoleNone)
+						ui.Text(item.label).Style(style.FontSize(12), style.SingleLine(true)).Role(ui.RoleNone)
+						ui.Box().Style(style.MinWidth(16), style.Height(15), style.Padding(0, 4), style.Radius(8), style.Background(badgeBg), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+							ui.Text(strconv.Itoa(item.count)).Style(style.FontSize(10), style.TextColor(badgeInk), style.SingleLine(true)).Role(ui.RoleNone)
 						})
-					}).OnClick(func() { p.view = id })
+					}).OnClick(func() {
+						p.view = id
+						a.bumpPanels()
+					})
 				}
 			})
-			ui.Box(c).Grow(1)
+			ui.Box().Style(style.Grow(1))
 			statusText := fmt.Sprintf("%d文", p.result.SentenceCount)
 			if p.scanning {
 				statusText = "校正中…"
 			}
-			ui.Text(c, statusText).FontSize(11).TextColor(colors.faint).SingleLine().Shrink(0)
+			ui.Text(statusText).Style(style.FontSize(11), style.TextColor(colors.faint), style.SingleLine(true), style.NoShrink(true))
 		})
 
-		ui.Scroll(c.Key("body-"+p.view)).Grow(1).MinWidth(0).MinHeight(0).ScrollbarAxes(false, true).Children(func() {
-			ui.Column(c).FillWidth().Padding(10, 12, 16, 12).Gap(8).Children(func() {
+		if p.bodyScroll == nil || p.scrollView != p.view {
+			p.bodyScroll = ui.NewScrollState()
+			p.scrollView = p.view
+		}
+		savedScrollY := p.bodyScroll.Y()
+		sv := ui.ScrollView().Key("body-"+p.view).Style(style.Grow(1), style.MinWidth(0), style.MinHeight(0)).ScrollbarAxes(false, true).TrackScroll(p.bodyScroll)
+		if savedScrollY > 0 {
+			p.bodyScroll.ScrollTo(0, savedScrollY)
+		}
+		sv.Children(func() {
+			ui.Column().Style(style.Width(style.Fill), style.Padding(10, 12, 16, 12), style.Gap(8)).Children(func() {
 				switch p.view {
 				case "rules":
-					a.proofreadRulesView(c, countByRule, disabled)
+					a.proofreadRulesView(countByRule, disabled)
 				case "dictionary":
-					a.proofreadDictionaryView(c, text, hasProject, disabled)
+					a.proofreadDictionaryView(text, hasProject, disabled)
 				default:
-					a.proofreadIssuesView(c, tab, ignoreKey, ignoredKeys, ignoredSet, enabledRules, countByRule, activeCount, hasProject, disabled)
+					a.proofreadIssuesView(tab, ignoreKey, ignoredKeys, ignoredSet, enabledRules, countByRule, activeCount, hasProject, disabled)
 				}
 			})
 		})
@@ -627,7 +670,6 @@ func (a *application) proofreadPanelView(c *ui.Context, disabled bool) {
 }
 
 func (a *application) proofreadIssuesView(
-	c *ui.Context,
 	tab *manuscriptTab,
 	ignoreKey string,
 	ignoredKeys []string,
@@ -639,13 +681,16 @@ func (a *application) proofreadIssuesView(
 	disabled bool,
 ) {
 	p := &a.proofread
-	t, colors := c.Theme(), panelTheme(c)
+	colors := panelTheme()
 
 	if len(countByRule) > 0 {
-		ui.Row(c).FillWidth().Wrap().Gap(5).Children(func() {
+		ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Gap(5)).Children(func() {
 			allActive := p.ruleFilter == ""
-			allBtn := proofFilterChip(c.Key("filter-all"), "すべて", 0, allActive, disabled)
-			allBtn.OnClick(func() { p.ruleFilter = "" })
+			allBtn := proofFilterChip("すべて", 0, allActive, disabled).Key("filter-all")
+			allBtn.OnClick(func() {
+				p.ruleFilter = ""
+				a.bumpPanels()
+			})
 			for _, rule := range enabledRules {
 				cnt := countByRule[rule.ID]
 				if cnt <= 0 {
@@ -653,7 +698,7 @@ func (a *application) proofreadIssuesView(
 				}
 				active := p.ruleFilter == rule.ID
 				ruleID := rule.ID
-				chip := proofFilterChip(c.Key("filter-"+ruleID), rule.Name, cnt, active, disabled).
+				chip := proofFilterChip(rule.Name, cnt, active, disabled).Key("filter-" + rule.ID).
 					Tooltip("出典: " + proofreadSourceLabel(rule))
 				chip.OnClick(func() {
 					if p.ruleFilter == ruleID {
@@ -661,18 +706,21 @@ func (a *application) proofreadIssuesView(
 					} else {
 						p.ruleFilter = ruleID
 					}
+					a.bumpPanels()
 				})
 			}
 		})
 	}
 
 	if p.termNotice != "" {
-		notice := ui.ButtonBase(c.Key("term-notice")).Role(ui.RoleButton).Label(p.termNotice).Tooltip("閉じる").
-			FillWidth().Padding(7, 9).Radius(7).Border(1, t.Accent.Alpha(.6)).Background(t.Accent.Alpha(.12)).
-			Justify(ui.Start).Disabled(disabled)
+		notice := ui.ButtonBase().Key("term-notice").Role(ui.RoleButton).Label(p.termNotice).Tooltip("閉じる").
+			Style(style.Width(style.Fill), style.Padding(7, 9), style.Radius(7), style.BorderWidth(1), style.BorderColor(style.Palette.Accent.Alpha(.6)), style.Background(style.Palette.Accent.Alpha(.12)), style.Justify(style.Start)).Disabled(disabled)
 		notice.Children(func() {
-			ui.Text(c, p.termNotice).FontSize(11).LineHeight(1.5).TextColor(colors.secondary).Role(ui.RoleNone)
-		}).OnClick(func() { p.termNotice = "" })
+			ui.Text(p.termNotice).Style(style.FontSize(11), style.LineHeight(1.5), style.TextColor(colors.secondary)).Role(ui.RoleNone)
+		}).OnClick(func() {
+			p.termNotice = ""
+			a.bumpPanels()
+		})
 	}
 
 	var visible []proofread.Issue
@@ -693,72 +741,76 @@ func (a *application) proofreadIssuesView(
 		} else if activeCount == 0 {
 			emptyMsg = "指摘はありません。"
 		}
-		ui.Column(c).FillWidth().Padding(18, 8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, emptyMsg).FontSize(12).LineHeight(1.6).TextColor(colors.faint)
+		ui.Column().Style(style.Width(style.Fill), style.Padding(18, 8), style.Align(style.Center)).Children(func() {
+			ui.Text(emptyMsg).Style(style.FontSize(12), style.LineHeight(1.6), style.TextColor(colors.faint))
 		})
 	} else {
 		for _, iss := range visible {
-			a.proofreadIssueCard(c.Key("iss-"+iss.Key), tab, iss, ignoreKey, ignoredKeys, hasProject, disabled)
+			a.proofreadIssueCard(tab, iss, ignoreKey, ignoredKeys, hasProject, disabled)
 		}
 	}
 
 	if p.result.Truncated {
-		ui.Text(c, "指摘が多いため途中で打ち切りました。直してから再度確認します。").
-			FontSize(11).LineHeight(1.6).TextColor(colors.faint)
+		ui.Text("指摘が多いため途中で打ち切りました。直してから再度確認します。").
+			Style(style.FontSize(11), style.LineHeight(1.6), style.TextColor(colors.faint))
 	}
 
 	if len(ignoredKeys) > 0 {
-		ui.Column(c).FillWidth().Margin(4, 0, 0).Padding(10, 0, 0).Gap(6).
-			BorderColor(t.Border).BorderWidth(1, 0, 0, 0).Children(func() {
-			toggleLabel := fmt.Sprintf("無視した指摘 %d件", len(ignoredKeys))
-			if p.showIgnored {
-				toggleLabel = "無視した指摘を閉じる"
-			}
-			toggle := ui.ButtonBase(c.Key("ignored-toggle")).Role(ui.RoleButton).Label(toggleLabel).
-				Expanded(p.showIgnored).Justify(ui.Start).Padding(2, 0).Disabled(disabled)
-			toggle.Children(func() {
-				ui.Text(c, toggleLabel).FontSize(11).TextColor(colors.faint).Role(ui.RoleNone)
-			}).OnClick(func() { p.showIgnored = !p.showIgnored })
-
-			if p.showIgnored {
-				byKey := make(map[string]proofread.Issue, len(p.result.Issues))
-				for _, iss := range p.result.Issues {
-					byKey[iss.Key] = iss
+		ui.Column().Style(style.Width(style.Fill), style.Gap(6), style.BorderColor(style.Palette.
+			Border), style.BorderWidth(1, 0, 0, 0), style.Margin(4, 0, 0), style.Padding(10, 0, 0)).
+			Children(func() {
+				toggleLabel := fmt.Sprintf("無視した指摘 %d件", len(ignoredKeys))
+				if p.showIgnored {
+					toggleLabel = "無視した指摘を閉じる"
 				}
-				for _, k := range ignoredKeys {
-					key := k
-					ui.Row(c.Key("ign-"+key)).FillWidth().Padding(5, 7).Gap(8).AlignItems(ui.Center).
-						Radius(7).Border(1, t.Border).Background(t.Surface).Children(func() {
-						ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-							if iss, ok := byKey[key]; ok {
-								ui.Text(c, iss.RuleName).FontSize(10).TextColor(t.TextMuted).SingleLine().Ellipsis("…")
-								ui.Text(c, iss.Excerpt.Match).FontSize(11).TextColor(colors.secondary).SingleLine().Ellipsis("…")
-							} else {
-								label := key
-								if parts := strings.SplitN(key, ":", 3); len(parts) == 3 && parts[2] != "" {
-									label = parts[2]
-								}
-								ui.Text(c, label).FontSize(11).TextColor(colors.secondary).SingleLine().Ellipsis("…")
-							}
-						})
-						proofSmallButton(c.Key("restore-"+key), "戻す", false, disabled).OnClick(func() {
-							next := slices.DeleteFunc(slices.Clone(ignoredKeys), func(s string) bool { return s == key })
-							a.setProofreadIgnoredForKey(ignoreKey, next)
-						})
-					})
-				}
-				ui.Row(c).FillWidth().Margin(2, 0, 0).Children(func() {
-					proofSmallButton(c.Key("restore-all"), "すべて戻す", false, disabled).OnClick(func() {
-						a.setProofreadIgnoredForKey(ignoreKey, nil)
-					})
+				toggle := ui.ButtonBase().Key("ignored-toggle").Role(ui.RoleButton).Label(toggleLabel).
+					Expanded(p.showIgnored).Style(style.Justify(style.Start), style.Padding(2, 0)).Disabled(disabled)
+				toggle.Children(func() {
+					ui.Text(toggleLabel).Style(style.FontSize(11), style.TextColor(colors.faint)).Role(ui.RoleNone)
+				}).OnClick(func() {
+					p.showIgnored = !p.showIgnored
+					a.bumpPanels()
 				})
-			}
-		})
+
+				if p.showIgnored {
+					byKey := make(map[string]proofread.Issue, len(p.result.Issues))
+					for _, iss := range p.result.Issues {
+						byKey[iss.Key] = iss
+					}
+					for _, k := range ignoredKeys {
+						key := k
+						ui.Row().Key("ign-"+key).Style(style.Width(style.Fill), style.Padding(5, 7), style.Gap(8), style.Align(style.Center), style.Radius(7), style.BorderWidth(1), style.BorderColor(style.Palette.
+							Border), style.Background(style.Palette.
+							Surface)).Children(func() {
+							ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(1)).Children(func() {
+								if iss, ok := byKey[key]; ok {
+									ui.Text(iss.RuleName).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Ellipsis("…"))
+									ui.Text(iss.Excerpt.Match).Style(style.FontSize(11), style.TextColor(colors.secondary), style.SingleLine(true), style.Ellipsis("…"))
+								} else {
+									label := key
+									if parts := strings.SplitN(key, ":", 3); len(parts) == 3 && parts[2] != "" {
+										label = parts[2]
+									}
+									ui.Text(label).Style(style.FontSize(11), style.TextColor(colors.secondary), style.SingleLine(true), style.Ellipsis("…"))
+								}
+							})
+							proofSmallButton("戻す", false, disabled).Key("restore-" + key).OnClick(func() {
+								next := slices.DeleteFunc(slices.Clone(ignoredKeys), func(s string) bool { return s == key })
+								a.setProofreadIgnoredForKey(ignoreKey, next)
+							})
+						})
+					}
+					ui.Row().Style(style.Width(style.Fill), style.Margin(2, 0, 0)).Children(func() {
+						proofSmallButton("すべて戻す", false, disabled).Key("restore-all").OnClick(func() {
+							a.setProofreadIgnoredForKey(ignoreKey, nil)
+						})
+					})
+				}
+			})
 	}
 }
 
 func (a *application) proofreadIssueCard(
-	c *ui.Context,
 	tab *manuscriptTab,
 	iss proofread.Issue,
 	ignoreKey string,
@@ -766,58 +818,56 @@ func (a *application) proofreadIssueCard(
 	hasProject bool,
 	disabled bool,
 ) {
+	c := ui.Current()
 	p := &a.proofread
-	t, colors := c.Theme(), panelTheme(c)
+	t, colors := c.Theme(), panelTheme()
 	isSelected := p.selectedKey == iss.Key
 	rule := proofread.RuleByID[iss.RuleID]
 	canAddTerm := rule != nil && rule.WordScoped
 	isAdding := p.addingIssueKey == iss.Key
 
-	borderColor := t.Border
+	borderColor := style.Palette.Border
 	if isSelected {
-		borderColor = t.Accent
+		borderColor = style.Palette.Accent
 	}
-	card := ui.Column(c).FillWidth().Radius(9).Border(1, borderColor).Background(t.Surface).Clip()
+	card := ui.Column().Key("iss-"+iss.Key).Style(style.Width(style.Fill), style.Radius(9), style.BorderWidth(1), style.BorderColor(borderColor), style.Background(style.Palette.Surface), style.Overflow(style.Clip))
 	card.Children(func() {
 		if isSelected {
-			ui.Box(c.Key("sel-bar")).Absolute().Left(0).Top(0).Bottom(0).Width(3).Background(t.Accent)
+			ui.Box().Key("sel-bar").Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Bottom(0), style.Width(3), style.Background(style.Palette.Accent))
 		}
-		mainBtn := ui.ButtonBase(c.Key("jump")).Role(ui.RoleButton).
+		mainBtn := ui.ButtonBase().Key("jump").Role(ui.RoleButton).
 			Label(iss.RuleName+" "+iss.Excerpt.Match).
-			FillWidth().Column().AlignItems(ui.Stretch).Justify(ui.Start).
-			Padding(9, 10, 7, 10).Gap(4).Disabled(disabled)
-		if mainBtn.Hovered() {
-			mainBtn.Background(colors.strong)
-		}
+			Style(style.Width(style.Fill), style.Direction(style.Vertical), style.Align(style.Stretch), style.Justify(style.Start), style.Padding(9, 10, 7, 10), style.Gap(4), style.Hover(style.Background(colors.strong))).
+			Disabled(disabled)
 		mainBtn.Children(func() {
-			ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
+			ui.Row().Style(style.Width(style.Fill), style.Gap(6), style.Align(style.Center)).Children(func() {
 				sevBg, sevFg := proofreadSeverityColors(t, iss.Severity)
-				ui.Box(c).Padding(1, 5).Radius(4).Background(sevBg).Shrink(0).Children(func() {
-					ui.Text(c, proofread.SeverityLabel(iss.Severity)).FontSize(10).TextColor(sevFg).SingleLine().Role(ui.RoleNone)
+				ui.Box().Style(style.Padding(1, 5), style.Radius(4), style.Background(sevBg), style.NoShrink(true)).Children(func() {
+					ui.Text(proofread.SeverityLabel(iss.Severity)).Style(style.FontSize(10), style.TextColor(sevFg), style.SingleLine(true)).Role(ui.RoleNone)
 				})
-				ui.Text(c, iss.RuleName).FontSize(11).TextColor(t.TextMuted).SingleLine().Ellipsis("…").MinWidth(0).Grow(1).Role(ui.RoleNone)
+				ui.Text(iss.RuleName).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Grow(1)).Role(ui.RoleNone)
 			})
-			ui.Row(c).FillWidth().Gap(1).AlignItems(ui.Center).Clip().Children(func() {
+			ui.Row().Style(style.Width(style.Fill), style.Gap(1), style.Align(style.Center), style.Overflow(style.Clip)).Children(func() {
 				if iss.Excerpt.Before != "" {
-					ui.Text(c, iss.Excerpt.Before).FontSize(12).LineHeight(1.5).TextColor(colors.faint).SingleLine().Role(ui.RoleNone)
+					ui.Text(iss.Excerpt.Before).Style(style.FontSize(12), style.LineHeight(1.5), style.TextColor(colors.faint), style.SingleLine(true)).Role(ui.RoleNone)
 				}
-				ui.Box(c).Padding(0, 2).Radius(3).Background(t.Accent.Alpha(.26)).Shrink(0).Children(func() {
-					ui.Text(c, iss.Excerpt.Match).FontSize(12).LineHeight(1.5).TextColor(t.Text).SingleLine().Role(ui.RoleNone)
+				ui.Box().Style(style.Padding(0, 2), style.Radius(3), style.Background(style.Palette.Accent.Alpha(.26)), style.NoShrink(true)).Children(func() {
+					ui.Text(iss.Excerpt.Match).Style(style.FontSize(12), style.LineHeight(1.5), style.TextColor(style.Palette.Text), style.SingleLine(true)).Role(ui.RoleNone)
 				})
 				if iss.Excerpt.After != "" {
-					ui.Text(c, iss.Excerpt.After).FontSize(12).LineHeight(1.5).TextColor(colors.faint).SingleLine().Ellipsis("…").MinWidth(0).Grow(1).Role(ui.RoleNone)
+					ui.Text(iss.Excerpt.After).Style(style.FontSize(12), style.LineHeight(1.5), style.TextColor(colors.faint), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Grow(1)).Role(ui.RoleNone)
 				}
 			})
-			ui.Text(c, iss.Message).FontSize(12).LineHeight(1.5).TextColor(colors.secondary).Role(ui.RoleNone)
+			ui.Text(iss.Message).Style(style.FontSize(12), style.LineHeight(1.5), style.TextColor(colors.secondary)).Role(ui.RoleNone)
 			if iss.Detail != "" {
-				ui.Text(c, iss.Detail).FontSize(11).LineHeight(1.5).TextColor(colors.faint).Role(ui.RoleNone)
+				ui.Text(iss.Detail).Style(style.FontSize(11), style.LineHeight(1.5), style.TextColor(colors.faint)).Role(ui.RoleNone)
 			}
 		}).OnClick(func() {
 			p.selectedKey = iss.Key
 			a.revealProofreadRange(tab, iss.From, iss.To)
 		})
 
-		ui.Row(c).FillWidth().Padding(0, 10, 9, 10).Gap(5).Justify(ui.End).Wrap().Children(func() {
+		ui.Row().Style(style.Width(style.Fill), style.Padding(0, 10, 9, 10), style.Gap(5), style.Justify(style.End), style.Wrap(true)).Children(func() {
 			if iss.HasReplacement {
 				label := "→ " + iss.Replacement
 				tip := "「" + iss.Replacement + "」に置き換える"
@@ -825,18 +875,19 @@ func (a *application) proofreadIssueCard(
 					label = "削除"
 					tip = "この箇所を削除する"
 				}
-				proofSmallButton(c.Key("replace"), label, true, disabled).Tooltip(tip).OnClick(func() {
+				proofSmallButton(label, true, disabled).Key("replace").Tooltip(tip).OnClick(func() {
 					p.selectedKey = iss.Key
 					a.replaceProofreadRange(tab, iss.From, iss.To, iss.Replacement)
 				})
 			}
 			if canAddTerm {
-				proofSmallButton(c.Key("dict"), "辞書", false, disabled).
+				proofSmallButton("辞書", false, disabled).Key("add-term").
 					Tooltip("この語を辞書に登録して、以後どのルールも触れないようにする").
 					OnClick(func() {
 						if p.addingIssueKey == iss.Key {
 							p.addingIssueKey = ""
 							p.addingError = ""
+							a.bumpPanels()
 							return
 						}
 						p.addingIssueKey = iss.Key
@@ -847,26 +898,32 @@ func (a *application) proofreadIssueCard(
 							p.addingScope = proofread.TermScopeGlobal
 						}
 						p.addingError = ""
+						a.bumpPanels()
 					})
 			}
-			proofSmallButton(c.Key("ignore"), "無視", false, disabled).OnClick(func() {
+			proofSmallButton("無視", false, disabled).Key("ignore").OnClick(func() {
 				next := append(slices.Clone(ignoredKeys), iss.Key)
 				a.setProofreadIgnoredForKey(ignoreKey, next)
 			})
 		})
 
 		if isAdding {
-			ui.Column(c.Key("add-form")).FillWidth().Padding(8, 10, 9, 10).Gap(6).
-				Background(colors.strong).BorderColor(t.Border).BorderWidth(1, 0, 0, 0).Children(func() {
-				ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "表記").FontSize(11).TextColor(t.TextMuted).Width(34).Shrink(0)
-					if ui.TextInput(c.Key("add-surface"), &p.addingSurface).Grow(1).MinWidth(0).Height(26).FontSize(12).
-						Label("辞書に登録する表記").Disabled(disabled).Changed() {
+			ui.Column().Key("add-form").Style(style.Width(style.Fill), style.Padding(8, 10, 9, 10), style.Gap(6), style.Background(colors.strong), style.BorderColor(style.Palette.
+				Border), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+				errSig := ui.NewSignal(p.addingError)
+				surfSig := bindField(&p.addingSurface, func() {
+					if p.addingError != "" {
 						p.addingError = ""
+						errSig.Set("")
 					}
 				})
+				ui.Row().Style(style.Width(style.Fill), style.Gap(8), style.Align(style.Center)).Children(func() {
+					ui.Text("表記").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.Width(34), style.NoShrink(true))
+					ui.TextInput(surfSig).Key("add-surface").Style(style.Grow(1), style.MinWidth(0), style.Height(26), style.FontSize(12)).
+						Label("辞書に登録する表記").Disabled(disabled)
+				})
 				if hasProject {
-					ui.Row(c).Gap(2).Padding(2).Radius(7).Border(1, t.Border).Background(t.Background).
+					ui.Row().Style(style.Gap(2), style.Padding(2), style.Radius(7), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Background(style.Palette.Background)).
 						Role(ui.RoleGroup).Label("辞書の保存範囲").Children(func() {
 						for _, sc := range []struct {
 							scope proofread.TermScope
@@ -877,54 +934,64 @@ func (a *application) proofreadIssueCard(
 						} {
 							active := p.addingScope == sc.scope
 							scope := sc.scope
-							btn := ui.ButtonBase(c.Key("add-sc-"+string(scope))).Role(ui.RoleButton).Label(sc.label).
-								Height(22).Padding(0, 8).Radius(5).Disabled(disabled)
-							ink := t.TextMuted
+							btnStyle := []style.Attr{style.Height(22), style.Padding(0, 8), style.Radius(5)}
+							ink := style.Palette.TextMuted
 							if active {
-								btn.Background(t.Surface)
-								ink = t.Text
+								btnStyle = append(btnStyle, style.Background(style.Palette.Surface))
+								ink = style.Palette.Text
 							}
+							btn := ui.ButtonBase().Key("add-sc-" + string(scope)).Role(ui.RoleButton).Label(sc.label).
+								Style(btnStyle...).Disabled(disabled)
 							btn.Children(func() {
-								ui.Text(c, sc.label).FontSize(11).TextColor(ink).SingleLine().Role(ui.RoleNone)
-							}).OnClick(func() { p.addingScope = scope })
+								ui.Text(sc.label).Style(style.FontSize(11), style.TextColor(ink), style.SingleLine(true)).Role(ui.RoleNone)
+							}).OnClick(func() {
+								p.addingScope = scope
+								a.bumpPanels()
+							})
 						}
 					})
 				}
-				ui.Text(c, "指摘された語より広い範囲が名前のこともあります。必要なら書き足してください。").
-					FontSize(11).LineHeight(1.55).TextColor(colors.faint)
-				if p.addingError != "" {
-					ui.Text(c, p.addingError).FontSize(11).LineHeight(1.5).TextColor(t.Danger)
-				}
-				ui.Row(c).FillWidth().Gap(5).Justify(ui.End).Children(func() {
-					proofSmallButton(c.Key("add-cancel"), "やめる", false, disabled).OnClick(func() {
+				ui.Text("指摘された語より広い範囲が名前のこともあります。必要なら書き足してください。").
+					Style(style.FontSize(11), style.LineHeight(1.55), style.TextColor(colors.faint))
+				ui.Dynamic(func() {
+					if msg := errSig.Get(); msg != "" {
+						ui.Text(msg).Style(style.FontSize(11), style.LineHeight(1.5), style.TextColor(style.Palette.Danger))
+					}
+				})
+				ui.Row().Style(style.Width(style.Fill), style.Gap(5), style.Justify(style.End)).Children(func() {
+					proofSmallButton("やめる", false, disabled).Key("add-cancel").OnClick(func() {
 						p.addingIssueKey = ""
 						p.addingError = ""
+						a.bumpPanels()
 					})
-					proofSmallButton(c.Key("add-submit"), "辞書に追加", true, disabled || strings.TrimSpace(p.addingSurface) == "").OnClick(func() {
-						if failure := a.addProofreadTermFromIssue(p.addingSurface, p.addingScope); failure != "" {
-							p.addingError = failure
-							return
-						}
-						p.addingIssueKey = ""
-						p.addingError = ""
-					})
+					proofSmallButton("辞書に追加", true, false).Key("add-submit").
+						Disabled(func() bool { return disabled || strings.TrimSpace(surfSig.Get()) == "" }).
+						OnClick(func() {
+							if failure := a.addProofreadTermFromIssue(p.addingSurface, p.addingScope); failure != "" {
+								p.addingError = failure
+								errSig.Set(failure)
+								return
+							}
+							p.addingIssueKey = ""
+							p.addingError = ""
+							a.bumpPanels()
+						})
 				})
 			})
 		}
 	})
 }
 
-func (a *application) proofreadRulesView(c *ui.Context, countByRule map[string]int, disabled bool) {
+func (a *application) proofreadRulesView(countByRule map[string]int, disabled bool) {
+	c := ui.Current()
 	p := &a.proofread
-	t, colors := c.Theme(), panelTheme(c)
+	t, colors := c.Theme(), panelTheme()
 
-	ui.Column(c).FillWidth().Padding(0, 0, 12, 0).Gap(7).
-		BorderColor(t.Border).BorderWidth(0, 0, 1, 0).Children(func() {
-		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "一文の目安").FontSize(12).TextColor(colors.secondary).Grow(1)
-			lenInput := ui.TextInput(c.Key("max-sentence-len"), &p.maxLenInput).Width(62).Height(26).FontSize(12).
-				Label("一文の目安").Disabled(disabled)
-			if lenInput.Changed() {
+	ui.Column().Style(style.Width(style.Fill), style.Padding(0, 0, 12, 0), style.Gap(7), style.BorderColor(style.Palette.
+		Border), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+		ui.Row().Style(style.Width(style.Fill), style.Gap(8), style.Align(style.Center)).Children(func() {
+			ui.Text("一文の目安").Style(style.FontSize(12), style.TextColor(colors.secondary), style.Grow(1))
+			lenSig := bindField(&p.maxLenInput, func() {
 				if v, err := strconv.Atoi(strings.TrimSpace(p.maxLenInput)); err == nil {
 					clamped := max(20, min(200, v))
 					if clamped != p.settings.MaxSentenceLength {
@@ -934,23 +1001,40 @@ func (a *application) proofreadRulesView(c *ui.Context, countByRule map[string]i
 						a.saveState()
 					}
 				}
-			}
-			if lenInput.Submitted() {
+			})
+			commitMaxLen := func() {
 				v, err := strconv.Atoi(strings.TrimSpace(p.maxLenInput))
 				if err != nil {
 					v = 80
 				}
 				p.settings.MaxSentenceLength = max(20, min(200, v))
 				a.saveProofreadSettings()
+				lenSig.Set(p.maxLenInput)
+				a.bumpPanels()
 			}
-			ui.Text(c, "字").FontSize(11).TextColor(colors.faint)
+			lenInput := ui.TextInput(lenSig)
+			lenInput.OnSubmit(commitMaxLen)
+			lenInput.Key("max-sentence-len").Style(style.Width(62), style.Height(26), style.FontSize(12)).
+				Label("一文の目安").Disabled(disabled).
+				OnFocusLeave(func() {
+					v, err := strconv.Atoi(strings.TrimSpace(p.maxLenInput))
+					if err != nil {
+						v = p.settings.MaxSentenceLength
+					}
+					clamped := max(20, min(200, v))
+					if clamped != p.settings.MaxSentenceLength || p.maxLenInput != strconv.Itoa(clamped) {
+						p.settings.MaxSentenceLength = clamped
+						a.saveProofreadSettings()
+						lenSig.Set(p.maxLenInput)
+						a.bumpPanels()
+					}
+				})
+			ui.Text("字").Style(style.FontSize(11), style.TextColor(colors.faint))
 		})
 
-		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "一文の読点").FontSize(12).TextColor(colors.secondary).Grow(1)
-			commaInput := ui.TextInput(c.Key("max-commas"), &p.maxCommasInput).Width(62).Height(26).FontSize(12).
-				Label("一文の読点").Disabled(disabled)
-			if commaInput.Changed() {
+		ui.Row().Style(style.Width(style.Fill), style.Gap(8), style.Align(style.Center)).Children(func() {
+			ui.Text("一文の読点").Style(style.FontSize(12), style.TextColor(colors.secondary), style.Grow(1))
+			commaSig := bindField(&p.maxCommasInput, func() {
 				if v, err := strconv.Atoi(strings.TrimSpace(p.maxCommasInput)); err == nil {
 					clamped := max(1, min(12, v))
 					if clamped != p.settings.MaxCommasPerSentence {
@@ -960,25 +1044,45 @@ func (a *application) proofreadRulesView(c *ui.Context, countByRule map[string]i
 						a.saveState()
 					}
 				}
-			}
-			if commaInput.Submitted() {
+			})
+			commitMaxCommas := func() {
 				v, err := strconv.Atoi(strings.TrimSpace(p.maxCommasInput))
 				if err != nil {
 					v = 4
 				}
 				p.settings.MaxCommasPerSentence = max(1, min(12, v))
 				a.saveProofreadSettings()
+				commaSig.Set(p.maxCommasInput)
+				a.bumpPanels()
 			}
-			ui.Text(c, "個").FontSize(11).TextColor(colors.faint)
+			commaInput := ui.TextInput(commaSig)
+			commaInput.OnSubmit(commitMaxCommas)
+			commaInput.Key("max-commas").Style(style.Width(62), style.Height(26), style.FontSize(12)).
+				Label("一文の読点").Disabled(disabled).
+				OnFocusLeave(func() {
+					v, err := strconv.Atoi(strings.TrimSpace(p.maxCommasInput))
+					if err != nil {
+						v = p.settings.MaxCommasPerSentence
+					}
+					clamped := max(1, min(12, v))
+					if clamped != p.settings.MaxCommasPerSentence || p.maxCommasInput != strconv.Itoa(clamped) {
+						p.settings.MaxCommasPerSentence = clamped
+						a.saveProofreadSettings()
+						commaSig.Set(p.maxCommasInput)
+						a.bumpPanels()
+					}
+				})
+			ui.Text("個").Style(style.FontSize(11), style.TextColor(colors.faint))
 		})
 
-		skip := p.settings.SkipDialogue
-		if ui.Checkbox(c.Key("skip-dialogue"), &skip, "会話文（「」）を対象から外す").Disabled(disabled).Changed() {
-			p.settings.SkipDialogue = skip
+		skipSig := ui.NewSignal(p.settings.SkipDialogue)
+		ui.Checkbox(skipSig, "会話文（「」）を対象から外す").Key("skip-dialogue").Disabled(disabled).OnChange(func() {
+			p.settings.SkipDialogue = skipSig.Peek()
 			a.saveProofreadSettings()
-		}
-		ui.Text(c, "語句の誤用・敬語・約物のルールは、この設定にかかわらず会話文も見ます。").
-			FontSize(10).LineHeight(1.6).TextColor(colors.faint)
+			a.bumpPanels()
+		})
+		ui.Text("語句の誤用・敬語・約物のルールは、この設定にかかわらず会話文も見ます。").
+			Style(style.FontSize(10), style.LineHeight(1.6), style.TextColor(colors.faint))
 	})
 
 	disabledRules := make(map[string]bool, len(p.settings.DisabledRules))
@@ -994,40 +1098,44 @@ func (a *application) proofreadRulesView(c *ui.Context, countByRule map[string]i
 		r := rule
 		enabled := !disabledRules[r.ID]
 		count := countByRule[r.ID]
-		card := ui.Column(c.Key("rule-"+r.ID)).FillWidth().Padding(10).Gap(5).
-			Radius(9).Border(1, t.Border).Background(t.Surface)
-		if !enabled {
-			card.Opacity(0.55)
+		cardStyle := []style.Attr{
+			style.Width(style.Fill), style.Padding(10), style.Gap(5), style.Radius(9),
+			style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Background(style.Palette.Surface),
 		}
+		if !enabled {
+			cardStyle = append(cardStyle, style.Opacity(0.55))
+		}
+		card := ui.Column().Key("rule-" + r.ID).Style(cardStyle...)
 		card.Children(func() {
-			ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
-				checked := enabled
-				if ui.Checkbox(c.Key("en-"+r.ID), &checked, r.Name).Grow(1).MinWidth(0).Disabled(disabled).Changed() {
-					if checked {
+			ui.Row().Style(style.Width(style.Fill), style.Gap(6), style.Align(style.Center)).Children(func() {
+				checkedSig := ui.NewSignal(enabled)
+				ui.Checkbox(checkedSig, r.Name).Key("en-"+r.ID).Style(style.Grow(1), style.MinWidth(0)).Disabled(disabled).OnChange(func() {
+					if checkedSig.Peek() {
 						p.settings.DisabledRules = slices.DeleteFunc(slices.Clone(p.settings.DisabledRules), func(id string) bool { return id == r.ID })
 					} else if !slices.Contains(p.settings.DisabledRules, r.ID) {
 						p.settings.DisabledRules = append(slices.Clone(p.settings.DisabledRules), r.ID)
 					}
 					a.saveProofreadSettings()
-				}
-				ui.Row(c).Gap(4).AlignItems(ui.Center).Shrink(0).Children(func() {
-					ui.Box(c).Padding(1, 5).Radius(4).Border(1, t.Border).Children(func() {
-						ui.Text(c, proofread.TargetLabel(r.Target)).FontSize(10).TextColor(colors.faint).SingleLine().Role(ui.RoleNone)
+					a.bumpPanels()
+				})
+				ui.Row().Style(style.Gap(4), style.Align(style.Center), style.NoShrink(true)).Children(func() {
+					ui.Box().Style(style.Padding(1, 5), style.Radius(4), style.BorderWidth(1), style.BorderColor(style.Palette.Border)).Children(func() {
+						ui.Text(proofread.TargetLabel(r.Target)).Style(style.FontSize(10), style.TextColor(colors.faint), style.SingleLine(true)).Role(ui.RoleNone)
 					})
 					sevBg, sevFg := proofreadSeverityColors(t, r.Severity)
-					ui.Box(c).Padding(1, 5).Radius(4).Background(sevBg).Children(func() {
-						ui.Text(c, proofread.SeverityLabel(r.Severity)).FontSize(10).TextColor(sevFg).SingleLine().Role(ui.RoleNone)
+					ui.Box().Style(style.Padding(1, 5), style.Radius(4), style.Background(sevBg)).Children(func() {
+						ui.Text(proofread.SeverityLabel(r.Severity)).Style(style.FontSize(10), style.TextColor(sevFg), style.SingleLine(true)).Role(ui.RoleNone)
 					})
-					ui.Text(c, strconv.Itoa(count)).FontSize(11).TextColor(t.TextMuted).MinWidth(16).SingleLine()
+					ui.Text(strconv.Itoa(count)).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.MinWidth(16), style.SingleLine(true))
 				})
 			})
 
-			ui.Text(c, r.Summary).FontSize(11).LineHeight(1.6).TextColor(t.TextMuted)
+			ui.Text(r.Summary).Style(style.FontSize(11), style.LineHeight(1.6), style.TextColor(style.Palette.TextMuted))
 			scopeText := "会話文（「」）も対象"
 			if r.RespectsDialogue && p.settings.SkipDialogue {
 				scopeText = "会話文（「」）は対象外"
 			}
-			ui.Text(c, scopeText).FontSize(10).LineHeight(1.5).TextColor(colors.faint)
+			ui.Text(scopeText).Style(style.FontSize(10), style.LineHeight(1.5), style.TextColor(colors.faint))
 
 			if len(r.Checks) > 0 {
 				stopped := 0
@@ -1038,28 +1146,30 @@ func (a *application) proofreadRulesView(c *ui.Context, countByRule map[string]i
 				}
 				renderChecks := func(scrollMax float32) {
 					renderRows := func() {
-						ui.Column(c).FillWidth().Gap(4).Children(func() {
+						ui.Column().Style(style.Width(style.Fill), style.Gap(4)).Children(func() {
 							for _, ch := range r.Checks {
 								chk := ch
 								on := !disabledChecks[chk.ID]
-								ui.Column(c.Key("chk-" + chk.ID)).FillWidth().Gap(1).Children(func() {
-									if ui.Checkbox(c.Key("cb-"+chk.ID), &on, chk.Name).Disabled(disabled || !enabled).Changed() {
-										if on {
+								ui.Column().Key("chk-"+chk.ID).Style(style.Width(style.Fill), style.Gap(1)).Children(func() {
+									onSig := ui.NewSignal(on)
+									ui.Checkbox(onSig, chk.Name).Key("cb-" + chk.ID).Disabled(disabled || !enabled).OnChange(func() {
+										if onSig.Peek() {
 											p.settings.DisabledChecks = slices.DeleteFunc(slices.Clone(p.settings.DisabledChecks), func(id string) bool { return id == chk.ID })
 										} else if !slices.Contains(p.settings.DisabledChecks, chk.ID) {
 											p.settings.DisabledChecks = append(slices.Clone(p.settings.DisabledChecks), chk.ID)
 										}
 										a.saveProofreadSettings()
-									}
-									ui.Text(c, chk.Summary).FontSize(10).LineHeight(1.5).TextColor(colors.faint).Padding(0, 0, 0, 22)
+										a.bumpPanels()
+									})
+									ui.Text(chk.Summary).Style(style.FontSize(10), style.LineHeight(1.5), style.TextColor(colors.faint), style.Padding(0, 0, 0, 22))
 								})
 							}
 						})
 					}
 					if scrollMax > 0 {
-						ui.Scroll(c.Key("chk-scroll-"+r.ID)).FillWidth().MaxHeight(scrollMax).ScrollbarAxes(false, true).Children(renderRows)
+						ui.ScrollView().Key("chk-scroll-"+r.ID).Style(style.Width(style.Fill), style.MaxHeight(scrollMax)).ScrollbarAxes(false, true).TrackScroll(a.scrollState("panel:proofread:chk:" + r.ID)).Children(renderRows)
 					} else {
-						ui.Column(c).FillWidth().Padding(2, 0, 0, 16).Children(renderRows)
+						ui.Column().Style(style.Width(style.Fill), style.Padding(2, 0, 0, 16)).Children(renderRows)
 					}
 				}
 
@@ -1075,13 +1185,16 @@ func (a *application) proofreadRulesView(c *ui.Context, countByRule map[string]i
 					if open {
 						prefix = "▾ "
 					}
-					btn := ui.ButtonBase(c.Key("chk-grp-"+r.ID)).Role(ui.RoleButton).Label(summary).Expanded(open).
-						Justify(ui.Start).Padding(2, 0, 2, 16).Disabled(disabled)
+					btn := ui.ButtonBase().Key("chk-grp-"+r.ID).Role(ui.RoleButton).Label(summary).Expanded(open).
+						Style(style.Justify(style.Start), style.Padding(2, 0, 2, 16)).Disabled(disabled)
 					btn.Children(func() {
-						ui.Text(c, prefix+summary).FontSize(11).TextColor(colors.secondary).Role(ui.RoleNone)
-					}).OnClick(func() { p.openChecks[r.ID] = !open })
+						ui.Text(prefix+summary).Style(style.FontSize(11), style.TextColor(colors.secondary)).Role(ui.RoleNone)
+					}).OnClick(func() {
+						p.openChecks[r.ID] = !open
+						a.bumpPanels()
+					})
 					if open {
-						ui.Column(c).FillWidth().Padding(4, 0, 0, 16).Children(func() {
+						ui.Column().Style(style.Width(style.Fill), style.Padding(4, 0, 0, 16)).Children(func() {
 							renderChecks(320)
 						})
 					}
@@ -1093,21 +1206,23 @@ func (a *application) proofreadRulesView(c *ui.Context, countByRule map[string]i
 			if srcOpen {
 				srcLabel = "出典を閉じる"
 			}
-			srcBtn := ui.ButtonBase(c.Key("src-"+r.ID)).Role(ui.RoleButton).Label(srcLabel).Expanded(srcOpen).
-				Justify(ui.Start).Padding(2, 0).Disabled(disabled)
+			srcBtn := ui.ButtonBase().Key("src-"+r.ID).Role(ui.RoleButton).Label(srcLabel).Expanded(srcOpen).
+				Style(style.Justify(style.Start), style.Padding(2, 0)).Disabled(disabled)
 			srcBtn.Children(func() {
-				ui.Text(c, srcLabel).FontSize(11).TextColor(colors.faint).SingleLine().Ellipsis("…").Role(ui.RoleNone)
-			}).OnClick(func() { p.openSources[r.ID] = !srcOpen })
+				ui.Text(srcLabel).Style(style.FontSize(11), style.TextColor(colors.faint), style.SingleLine(true), style.Ellipsis("…")).Role(ui.RoleNone)
+			}).OnClick(func() {
+				p.openSources[r.ID] = !srcOpen
+				a.bumpPanels()
+			})
 
 			if srcOpen {
-				ui.Column(c).FillWidth().Gap(6).Margin(2, 0, 0).Children(func() {
+				ui.Column().Style(style.Width(style.Fill), style.Gap(6), style.Margin(2, 0, 0)).Children(func() {
 					for _, src := range r.Sources {
 						s := src
-						box := ui.Column(c.Key("s-"+s.Title)).FillWidth().Padding(8, 9, 8, 11).Gap(3).
-							Background(colors.strong).Radius(4).Clip()
+						box := ui.Column().Key("s-"+s.Title).Style(style.Width(style.Fill), style.Padding(8, 9, 8, 11), style.Gap(3), style.Background(colors.strong), style.Radius(4), style.Overflow(style.Clip))
 						box.Children(func() {
-							ui.Box(c.Key("src-bar")).Absolute().Left(0).Top(0).Bottom(0).Width(2).Background(t.Accent)
-							ui.Text(c, s.Title).FontSize(11).LineHeight(1.5).TextColor(t.Text)
+							ui.Box().Key("src-bar").Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Bottom(0), style.Width(2), style.Background(style.Palette.Accent))
+							ui.Text(s.Title).Style(style.FontSize(11), style.LineHeight(1.5), style.TextColor(style.Palette.Text))
 							var meta []string
 							if s.Publisher != "" {
 								meta = append(meta, s.Publisher)
@@ -1119,10 +1234,10 @@ func (a *application) proofreadRulesView(c *ui.Context, countByRule map[string]i
 								meta = append(meta, fmt.Sprintf("%d年", s.Year))
 							}
 							if len(meta) > 0 {
-								ui.Text(c, strings.Join(meta, " / ")).FontSize(10).LineHeight(1.5).TextColor(colors.faint)
+								ui.Text(strings.Join(meta, " / ")).Style(style.FontSize(10), style.LineHeight(1.5), style.TextColor(colors.faint))
 							}
-							ui.Text(c, s.Basis).FontSize(11).LineHeight(1.6).TextColor(colors.secondary)
-							ui.Text(c, "参照先: "+s.Locator).FontSize(10).LineHeight(1.5).TextColor(colors.faint)
+							ui.Text(s.Basis).Style(style.FontSize(11), style.LineHeight(1.6), style.TextColor(colors.secondary))
+							ui.Text("参照先: "+s.Locator).Style(style.FontSize(10), style.LineHeight(1.5), style.TextColor(colors.faint))
 						})
 					}
 				})
@@ -1130,13 +1245,13 @@ func (a *application) proofreadRulesView(c *ui.Context, countByRule map[string]i
 		})
 	}
 
-	ui.Text(c, "出典は各ルールが拠りどころにした資料です。どの語をどう拾うかはThenの実装で、資料そのものが定めた検査手順ではありません。指摘を採るかどうかは原稿ごとに判断してください。").
-		FontSize(11).LineHeight(1.6).TextColor(colors.faint).Margin(4, 0, 0)
+	ui.Text("出典は各ルールが拠りどころにした資料です。どの語をどう拾うかはThenの実装で、資料そのものが定めた検査手順ではありません。指摘を採るかどうかは原稿ごとに判断してください。").
+		Style(style.FontSize(11), style.LineHeight(1.6), style.TextColor(colors.faint), style.Margin(4, 0, 0))
 }
 
-func (a *application) proofreadDictionaryView(c *ui.Context, text string, hasProject, disabled bool) {
+func (a *application) proofreadDictionaryView(text string, hasProject, disabled bool) {
 	p := &a.proofread
-	t, colors := c.Theme(), panelTheme(c)
+	colors := panelTheme()
 	activeScope := p.activeDictScope(hasProject)
 	terms := p.dictTerms(hasProject)
 
@@ -1158,10 +1273,11 @@ func (a *application) proofreadDictionaryView(c *ui.Context, text string, hasPro
 		p.candidates = nil
 		p.hasCandidates = false
 		p.pickedCandidates = nil
+		a.bumpPanels()
 	}
 
-	ui.Row(c).FillWidth().Wrap().Gap(6).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
-		ui.Row(c).Gap(2).Padding(2).Radius(7).Border(1, t.Border).Background(colors.strong).
+	ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Gap(6), style.Align(style.Center), style.Justify(style.SpaceBetween)).Children(func() {
+		ui.Row().Style(style.Gap(2), style.Padding(2), style.Radius(7), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Background(colors.strong)).
 			Role(ui.RoleGroup).Label("辞書の保存範囲").Children(func() {
 			projTip := "このワークスペースの .then/project.json に保存します"
 			if !hasProject {
@@ -1179,40 +1295,49 @@ func (a *application) proofreadDictionaryView(c *ui.Context, text string, hasPro
 			} {
 				active := activeScope == sc.scope
 				scope := sc.scope
-				btn := ui.ButtonBase(c.Key("sc-"+string(scope))).Role(ui.RoleButton).Label(sc.label).Tooltip(sc.tip).
-					Height(24).Padding(0, 8).Gap(5).Radius(5).Disabled(disabled || sc.off)
-				ink := t.TextMuted
+				btnStyle := []style.Attr{style.Height(24), style.Padding(0, 8), style.Gap(5), style.Radius(5)}
+				ink := style.Palette.TextMuted
 				if active {
-					btn.Background(t.Background)
-					ink = t.Text
+					btnStyle = append(btnStyle, style.Background(style.Palette.Background))
+					ink = style.Palette.Text
 				}
 				if sc.off {
-					btn.Opacity(0.45)
+					btnStyle = append(btnStyle, style.Opacity(0.45))
 				}
+				btn := ui.ButtonBase().Key("sc-" + string(scope)).Role(ui.RoleButton).Label(sc.label).Tooltip(sc.tip).
+					Style(btnStyle...).Disabled(disabled || sc.off)
 				btn.Children(func() {
-					ui.Text(c, sc.label).FontSize(11).TextColor(ink).SingleLine().Role(ui.RoleNone)
-					ui.Text(c, strconv.Itoa(sc.count)).FontSize(10).TextColor(colors.faint).SingleLine().Role(ui.RoleNone)
+					ui.Text(sc.label).Style(style.FontSize(11), style.TextColor(ink), style.SingleLine(true)).Role(ui.RoleNone)
+					ui.Text(strconv.Itoa(sc.count)).Style(style.FontSize(10), style.TextColor(colors.faint), style.SingleLine(true)).Role(ui.RoleNone)
 				}).OnClick(func() { switchScope(scope) })
 			}
 		})
 
-		ui.Row(c).Gap(4).Shrink(0).Children(func() {
-			proofSmallButton(c.Key("mode-bulk"), "一括入力", p.dictMode == "bulk", disabled).OnClick(func() { p.dictMode = "bulk" })
-			proofSmallButton(c.Key("mode-list"), "一覧", p.dictMode == "list", disabled).OnClick(func() { p.dictMode = "list" })
+		ui.Row().Style(style.Gap(4), style.NoShrink(true)).Children(func() {
+			proofSmallButton("一括入力", p.dictMode == "bulk", disabled).Key("mode-bulk").OnClick(func() {
+				p.dictMode = "bulk"
+				a.bumpPanels()
+			})
+			proofSmallButton("一覧", p.dictMode == "list", disabled).Key("mode-list").OnClick(func() {
+				p.dictMode = "list"
+				a.bumpPanels()
+			})
 		})
 	})
 
 	if p.dictMode == "bulk" {
-		ui.Column(c).FillWidth().Gap(8).Children(func() {
-			ui.Text(c, "1行に1語。タブ・カンマ・2つ以上の空白で区切ると、表記 / 読み / 種別 / 扱い / 別表記まで指定できます。種別は人物・地名・組織・用語、扱いは「守る」「揃える」「両方」。別表記は誤りやすい形を「/」で並べます。省いた欄は種別「その他」、扱い「守る」になります。").
-				FontSize(11).LineHeight(1.6).TextColor(colors.faint)
+		ui.Column().Style(style.Width(style.Fill), style.Gap(8)).Children(func() {
+			ui.Text("1行に1語。タブ・カンマ・2つ以上の空白で区切ると、表記 / 読み / 種別 / 扱い / 別表記まで指定できます。種別は人物・地名・組織・用語、扱いは「守る」「揃える」「両方」。別表記は誤りやすい形を「/」で並べます。省いた欄は種別「その他」、扱い「守る」になります。").
+				Style(style.FontSize(11), style.LineHeight(1.6), style.TextColor(colors.faint))
 
-			ui.TextArea(c.Key("bulk-input"), &p.bulkDraft).FillWidth().Height(190).
-				Placeholder(proofreadBulkSampleHint).Label("辞書の一括入力").
-				FontSize(12).LineHeight(1.6).Disabled(disabled)
+			bulkSig := bindField(&p.bulkDraft)
+			bulkInput := ui.TextArea(bulkSig)
+			bulkInput.Placeholder(proofreadBulkSampleHint)
+			bulkInput.Key("bulk-input").Style(style.Width(style.Fill), style.Height(190), style.FontSize(12), style.LineHeight(1.6)).Label("辞書の一括入力").
+				Disabled(disabled)
 
-			ui.Row(c).FillWidth().Wrap().Justify(ui.End).Gap(6).Children(func() {
-				proofSmallButton(c.Key("collect-cand"), "原稿から候補を出す", false, disabled || strings.TrimSpace(text) == "").
+			ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Justify(style.End), style.Gap(6)).Children(func() {
+				proofSmallButton("原稿から候補を出す", false, disabled || strings.TrimSpace(text) == "").Key("collect-candidates").
 					Tooltip("ルビ・敬称・繰り返し出てくる片仮名語を手がかりに、原稿から候補を拾います").
 					OnClick(func() {
 						allExisting := append(slices.Clone(p.projectTerms), p.globalTerms...)
@@ -1231,18 +1356,25 @@ func (a *application) proofreadDictionaryView(c *ui.Context, text string, hasPro
 						} else {
 							p.dictNotice = "候補は見つかりませんでした。ルビ・敬称・繰り返し出てくる片仮名語を手がかりにしています。"
 						}
+						a.bumpPanels()
 					})
-				proofSmallButton(c.Key("export-draft"), "現在の辞書を書き出す", false, disabled || len(terms) == 0).OnClick(func() {
+				proofSmallButton("現在の辞書を書き出す", false, disabled || len(terms) == 0).Key("export-to-bulk").OnClick(func() {
 					p.bulkDraft = proofread.FormatTermsForExport(terms)
+					bulkSig.Set(p.bulkDraft)
 					p.dictRejected = nil
 					p.dictNotice = "一括入力欄に書き出しました。コピーして保管できます。"
 					p.dictMode = "bulk"
+					a.bumpPanels()
 				})
-				proofSmallButton(c.Key("import-draft"), "取り込む", true, disabled || strings.TrimSpace(p.bulkDraft) == "").OnClick(func() {
-					draft := p.bulkDraft
-					p.bulkDraft = ""
-					a.importProofreadText(draft, "")
-				})
+				proofSmallButton("取り込む", true, false).Key("import-bulk").
+					Disabled(func() bool { return disabled || strings.TrimSpace(bulkSig.Get()) == "" }).
+					OnClick(func() {
+						draft := p.bulkDraft
+						p.bulkDraft = ""
+						bulkSig.Set("")
+						a.importProofreadText(draft, "")
+						a.bumpPanels()
+					})
 			})
 
 			if p.hasCandidates && len(p.candidates) > 0 {
@@ -1252,25 +1384,27 @@ func (a *application) proofreadDictionaryView(c *ui.Context, text string, hasPro
 						pickedCount++
 					}
 				}
-				ui.Column(c.Key("candidates-box")).FillWidth().Padding(9, 10).Gap(7).
-					Radius(8).Border(1, t.Border).Background(t.Surface).Children(func() {
-					ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(6).Children(func() {
-						ui.Text(c, fmt.Sprintf("候補 %d件", len(p.candidates))).FontSize(11).TextColor(t.TextMuted)
-						ui.Row(c).Gap(4).Children(func() {
+				ui.Column().Key("candidates-box").Style(style.Width(style.Fill), style.Padding(9, 10), style.Gap(7), style.Radius(8), style.BorderWidth(1), style.BorderColor(style.Palette.
+					Border), style.Background(style.Palette.
+					Surface)).Children(func() {
+					ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Justify(style.SpaceBetween), style.Gap(6)).Children(func() {
+						ui.Textf("候補 %d件", len(p.candidates)).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
+						ui.Row().Style(style.Gap(4)).Children(func() {
 							allPicked := pickedCount == len(p.candidates)
 							toggleText := "すべて選ぶ"
 							if allPicked {
 								toggleText = "すべて解除"
 							}
-							proofSmallButton(c.Key("cand-toggle-all"), toggleText, false, disabled).OnClick(func() {
+							proofSmallButton(toggleText, false, disabled).Key("cand-toggle-all").OnClick(func() {
 								p.pickedCandidates = make(map[string]bool)
 								if !allPicked {
 									for _, cand := range p.candidates {
 										p.pickedCandidates[cand.Surface] = true
 									}
 								}
+								a.bumpPanels()
 							})
-							proofSmallButton(c.Key("cand-import"), fmt.Sprintf("選んだ%d語を登録", pickedCount), true, disabled || pickedCount == 0).OnClick(func() {
+							proofSmallButton(fmt.Sprintf("選んだ%d語を登録", pickedCount), true, disabled || pickedCount == 0).Key("cand-register").OnClick(func() {
 								var lines []string
 								for _, cand := range p.candidates {
 									if p.pickedCandidates[cand.Surface] {
@@ -1287,55 +1421,61 @@ func (a *application) proofreadDictionaryView(c *ui.Context, text string, hasPro
 									p.candidates = nil
 									p.hasCandidates = false
 									p.pickedCandidates = nil
+									a.bumpPanels()
 								}
 							})
 						})
 					})
 
-					ui.Scroll(c.Key("cand-list")).FillWidth().MaxHeight(260).ScrollbarAxes(false, true).Children(func() {
-						ui.Column(c).FillWidth().Gap(3).Children(func() {
+					ui.ScrollView().Key("cand-list").Style(style.Width(style.Fill), style.MaxHeight(260)).ScrollbarAxes(false, true).TrackScroll(a.scrollState("panel:proofread:cand")).Children(func() {
+						ui.Column().Style(style.Width(style.Fill), style.Gap(3)).Children(func() {
 							for _, cand := range p.candidates {
 								cd := cand
 								checked := p.pickedCandidates[cd.Surface]
-								ui.Row(c.Key("cand-"+cd.Surface)).FillWidth().Padding(2, 4).Gap(6).AlignItems(ui.Center).Children(func() {
-									if ui.Checkbox(c.Key("cand-cb-"+cd.Surface), &checked, cd.Surface).Grow(1).MinWidth(0).Disabled(disabled).Changed() {
+								ui.Row().Key("cand-"+cd.Surface).Style(style.Width(style.Fill), style.Padding(2, 4), style.Gap(6), style.Align(style.Center)).Children(func() {
+									candSig := ui.NewSignal(checked)
+									ui.Checkbox(candSig, cd.Surface).Key("cand-cb-"+cd.Surface).Style(style.Grow(1), style.MinWidth(0)).Disabled(disabled).OnChange(func() {
 										if p.pickedCandidates == nil {
 											p.pickedCandidates = map[string]bool{}
 										}
-										if checked {
+										if candSig.Peek() {
 											p.pickedCandidates[cd.Surface] = true
 										} else {
 											delete(p.pickedCandidates, cd.Surface)
 										}
-									}
-									if cd.Reading != "" {
-										ui.Text(c, cd.Reading).FontSize(10).TextColor(colors.faint).SingleLine()
-									}
-									ui.Box(c).Padding(1, 5).Radius(4).Border(1, t.Border).Shrink(0).Children(func() {
-										ui.Text(c, proofread.TermCandidateSourceLabel(cd.Source)).FontSize(10).TextColor(colors.faint).SingleLine().Role(ui.RoleNone)
+										a.bumpPanels()
 									})
-									ui.Text(c, fmt.Sprintf("%d回", cd.Count)).FontSize(10).TextColor(colors.faint).SingleLine().Shrink(0)
+									if cd.Reading != "" {
+										ui.Text(cd.Reading).Style(style.FontSize(10), style.TextColor(colors.faint), style.SingleLine(true))
+									}
+									ui.Box().Style(style.Padding(1, 5), style.Radius(4), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.NoShrink(true)).Children(func() {
+										ui.Text(proofread.TermCandidateSourceLabel(cd.Source)).Style(style.FontSize(10), style.TextColor(colors.faint), style.SingleLine(true)).Role(ui.RoleNone)
+									})
+									ui.Textf("%d回", cd.Count).Style(style.FontSize(10), style.TextColor(colors.faint), style.SingleLine(true), style.NoShrink(true))
 								})
 							}
 						})
 					})
 
-					ui.Text(c, "登録すると扱いは「守る」になります。表記を揃えたい語は、登録したあとに一覧で「揃える」に変えて別表記を足してください。").
-						FontSize(11).LineHeight(1.55).TextColor(colors.faint)
+					ui.Text("登録すると扱いは「守る」になります。表記を揃えたい語は、登録したあとに一覧で「揃える」に変えて別表記を足してください。").
+						Style(style.FontSize(11), style.LineHeight(1.55), style.TextColor(colors.faint))
 				})
 			}
 
-			ui.Row(c).FillWidth().Wrap().Justify(ui.End).Gap(6).Children(func() {
-				proofSmallButton(c.Key("import-file"), "ファイルから読み込む", false, disabled).OnClick(a.importProofreadDictionary)
-				proofSmallButton(c.Key("export-file"), "ファイルへ保存", false, disabled || len(terms) == 0).OnClick(a.exportProofreadDictionary)
+			ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Justify(style.End), style.Gap(6)).Children(func() {
+				proofSmallButton("ファイルから読み込む", false, disabled).Key("import-file").OnClick(a.importProofreadDictionary)
+				proofSmallButton("ファイルへ保存", false, disabled || len(terms) == 0).Key("export-file").OnClick(a.exportProofreadDictionary)
 			})
 		})
 	} else {
-		ui.Column(c).FillWidth().Gap(8).Children(func() {
-			ui.TextInput(c.Key("dict-search"), &p.dictQuery).FillWidth().Height(28).FontSize(12).
-				Placeholder("表記・読み・覚書から検索").Label("辞書を検索").Disabled(disabled)
+		ui.Column().Style(style.Width(style.Fill), style.Gap(8)).Children(func() {
+			querySig := bindField(&p.dictQuery)
+			searchInput := ui.TextInput(querySig)
+			searchInput.Placeholder("表記・読み・覚書から検索")
+			searchInput.Key("dict-search").Style(style.Width(style.Fill), style.Height(28), style.FontSize(12)).
+				Label("辞書を検索").Disabled(disabled)
 
-			ui.Row(c).FillWidth().Gap(6).Children(func() {
+			ui.Row().Style(style.Width(style.Fill), style.Gap(6)).Children(func() {
 				kindLabels := []string{"すべての種別"}
 				kindValues := []string{"all"}
 				for _, k := range proofread.TermKinds {
@@ -1349,93 +1489,99 @@ func (a *application) proofreadDictionaryView(c *ui.Context, text string, hasPro
 						break
 					}
 				}
-				if ui.Select(c.Key("dict-kind-filter"), &curKindLabel, kindLabels).Grow(1).Basis(0).MinWidth(0).
-					Label("種別で絞り込む").Disabled(disabled).Changed() {
+				kindSig := ui.NewSignal(curKindLabel)
+				ui.Select(kindSig, kindLabels).Key("dict-kind-filter").Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).
+					Label("種別で絞り込む").Disabled(disabled).OnChange(func() {
+					chosen := kindSig.Peek()
 					for i, lbl := range kindLabels {
-						if lbl == curKindLabel {
+						if lbl == chosen {
 							p.dictKind = kindValues[i]
 							break
 						}
 					}
-				}
+					a.bumpPanels()
+				})
 
 				orderLabels := []string{"表記順", "更新が新しい順"}
 				curOrderLabel := orderLabels[0]
 				if p.dictOrder == proofread.TermOrderRecent {
 					curOrderLabel = orderLabels[1]
 				}
-				if ui.Select(c.Key("dict-order"), &curOrderLabel, orderLabels).Grow(1).Basis(0).MinWidth(0).
-					Label("並び順").Disabled(disabled).Changed() {
-					if curOrderLabel == orderLabels[1] {
+				orderSig := ui.NewSignal(curOrderLabel)
+				ui.Select(orderSig, orderLabels).Key("dict-order").Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).
+					Label("並び順").Disabled(disabled).OnChange(func() {
+					if orderSig.Peek() == orderLabels[1] {
 						p.dictOrder = proofread.TermOrderRecent
 					} else {
 						p.dictOrder = proofread.TermOrderSurface
 					}
-				}
+					a.bumpPanels()
+				})
 			})
 
-			needle := strings.TrimSpace(p.dictQuery)
-			var filtered []proofread.Term
-			for _, term := range terms {
-				if p.dictKind != "all" && string(term.Kind) != p.dictKind {
-					continue
+			ui.Dynamic(func() {
+				needle := strings.TrimSpace(querySig.Get())
+				var filtered []proofread.Term
+				for _, term := range terms {
+					if p.dictKind != "all" && string(term.Kind) != p.dictKind {
+						continue
+					}
+					if needle != "" &&
+						!strings.Contains(term.Surface, needle) &&
+						!strings.Contains(term.Reading, needle) &&
+						!strings.Contains(term.Note, needle) {
+						continue
+					}
+					filtered = append(filtered, term)
 				}
-				if needle != "" &&
-					!strings.Contains(term.Surface, needle) &&
-					!strings.Contains(term.Reading, needle) &&
-					!strings.Contains(term.Note, needle) {
-					continue
-				}
-				filtered = append(filtered, term)
-			}
-			visibleTerms := proofread.SortTerms(filtered, p.dictOrder)
+				visibleTerms := proofread.SortTerms(filtered, p.dictOrder)
 
-			if len(visibleTerms) == 0 {
-				msg := "まだ語が登録されていません。「一括入力」から並べて登録できます。"
-				if len(terms) > 0 {
-					msg = "この絞り込みに合う語はありません。"
+				if len(visibleTerms) == 0 {
+					msg := "まだ語が登録されていません。「一括入力」から並べて登録できます。"
+					if len(terms) > 0 {
+						msg = "この絞り込みに合う語はありません。"
+					}
+					ui.Column().Style(style.Width(style.Fill), style.Padding(18, 8), style.Align(style.Center)).Children(func() {
+						ui.Text(msg).Style(style.FontSize(12), style.LineHeight(1.6), style.TextColor(colors.faint))
+					})
+					return
 				}
-				ui.Column(c).FillWidth().Padding(18, 8).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, msg).FontSize(12).LineHeight(1.6).TextColor(colors.faint)
-				})
-			} else {
 				for _, term := range visibleTerms {
 					tm := term
 					isEditing := p.editingTermID == tm.ID
-					borderCol := t.Border
+					borderCol := style.Palette.Border
 					if isEditing {
-						borderCol = t.Accent
+						borderCol = style.Palette.Accent
 					}
-					ui.Column(c.Key("term-"+tm.ID)).FillWidth().Radius(8).Border(1, borderCol).Background(t.Surface).Clip().Children(func() {
-						row := ui.ButtonBase(c.Key("row-"+tm.ID)).Role(ui.RoleButton).Label(tm.Surface).Expanded(isEditing).
-							FillWidth().Padding(7, 9).Gap(8).AlignItems(ui.Center).Justify(ui.SpaceBetween).Disabled(disabled)
-						if row.Hovered() {
-							row.Background(colors.strong)
-						}
+					ui.Column().Key("term-"+tm.ID).Style(style.Width(style.Fill), style.Radius(8), style.BorderWidth(1), style.BorderColor(borderCol), style.Background(style.Palette.Surface), style.Overflow(style.Clip)).Children(func() {
+						row := ui.ButtonBase().Key("row-"+tm.ID).Role(ui.RoleButton).Label(tm.Surface).Expanded(isEditing).
+							Style(style.Width(style.Fill), style.Padding(7, 9), style.Gap(8), style.Align(style.Center), style.Justify(style.SpaceBetween), style.Hover(style.Background(colors.strong))).
+							Disabled(disabled)
 						row.Children(func() {
-							ui.Row(c).Grow(1).MinWidth(0).Gap(7).AlignItems(ui.Center).Children(func() {
-								ui.Text(c, tm.Surface).FontSize(12).TextColor(t.Text).SingleLine().Ellipsis("…").MinWidth(0).Role(ui.RoleNone)
+							ui.Row().Style(style.Grow(1), style.MinWidth(0), style.Gap(7), style.Align(style.Center)).Children(func() {
+								ui.Text(tm.Surface).Style(style.FontSize(12), style.TextColor(style.Palette.Text), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0)).Role(ui.RoleNone)
 								if tm.Reading != "" {
-									ui.Text(c, tm.Reading).FontSize(10).TextColor(colors.faint).SingleLine().Role(ui.RoleNone)
+									ui.Text(tm.Reading).Style(style.FontSize(10), style.TextColor(colors.faint), style.SingleLine(true)).Role(ui.RoleNone)
 								}
 							})
-							ui.Row(c).Gap(4).AlignItems(ui.Center).Shrink(0).Children(func() {
-								ui.Box(c).Padding(1, 5).Radius(4).Border(1, t.Border).Children(func() {
-									ui.Text(c, proofread.TermKindLabel(tm.Kind)).FontSize(10).TextColor(colors.faint).SingleLine().Role(ui.RoleNone)
+							ui.Row().Style(style.Gap(4), style.Align(style.Center), style.NoShrink(true)).Children(func() {
+								ui.Box().Style(style.Padding(1, 5), style.Radius(4), style.BorderWidth(1), style.BorderColor(style.Palette.Border)).Children(func() {
+									ui.Text(proofread.TermKindLabel(tm.Kind)).Style(style.FontSize(10), style.TextColor(colors.faint), style.SingleLine(true)).Role(ui.RoleNone)
 								})
 								if len(tm.Variants) > 0 {
-									ui.Box(c).Padding(1, 5).Radius(4).Background(t.SurfaceHover).Children(func() {
-										ui.Text(c, fmt.Sprintf("別表記%d", len(tm.Variants))).FontSize(10).TextColor(t.TextMuted).SingleLine().Role(ui.RoleNone)
+									ui.Box().Style(style.Padding(1, 5), style.Radius(4), style.Background(style.Palette.SurfaceHover)).Children(func() {
+										ui.Textf("別表記%d", len(tm.Variants)).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted), style.SingleLine(true)).Role(ui.RoleNone)
 									})
 								}
-								ui.Box(c).Padding(1, 5).Radius(4).Background(t.SurfaceHover).Children(func() {
-									ui.Text(c, proofread.TermPolicyLabel(tm.Policy)).FontSize(10).TextColor(t.TextMuted).SingleLine().Role(ui.RoleNone)
+								ui.Box().Style(style.Padding(1, 5), style.Radius(4), style.Background(style.Palette.SurfaceHover)).Children(func() {
+									ui.Text(proofread.TermPolicyLabel(tm.Policy)).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted), style.SingleLine(true)).Role(ui.RoleNone)
 								})
 							})
 						}).OnClick(func() {
 							if p.editingTermID == tm.ID {
 								p.editingTermID = ""
 								p.editError = ""
+								a.bumpPanels()
 								return
 							}
 							p.editingTermID = tm.ID
@@ -1446,66 +1592,80 @@ func (a *application) proofreadDictionaryView(c *ui.Context, text string, hasPro
 							p.editVariants = proofread.FormatVariants(tm.Variants)
 							p.editNote = tm.Note
 							p.editError = ""
+							a.bumpPanels()
 						})
 
 						if isEditing {
-							ui.Column(c.Key("edit-"+tm.ID)).FillWidth().Padding(6, 9, 9, 9).Gap(6).
-								BorderColor(t.Border).BorderWidth(1, 0, 0, 0).Children(func() {
-								proofTermFieldRow(c, "表記", func() {
-									ui.TextInput(c.Key("ed-surf"), &p.editSurface).Grow(1).MinWidth(0).Height(26).FontSize(12).Label("表記").Disabled(disabled)
+							ui.Column().Key("edit-"+tm.ID).Style(style.Width(style.Fill), style.Padding(6, 9, 9, 9), style.Gap(6), style.BorderColor(style.Palette.
+								Border), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+								editErrSig := ui.NewSignal(p.editError)
+								surfSig := bindField(&p.editSurface)
+								readSig := bindField(&p.editReading)
+								varSig := bindField(&p.editVariants)
+								noteSig := bindField(&p.editNote)
+								proofTermFieldRow("表記", func() {
+									ui.TextInput(surfSig).Key("ed-surf").Style(style.Grow(1), style.MinWidth(0), style.Height(26), style.FontSize(12)).Label("表記").Disabled(disabled)
 								})
-								proofTermFieldRow(c, "読み", func() {
-									ui.TextInput(c.Key("ed-read"), &p.editReading).Grow(1).MinWidth(0).Height(26).FontSize(12).Label("読み").Disabled(disabled)
+								proofTermFieldRow("読み", func() {
+									ui.TextInput(readSig).Key("ed-read").Style(style.Grow(1), style.MinWidth(0), style.Height(26), style.FontSize(12)).Label("読み").Disabled(disabled)
 								})
-								proofTermFieldRow(c, "種別", func() {
+								proofTermFieldRow("種別", func() {
 									labels := make([]string, len(proofread.TermKinds))
 									for i, k := range proofread.TermKinds {
 										labels[i] = proofread.TermKindLabel(k)
 									}
-									cur := proofread.TermKindLabel(p.editKind)
-									if ui.Select(c.Key("ed-kind"), &cur, labels).Grow(1).MinWidth(0).Label("種別").Disabled(disabled).Changed() {
+									kindEditSig := ui.NewSignal(proofread.TermKindLabel(p.editKind))
+									ui.Select(kindEditSig, labels).Key("ed-kind").Style(style.Grow(1), style.MinWidth(0)).Label("種別").Disabled(disabled).OnChange(func() {
+										cur := kindEditSig.Peek()
 										for i, lbl := range labels {
 											if lbl == cur {
 												p.editKind = proofread.TermKinds[i]
 												break
 											}
 										}
-									}
+									})
 								})
-								proofTermFieldRow(c, "扱い", func() {
+								proofTermFieldRow("扱い", func() {
 									labels := make([]string, len(proofread.TermPolicies))
 									for i, pol := range proofread.TermPolicies {
 										labels[i] = proofread.TermPolicyLabel(pol)
 									}
-									cur := proofread.TermPolicyLabel(p.editPolicy)
-									if ui.Select(c.Key("ed-pol"), &cur, labels).Grow(1).MinWidth(0).Label("扱い").Disabled(disabled).Changed() {
+									polEditSig := ui.NewSignal(proofread.TermPolicyLabel(p.editPolicy))
+									ui.Select(polEditSig, labels).Key("ed-pol").Style(style.Grow(1), style.MinWidth(0)).Label("扱い").Disabled(disabled).OnChange(func() {
+										cur := polEditSig.Peek()
 										for i, lbl := range labels {
 											if lbl == cur {
 												p.editPolicy = proofread.TermPolicies[i]
 												break
 											}
 										}
+									})
+								})
+								proofTermFieldRow("別表記", func() {
+									varInput := ui.TextInput(varSig)
+									varInput.Placeholder("誤りやすい表記を / で区切る")
+									varInput.Key("ed-var").Style(style.Grow(1), style.MinWidth(0), style.Height(26), style.FontSize(12)).
+										Label("別表記").Disabled(disabled)
+								})
+								proofTermFieldRow("覚書", func() {
+									noteInput := ui.TextInput(noteSig)
+									noteInput.Placeholder("設定や由来のメモ")
+									noteInput.Key("ed-note").Style(style.Grow(1), style.MinWidth(0), style.Height(26), style.FontSize(12)).
+										Label("覚書").Disabled(disabled)
+								})
+
+								ui.Dynamic(func() {
+									if msg := editErrSig.Get(); msg != "" {
+										ui.Text(msg).Style(style.FontSize(11), style.LineHeight(1.5), style.TextColor(style.Palette.Danger))
 									}
 								})
-								proofTermFieldRow(c, "別表記", func() {
-									ui.TextInput(c.Key("ed-var"), &p.editVariants).Grow(1).MinWidth(0).Height(26).FontSize(12).
-										Placeholder("誤りやすい表記を / で区切る").Label("別表記").Disabled(disabled)
-								})
-								proofTermFieldRow(c, "覚書", func() {
-									ui.TextInput(c.Key("ed-note"), &p.editNote).Grow(1).MinWidth(0).Height(26).FontSize(12).
-										Placeholder("設定や由来のメモ").Label("覚書").Disabled(disabled)
-								})
 
-								if p.editError != "" {
-									ui.Text(c, p.editError).FontSize(11).LineHeight(1.5).TextColor(t.Danger)
-								}
-
-								ui.Row(c).FillWidth().Wrap().Justify(ui.End).Gap(5).Padding(2, 0, 0).Children(func() {
+								ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Justify(style.End), style.Gap(5), style.Padding(2, 0, 0)).Children(func() {
 									moveLabel := "プロジェクトへ移す"
 									if activeScope == proofread.TermScopeProject {
 										moveLabel = "共通へ移す"
 									}
-									moveBtn := proofSmallButton(c.Key("ed-move"), moveLabel, false, disabled || !hasProject)
+									moveBtn := proofSmallButton(moveLabel, false, disabled || !hasProject).Key("term-move")
 									if !hasProject {
 										moveBtn.Tooltip("フォルダを開くとプロジェクト辞書へ移せます")
 									}
@@ -1518,6 +1678,7 @@ func (a *application) proofreadDictionaryView(c *ui.Context, text string, hasPro
 										}
 										if slices.ContainsFunc(targetList, func(e proofread.Term) bool { return e.Surface == tm.Surface }) {
 											p.editError = "移動先の辞書に同じ表記があります"
+											editErrSig.Set(p.editError)
 											return
 										}
 										remaining := slices.DeleteFunc(slices.Clone(terms), func(e proofread.Term) bool { return e.ID == tm.ID })
@@ -1532,17 +1693,20 @@ func (a *application) proofreadDictionaryView(c *ui.Context, text string, hasPro
 										}
 										p.editingTermID = ""
 										p.editError = ""
+										a.bumpPanels()
 									})
-									proofSmallButton(c.Key("ed-del"), "削除", false, disabled).OnClick(func() {
+									proofSmallButton("削除", false, disabled).Key("term-delete").OnClick(func() {
 										next := slices.DeleteFunc(slices.Clone(terms), func(e proofread.Term) bool { return e.ID == tm.ID })
 										applyTerms(next)
 										p.editingTermID = ""
 										p.editError = ""
 										p.dictNotice = ""
+										a.bumpPanels()
 									})
-									proofSmallButton(c.Key("ed-save"), "保存", true, disabled).OnClick(func() {
+									proofSmallButton("保存", true, disabled).Key("term-save").OnClick(func() {
 										if errMsg := proofread.ValidateTermSurface(p.editSurface, terms, tm.ID); errMsg != "" {
 											p.editError = errMsg
+											editErrSig.Set(errMsg)
 											return
 										}
 										trimmed := strings.TrimSpace(p.editSurface)
@@ -1558,24 +1722,25 @@ func (a *application) proofreadDictionaryView(c *ui.Context, text string, hasPro
 										p.editingTermID = ""
 										p.editError = ""
 										p.dictNotice = "「" + trimmed + "」を更新しました。"
+										a.bumpPanels()
 									})
 								})
 							})
 						}
 					})
 				}
-			}
+			})
 		})
 	}
 
 	if p.dictNotice != "" {
-		ui.Text(c, p.dictNotice).FontSize(11).LineHeight(1.6).TextColor(colors.secondary)
+		ui.Text(p.dictNotice).Style(style.FontSize(11), style.LineHeight(1.6), style.TextColor(colors.secondary))
 	}
 	if len(p.dictRejected) > 0 {
-		ui.Column(c).FillWidth().Gap(3).Padding(0, 0, 0, 8).Children(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Gap(3), style.Padding(0, 0, 0, 8)).Children(func() {
 			for i, rej := range p.dictRejected {
-				ui.Text(c.Key(fmt.Sprintf("rej-%d", i)), rej.Line+" — "+rej.Reason).
-					FontSize(11).LineHeight(1.5).TextColor(t.Danger)
+				ui.Text(rej.Line+" — "+rej.Reason).Key(fmt.Sprintf("rej-%d", i)).
+					Style(style.FontSize(11), style.LineHeight(1.5), style.TextColor(style.Palette.Danger))
 			}
 		})
 	}
@@ -1584,54 +1749,56 @@ func (a *application) proofreadDictionaryView(c *ui.Context, text string, hasPro
 	if activeScope == proofread.TermScopeProject {
 		scopeNote = "この辞書はワークスペースの .then/project.json に保存されます。"
 	}
-	ui.Text(c, "「守る」に指定した語は、どのルールも触れません。「揃える」に指定した語は、別表記の混入とルビの読みの食い違いを「辞書の表記ゆれ」ルールが見ます。"+scopeNote).
-		FontSize(11).LineHeight(1.6).TextColor(colors.faint).Margin(2, 0, 0)
+	ui.Text("「守る」に指定した語は、どのルールも触れません。「揃える」に指定した語は、別表記の混入とルビの読みの食い違いを「辞書の表記ゆれ」ルールが見ます。"+scopeNote).
+		Style(style.FontSize(11), style.LineHeight(1.6), style.TextColor(colors.faint), style.Margin(2, 0, 0))
 }
 
-func proofFilterChip(c *ui.Context, label string, count int, active, disabled bool) ui.Element {
-	t, colors := c.Theme(), panelTheme(c)
-	btn := ui.ButtonBase(c).Role(ui.RoleButton).Label(label).
-		Height(24).Padding(0, 8).Gap(5).Radius(12).Border(1, t.Border).Disabled(disabled)
-	ink := t.TextMuted
-	if active {
-		btn.BorderColor(t.Accent).Background(t.Accent.Alpha(.14))
-		ink = t.Text
-	} else if btn.Hovered() {
-		btn.BorderColor(colors.border)
-		ink = t.Text
+func proofFilterChip(label string, count int, active, disabled bool) ui.Element {
+	colors := panelTheme()
+	btnStyle := []style.Attr{
+		style.Height(24), style.Padding(0, 8), style.Gap(5), style.Radius(12),
+		style.BorderWidth(1), style.BorderColor(style.Palette.Border),
+		style.TextColor(style.Palette.TextMuted),
 	}
+	if active {
+		btnStyle = append(btnStyle,
+			style.BorderColor(style.Palette.Accent),
+			style.Background(style.Palette.Accent.Alpha(.14)),
+			style.TextColor(style.Palette.Text),
+		)
+	} else {
+		btnStyle = append(btnStyle, style.Hover(style.BorderColor(colors.border), style.TextColor(style.Palette.Text)))
+	}
+	btn := ui.ButtonBase().Role(ui.RoleButton).Label(label).Style(btnStyle...).Disabled(disabled)
 	return btn.Children(func() {
-		ui.Text(c, label).FontSize(11).TextColor(ink).SingleLine().Role(ui.RoleNone)
+		ui.Text(label).Style(style.FontSize(11), style.SingleLine(true)).Role(ui.RoleNone)
 		if count > 0 {
-			ui.Text(c, strconv.Itoa(count)).FontSize(10).TextColor(colors.faint).SingleLine().Role(ui.RoleNone)
+			ui.Text(strconv.Itoa(count)).Style(style.FontSize(10), style.TextColor(colors.faint), style.SingleLine(true)).Role(ui.RoleNone)
 		}
 	})
 }
 
-func proofSmallButton(c *ui.Context, label string, primary, disabled bool) ui.Element {
-	t, colors := c.Theme(), panelTheme(c)
-	btn := ui.ButtonBase(c).Role(ui.RoleButton).Label(label).
-		Height(24).Padding(0, 9).Radius(5).Border(1, t.Border).Disabled(disabled)
-	ink := t.TextMuted
+func proofSmallButton(label string, primary, disabled bool) ui.Element {
+	colors := panelTheme()
+	btnStyle := []style.Attr{
+		style.Height(24), style.Padding(0, 9), style.Radius(5),
+		style.BorderWidth(1), style.BorderColor(style.Palette.Border),
+		style.TextColor(style.Palette.TextMuted),
+		style.Hover(style.BorderColor(colors.border), style.Background(style.Palette.Surface), style.TextColor(style.Palette.Text)),
+		style.Disabled(style.Opacity(0.5)),
+	}
 	if primary {
-		btn.BorderColor(t.Accent)
-		ink = t.Text
+		btnStyle = append(btnStyle, style.BorderColor(style.Palette.Accent), style.TextColor(style.Palette.Text))
 	}
-	if btn.Hovered() && !disabled {
-		btn.BorderColor(colors.border).Background(t.Surface)
-		ink = t.Text
-	}
-	if disabled {
-		btn.Opacity(0.5)
-	}
+	btn := ui.ButtonBase().Role(ui.RoleButton).Label(label).Style(btnStyle...).Disabled(disabled)
 	return btn.Children(func() {
-		ui.Text(c, label).FontSize(11).TextColor(ink).SingleLine().Role(ui.RoleNone)
+		ui.Text(label).Style(style.FontSize(11), style.SingleLine(true)).Role(ui.RoleNone)
 	})
 }
 
-func proofTermFieldRow(c *ui.Context, label string, field func()) {
-	ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, label).FontSize(11).TextColor(c.Theme().TextMuted).Width(38).Shrink(0)
+func proofTermFieldRow(label string, field func()) {
+	ui.Row().Style(style.Width(style.Fill), style.Gap(8), style.Align(style.Center)).Children(func() {
+		ui.Text(label).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.Width(38), style.NoShrink(true))
 		field()
 	})
 }

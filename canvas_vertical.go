@@ -1,6 +1,7 @@
 package main
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/editor"
 )
@@ -52,16 +53,16 @@ func (v *canvasViewState) pruneCardEditors() {
 // canvasVerticalText shows the text of a vertical card. Unless the card is
 // being edited, a shield over the text leaves presses to the card, so it is
 // selected and dragged as a horizontal card is.
-func (a *application) canvasVerticalText(c *ui.Context, id, text, font string, placeholder, editing bool) *canvasCardEditor {
+func (a *application) canvasVerticalText(id, text, font string, placeholder, editing bool) *canvasCardEditor {
 	ce := a.home.view.cardEditor(id, text, font)
-	area := ui.Box(c.Key("vertical text")).Grow(1).MinHeight(0).FillWidth()
+	area := ui.Box().Key("vertical text").Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
 	if placeholder {
-		area.Opacity(.62)
+		area.Style(s.Opacity(float32(.62)))
 	}
 	area.Children(func() {
-		ce.editor.View(c, false)
+		ce.editor.View(false)
 		if !editing {
-			ui.Box(c.Key("shield")).Absolute().Fill()
+			ui.Box().Key("shield").Style(s.Position(s.Absolute), s.Width(s.Fill), s.Height(s.Fill))
 		}
 	})
 	return ce

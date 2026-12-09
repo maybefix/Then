@@ -51,7 +51,7 @@ func TestImageNotationPreview(t *testing.T) {
 		if _, ok := e.imageAt(cell.X+cell.W/2, cell.Y+cell.H/2); !ok {
 			t.Fatalf("imageAt misses %v", cell)
 		}
-		view.Move(cell.X+cell.W/2, cell.Y+cell.H/2)
+		view.MoveTo(ui.Point{X: cell.X + cell.W/2, Y: cell.Y + cell.H/2})
 		view.Frame()
 		if _, ok := view.AccessByRole(ui.RoleTooltip, "画像のプレビュー"); ok {
 			t.Fatal("preview shown before the delay")

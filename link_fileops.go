@@ -58,6 +58,7 @@ func (a *application) followMovedLinks(before *document.LinkIndex, err error, fr
 	finish := func() {
 		a.busy = false
 		a.links.refresh = true
+		a.updateLinkIndex()
 		a.projectSearch.invalidateDisk()
 		if result.updated > 0 {
 			message = strings.TrimSuffix(message, "しました") + fmt.Sprintf("し、%dファイルのリンクを書き換えました", result.updated)

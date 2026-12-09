@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
 	"thennative/internal/platform"
@@ -13,8 +14,8 @@ import (
 )
 
 func newTester(e *Editor) *ui.Tester {
-	return ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Fill().Children(func() { e.View(c, false) })
+	return ui.NewTester(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() { e.View(false) })
 	}, 860, 480)
 }
 
@@ -57,9 +58,9 @@ func TestTypingSelectionAndComposition(t *testing.T) {
 	}
 	rect := e.geometry.Cell(0, 1)
 	x, y := rect.X+rect.W/2, rect.Y
-	view.Press(x, y)
-	view.Move(x, y+2*e.geometry.Size)
-	view.Release(x, y+2*e.geometry.Size)
+	view.Press(ui.Point{X: x, Y: y}, 0)
+	view.MoveTo(ui.Point{X: x, Y: y + 2*e.geometry.Size})
+	view.Release(ui.Point{X: x, Y: y + 2*e.geometry.Size})
 	view.Command("copy")
 	if s := view.Clipboard(); s != "日本" {
 		t.Fatalf("copy mouse selection: %q; selection %+v", s, e.Selection())
@@ -102,7 +103,7 @@ func TestExplicitIMECommitAfterUnmark(t *testing.T) {
 func TestScrollAndTypewriter(t *testing.T) {
 	e := New(samples.Text(10000), platform.DefaultFont(), 22)
 	view := newTester(e)
-	view.Scroll(420, 180, 0, 200)
+	view.Scroll(ui.Point{X: 420, Y: 180}, 0, 200)
 	if e.geometry.Scroll <= 0 {
 		t.Fatalf("horizontal scroll: %f", e.geometry.Scroll)
 	}
@@ -153,7 +154,7 @@ func TestSmoothTypewriterFollow(t *testing.T) {
 
 			e.JumpToLine(30)
 			view.Frame()
-			e.wheel(ui.InputEvent{DY: 100})
+			e.wheel(ui.ScrollEvent{DY: 100})
 			manual := e.scroll.offset
 			view.Advance(followDuration)
 			if e.scroll.offset != manual || e.scroll.follow.active {
@@ -180,7 +181,7 @@ func TestSmoothTypewriterFollow(t *testing.T) {
 
 func TestWritingScrollbarAndTypewriterPosition(t *testing.T) {
 	e := New(samples.Text(10000), platform.DefaultFont(), 15)
-	view := ui.NewTester(func(c *ui.Context) { e.WritingView(c, false) }, 720, 520)
+	view := ui.NewTester(func() { e.WritingView(false) }, 720, 520)
 	for _, horizontal := range []bool{false, true} {
 		for _, position := range []float32{.30, .46, .65} {
 			e.SetViewOptions(ViewOptions{
@@ -204,9 +205,9 @@ func TestWritingScrollbarAndTypewriterPosition(t *testing.T) {
 		}
 		selection, scroll := e.Selection(), e.ScrollUnit()
 		if horizontal {
-			view.ClickAt(gutter.X+gutter.W/2, gutter.Y+gutter.H-2)
+			view.ClickAt(ui.Point{X: gutter.X + gutter.W/2, Y: gutter.Y + gutter.H - 2})
 		} else {
-			view.ClickAt(gutter.X+2, gutter.Y+gutter.H/2)
+			view.ClickAt(ui.Point{X: gutter.X + 2, Y: gutter.Y + gutter.H/2})
 		}
 		if e.ScrollUnit() == scroll || e.Selection() != selection {
 			t.Fatalf("horizontal=%v: scrollbar did not scroll independently of selection", horizontal)
@@ -232,5 +233,33 @@ func TestPerformanceSamples(t *testing.T) {
 			t.Logf("edit=%s layout=%s (%d paragraphs, %d runes) draw-CPU=%s (%d cells) Go-heap=%d bytes",
 				m.Edit, m.Layout, m.Paragraphs, m.Runes, m.Draw, m.DrawCells, m.HeapBytes)
 		})
+	}
+}
+
+func TestEditorRetainedWorkBudget(t *testing.T) {
+	e := New(samples.Text(10000), platform.DefaultFont(), 15)
+	view := ui.NewTester(func() { e.WritingView(false) }, 720, 520)
+	view.Frame()
+	before := view.Stats()
+	view.Type("あいうえお")
+	view.Compose("にほんご", 4)
+	view.Type("日本語")
+	view.Key(0, ui.KeyDown)
+	view.Scroll(ui.Point{X: 360, Y: 260}, 0, 120)
+	after := view.Stats()
+	if made := after.Made - before.Made; made != 0 {
+		t.Errorf("typing/IME/scroll created %d UI nodes, want 0", made)
+	}
+	if shaped := after.Shaped - before.Shaped; shaped != 0 {
+		t.Errorf("typing/IME/scroll shaped %d UI text nodes, want 0", shaped)
+	}
+	if u := view.Untracked(); len(u) > 0 {
+		t.Errorf("untracked reads: %v", u)
+	}
+	if st := view.StaticEffects(); len(st) > 0 {
+		t.Errorf("static effects: %v", st)
+	}
+	if w := view.OwnedWrites(); len(w) > 0 {
+		t.Errorf("owned writes: %v", w)
 	}
 }

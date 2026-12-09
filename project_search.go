@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"golang.org/x/text/collate"
 	"golang.org/x/text/language"
@@ -147,6 +148,7 @@ func (a *application) startProjectSearch() {
 			s.running = false
 			if request.diskRevision != s.diskRevision {
 				a.startProjectSearch()
+				a.search.bump()
 				return
 			}
 			if corpus != nil && corpus.matches(s.request) {
@@ -157,6 +159,7 @@ func (a *application) startProjectSearch() {
 			} else {
 				a.startProjectSearch()
 			}
+			a.search.bump()
 		})
 	}()
 }
@@ -331,12 +334,14 @@ func (a *application) jumpToProjectMatch(group projectSearchGroup, match documen
 				return
 			}
 			a.status = "原稿が変更されたため、検索結果を更新します"
+			a.bumpStatus()
 		}
 		a.projectSearch.invalidateDisk()
+		a.search.bump()
 	})
 }
 
-func (a *application) projectSearchResults(c *ui.Context, result projectSearchOutcome, scope searchScope, query string, running, disabled bool) {
+func (a *application) projectSearchResults(result projectSearchOutcome, scope searchScope, query string, running, disabled bool) {
 	if result.err != nil {
 		return
 	}
@@ -348,47 +353,48 @@ func (a *application) projectSearchResults(c *ui.Context, result projectSearchOu
 				message = "検索中"
 			}
 		}
-		ui.Text(c, message).FontSize(12).TextColor(c.Theme().TextMuted).Padding(10, 14)
+		ui.Text(message).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.Padding(10, 14))
 		return
 	}
-	ui.Column(c).Padding(0, 6, 12).Gap(8).Children(func() {
+	ui.Column().Style(style.Padding(0, 6, 12), style.Gap(8)).Children(func() {
 		for _, group := range result.groups {
-			key := c.Key(group.entry.Path)
-			ui.Column(key).Gap(1).Children(func() {
+			group := group
+			ui.Column().Key(group.entry.Path).Style(style.Gap(1)).Children(func() {
 				name := group.entry.Name
 				if scope == searchLibrary {
 					name = projectScopeName(group.project) + " › " + name
 				}
-				searchResultHeader(key, name, group.count, group.entry.Path)
+				searchResultHeader(name, group.count, group.entry.Path)
 				if group.propertyExcerpt != "" {
-					a.propertySearchResultRow(key, group, disabled)
+					a.propertySearchResultRow(group, disabled)
 				}
 				for i, match := range group.matches {
-					searchResultRow(key.Key(i), group.text, match, &group.outline, group.entry.Path, disabled, func() {
+					match := match
+					searchResultRow(group.text, match, &group.outline, group.entry.Path, disabled, func() {
 						a.jumpToProjectMatch(group, match)
-					})
+					}).Key(i)
 				}
 			})
 		}
 		if result.total > result.shown {
-			searchLimitNotice(c, result.shown)
+			searchLimitNotice(result.shown)
 		}
 	})
 }
 
-func (a *application) propertySearchResultRow(c *ui.Context, group projectSearchGroup, disabled bool) {
-	button := panelButton(c.Key("property match"), "1行 1列", 0, 45, disabled).FillWidth().
-		Column().AlignItems(ui.Stretch).Justify(ui.Center).Gap(4).Padding(0, 8, 0, 14).Radius(5).
-		Description(group.propertyExcerpt).Tooltip(group.entry.Path)
-	if button.Hovered() {
-		button.Background(panelTheme(c).strong)
-	}
+func (a *application) propertySearchResultRow(group projectSearchGroup, disabled bool) {
+	colors := panelTheme()
+	button := panelButton("1行 1列", 0, 45, disabled).Key("property").Style(
+		style.Width(style.Fill), style.Direction(style.Vertical), style.Align(style.Stretch),
+		style.Justify(style.Center), style.Gap(4), style.Padding(0, 8, 0, 14), style.Radius(5),
+		style.Hover(style.Background(colors.strong)),
+	).Description(group.propertyExcerpt).Tooltip(group.entry.Path)
 	button.Children(func() {
-		ui.Row(c).Justify(ui.SpaceBetween).Children(func() {
-			ui.Text(c, "本文").FontSize(10).TextColor(panelTheme(c).faint).Role(ui.RoleNone)
-			ui.Text(c, "1行 1列").FontSize(10).TextColor(panelTheme(c).faint).Role(ui.RoleNone)
+		ui.Row().Style(style.Justify(style.SpaceBetween)).Children(func() {
+			ui.Text("本文").Style(style.FontSize(10), style.TextColor(colors.faint)).Role(ui.RoleNone)
+			ui.Text("1行 1列").Style(style.FontSize(10), style.TextColor(colors.faint)).Role(ui.RoleNone)
 		})
-		ui.Text(c, group.propertyExcerpt).FontSize(11).TextColor(c.Theme().TextMuted).SingleLine().Ellipsis("…").MinWidth(0).Role(ui.RoleNone)
+		ui.Text(group.propertyExcerpt).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0)).Role(ui.RoleNone)
 	}).OnClick(func() {
 		a.jumpToProjectMatch(group, document.Match{})
 	})

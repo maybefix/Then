@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
@@ -50,7 +51,11 @@ func TestTidyDialog(t *testing.T) {
 	if err := view.RightClick("縦書き本文"); err != nil {
 		t.Fatal(err)
 	}
-	if err := view.ChooseMenuItem("行の操作", "原稿を整える..."); err != nil {
+	if err := view.Hover("行の操作"); err != nil {
+		t.Fatal(err)
+	}
+	view.Advance(250 * time.Millisecond)
+	if err := view.Click("原稿を整える..."); err != nil {
 		t.Fatal(err)
 	}
 	view.Frame()

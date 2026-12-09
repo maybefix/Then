@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -40,9 +41,9 @@ func (p *writingPalette) applyBackdrop(shown bool) {
 	if !p.backdrop {
 		return
 	}
-	p.canvasBg = ui.Transparent
+	p.canvasBg = s.Transparent
 	p.sidebarGrad = &acrylicTransparent
-	p.layer, p.card, p.stroke = ui.Hex(p.def.layer), ui.Hex(p.def.card), ui.Hex(p.def.stroke)
+	p.layer, p.card, p.stroke = s.Hex(p.def.layer), s.Hex(p.def.card), s.Hex(p.def.stroke)
 }
 
 // isFluentTheme reports whether id is one of the Fluent themes.
@@ -56,23 +57,69 @@ func isFluentTheme(id string) bool { return strings.HasPrefix(id, "fluent-") }
 func applyFluentTokens(t *ui.Theme, dark bool) {
 	t.Focus = t.Text
 	if dark {
-		t.SurfaceHover = ui.Hex("#ffffff0f")
+		t.SurfaceHover = s.Hex("#ffffff0f")
 	} else {
-		t.SurfaceHover = ui.Hex("#0000000a")
+		t.SurfaceHover = s.Hex("#0000000a")
 	}
 }
 
 // fluentPill draws Fluent's selection indicator: a 3 DIP accent pill, 16
 // DIPs long, at the start of a selected list item (vertical) or under a
 // selected navigation item (horizontal), as NavigationView and ListView do.
-func fluentPill(p *ui.Painter, r ui.Rect, accent ui.Color, horizontal bool) {
+func fluentPill(p *ui.Painter, r ui.Rect, accent s.Color, horizontal bool) {
 	if horizontal {
 		w := min(float32(16), r.W)
-		p.Fill(ui.Rect{X: r.X + (r.W-w)/2, Y: r.Y + r.H - 3, W: w, H: 3}, accent, 1.5)
+		p.Fill(ui.Rect{X: r.X + (r.W-w)/2, Y: r.Y + r.H - 3, W: w, H: 2.5}, accent, 1.25)
 		return
 	}
 	h := min(float32(16), r.H-6)
 	p.Fill(ui.Rect{X: r.X, Y: r.Y + (r.H-h)/2, W: 3, H: h}, accent, 1.5)
+}
+
+// fluentTaskbarChipStyle returns the Fluent 2 surface and 1 DIP control border
+// for a panel taskbar chip so adjacent open and minimized chips remain clearly
+// separated over both Mica and solid fallbacks.
+func fluentTaskbarChipStyle(shown bool, pal writingPalette) []s.Attr {
+	dark := pal.def.dark
+	attrs := []s.Attr{s.Radius(4), s.Padding(0, 4), s.BorderWidth(1)}
+	if shown {
+		if dark {
+			bg := s.Palette.Background
+			border := s.Hex("#ffffff24")
+			if pal.backdrop {
+				bg = pal.card
+				border = s.Hex("#ffffff28")
+			}
+			attrs = append(attrs, s.Background(bg), s.BorderColor(border), s.Hover(s.Background(s.Hex("#ffffff1c"))))
+		} else {
+			bg := s.Palette.Background
+			border := s.Hex("#0000001e")
+			if pal.backdrop {
+				bg = pal.card
+				border = s.Hex("#0000001e")
+			}
+			attrs = append(attrs, s.Background(bg), s.BorderColor(border), s.Hover(s.Background(s.Hex("#ffffffd8"))))
+		}
+		return attrs
+	}
+	if dark {
+		bg := s.Hex("#ffffff0a")
+		border := s.Hex("#ffffff1a")
+		hover := s.Hex("#ffffff16")
+		if pal.backdrop {
+			bg = s.Hex("#ffffff0d")
+		}
+		attrs = append(attrs, s.Background(bg), s.BorderColor(border), s.Hover(s.Background(hover)))
+	} else {
+		bg := s.Hex("#ffffff66")
+		border := s.Hex("#00000016")
+		hover := s.Hex("#ffffffa8")
+		if !pal.backdrop {
+			bg = s.Hex("#ffffff7a")
+		}
+		attrs = append(attrs, s.Background(bg), s.BorderColor(border), s.Hover(s.Background(hover)))
+	}
+	return attrs
 }
 
 // fluentSelectedRow styles a selected row of a Fluent list: a subtle fill,
@@ -81,13 +128,13 @@ func fluentSelectedRow(row ui.Element, t *ui.Theme, strong bool) {
 	fill := t.SurfaceHover
 	if strong {
 		if t.Dark {
-			fill = ui.Hex("#ffffff15")
+			fill = s.Hex("#ffffff15")
 		} else {
-			fill = ui.Hex("#00000010")
+			fill = s.Hex("#00000010")
 		}
 	}
 	accent := t.Accent
-	row.Background(fill).Radius(4)
+	row.Style(s.Background(fill), s.Radius(4))
 	if strong {
 		row.Draw(func(p *ui.Painter, r ui.Rect) { fluentPill(p, r, accent, false) })
 	}
@@ -102,8 +149,8 @@ func (p writingPalette) liquidGlass(el ui.Element, radius float32) {
 	if p.def.dark {
 		lit, dim, sheen = .42, .08, .09
 	}
-	white := ui.Hex("#ffffff")
-	el.Border(1, p.stroke).BorderConicGradient(ui.ConicGradient{Angle: 0, Stops: []ui.GradientStop{
+	white := s.Hex("#ffffff")
+	el.Style(s.BorderWidth(1), s.BorderColor(p.stroke), ui.BorderGradient(ui.ConicGradient{Angle: 0, Stops: []ui.GradientStop{
 		{Color: white.Alpha(dim), At: 0},
 		{Color: white.Alpha(dim), At: .05},
 		{Color: white.Alpha(lit * .55), At: .375},
@@ -111,7 +158,7 @@ func (p writingPalette) liquidGlass(el ui.Element, radius float32) {
 		{Color: white.Alpha(dim), At: .7},
 		{Color: white.Alpha(lit), At: .875},
 		{Color: white.Alpha(dim), At: 1},
-	}})
+	}}))
 	el.Draw(func(pp *ui.Painter, r ui.Rect) {
 		band := min(r.H, 64)
 		pp.FillGradient(ui.Rect{X: r.X, Y: r.Y, W: r.W, H: band}, ui.LinearGradient{Angle: 180, Stops: []ui.GradientStop{

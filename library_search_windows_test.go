@@ -91,7 +91,7 @@ func TestLibrarySearchComparison(t *testing.T) {
 				showOpenDialog: func(mygo.OpenDialogOptions) ([]string, error) { return []string{folder}, nil }}
 			app.settings.family, app.settings.horizontal, app.settings.typewriter = "MS Mincho", mode.horizontal, false
 			original := app.addTab(body, file)
-			view := ui.NewTester(app.view, mode.width, mode.height)
+			view := ui.NewTester(app.view, float32(mode.width), float32(mode.height))
 			view.SetScale(mode.scale)
 			view.UseScreenReader()
 			click := func(label string) {
@@ -167,7 +167,7 @@ func TestLibrarySearchComparison(t *testing.T) {
 			}
 			find("海辺の試料作品 › 00-序章.txt")
 			if dir := os.Getenv("THEN_LIBRARY_SEARCH_SCREENSHOTS"); dir != "" {
-				view.Move(0, 0)
+				view.MoveTo(ui.Point{X: 0, Y: 0})
 				capture, err := os.Create(filepath.Join(dir, "go-library-search-"+mode.name+"-results.png"))
 				if err != nil {
 					t.Fatal(err)
@@ -217,7 +217,7 @@ func TestLibrarySearchComparison(t *testing.T) {
 			jump := func(path, label, wantText string, wantTabs int) {
 				t.Helper()
 				x, y := panel.X+panel.W/2, panel.Y+panel.H-40
-				view.Scroll(x, y, 0, -2000)
+				view.Scroll(ui.Point{X: x, Y: y}, 0, -2000)
 				for range 18 {
 					for _, item := range view.AccessAll() {
 						bounds := item.Bounds
@@ -226,7 +226,7 @@ func TestLibrarySearchComparison(t *testing.T) {
 							center < panel.Y+178 || center > panel.Y+panel.H-12 {
 							continue
 						}
-						view.ClickAt(bounds.X+bounds.W/2, center)
+						view.ClickAt(ui.Point{X: bounds.X + bounds.W/2, Y: center})
 						settle()
 						selection := app.active.editor.Selection()
 						text, _ := app.active.editor.TextForRange(selection.Range)
@@ -235,7 +235,7 @@ func TestLibrarySearchComparison(t *testing.T) {
 						}
 						return
 					}
-					view.Scroll(x, y, 0, 82)
+					view.Scroll(ui.Point{X: x, Y: y}, 0, 82)
 				}
 				t.Fatalf("could not reach %q in %s", label, path)
 			}

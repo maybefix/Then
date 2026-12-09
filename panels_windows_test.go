@@ -35,7 +35,7 @@ func TestFloatingPanels(t *testing.T) {
 			app.settings.horizontal, app.settings.typewriter = mode.horizontal, false
 			original := panelSample + strings.Repeat("浜辺を歩く。波音が聞こえる。\n", 80)
 			tab := app.addTab(original, document.File{Path: "海辺の記録.md"})
-			v := ui.NewTester(app.view, mode.width, mode.height)
+			v := ui.NewTester(app.view, float32(mode.width), float32(mode.height))
 			v.SetScale(mode.scale)
 			const outline, search = "ファイル・見出しパネル", "検索パネル"
 			find := func(label string) ui.Rect {
@@ -60,10 +60,10 @@ func TestFloatingPanels(t *testing.T) {
 			}
 			drag := func(r ui.Rect, dx, dy float32) {
 				x, y := r.X+r.W-9, r.Y+r.H/2
-				v.Press(x, y)
-				v.Move(x+dx/2, y+dy/2)
-				v.Move(x+dx, y+dy)
-				v.Release(x+dx, y+dy)
+				v.Press(ui.Point{X: x, Y: y}, 0)
+				v.MoveTo(ui.Point{X: x + dx/2, Y: y + dy/2})
+				v.MoveTo(ui.Point{X: x + dx, Y: y + dy})
+				v.Release(ui.Point{X: x + dx, Y: y + dy})
 			}
 
 			// Start with a selection, scroll offset, and an undoable edit.
@@ -119,22 +119,22 @@ func TestFloatingPanels(t *testing.T) {
 			}
 			grip := find(search + "を移動")
 			x, y := grip.X+grip.W/2, grip.Y+5
-			v.Press(x, y)
-			v.Release(x, y)
+			v.Press(ui.Point{X: x, Y: y}, 0)
+			v.Release(ui.Point{X: x, Y: y})
 			if app.panels.front() != &app.panels.search {
 				t.Fatal("pressing the search title did not raise the search panel")
 			}
 			// Press where the search is above the outline's title bar.
 			x, y = right.X+12, moved.Y+12
-			v.Press(x, y)
-			v.Release(x, y)
+			v.Press(ui.Point{X: x, Y: y}, 0)
+			v.Release(ui.Point{X: x, Y: y})
 			if app.panels.front() != &app.panels.search {
 				t.Fatal("a pointer press went through the front panel")
 			}
 			grip = find(outline + "を移動")
 			x, y = grip.X+2, grip.Y+grip.H/2
-			v.Press(x, y)
-			v.Release(x, y)
+			v.Press(ui.Point{X: x, Y: y}, 0)
+			v.Release(ui.Point{X: x, Y: y})
 			if app.panels.front() != &app.panels.outline {
 				t.Fatal("pressing the exposed outline did not raise it")
 			}
@@ -151,8 +151,8 @@ func TestFloatingPanels(t *testing.T) {
 				t.Fatalf("resizing the search panel: %+v, started at %+v", resizedSearch, right)
 			}
 			searchGrip := find(search + "を移動")
-			v.Press(searchGrip.X+20, searchGrip.Y+10)
-			v.Move(searchGrip.X-10, searchGrip.Y+36)
+			v.Press(ui.Point{X: searchGrip.X + 20, Y: searchGrip.Y + 10}, 0)
+			v.MoveTo(ui.Point{X: searchGrip.X - 10, Y: searchGrip.Y + 36})
 			v.CancelPress()
 			if find(search) != resizedSearch {
 				t.Fatal("canceling a drag did not restore the panel position")
@@ -184,7 +184,7 @@ func TestFloatingPanels(t *testing.T) {
 			find(search)
 			verifyBody()
 
-			v.SetSize(480, 420)
+			v.Resize(480, 420)
 			for _, label := range []string{outline, search} {
 				r := find(label)
 				if r.X < 0 || r.Y < 71 || r.X+r.W > 480.1 || r.Y+r.H > 370.1 {
@@ -207,7 +207,7 @@ func TestFloatingPanels(t *testing.T) {
 				t.Fatal("Redo after closing the panels did not restore the edit")
 			}
 			v.Key(ui.Cmd, ui.KeyZ)
-			v.SetSize(mode.width, mode.height)
+			v.Resize(float32(mode.width), float32(mode.height))
 			launchPanel(t, v, outlinePanelTitle)
 			switchFilePanel(t, v, fileTreeTitle, documentOutlineTitle)
 			launchPanel(t, v, searchPanelTitle)
@@ -330,7 +330,7 @@ func TestWritingPanelDocumentComparison(t *testing.T) {
 			app := &application{settings: defaultWritingSettings(), theme: mode.theme}
 			app.settings.horizontal, app.settings.typewriter = mode.horizontal, false
 			tab := app.addTab(text, file)
-			v := ui.NewTester(app.view, mode.width, mode.height)
+			v := ui.NewTester(app.view, float32(mode.width), float32(mode.height))
 			v.SetScale(mode.scale)
 			v.UseScreenReader()
 
@@ -471,17 +471,17 @@ func TestWritingPanelDocumentComparison(t *testing.T) {
 				tab.editor.Selection() != selection || tab.editor.ScrollUnit() != scroll {
 				t.Fatal("opening with a single-line selection did not preserve the body and fill the query")
 			}
-			v.ClickAt(popup.X+400, popup.Y+18)
+			v.ClickAt(ui.Point{X: popup.X + 400, Y: popup.Y + 18})
 			if app.searchOptions.IncludeComments {
 				t.Fatal("the quick-find comment toggle did not update the floating search")
 			}
-			v.ClickAt(popup.X+400, popup.Y+18)
-			v.ClickAt(popup.X+434, popup.Y+18)
+			v.ClickAt(ui.Point{X: popup.X + 400, Y: popup.Y + 18})
+			v.ClickAt(ui.Point{X: popup.X + 434, Y: popup.Y + 18})
 			if got := find("ファイル内検索・置換"); got.H != 116 {
 				t.Fatalf("expanded quick find height = %v", got.H)
 			}
 			capture("quick")
-			v.ClickAt(popup.X+434, popup.Y+18)
+			v.ClickAt(ui.Point{X: popup.X + 434, Y: popup.Y + 18})
 			if got := find("ファイル内検索・置換"); got != popup {
 				t.Fatalf("collapsing quick find left bounds %+v", got)
 			}

@@ -151,7 +151,7 @@ func newPortalHarness(t *testing.T, mode portalMode, fx portalFixture, state app
 	h.app.settings.family, h.app.settings.horizontal, h.app.settings.typewriter = "MS Mincho", mode.horizontal, false
 	h.app.addTab("", document.File{})
 	h.app.startPortal()
-	h.view = ui.NewTester(h.app.view, mode.width, mode.height)
+	h.view = ui.NewTester(h.app.view, float32(mode.width), float32(mode.height))
 	h.view.SetScale(mode.scale)
 	h.view.UseScreenReader()
 	return h
@@ -166,13 +166,13 @@ func (h *portalHarness) click(label string) {
 }
 
 // clickRole clicks the element with the role and name, not a text showing the same words.
-func (h *portalHarness) clickRole(role ui.Role, name string) {
+func (h *portalHarness) clickRole(role ui.AccessRole, name string) {
 	h.t.Helper()
 	item, ok := h.view.AccessByRole(role, name)
 	if !ok || item.Bounds.W == 0 {
 		h.t.Fatalf("missing %v %q", role, name)
 	}
-	h.view.ClickAt(item.Bounds.X+item.Bounds.W/2, item.Bounds.Y+item.Bounds.H/2)
+	h.view.ClickAt(ui.Point{X: item.Bounds.X + item.Bounds.W/2, Y: item.Bounds.Y + item.Bounds.H/2})
 	h.settle()
 }
 
@@ -238,7 +238,7 @@ func (h *portalHarness) capture(state string) {
 	if dir == "" {
 		return
 	}
-	h.view.Move(0, 0)
+	h.view.MoveTo(ui.Point{X: 0, Y: 0})
 	h.view.Frame()
 	f, err := os.Create(filepath.Join(dir, "go-portal-"+h.mode.name+"-"+state+".png"))
 	if err != nil {
@@ -321,7 +321,7 @@ func portalHistory(t *testing.T, mode portalMode) {
 	h.find("3分前")
 	h.find("2時間前")
 	h.find("昨日")
-	if item, ok := h.view.Access("次回から前回のライブラリ・作品を直接開く"); !ok || item.Checked {
+	if item, ok := h.view.AccessNamed("次回から前回のライブラリ・作品を直接開く"); !ok || item.Checked {
 		t.Fatal("skip setting missing or checked")
 	}
 	h.logBounds("portal", "前回の執筆を続ける 海辺の試料作品", "新しい原稿を始める", "フォルダを開く", "履歴を消去",
@@ -382,7 +382,7 @@ func portalDeleted(t *testing.T, mode portalMode) {
 	h.click("履歴を消去")
 	h.find("最近開いたライブラリや作品はありません。")
 	h.missing(message)
-	if item, ok := h.view.Access("前回の執筆を続ける"); !ok || !item.Disabled {
+	if item, ok := h.view.AccessNamed("前回の執筆を続ける"); !ok || !item.Disabled {
 		t.Fatal("continue stayed enabled without a last work")
 	}
 	if state := readState(t, h.app); state.LastWorkspacePath != "" || len(state.RecentWorkspaces) != 0 {
@@ -406,10 +406,10 @@ func portalSetup(t *testing.T, mode portalMode) {
 		"新しいフォルダ " + filepath.Join(fx.parent, "わたしの作品集") + " を作ります。"} {
 		h.find(text)
 	}
-	if item, ok := h.view.Access("ライブラリ名"); !ok || item.Value != "わたしの作品集" || h.app.setup.name != "わたしの作品集" {
+	if item, ok := h.view.AccessByRole(ui.RoleTextField, "ライブラリ名"); !ok || item.Value != "わたしの作品集" || h.app.setup.name != "わたしの作品集" {
 		t.Fatalf("library name field %q %q", item.Value, h.app.setup.name)
 	}
-	if item, ok := h.view.Access("単独の試料作品 " + fx.outside); !ok || !item.Checked {
+	if item, ok := h.view.AccessNamed("単独の試料作品 " + fx.outside); !ok || !item.Checked {
 		t.Fatal("the outside work is not a selected candidate")
 	}
 	h.logBounds("setup", "ライブラリを準備します", "ライブラリ名", "作成する場所 "+fx.parent, "変更…",
@@ -430,7 +430,7 @@ func portalSetup(t *testing.T, mode portalMode) {
 	h.picks = []string{fx.plain}
 	h.click("＋ ほかの作品フォルダを追加…")
 	h.find("作成して2件を取り込む")
-	if item, ok := h.view.Access("ただのフォルダ " + fx.plain); !ok || !item.Checked {
+	if item, ok := h.view.AccessNamed("ただのフォルダ " + fx.plain); !ok || !item.Checked {
 		t.Fatal("the added folder is not a selected candidate")
 	}
 	h.click("あとで")
@@ -762,7 +762,7 @@ func portalOpenFolder(t *testing.T, mode portalMode) {
 	if h.app.setup == nil {
 		t.Fatal("新しいライブラリを作って取り込む did not open setup")
 	}
-	if item, ok := h.view.Access("ただのフォルダ " + fx.plain); !ok || !item.Checked {
+	if item, ok := h.view.AccessNamed("ただのフォルダ " + fx.plain); !ok || !item.Checked {
 		t.Fatal("the chosen folder is not the setup candidate")
 	}
 	h.click("あとで")

@@ -2,8 +2,6 @@ package plugin
 
 import (
 	"time"
-
-	"github.com/egoist/mygo/ui"
 )
 
 // MoveCursorTarget specifies where Host.MoveCursor should navigate.
@@ -38,9 +36,9 @@ type Host interface {
 	RegisterCommand(cmd Command, handler func()) (dispose func(), err error)
 
 	// Native MyGo UI surfaces
-	RegisterToolView(view View, render func(c *ui.Context)) (dispose func(), err error)
-	RegisterScreen(screen Screen, render func(c *ui.Context)) (dispose func(), err error)
-	RegisterModal(modal Modal, render func(c *ui.Context)) (dispose func(), err error)
+	RegisterToolView(view View, render func()) (dispose func(), err error)
+	RegisterScreen(screen Screen, render func()) (dispose func(), err error)
+	RegisterModal(modal Modal, render func()) (dispose func(), err error)
 	OpenView(id string) error
 	OpenModal(id string) error
 	CloseModal(id string) bool

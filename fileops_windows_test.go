@@ -97,7 +97,7 @@ func newFileOpsHarness(t *testing.T, mode struct {
 		t.Fatal(err)
 	}
 	app.setProject(project)
-	view := ui.NewTester(app.view, mode.width, mode.height)
+	view := ui.NewTester(app.view, float32(mode.width), float32(mode.height))
 	view.SetScale(mode.scale)
 	view.UseScreenReader()
 	app.openPanel(&app.panels.outline)
@@ -129,7 +129,7 @@ func (h *fileOpsHarness) menu(path, item string) {
 	h.t.Helper()
 	h.reveal(path)
 	r := h.row(path).Bounds
-	h.view.RightClickAt(r.X+r.W/2, r.Y+r.H/2)
+	h.view.RightClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	if err := h.view.ChooseMenuItem(item); err != nil {
 		h.t.Fatalf("%s %s: %v (menu %v)", path, item, err, h.view.Menu())
 	}
@@ -148,7 +148,7 @@ func (h *fileOpsHarness) fill(label, value string) {
 	h.t.Helper()
 	for _, item := range h.view.AccessAll() {
 		if item.Name == label && item.Role == ui.RoleTextField {
-			h.view.ClickAt(item.Bounds.X+item.Bounds.W/2, item.Bounds.Y+item.Bounds.H/2)
+			h.view.ClickAt(ui.Point{X: item.Bounds.X + item.Bounds.W/2, Y: item.Bounds.Y + item.Bounds.H/2})
 			break
 		}
 	}
@@ -186,7 +186,7 @@ func (h *fileOpsHarness) open(path string) {
 	h.t.Helper()
 	h.reveal(path)
 	r := h.row(path).Bounds
-	h.view.ClickAt(r.X+r.W/3, r.Y+r.H/2)
+	h.view.ClickAt(ui.Point{X: r.X + r.W/3, Y: r.Y + r.H/2})
 	h.finishFileAction()
 	h.view.Frame()
 }
@@ -194,7 +194,7 @@ func (h *fileOpsHarness) open(path string) {
 // reveal scrolls the tree until path's row is fully shown.
 func (h *fileOpsHarness) reveal(path string) {
 	h.t.Helper()
-	tree, ok := h.view.Access("作品内のファイル")
+	tree, ok := h.view.AccessNamed("作品内のファイル")
 	if !ok {
 		h.t.Fatal("no tree")
 	}
@@ -205,16 +205,16 @@ func (h *fileOpsHarness) reveal(path string) {
 			return // the tree cannot scroll further
 		}
 		last = r
-		tree, _ = h.view.Access("作品内のファイル")
+		tree, _ = h.view.AccessNamed("作品内のファイル")
 		box := tree.Bounds
 		if os.Getenv("THEN_FILEOPS_DEBUG") != "" {
 			h.t.Logf("reveal %v in %v", r, box)
 		}
 		switch {
 		case r.Y+r.H > box.Y+box.H-48:
-			h.view.Scroll(box.X+box.W/2, box.Y+box.H/2, 0, 28)
+			h.view.Scroll(ui.Point{X: box.X + box.W/2, Y: box.Y + box.H/2}, 0, 28)
 		case r.Y < box.Y+48:
-			h.view.Scroll(box.X+box.W/2, box.Y+box.H/2, 0, -28)
+			h.view.Scroll(ui.Point{X: box.X + box.W/2, Y: box.Y + box.H/2}, 0, -28)
 		default:
 			return
 		}
@@ -228,13 +228,13 @@ func (h *fileOpsHarness) drag(from, to string, part float32) {
 	h.reveal(to)
 	h.reveal(from)
 	a, b := h.row(from).Bounds, h.row(to).Bounds
-	tree, _ := h.view.Access("作品内のファイル")
+	tree, _ := h.view.AccessNamed("作品内のファイル")
 	box := tree.Bounds
 	top, bottom := min(a.Y, b.Y), max(a.Y+a.H, b.Y+b.H)
 	if bottom-top <= box.H-48 {
 		// Keep the pointer away from the scroll edges throughout the drag.
 		shift := (top + bottom - 2*box.Y - box.H) / 2
-		h.view.Scroll(box.X+box.W/2, box.Y+box.H/2, 0, shift)
+		h.view.Scroll(ui.Point{X: box.X + box.W/2, Y: box.Y + box.H/2}, 0, shift)
 		h.view.Frame()
 		a, b = h.row(from).Bounds, h.row(to).Bounds
 	}
@@ -243,12 +243,18 @@ func (h *fileOpsHarness) drag(from, to string, part float32) {
 	}
 	x0, y0 := a.X+a.W/3, a.Y+a.H/2
 	x1, y1 := b.X+b.W/3, b.Y+b.H*part
-	h.view.Press(x0, y0)
+	h.view.Press(ui.Point{X: x0, Y: y0}, 0)
 	for i := 1; i <= 8; i++ {
-		h.view.Move(x0+(x1-x0)*float32(i)/8, y0+(y1-y0)*float32(i)/8)
+		h.view.MoveTo(ui.Point{X: x0 + (x1-x0)*float32(i)/8, Y: y0 + (y1-y0)*float32(i)/8})
 		h.view.Frame()
 	}
-	h.view.Release(x1, y1)
+	// If drag auto-scroll shifted the tree in a narrow viewport, aim at the target's live bounds.
+	if live := h.row(to).Bounds; live.H > 0 {
+		x1, y1 = live.X+live.W/3, live.Y+live.H*part
+		h.view.MoveTo(ui.Point{X: x1, Y: y1})
+		h.view.Frame()
+	}
+	h.view.Release(ui.Point{X: x1, Y: y1})
 	h.view.Frame()
 	h.view.Frame()
 }
@@ -259,7 +265,7 @@ func (h *fileOpsHarness) capture(state string) {
 	if dir == "" {
 		return
 	}
-	h.view.Move(0, 0)
+	h.view.MoveTo(ui.Point{X: 0, Y: 0})
 	h.view.Frame()
 	f, err := os.Create(filepath.Join(dir, "go-fileops-"+h.mode+"-"+state+".png"))
 	if err != nil {
@@ -303,13 +309,13 @@ func TestFileTreeOperations(t *testing.T) {
 
 			// Create: context menu, defaults, -2, empty and invalid names.
 			r := h.row(body).Bounds
-			view.RightClickAt(r.X+r.W/2, r.Y+r.H/2)
+			view.RightClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 			if got := view.Menu(); !reflect.DeepEqual(got, []string{"開く", "連続編集で開く", "ファイルを追加", "フォルダを追加", "リネーム", "削除"}) {
 				t.Fatalf("folder menu %v", got)
 			}
 			view.CloseMenu()
 			r = h.row(filepath.Join(body, "02-岬.md")).Bounds
-			view.RightClickAt(r.X+r.W/2, r.Y+r.H/2)
+			view.RightClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 			if got := view.Menu(); !reflect.DeepEqual(got, []string{"開く", "隣のペインで開く", "リネーム", "削除"}) {
 				t.Fatalf("file menu %v", got)
 			}
@@ -453,7 +459,7 @@ func TestFileTreeOperations(t *testing.T) {
 			toggle := func(path string) {
 				h.reveal(path)
 				r := h.row(path).Bounds
-				view.ClickAt(r.X+r.W/3, r.Y+r.H/2)
+				view.ClickAt(ui.Point{X: r.X + r.W/3, Y: r.Y + r.H/2})
 				view.Frame()
 			}
 			toggle(body) // keeps the narrow panel's rows in view

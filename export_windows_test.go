@@ -121,7 +121,7 @@ func TestExportStudioPrintDocxPdfAndSubmission(t *testing.T) {
 	if !ok {
 		t.Fatal("書き出し mode menu item missing")
 	}
-	h.view.ClickAt(item.Bounds.X+item.Bounds.W/2, item.Bounds.Y+item.Bounds.H/2)
+	h.view.ClickAt(ui.Point{X: item.Bounds.X + item.Bounds.W/2, Y: item.Bounds.Y + item.Bounds.H/2})
 	h.view.Frame()
 	h.view.Frame()
 
@@ -216,6 +216,7 @@ func TestExportStudioPrintDocxPdfAndSubmission(t *testing.T) {
 	h.click("プレビューを更新")
 	h.view.Frame()
 	s.imageListOpen = true
+	h.app.bumpScreen()
 	h.view.Frame()
 	writeExportShot(t, "go-export-print-preview-frontmatter", h.view.Image())
 
@@ -358,13 +359,13 @@ func TestExportStudioPrintDocxPdfAndSubmission(t *testing.T) {
 	}
 	x0, y0 := row3.Bounds.X+16, row3.Bounds.Y+18
 	x1, y1 := row1.Bounds.X+16, row1.Bounds.Y+12
-	h.view.Press(x0, y0)
+	h.view.Press(ui.Point{X: x0, Y: y0}, 0)
 	for i := 1; i <= 8; i++ {
-		h.view.Move(x0+(x1-x0)*float32(i)/8, y0+(y1-y0)*float32(i)/8)
+		h.view.MoveTo(ui.Point{X: x0 + (x1-x0)*float32(i)/8, Y: y0 + (y1-y0)*float32(i)/8})
 		h.view.Frame()
 	}
 	writeExportShot(t, "go-export-drag-reorder", h.view.Image())
-	h.view.Release(x1, y1)
+	h.view.Release(ui.Point{X: x1, Y: y1})
 	h.view.Frame()
 	h.view.Frame()
 	if s.sources[0].DisplayName != "03-壊れたメタ.md" || s.sources[1].DisplayName != "01-港の朝.md" || s.sources[2].DisplayName != "02-出航.txt" {
@@ -385,12 +386,12 @@ func TestExportStudioPrintDocxPdfAndSubmission(t *testing.T) {
 	rowBot, _ := h.view.AccessByRole(ui.RoleGroup, "02-出航.txt")
 	dx0, dy0 := rowTop.Bounds.X+16, rowTop.Bounds.Y+18
 	dx1, dy1 := rowBot.Bounds.X+16, rowBot.Bounds.Y+rowBot.Bounds.H-10
-	h.view.Press(dx0, dy0)
+	h.view.Press(ui.Point{X: dx0, Y: dy0}, 0)
 	for i := 1; i <= 8; i++ {
-		h.view.Move(dx0+(dx1-dx0)*float32(i)/8, dy0+(dy1-dy0)*float32(i)/8)
+		h.view.MoveTo(ui.Point{X: dx0 + (dx1-dx0)*float32(i)/8, Y: dy0 + (dy1-dy0)*float32(i)/8})
 		h.view.Frame()
 	}
-	h.view.Release(dx1, dy1)
+	h.view.Release(ui.Point{X: dx1, Y: dy1})
 	h.view.Frame()
 	h.view.Frame()
 	if s.sources[0].DisplayName != "01-港の朝.md" || s.sources[1].DisplayName != "02-出航.txt" || s.sources[2].DisplayName != "03-壊れたメタ.md" {

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -87,14 +88,14 @@ func fallbackFor(r rune) glyphPlacement {
 		return cornerRing
 	case r == '．':
 		return cornerDot
-	case strings.ContainsRune("「」『』（）《》〈〉【】〔〕〖〗〘〙〚〛｛｝［］｟｠()[]{}—―…‥〜～ー－＿ｰ“”‘’", r):
+	case strings.ContainsRune("「」『』（）《》〈〉【】〔〕〖〗〘〙〚〛｛｝［］｟｠()[]{}—―…‥〜～ー－＿ｰ“”‘’＝゠", r):
 		return sideways
 	default:
 		return upright
 	}
 }
 
-func drawGlyph(p *ui.Painter, g glyph, size, x, y float32, color ui.Color) {
+func drawGlyph(p *ui.Painter, g glyph, size, x, y float32, color s.Color) {
 	left, base := x-g.width/2, y+.88*size
 	// The OpenType forms already include the font's placement within the em.
 	switch g.placement {
@@ -106,7 +107,7 @@ func drawGlyph(p *ui.Painter, g glyph, size, x, y float32, color ui.Color) {
 		dx := float32(math.Round(float64(x+center)*scale) / scale)
 		dy := float32(math.Round(float64(center-x)*scale) / scale)
 		turn := ui.Rotation(90).Then(ui.Translation(dx, dy))
-		p.Transform(turn, 0, 0, func() {
+		p.Transform(turn.Around(0, 0), func() {
 			p.Glyphs(g.shaped, left, base, color)
 		})
 	case cornerComma, cornerRing, cornerDot:
@@ -118,7 +119,7 @@ func drawGlyph(p *ui.Painter, g glyph, size, x, y float32, color ui.Color) {
 
 // Keep the fallback inside the upper-right corner of the em regardless of
 // the side bearings and baseline of the font's horizontal punctuation.
-func drawCornerMark(p *ui.Painter, mark glyphPlacement, x, y, size float32, color ui.Color) {
+func drawCornerMark(p *ui.Painter, mark glyphPlacement, x, y, size float32, color s.Color) {
 	switch mark {
 	case cornerComma:
 		path := new(ui.Path).MoveTo(x-.10*size, y-.08*size).

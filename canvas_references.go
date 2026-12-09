@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
 	"thennative/internal/properties"
@@ -125,7 +126,10 @@ func (a *application) canvasRefPreviewFor(board document.CanvasBoardInfo, card d
 		if a.window == nil {
 			apply()
 		} else {
-			a.postFileResult(apply)
+			a.postFileResult(func() {
+				apply()
+				a.bumpScreen()
+			})
 		}
 	}
 	if a.window == nil {
@@ -136,59 +140,57 @@ func (a *application) canvasRefPreviewFor(board document.CanvasBoardInfo, card d
 	return entry
 }
 
-func (a *application) canvasReferenceCard(c *ui.Context, pal canvasColors, board document.CanvasBoardInfo, card document.CanvasCard) {
+func (a *application) canvasReferenceCard(pal canvasColors, board document.CanvasBoardInfo, card document.CanvasCard) {
 	preview := a.canvasRefPreviewFor(board, card)
 	name := strings.TrimSpace(card.Name)
 	if name == "" {
 		name = cmpOr(filepath.Base(filepath.FromSlash(card.SourcePath)), "資料")
 	}
-	ui.Row(c.Key("header")).FillWidth().Height(18).Gap(8).AlignItems(ui.Center).Justify(ui.SpaceBetween).Shrink(0).Children(func() {
+	ui.Row().Key("header").Style(s.Width(s.Fill), s.Height(18), s.Gap(8), s.Align(s.Center), s.Justify(s.SpaceBetween), s.NoShrink(true)).Children(func() {
 		kindInk := pal.accentStrong
 		if preview.missing {
 			kindInk = pal.textSecondary.Alpha(.6)
 		}
-		ui.Text(c, canvasRefKindLabel(card.Kind)).FontSize(10).FontWeight(700).TextColor(kindInk).SingleLine()
+		ui.Text(canvasRefKindLabel(card.Kind)).Style(s.FontSize(10), s.FontWeight(700), s.TextColor(kindInk), s.SingleLine(true))
 		if card.Imported {
-			ui.Text(c, "import").FontSize(10).FontWeight(700).TextColor(pal.textSecondary.Alpha(.72)).SingleLine()
+			ui.Text("import").Style(s.FontSize(10), s.FontWeight(700), s.TextColor(pal.textSecondary.Alpha(.72)), s.SingleLine(true))
 		}
 	})
 	titleInk := pal.text
 	if preview.missing {
 		titleInk = pal.textSecondary.Alpha(.6)
 	}
-	ui.Text(c.Key("title"), name).FontSize(14).FontWeight(700).LineHeight(1.3).TextColor(titleInk).
-		SingleLine().Ellipsis("…").FillWidth().MinWidth(0).Shrink(0)
-	ui.Box(c.Key("preview")).Grow(1).MinHeight(0).FillWidth().Clip().Radius(4).
-		Border(1, pal.borderSubtle.Alpha(.68)).Background(pal.refPreviewBg).Children(func() {
+	ui.Text(name).Key("title").Style(s.FontSize(14), s.FontWeight(700), s.LineHeight(1.3), s.TextColor(titleInk), s.SingleLine(true), s.Ellipsis("…"), s.Width(s.Fill), s.MinWidth(0), s.NoShrink(true))
+	ui.Box().Key("preview").Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Overflow(s.Clip), s.Radius(4), s.BorderWidth(1), s.BorderColor(pal.borderSubtle.Alpha(.68)), s.Background(pal.refPreviewBg)).Children(func() {
 		switch {
 		case preview.missing:
 			// K7: leave the preview area blank when the file is missing.
 		case card.Kind != "text" && card.Kind != "markdown" && card.Kind != "image" && card.Kind != "pdf":
-			ui.Box(c).Fill().Padding(12).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-				ui.Text(c, "未対応の資料です").FontSize(12).TextColor(pal.textSecondary)
+			ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(12), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+				ui.Text("未対応の資料です").Style(s.FontSize(12), s.TextColor(pal.textSecondary))
 			})
 		case preview.loading:
-			ui.Box(c).Fill().Padding(12).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-				ui.Text(c, "読み込み中…").FontSize(12).TextColor(pal.textSecondary)
+			ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(12), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+				ui.Text("読み込み中…").Style(s.FontSize(12), s.TextColor(pal.textSecondary))
 			})
 		case preview.errText != "":
-			ui.Box(c).Fill().Padding(12).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-				ui.Text(c, preview.errText).FontSize(12).TextColor(pal.textSecondary)
+			ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(12), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+				ui.Text(preview.errText).Style(s.FontSize(12), s.TextColor(pal.textSecondary))
 			})
 		case card.Kind == "text" || card.Kind == "markdown":
-			ui.Scroll(c.Key("ref text")).Fill().Padding(10).Children(func() {
-				ui.Text(c, preview.text).FontSize(12).LineHeight(1.6).TextColor(pal.text).FillWidth().MinWidth(0).Role(ui.RoleNone)
+			ui.ScrollView().Key("ref text").Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(10)).TrackScroll(a.scrollState("canvas:ref:" + board.Path + ":" + card.ID)).Children(func() {
+				ui.Text(preview.text).Style(s.FontSize(12), s.LineHeight(1.6), s.TextColor(pal.text), s.Width(s.Fill), s.MinWidth(0)).Role(ui.RoleNone)
 			})
 		case preview.image != nil:
-			ui.Box(c).Fill().Padding(8).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-				ui.Image(c, preview.image).Fill().Fit(ui.ScaleDown).Label(name)
+			ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(8), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+				ui.Image(preview.image).Fit(ui.ScaleDown).Style(s.Width(s.Fill), s.Height(s.Fill)).Label(name)
 			})
 		}
 	})
-	ui.Row(c.Key("footer")).FillWidth().Height(16).Gap(8).AlignItems(ui.Center).Justify(ui.SpaceBetween).Shrink(0).Children(func() {
-		ui.Text(c, card.SourcePath).FontSize(10).FontWeight(700).TextColor(pal.textSecondary).SingleLine().Ellipsis("…").Grow(1).MinWidth(0)
+	ui.Row().Key("footer").Style(s.Width(s.Fill), s.Height(16), s.Gap(8), s.Align(s.Center), s.Justify(s.SpaceBetween), s.NoShrink(true)).Children(func() {
+		ui.Text(card.SourcePath).Style(s.FontSize(10), s.FontWeight(700), s.TextColor(pal.textSecondary), s.SingleLine(true), s.Ellipsis("…"), s.Grow(1), s.MinWidth(0))
 		if size := formatCanvasRefSize(card.Size); size != "" {
-			ui.Text(c, size).FontSize(10).FontWeight(700).TextColor(pal.textSecondary).SingleLine().Shrink(0)
+			ui.Text(size).Style(s.FontSize(10), s.FontWeight(700), s.TextColor(pal.textSecondary), s.SingleLine(true), s.NoShrink(true))
 		}
 	})
 }
@@ -314,7 +316,7 @@ func canvasFileDisplayTitle(slashPath string) string {
 
 // canvasInsertButton renders the topbar "投稿を追加" (embedded) / "資料を追加"
 // (detached) button and its searchable popover (canvasReferencePopover).
-func (a *application) canvasInsertButton(c *ui.Context, pal canvasColors, detached, disabled bool) {
+func (a *application) canvasInsertButton(pal canvasColors, detached, disabled bool) {
 	v := &a.home.view
 	board := a.home.board
 	label := "投稿を追加"
@@ -325,82 +327,100 @@ func (a *application) canvasInsertButton(c *ui.Context, pal canvasColors, detach
 	}
 	allItems := a.canvasInsertItems(detached, "")
 	btnDisabled := disabled || board == nil || len(allItems) == 0
-	button := ui.ButtonBase(c.Key(label)).Label(label).Tooltip(label).Size(34, 42).Shrink(0).Radius(4).Disabled(btnDisabled).Expanded(v.refMenu)
-	ink := pal.textSecondary
+	btnAttrs := []s.Attr{s.Width(34), s.Height(42), s.NoShrink(true), s.Radius(4)}
 	switch {
 	case v.refMenu && !btnDisabled:
-		button.Background(pal.accent).Shadow(0, 0, 0, 1, pal.accent.Alpha(.68))
-		ink = pal.accentText
-	case !btnDisabled && (button.Hovered() || button.Focused()):
-		button.Background(pal.controlHover)
-		ink = pal.text
+		btnAttrs = append(btnAttrs,
+			s.Background(pal.accent),
+			s.Shadow(s.BoxShadow{Spread: 1, Color: pal.accent.Alpha(.68)}),
+			s.TextColor(pal.accentText),
+		)
+	case !btnDisabled:
+		btnAttrs = append(btnAttrs,
+			s.TextColor(pal.textSecondary),
+			s.Hover(s.Background(pal.controlHover), s.TextColor(pal.text)),
+			s.Focused(s.Background(pal.controlHover), s.TextColor(pal.text)),
+		)
+	default:
+		btnAttrs = append(btnAttrs, s.TextColor(pal.textSecondary), s.Opacity(float32(.4)))
 	}
-	if btnDisabled {
-		button.Opacity(.4)
-	}
-	button.Children(func() { ui.Icon(c, canvasGlyphs["reference"]).Size(16, 16).TextColor(ink) })
-	button.OnClick(func() { v.refMenu = !v.refMenu })
+	button := ui.ButtonBase().Key(label).Label(label).Tooltip(label).Style(btnAttrs...).Disabled(btnDisabled).Expanded(v.refMenu)
+	button.Children(func() {
+		ui.Icon(canvasGlyphs["insert"]).Style(s.Width(16), s.Height(16))
+	})
+	button.OnClick(func() {
+		v.refMenu = !v.refMenu
+		a.bumpScreen()
+	})
 	if !v.refMenu || board == nil {
 		return
 	}
 	current := *board
-	filtered := a.canvasInsertItems(detached, v.refQuery)
-	ui.PopoverBase(c.Key("canvas ref popover"), button, &v.refMenu, func(pop ui.Element) {
-		pop.Width(320).Padding(12).Gap(8).Label(label).Role(ui.RoleDialog).
-			Background(pal.inspectorBg).Border(1, pal.toolbarBorder).Radius(4).Shadow(0, 18, 42, 0, pal.shadow)
-		ui.Text(c, label).FontSize(13).FontWeight(720).TextColor(pal.text).Role(ui.RoleHeading)
-		ui.TextInput(c.Key("ref query"), &v.refQuery).Label(placeholder).Placeholder(placeholder).FillWidth().Height(32).
-			FontSize(12).Border(1, pal.toolbarBorder).Radius(4).Background(pal.titleBg)
-		ui.Scroll(c.Key("ref list")).FillWidth().MaxHeight(320).Children(func() {
-			ui.Column(c).FillWidth().Gap(4).Children(func() {
-				if len(filtered) == 0 {
-					ui.Text(c, emptyText).FontSize(12).TextColor(pal.textSecondary).Padding(6, 0, 0)
-					return
-				}
-				limit := min(len(filtered), 40)
-				for _, item := range filtered[:limit] {
-					row := ui.ButtonBase(c.Key("insert:"+item.key)).Label(item.name).Tooltip(item.path).FillWidth().
-						Padding(8).Gap(8).AlignItems(ui.Center).Justify(ui.Start).Radius(4).Border(1, ui.Transparent)
-					if row.Hovered() {
-						row.Border(1, pal.toolbarBorder).Background(pal.controlHover)
+	openSig := bindDialogOpen(&v.refMenu, a.bumpScreen)
+	ui.PopoverBase(button, openSig, func(pop ui.Element) {
+		pop.Key("canvas ref popover").Label(label).Role(ui.RoleDialog).Style(
+			s.Width(320), s.Padding(12), s.Gap(8),
+			s.Background(pal.inspectorBg), s.BorderWidth(1), s.BorderColor(pal.toolbarBorder),
+			s.Radius(4), s.Shadow(s.BoxShadow{X: 0, Y: 18, Blur: 42, Spread: 0, Color: pal.shadow}),
+		)
+		ui.Text(label).Style(s.FontSize(13), s.FontWeight(720), s.TextColor(pal.text)).Role(ui.RoleHeading)
+		querySig := bindField(&v.refQuery)
+		ui.TextInput(querySig).Placeholder(placeholder).Key("ref query").Label(placeholder).Style(s.Width(s.Fill), s.Height(32), s.FontSize(12), s.BorderWidth(1), s.BorderColor(pal.toolbarBorder), s.Radius(4), s.Background(pal.titleBg))
+		ui.ScrollView().Key("ref list").Style(s.Width(s.Fill), s.MaxHeight(320)).TrackScroll(a.scrollState("canvas:ref-list")).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
+				ui.Dynamic(func() {
+					filtered := a.canvasInsertItems(detached, querySig.Get())
+					if len(filtered) == 0 {
+						ui.Text(emptyText).Style(s.FontSize(12), s.TextColor(pal.textSecondary), s.Padding(6, 0, 0))
+						return
 					}
-					row.OnClick(func() {
-						v.refMenu, v.refQuery, v.tool = false, "", ""
-						center := v.world(v.width/2, v.height/2)
-						var card document.CanvasCard
-						switch item.kind {
-						case "reference":
-							card = document.CanvasCard{
-								Type: "reference", Scope: "project", SourcePath: item.ref.SourcePath,
-								Name: item.ref.Name, Kind: item.ref.Kind, Size: item.ref.Size, Imported: item.ref.Imported,
-								X: max(0, center.x-190), Y: max(0, center.y-130), Width: 380, Height: 260,
+					limit := min(len(filtered), 40)
+					for _, item := range filtered[:limit] {
+						row := ui.ButtonBase().Key("insert:"+item.key).Label(item.name).Tooltip(item.path).Style(
+							s.Width(s.Fill), s.Padding(8), s.Gap(8), s.Align(s.Center), s.Justify(s.Start),
+							s.Radius(4), s.BorderWidth(1), s.BorderColor(s.Transparent),
+							s.Hover(s.BorderColor(pal.toolbarBorder), s.Background(pal.controlHover)),
+						)
+						row.OnClick(func() {
+							v.refMenu, v.refQuery, v.tool = false, "", ""
+							center := v.world(v.width/2, v.height/2)
+							var card document.CanvasCard
+							switch item.kind {
+							case "reference":
+								card = document.CanvasCard{
+									Type: "reference", Scope: "project", SourcePath: item.ref.SourcePath,
+									Name: item.ref.Name, Kind: item.ref.Kind, Size: item.ref.Size, Imported: item.ref.Imported,
+									X: max(0, center.x-190), Y: max(0, center.y-130), Width: 380, Height: 260,
+								}
+							case "post":
+								card = document.CanvasCard{
+									Type: "post", Post: item.post.ID,
+									X: max(0, center.x-140), Y: max(0, center.y-90), Width: 280, Height: 180,
+								}
+							default:
+								card = document.CanvasCard{
+									Type: "file", File: item.path,
+									X: max(0, center.x-150), Y: max(0, center.y-120), Width: 300, Height: 240,
+								}
 							}
-						case "post":
-							card = document.CanvasCard{
-								Type: "post", Post: item.post.ID,
-								X: max(0, center.x-140), Y: max(0, center.y-90), Width: 280, Height: 180,
+							if a.applyBoardCard(current, document.CanvasCard{}, card) && a.home.board != nil {
+								created := a.home.board.Cards[len(a.home.board.Cards)-1]
+								a.home.boardSelection, a.home.boardEdge = map[string]bool{created.ID: true}, ""
+								v.bumpSelection()
 							}
-						default:
-							card = document.CanvasCard{
-								Type: "file", File: item.path,
-								X: max(0, center.x-150), Y: max(0, center.y-120), Width: 300, Height: 240,
-							}
-						}
-						if a.applyBoardCard(current, document.CanvasCard{}, card) && a.home.board != nil {
-							created := a.home.board.Cards[len(a.home.board.Cards)-1]
-							a.home.boardSelection, a.home.boardEdge = map[string]bool{created.ID: true}, ""
-						}
-					})
-					row.Children(func() {
-						ui.Text(c, item.label).Width(46).Shrink(0).FontSize(10).FontWeight(800).TextColor(pal.accentStrong).SingleLine().Role(ui.RoleNone)
-						ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-							ui.Text(c, item.name).FontSize(12).FontWeight(700).TextColor(pal.text).SingleLine().Ellipsis("…").MinWidth(0).Role(ui.RoleNone)
-							if item.path != "" {
-								ui.Text(c, item.path).FontSize(10).TextColor(pal.textSecondary).SingleLine().Ellipsis("…").MinWidth(0).Role(ui.RoleNone)
-							}
+							a.bumpScreen()
 						})
-					})
-				}
+						row.Children(func() {
+							ui.Text(item.label).Style(s.Width(46), s.NoShrink(true), s.FontSize(10), s.FontWeight(800), s.TextColor(pal.accentStrong), s.SingleLine(true)).Role(ui.RoleNone)
+							ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+								ui.Text(item.name).Style(s.FontSize(12), s.FontWeight(700), s.TextColor(pal.text), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0)).Role(ui.RoleNone)
+								if item.path != "" {
+									ui.Text(item.path).Style(s.FontSize(10), s.TextColor(pal.textSecondary), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0)).Role(ui.RoleNone)
+								}
+							})
+						})
+					}
+				})
 			})
 		})
 	})
@@ -639,6 +659,7 @@ func (a *application) dropBoardTreeFiles(board document.CanvasBoardInfo, drag tr
 		for _, card := range a.home.board.Cards[len(board.Cards):] {
 			a.home.boardSelection[card.ID] = true
 		}
+		a.home.view.bumpSelection()
 	}
 }
 
@@ -648,11 +669,13 @@ func (a *application) openBoardTransfer(item document.CanvasBoardInfo) {
 	v.boardMenu = false
 	dests := document.LibraryTransferDestinations(a.project.Path)
 	if len(dests) == 0 {
+		a.bumpScreen()
 		return
 	}
 	latest, err := document.ReadCanvasBoard(item.Root, item.Path)
 	if err != nil {
 		v.status = err.Error()
+		a.bumpScreen()
 		return
 	}
 	v.modal = "transfer"
@@ -662,6 +685,7 @@ func (a *application) openBoardTransfer(item document.CanvasBoardInfo) {
 	v.transferMode = "copy"
 	v.transferRefs = "copy"
 	v.transferRefCount = len(document.BoardReferencePaths(latest))
+	a.bumpScreen()
 }
 
 func (a *application) submitBoardTransfer() {
@@ -678,6 +702,7 @@ func (a *application) submitBoardTransfer() {
 	latest, err := document.ReadCanvasBoard(source.Root, source.Path)
 	if err != nil {
 		v.status = "送れませんでした: " + err.Error()
+		a.bumpScreen()
 		return
 	}
 	shown := map[string]document.TransferredFileText{}
@@ -694,6 +719,7 @@ func (a *application) submitBoardTransfer() {
 	copyRefs := v.transferRefs == "copy"
 	if _, err := document.TransferCanvasBoard(latest, dest.Path, copyRefs, shown); err != nil {
 		v.status = "送れませんでした: " + err.Error()
+		a.bumpScreen()
 		return
 	}
 	move := v.transferMode == "move"
@@ -704,20 +730,20 @@ func (a *application) submitBoardTransfer() {
 	} else {
 		v.status = fmt.Sprintf("「%s」を%sへコピーしました", source.Name, dest.Label)
 	}
+	a.bumpScreen()
 }
 
-func (a *application) canvasTransferModal(c *ui.Context, pal canvasColors,
+func (a *application) canvasTransferModal(pal canvasColors,
 	button func(string, bool, bool, bool) ui.Element, header func(string, string), footer func(func())) {
 	v := &a.home.view
 	header(fmt.Sprintf("「%s」を移動・コピー", v.modalBoard.Name), "")
 	selectField := func(label, current string, menu func(*ui.Menu)) {
-		ui.Column(c.Key("transfer:" + label)).FillWidth().Gap(6).Children(func() {
-			ui.Text(c, label).FontSize(12).TextColor(pal.textSecondary)
-			ui.ButtonBase(c.Key("select:"+label)).Label(label).Tooltip(current).FillWidth().Height(36).Padding(0, 10).
-				Justify(ui.SpaceBetween).AlignItems(ui.Center).Border(1, pal.toolbarBorder).Radius(4).Background(pal.titleBg).
+		ui.Column().Key("transfer:"+label).Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+			ui.Text(label).Style(s.FontSize(12), s.TextColor(pal.textSecondary))
+			ui.ButtonBase().Key("select:"+label).Label(label).Tooltip(current).Style(s.Width(s.Fill), s.Height(36), s.Padding(0, 10), s.Justify(s.SpaceBetween), s.Align(s.Center), s.BorderWidth(1), s.BorderColor(pal.toolbarBorder), s.Radius(4), s.Background(pal.titleBg)).
 				PopoverMenuButton(menu).Children(func() {
-				ui.Text(c, current).FontSize(13).TextColor(pal.text).SingleLine().Ellipsis("…").Grow(1).MinWidth(0).Role(ui.RoleNone)
-				ui.Icon(c, canvasGlyphs["chevronDown"]).Size(14, 14).TextColor(pal.textSecondary)
+				ui.Text(current).Style(s.FontSize(13), s.TextColor(pal.text), s.SingleLine(true), s.Ellipsis("…"), s.Grow(1), s.MinWidth(0)).Role(ui.RoleNone)
+				ui.Icon(canvasGlyphs["chevronDown"]).Style(s.Width(14), s.Height(14), s.TextColor(pal.textSecondary))
 			})
 		})
 	}
@@ -730,9 +756,10 @@ func (a *application) canvasTransferModal(c *ui.Context, pal canvasColors,
 	}
 	selectField("送り先", destLabel, func(m *ui.Menu) {
 		for _, d := range v.transferDests {
-			if m.Item(d.Label).Radio(samePath(d.Path, v.transferDest)).Chosen() {
+			m.Item(d.Label).Radio(samePath(d.Path, v.transferDest)).OnClick(func() {
 				v.transferDest = d.Path
-			}
+				a.bumpScreen()
+			})
 		}
 	})
 	modeLabel := "コピー（元に残す）"
@@ -740,12 +767,14 @@ func (a *application) canvasTransferModal(c *ui.Context, pal canvasColors,
 		modeLabel = "移動（元のボードはゴミ箱へ）"
 	}
 	selectField("方法", modeLabel, func(m *ui.Menu) {
-		if m.Item("コピー（元に残す）").Radio(v.transferMode == "copy").Chosen() {
+		m.Item("コピー（元に残す）").Radio(v.transferMode == "copy").OnClick(func() {
 			v.transferMode = "copy"
-		}
-		if m.Item("移動（元のボードはゴミ箱へ）").Radio(v.transferMode == "move").Chosen() {
+			a.bumpScreen()
+		})
+		m.Item("移動（元のボードはゴミ箱へ）").Radio(v.transferMode == "move").OnClick(func() {
 			v.transferMode = "move"
-		}
+			a.bumpScreen()
+		})
 	})
 	if v.transferRefCount > 0 {
 		refLabel := "送り先へ資料もコピーする"
@@ -753,16 +782,18 @@ func (a *application) canvasTransferModal(c *ui.Context, pal canvasColors,
 			refLabel = "資料のカードを外す"
 		}
 		selectField(fmt.Sprintf("ボード上の資料（%d件）", v.transferRefCount), refLabel, func(m *ui.Menu) {
-			if m.Item("送り先へ資料もコピーする").Radio(v.transferRefs == "copy").Chosen() {
+			m.Item("送り先へ資料もコピーする").Radio(v.transferRefs == "copy").OnClick(func() {
 				v.transferRefs = "copy"
-			}
-			if m.Item("資料のカードを外す").Radio(v.transferRefs == "drop").Chosen() {
+				a.bumpScreen()
+			})
+			m.Item("資料のカードを外す").Radio(v.transferRefs == "drop").OnClick(func() {
 				v.transferRefs = "drop"
-			}
+				a.bumpScreen()
+			})
 		})
 	}
 	footer(func() {
-		button("キャンセル", false, false, false).OnClick(func() { v.modal = "" })
+		button("キャンセル", false, false, false).OnClick(func() { v.modal = ""; a.bumpScreen() })
 		button("実行", true, false, false).OnClick(a.submitBoardTransfer)
 	})
 }

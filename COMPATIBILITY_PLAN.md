@@ -1,5 +1,40 @@
 # Then Go版の全面互換計画
 
+## MyGo 1.0 beta.4 移行（2026年12月8日、`migrate/mygo-v1.0.0-beta.4`）
+
+- 依存を `github.com/egoist/mygo v0.10.0` から `v1.0.0-beta.4` へ更新し、`internal/editor`・`internal/plugin`・`internal/plugin/ticket`・`package main`・全テストを MyGo 1.0 の retained / signal API へ全面移行した（`TODO(mygo 1.0)` 0 件）。
+- 設計（`reactive.go`・`app.go`・`internal/editor/editor.go`・`internal/editor/continuous.go`）：
+  - `application.ui` にドメイン別シグナル（`app`・`topbar`・`tabs`・`dock`・`panels`・`taskbar`・`status`・`adjLinks`・`modals`・`screen`）を配置し、`centerStageKey` で編集面（`Editor` / `ContinuousView` / `canvasView`）を常駐させた。ステータスバーの文字数・保存状態はシグナル購読テキストで直接更新する。
+  - `Editor` / `ContinuousView` は `OnPointer`・`OnPointerMove`・`OnHover`・`OnScroll`・`OnKey`・`OnFocus`・`PopoverMenu` へ分離し、`e.repaint()` / `e.suggestSig` / `e.imageSig` / `e.viewMode` で局所更新する。
+  - 移行時に見つかった操作性不具合も同時に修正：`project_tree.go` の修飾キー購読除去と `TrackScroll(a.treeScroll)` 追加、タブ列 `ScrollView` の常駐化と初回フレームでの自動スクロール、モーダル開閉時の `navigationDisabled` 同期、連続クイック検索・アイデア検索欄の入力中フォーカス保持。
+- 検証結果：
+  - `mygo vet ./...`：指摘 0 件。
+  - `go test -count=1 ./...`：全パッケージ通過（`thennative` 含む 13 パッケージ）。
+  - 保持型パフォーマンス予算（`TestEditorRetainedWorkBudget`・`TestAppTypingRetainedWorkBudget`）：フルアプリ構成（縦書き・横書き両方）で、定常入力 10 文字 `Made=0`（`Measured=20`・`Arranged=10`・`Painted=160`・`Reused=80`）、IME 変換＋確定 `Made=0`、矢印移動＋ホイールスクロール `Made=0`、`Untracked=0`・`StaticEffects=0`・`OwnedWrites=0`。
+  - 描画確認：`.tmp/mygo10-verify/` の 9 画面 PNG（ポータル・縦書き本文・コマンドパレット・原稿用紙・ドックパネル・Canvas・コルクボード・テーマ選択・書き出し）を目視確認。
+  - クロスビルド：Windows amd64・macOS arm64・Linux amd64 の 3 ターゲットで `go build` 通過。
+- Tauri との違い・残確認：
+  - テスト側のみ MyGo 1.0 の仕様変更に合わせて更新（`RoleListBox`/`RoleOption` がアクセシビリティ上で `RoleList`/`RoleListItem`+`Selectable` へ解決される点、`AccessInfo.Bounds` が `ScrollView` にクリップされる点、`PopoverMenuButton` がインウィンドウメニューになった点、`Tooltip` が `Description` に前置される点）。製品側の挙動は従来と同じ。
+  - 未確認（コード・Tester 検証のみ）：Windows 実機での Microsoft IME / Google 日本語入力の候補位置と体感遅延、Fluent/Acrylic の OS 背景素材（Mica/Acrylic）、WebView2 埋め込みプレビュー・PrintToPDF、macOS/Linux 実機起動。
+
+## 移行後の修正（2026年12月9日）
+
+- 連続編集で原稿が切り替わると、パンくず、ツリー、補助パネルも切り替わる。パンくずやツリーからの移動は連続編集の中で行う。固定版 Tauri にはフォルダー単位の連続編集がない。`TestContinuousBreadcrumbsAndTreeSync` と `.tmp/continuous-sync-equals-20261209/` の PNG で確認した。プラグインホストの同期は呼び出し経路をコードで確認した。
+- 縦書きの「＝」「゠」は縦向きにし、フォントに縦字形がないときは回転して描く。`TestVerticalFullwidthEqualsOrientation` と同ディレクトリの PNG で確認した。固定版との実機描画の比較は次の節目に行う。
+- Default ライトの面と選択表示、Fluent のタスクバー、ファイルツリー名の進捗色設定は Go 版での変更。`TestDefaultLightSeamlessFolio`、`TestFluentTaskbarChipBorders` と設定の保存・描画テスト、および `.tmp/default-folio-verify-20261209/` と `.tmp/tree-name-color-20261209/` の PNG で確認した。
+
+## MyGo 1.0 beta.4 の確認状況（2026年12月7日）
+
+- 工数は未測定。確認済みなのは、依存更新時のコンパイルエラーと公式移行ツールの指摘範囲。本文の入力・再描画・日本語 IME を beta.4 で動かす試行は未実施。
+
+## Canvas の追加アイコンと更新確認（2026年12月7日）
+
+- 固定版 `CanvasWindowApp.tsx` では「資料を追加」と「この順で原稿を作る」の両方が紙の形を使う。0.8.1 では埋め込みの「投稿を追加」と別ウィンドウの「資料を追加」をフォルダーとプラスの形に揃え、原稿作成は従来の紙の形とした。操作経路は `TestCanvasManuscriptFromCards` と `TestCanvasReferenceCardsAndNoteFileCards` で確認する。
+- 設定「Then について」は Go 版で追加した。公開版の比較と Windows 用セットアップの検出は `TestCheckRelease`、狭い画面でのキーボード操作と版表示は `TestSettingsNarrowKeyboardNavigation` で確認する。NSIS 版はダウンロードに案内し、MSIX 版は Store に更新を任せる。
+- MyGo 1.0 beta.4 への依存更新では、本文エディタの `ui.Handle`・`ui.Services` と Ticket の旧ウィジェット API でビルドが止まる。アプリの状態・描画・テストを新しい UI API に移行するまで、依存は 0.10.0 を使う。
+- 公式の `migrate-ui -write=false` でアプリ全体は74ファイル・1,960件、本文エディタは15ファイル・91件。繰り返し使うスタイルの指摘を含む。手で動作を移す箇所は、本文の `HandleInput` をイベント別のハンドラーへ分ける処理、状態更新に応じた再描画、フォーカスと IME の連携。
+- Store 対応は延期した。Default（ライト）は現行のタブ・原稿面・固定パネルの構成で操作部の配色を比較する（`.tmp/default-081-refined/`）。案の確定後、採用案を Go 版に組み込む。
+
 ## 縦書きの「─」（2026年12月6日）
 
 - 固定版の `text-orientation: mixed` に合わせて、「─」（U+2500）を縦書きでは縦線で描く。連続する線は字間を埋め、端を同じデバイスピクセルに揃えてつなぐ。`TestBoxDrawingLightHorizontalOrientation` と縦横の PNG で確認。

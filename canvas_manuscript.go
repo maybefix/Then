@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
 	"thennative/internal/properties"
@@ -222,6 +223,7 @@ func (a *application) openManuscriptDialog(board document.CanvasBoardInfo) {
 	}
 	_, m.folder = a.manuscriptFolders()
 	a.home.view.manuscript, a.home.view.modal = m, "manuscript"
+	a.bumpScreen()
 }
 
 func (m canvasManuscriptState) ordered() []document.CanvasCard {
@@ -319,6 +321,7 @@ func (a *application) createCardManuscripts(board document.CanvasBoardInfo) {
 	v.modal = ""
 	if len(made) == 0 {
 		v.status = "原稿を作れませんでした"
+		a.bumpScreen()
 		return
 	}
 	var paths []string
@@ -333,11 +336,13 @@ func (a *application) createCardManuscripts(board document.CanvasBoardInfo) {
 		for _, change := range changes {
 			a.home.boardSelection[change.After.ID] = true
 		}
+		a.home.view.bumpSelection()
 	}
 	v.status = fmt.Sprintf("原稿を %d 本作りました", len(made))
 	if failed > 0 {
 		v.status = fmt.Sprintf("原稿を %d 本作りました（%d 枚は原稿にできませんでした）", len(made), failed)
 	}
+	a.bumpScreen()
 }
 
 // createJoinedManuscript is createJoinedManuscript: one manuscript of the
@@ -351,6 +356,7 @@ func (a *application) createJoinedManuscript(board document.CanvasBoardInfo) {
 	v.modal = ""
 	if err != nil {
 		v.status = "原稿を作れませんでした: " + err.Error()
+		a.bumpScreen()
 		return
 	}
 	owner.appendToOrder(folder, []string{path})
@@ -358,6 +364,8 @@ func (a *application) createJoinedManuscript(board document.CanvasBoardInfo) {
 	v.status = "原稿「" + label + "」を作りました"
 	owner.home.canvas = false
 	owner.openPath(path, nil)
+	owner.bumpApp()
+	a.bumpScreen()
 }
 
 // trashUnchangedManuscripts is trashUnchanged: the made manuscripts still as
@@ -390,22 +398,23 @@ func (a *application) trashUnchangedManuscripts(made []madeManuscript) {
 	} else {
 		a.home.view.status = fmt.Sprintf("カードを元に戻し、原稿 %d 本をゴミ箱へ移しました", trashed)
 	}
+	a.bumpScreen()
 }
 
 // canvasManuscriptDialog is CanvasToManuscriptDialog: the order list, where
 // to make them, and the two ways to make them.
-func (a *application) canvasManuscriptDialog(c *ui.Context, pal canvasColors, board document.CanvasBoardInfo, button func(string, bool, bool, bool) ui.Element, header func(string, string), footer func(func())) {
+func (a *application) canvasManuscriptDialog(pal canvasColors, board document.CanvasBoardInfo, button func(string, bool, bool, bool) ui.Element, header func(string, string), footer func(func())) {
 	v := &a.home.view
 	m := &v.manuscript
 	count := len(m.ordered())
 	header("この順で原稿を作る", "")
-	ui.Scroll(c.Key("manuscript order")).FillWidth().MinHeight(96).MaxHeight(420).Label("カード順").Children(func() {
-		ui.Column(c).FillWidth().Padding(0, 2, 4, 2).Children(func() {
+	ui.ScrollView().Key("manuscript order").Style(s.Width(s.Fill), s.MinHeight(96), s.MaxHeight(420)).Label("カード順").TrackScroll(a.scrollState("canvas:manuscript-order")).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Padding(0, 2, 4, 2)).Children(func() {
 			if len(m.order) == 0 {
-				ui.Text(c, "テキストカードがありません。").FontSize(12).TextColor(pal.textSecondary)
+				ui.Text("テキストカードがありません。").Style(s.FontSize(12), s.TextColor(pal.textSecondary))
 			}
 			for index, id := range m.order {
-				a.manuscriptOrderRow(c, pal, index, id)
+				a.manuscriptOrderRow(pal, index, id)
 			}
 		})
 	})
@@ -418,45 +427,62 @@ func (a *application) canvasManuscriptDialog(c *ui.Context, pal canvasColors, bo
 			selected = folder.label
 		}
 	}
-	ui.Column(c.Key("manuscript folder")).FillWidth().Gap(6).Children(func() {
-		ui.Text(c, "作る先").FontSize(12).TextColor(pal.textSecondary)
-		if ui.Select(c, &selected, labels).FillWidth().Height(30).Label("作る先").Changed() {
+	ui.Column().Key("manuscript folder").Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+		ui.Text("作る先").Style(s.FontSize(12), s.TextColor(pal.textSecondary))
+		selectedSig := ui.NewSignal(selected)
+		firstSel := true
+		ui.Watch(selectedSig.Get, func(val, _ string) {
+			if firstSel {
+				firstSel = false
+				return
+			}
 			for _, folder := range folders {
-				if folder.label == selected {
+				if folder.label == val {
 					m.folder = folder.path
+					break
 				}
 			}
-		}
+		})
+		ui.Select(selectedSig, labels).Style(s.Width(s.Fill), s.Height(30)).Label("作る先")
 	})
 	if !m.joining {
 		footer(func() {
-			button("キャンセル", false, false, false).OnClick(func() { v.modal = "" })
-			ui.Row(c.Key("manuscript actions")).Gap(8).Children(func() {
+			button("キャンセル", false, false, false).OnClick(func() { v.modal = ""; a.bumpScreen() })
+			ui.Row().Key("manuscript actions").Style(s.Gap(8)).Children(func() {
 				button("1本の原稿につなげる", false, false, count == 0).OnClick(func() {
 					m.joining, m.name, v.focusEdit = true, manuscriptFileName(board.Name), true
+					a.bumpScreen()
 				})
 				button("カードごとに原稿を作る", true, false, count == 0).OnClick(func() { a.createCardManuscripts(board) })
 			})
 		})
 		return
 	}
-	ui.Column(c.Key("joined name")).FillWidth().Gap(6).Children(func() {
-		ui.Text(c, "名前").FontSize(12).TextColor(pal.textSecondary)
-		input := ui.TextInput(c.Key("joined"), &m.name).Label("名前").FillWidth().Height(32).FontSize(12).
-			Border(1, pal.borderSubtle).Radius(6).Background(pal.toolbarControl)
-		if v.focusEdit {
-			input.Focus()
-			v.focusEdit = false
-		}
-		input.OnSubmit(func() {
+	nameSig := bindField(&m.name)
+	ui.Column().Key("joined name").Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+		ui.Text("名前").Style(s.FontSize(12), s.TextColor(pal.textSecondary))
+		input := ui.TextInput(nameSig).OnSubmit(func() {
 			if manuscriptFileName(m.name) != "" {
 				a.createJoinedManuscript(board)
 			}
 		})
+		input.Key("joined").Label("名前").Style(s.Width(s.Fill), s.Height(32), s.FontSize(12), s.BorderWidth(1), s.BorderColor(pal.borderSubtle), s.Radius(6), s.Background(pal.toolbarControl))
+		if v.focusEdit {
+			input.AutoFocus()
+			v.focusEdit = false
+		}
 	})
 	footer(func() {
-		button("戻る", false, false, false).OnClick(func() { m.joining = false })
-		button("原稿を作る", true, false, manuscriptFileName(m.name) == "").OnClick(func() { a.createJoinedManuscript(board) })
+		button("戻る", false, false, false).OnClick(func() { m.joining = false; a.bumpScreen() })
+		button("原稿を作る", true, false, false).
+			Disabled(func() bool { return manuscriptFileName(nameSig.Get()) == "" }).
+			Style(s.Opacity(func() float32 {
+				if manuscriptFileName(nameSig.Get()) == "" {
+					return .5
+				}
+				return 1
+			})).
+			OnClick(func() { a.createJoinedManuscript(board) })
 	})
 }
 
@@ -465,7 +491,7 @@ type manuscriptDrag struct{ id string }
 
 // manuscriptOrderRow is a ManuscriptOrderList row: grip, number, name and
 // excerpt, exclusion and moving up or down.
-func (a *application) manuscriptOrderRow(c *ui.Context, pal canvasColors, index int, id string) {
+func (a *application) manuscriptOrderRow(pal canvasColors, index int, id string) {
 	m := &a.home.view.manuscript
 	var card document.CanvasCard
 	for _, item := range m.cards {
@@ -480,51 +506,64 @@ func (a *application) manuscriptOrderRow(c *ui.Context, pal canvasColors, index 
 			return
 		}
 		m.order = slices.Insert(slices.Delete(m.order, from, from+1), to, id)
+		a.bumpScreen()
 	}
-	row := ui.Row(c.Key("order:"+id)).FillWidth().Gap(6).Padding(10, 7).Margin(0, 0, 9, 0).AlignItems(ui.Center).
-		Border(.5, pal.borderSubtle).Radius(10).Background(pal.titleBg)
+	rowBg := pal.titleBg
 	if excluded {
-		row.Background(ui.Transparent)
+		rowBg = s.Transparent
 	}
-	if dropped, ok := ui.Drop[manuscriptDrag](row); ok && dropped.id != id {
+	row := ui.Row().Key("order:"+id).Style(s.Width(s.Fill), s.Gap(6), s.Padding(10, 7), s.Margin(0, 0, 9, 0), s.Align(s.Center), s.BorderWidth(.5), s.BorderColor(pal.borderSubtle), s.Radius(10), s.Background(rowBg))
+	row.OnDrop(func(dropped manuscriptDrag, _ ui.Point) {
+		if dropped.id == id {
+			return
+		}
 		from, to := slices.Index(m.order, dropped.id), slices.Index(m.order, id)
 		if from >= 0 && to >= 0 {
 			m.order = slices.Insert(slices.Delete(m.order, from, from+1), to, dropped.id)
+			a.bumpScreen()
 		}
-	}
+	})
 	ink, faint := pal.text, pal.textSecondary
 	if excluded {
 		ink, faint = pal.textSecondary.Alpha(.55), pal.textSecondary.Alpha(.55)
 	}
-	icon := func(label string, size float32, draw func(p *ui.Painter, r ui.Rect, ink ui.Color)) ui.Element {
-		b := ui.ButtonBase(c.Key(label)).Label(label).Size(size, size).Shrink(0).Radius(4)
-		color := pal.textSecondary
-		if b.Hovered() {
-			color = pal.text
-		}
-		return b.Draw(func(p *ui.Painter, r ui.Rect) { draw(p, r, color) })
+	icon := func(label string, size float32, draw func(p *ui.Painter, r ui.Rect, ink s.Color)) ui.Element {
+		b := ui.ButtonBase().Key(label).Label(label).Style(s.Width(size), s.Height(size), s.NoShrink(true), s.Radius(4))
+		hovered := false
+		b.OnHover(func(in bool) {
+			hovered = in
+			b.Repaint()
+		})
+		return b.Draw(func(p *ui.Painter, r ui.Rect) {
+			color := pal.textSecondary
+			if hovered {
+				color = pal.text
+			}
+			draw(p, r, color)
+		})
 	}
 	row.Children(func() {
-		grip := ui.Box(c.Key("grip")).Size(22, 28).Shrink(0).AlignItems(ui.Center).Justify(ui.Center).
-			Label(fmt.Sprintf("カード%dをドラッグで移動", index+1)).Cursor(ui.CursorGrab).Drag(manuscriptDrag{id})
-		grip.Children(func() { ui.Icon(c, canvasGlyphs["grip"]).Size(15, 15).TextColor(pal.textSecondary.Alpha(.7)) })
-		ui.Text(c, fmt.Sprint(index+1)).FontSize(11).TextColor(faint).MinWidth(14).Shrink(0)
+		grip := ui.Box().Key("grip").Style(s.Width(22), s.Height(28), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorGrab)).Label(fmt.Sprintf("カード%dをドラッグで移動", index+1)).Drag(manuscriptDrag{id})
+		grip.Children(func() {
+			ui.Icon(canvasGlyphs["grip"]).Style(s.Width(15), s.Height(15), s.TextColor(pal.textSecondary.Alpha(.7)))
+		})
+		ui.Text(fmt.Sprint(index+1)).Style(s.FontSize(11), s.TextColor(faint), s.MinWidth(14), s.NoShrink(true))
 		excerpt := strings.Join(strings.Fields(card.Text), " ")
 		if excerpt == "" {
 			excerpt = "空のカード"
 		}
 		excerpt = string([]rune(excerpt)[:min(160, len([]rune(excerpt)))])
-		ui.Column(c.Key("excerpt")).Grow(1).MinWidth(0).Padding(1, 2).Children(func() {
+		ui.Column().Key("excerpt").Style(s.Grow(1), s.MinWidth(0), s.Padding(1, 2)).Children(func() {
 			if name := cardManuscriptName(card); name != "" {
-				ui.Text(c, name).FontSize(12).FontWeight(650).TextColor(ink).LineHeight(1.65)
+				ui.Text(name).Style(s.FontSize(12), s.FontWeight(650), s.TextColor(ink), s.LineHeight(1.65))
 			}
-			ui.Text(c, excerpt).FontSize(12).TextColor(ink).LineHeight(1.65).MaxLines(3).FillWidth()
+			ui.Text(excerpt).Style(s.FontSize(12), s.TextColor(ink), s.LineHeight(1.65), s.MaxLines(3), s.Width(s.Fill))
 		})
 		action := "原稿から除外"
 		if excluded {
 			action = "原稿に戻す"
 		}
-		icon(fmt.Sprintf("カード%dを%s", index+1, action), 24, func(p *ui.Painter, r ui.Rect, color ui.Color) {
+		icon(fmt.Sprintf("カード%dを%s", index+1, action), 24, func(p *ui.Painter, r ui.Rect, color s.Color) {
 			if excluded {
 				color = pal.accentStrong
 			}
@@ -536,18 +575,19 @@ func (a *application) manuscriptOrderRow(c *ui.Context, pal canvasColors, index 
 			if excluded {
 				p.Line(cx, cy-2.5, cx, cy+2.5, 1.3, color)
 			}
-		}).Tooltip(action).OnClick(func() { m.excluded[id] = !m.excluded[id] })
-		ui.Column(c.Key("move")).Gap(2).Shrink(0).Children(func() {
+		}).Tooltip(action).OnClick(func() { m.excluded[id] = !m.excluded[id]; a.bumpScreen() })
+		ui.Column().Key("move").Style(s.Gap(2), s.NoShrink(true)).Children(func() {
 			chevron := func(label, glyph string, disabled bool, target func() string) {
-				b := ui.ButtonBase(c.Key(label)).Label(label).Size(22, 22).Radius(4).Disabled(disabled)
-				ink := pal.textSecondary
-				if !disabled && b.Hovered() {
-					ink = pal.text
+				attrs := []s.Attr{s.Width(22), s.Height(22), s.Radius(4), s.TextColor(pal.textSecondary)}
+				if !disabled {
+					attrs = append(attrs, s.Hover(s.TextColor(pal.text)))
+				} else {
+					attrs = append(attrs, s.Opacity(float32(.38)))
 				}
-				if disabled {
-					b.Opacity(.38)
-				}
-				b.OnClick(func() { move(target()) }).Children(func() { ui.Icon(c, canvasGlyphs[glyph]).Size(13, 13).TextColor(ink) })
+				b := ui.ButtonBase().Key(label).Label(label).Style(attrs...).Disabled(disabled)
+				b.OnClick(func() { move(target()) }).Children(func() {
+					ui.Icon(canvasGlyphs[glyph]).Style(s.Width(13), s.Height(13))
+				})
 			}
 			chevron(fmt.Sprintf("カード%dを上へ", index+1), "chevronUp", index == 0, func() string { return m.order[index-1] })
 			chevron(fmt.Sprintf("カード%dを下へ", index+1), "chevronDown", index == len(m.order)-1, func() string { return m.order[index+1] })

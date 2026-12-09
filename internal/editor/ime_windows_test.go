@@ -29,7 +29,7 @@ func TestWindowsIMECandidateOutsideMarkedRows(t *testing.T) {
 			e.SetTypewriter(tc.typewriter)
 			firstRow := e.geometry.Rows() - tc.rowsToEnd
 			cell := e.geometry.Cell(0, firstRow)
-			view.ClickAt(cell.X+cell.W/2, cell.Y)
+			view.ClickAt(ui.Point{X: cell.X + cell.W/2, Y: cell.Y})
 			view.Compose(tc.composing, len([]rune(tc.composing)))
 
 			markedRows := min(tc.rowsToEnd, len([]rune(tc.composing)))
@@ -105,7 +105,7 @@ func TestWindowsIMECandidateStaysNearMarkedTextOnPage(t *testing.T) {
 	e.SetViewOptions(ViewOptions{Paged: true, LineHeight: 1.82})
 	view := newTester(e)
 	cell := e.geometry.Cell(1, 0)
-	view.ClickAt(cell.X+cell.W/2, cell.Y)
+	view.ClickAt(ui.Point{X: cell.X + cell.W/2, Y: cell.Y})
 	view.Compose("日本", 2)
 	anchor, active := view.TextCaret()
 	tail := e.geometry.Cell(1, 1)
@@ -120,7 +120,7 @@ func TestWindowsIMEAnchorUpdatesAfterScrollAndCancel(t *testing.T) {
 	view.Key(0, ui.KeyDown)
 	before, _ := view.TextCaret()
 	view.Compose("にほ", 2)
-	view.Scroll(420, 180, 0, 50)
+	view.Scroll(ui.Point{X: 420, Y: 180}, 0, 50)
 	if scroll := e.geometry.Scroll; scroll <= 0 {
 		t.Fatalf("expected horizontal scroll, got %f", scroll)
 	}
@@ -145,7 +145,7 @@ func TestWindowsIMECandidateBelowHorizontalMarkedText(t *testing.T) {
 	view := newTester(e)
 	first := e.geometry.Rows() - 2
 	cell := e.geometry.Cell(0, first)
-	view.ClickAt(cell.X, cell.Y+cell.H/2)
+	view.ClickAt(ui.Point{X: cell.X, Y: cell.Y + cell.H/2})
 	view.Compose("日本語", 3)
 	mark, _ := e.MarkedRange()
 	bounds, actual, ok := e.BoundsForRange(mark)

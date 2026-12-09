@@ -43,7 +43,7 @@ func TestMaterialNoteView(t *testing.T) {
 	saveNoteTypewriterPNG(t, h.view, "note-beside-manuscript.png")
 	h.app.selectTab(note)
 	h.view.Frame()
-	if button, ok := h.view.Access("ノートは横書きで表示"); !ok || !button.Disabled {
+	if button, ok := h.view.AccessNamed("ノートは横書きで表示"); !ok || !button.Disabled {
 		t.Fatalf("note direction button is available: %+v (found %v)", button, ok)
 	}
 	h.app.closeDocumentSplit()
@@ -62,7 +62,7 @@ func TestSmoothTypewriterSetting(t *testing.T) {
 	h.click("設定")
 	h.click("執筆サポート")
 	const label = "固定位置への移動を滑らかにする"
-	if option, ok := h.view.Access(label); !ok || !option.Disabled {
+	if option, ok := h.view.AccessNamed(label); !ok || !option.Disabled {
 		t.Fatalf("smooth follow should be disabled with typewriter off: %+v (found %v)", option, ok)
 	}
 	h.click("タイプライタースクロール")

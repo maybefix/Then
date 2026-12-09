@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/platform"
 )
@@ -20,9 +21,9 @@ func TestSidewaysGlyphUsesWholeDevicePixels(t *testing.T) {
 		g := (&glyphCache{font: ui.Font{Family: platform.DefaultFont(), Size: size}}).get("H")
 		g.placement = sideways
 		offset := float32(.05)
-		view := ui.NewTester(func(c *ui.Context) {
-			ui.Box(c).Fill().Draw(func(p *ui.Painter, _ ui.Rect) {
-				drawGlyph(p, g, size, 60/scale, (35+offset)/scale, ui.RGB(0, 0, 0))
+		view := ui.NewTester(func() {
+			ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Draw(func(p *ui.Painter, _ ui.Rect) {
+				drawGlyph(p, g, size, 60/scale, (35+offset)/scale, s.RGB(0, 0, 0))
 			})
 		}, 100, 90)
 		view.SetScale(scale)
@@ -253,6 +254,93 @@ func TestBoxDrawingLightHorizontalOrientation(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestVerticalFullwidthEqualsOrientation(t *testing.T) {
+	const size = 40
+	for name, family := range map[string]string{
+		"default":   platform.DefaultFont(),
+		"Mincho":    "MS Mincho",
+		"Gothic":    "Yu Gothic",
+		"Yu Mincho": "Yu Mincho",
+	} {
+		t.Run(name, func(t *testing.T) {
+			if name != "default" && !slices.ContainsFunc(ui.FontFamilies(), func(font ui.FontFamily) bool {
+				return strings.EqualFold(font.Name, family)
+			}) {
+				t.Skipf("optional Windows font %q is not installed", family)
+			}
+			e := New("窓＝＝＝゠", family, size)
+			pixels := newTester(e).Image()
+			for _, tc := range []struct {
+				row int
+				sym string
+			}{
+				{1, "＝"},
+				{2, "＝"},
+				{3, "＝"},
+				{4, "゠"},
+			} {
+				cell := e.geometry.Cell(0, tc.row)
+				x, y := int(cell.X+(cell.W-size)/2), int(cell.Y)
+				r := softInkBounds(pixels, image.Rect(x, y, x+size, y+size)).Sub(image.Pt(x, y))
+				if r.Empty() {
+					t.Fatalf("%s: missing glyph at row %d", tc.sym, tc.row)
+				}
+				if r.Dy() <= r.Dx() {
+					t.Errorf("vertical %s (%s): expected taller-than-wide vertical bars, got bounds %v", tc.sym, family, r)
+				}
+			}
+			if g := e.tcyGlyphs[tcyText].get("＝"); g.placement != upright {
+				t.Errorf("TCY ＝: placement = %v, want upright", g.placement)
+			}
+
+			// Horizontal mode keeps ＝ and ゠ horizontal (wider than tall).
+			e.SetViewOptions(ViewOptions{Horizontal: true})
+			hpixels := newTester(e).Image()
+			for _, tc := range []struct {
+				row int
+				sym string
+			}{
+				{1, "＝"},
+				{4, "゠"},
+			} {
+				cell := e.geometry.Cell(0, tc.row)
+				x, y := int(cell.X), int(cell.Y+(cell.H-size)/2)
+				r := softInkBounds(hpixels, image.Rect(x, y, x+size, y+size)).Sub(image.Pt(x, y))
+				if r.Empty() {
+					t.Fatalf("horizontal %s: missing glyph", tc.sym)
+				}
+				if r.Dx() <= r.Dy() {
+					t.Errorf("horizontal %s (%s): expected wider-than-tall horizontal bars, got bounds %v", tc.sym, family, r)
+				}
+			}
+		})
+	}
+
+	if dir := os.Getenv("THEN_EQUALS_SCREENSHOTS"); dir != "" {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		sample := "前文\n＝＝＝\nジャン゠バルジャン\n後文"
+		for _, mode := range []struct {
+			name       string
+			horizontal bool
+		}{{"vertical", false}, {"horizontal", true}} {
+			e := New(sample, platform.DefaultFont(), 24)
+			e.SetViewOptions(ViewOptions{Horizontal: mode.horizontal, LineNumbers: true, LineRules: true})
+			view := newTester(e)
+			view.Frame()
+			f, err := os.Create(filepath.Join(dir, "go-equals-"+mode.name+".png"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := png.Encode(f, view.Image()); err != nil {
+				t.Fatal(err)
+			}
+			_ = f.Close()
+		}
 	}
 }
 

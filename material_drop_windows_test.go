@@ -27,7 +27,8 @@ func (h *portalHarness) treePoint(path string) (float32, float32) {
 func (h *portalHarness) chooseInTree(path string) {
 	h.t.Helper()
 	x, y := h.treePoint(path)
-	h.view.ClickAtWith(ui.Cmd, x, y)
+	h.view.Press(ui.Point{X: x, Y: y}, ui.Cmd)
+	h.view.Release(ui.Point{X: x, Y: y})
 	h.view.Frame()
 }
 
@@ -43,13 +44,13 @@ func (h *portalHarness) dragToMaterials(path string) {
 	if !overlaps(ui.Rect{X: x1, Y: y1, W: 1, H: 1}, h.panelBox("この場面")) {
 		h.t.Fatalf("target %v outside the scene panel", group.Bounds)
 	}
-	h.view.Press(x0, y0)
+	h.view.Press(ui.Point{X: x0, Y: y0}, 0)
 	for i := 1; i <= 8; i++ {
 		fraction := float32(i) / 8
-		h.view.Move(x0+(x1-x0)*fraction, y0+(y1-y0)*fraction)
+		h.view.MoveTo(ui.Point{X: x0 + (x1-x0)*fraction, Y: y0 + (y1-y0)*fraction})
 		h.view.Frame()
 	}
-	h.view.Release(x1, y1)
+	h.view.Release(ui.Point{X: x1, Y: y1})
 	h.view.Frame()
 	h.view.Frame()
 }

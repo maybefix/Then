@@ -84,7 +84,7 @@ func TestProofreadPanelIssuesRulesAndDictionary(t *testing.T) {
 	fx.first = filepath.Join(fx.work, "01-校正試料.md")
 	h := startSessionWork(t, portalModes[0], fx)
 	h.view.Frame()
-	if _, ok := h.view.Access("ファイル・見出しパネルを閉じる"); ok {
+	if _, ok := h.view.AccessNamed("ファイル・見出しパネルを閉じる"); ok {
 		h.click("ファイル・見出しパネルを閉じる")
 	}
 
@@ -156,14 +156,14 @@ func TestProofreadPanelIssuesRulesAndDictionary(t *testing.T) {
 	panelBox := h.panelBox("校正")
 	cx, cy := panelBox.X+panelBox.W/2, panelBox.Y+panelBox.H/2
 	for i := 0; i < 8; i++ {
-		h.view.Scroll(cx, cy, 0, 240)
+		h.view.Scroll(ui.Point{X: cx, Y: cy}, 0, 240)
 		h.view.Frame()
 		if r, ok := h.view.Find("無視した指摘 1件"); ok && r.Y >= panelBox.Y+60 && r.Y+r.H <= panelBox.Y+panelBox.H {
 			break
 		}
 	}
 	h.click("無視した指摘 1件")
-	h.view.Scroll(cx, cy, 0, 240)
+	h.view.Scroll(ui.Point{X: cx, Y: cy}, 0, 240)
 	h.view.Frame()
 	h.click("戻す")
 	h.view.Frame()
@@ -175,13 +175,13 @@ func TestProofreadPanelIssuesRulesAndDictionary(t *testing.T) {
 	}
 
 	// Scroll back to top of proofread panel, then add term from first issue card ("辞書" RoleButton -> "辞書に追加").
-	h.view.Scroll(cx, cy, 0, -2000)
+	h.view.Scroll(ui.Point{X: cx, Y: cy}, 0, -2000)
 	h.view.Frame()
 	dictCardBtn, ok := h.view.AccessByRole(ui.RoleButton, "辞書")
 	if !ok {
 		t.Fatal("issue card 辞書 button missing")
 	}
-	h.view.ClickAt(dictCardBtn.Bounds.X+dictCardBtn.Bounds.W/2, dictCardBtn.Bounds.Y+dictCardBtn.Bounds.H/2)
+	h.view.ClickAt(ui.Point{X: dictCardBtn.Bounds.X + dictCardBtn.Bounds.W/2, Y: dictCardBtn.Bounds.Y + dictCardBtn.Bounds.H/2})
 	h.view.Frame()
 	if !h.view.HasText("辞書に追加") {
 		t.Fatal("inline add-to-dictionary form did not open")
@@ -198,7 +198,7 @@ func TestProofreadPanelIssuesRulesAndDictionary(t *testing.T) {
 	if !ok {
 		t.Fatal("ルール tab missing")
 	}
-	h.view.ClickAt(ruleTab.Bounds.X+ruleTab.Bounds.W/2, ruleTab.Bounds.Y+ruleTab.Bounds.H/2)
+	h.view.ClickAt(ui.Point{X: ruleTab.Bounds.X + ruleTab.Bounds.W/2, Y: ruleTab.Bounds.Y + ruleTab.Bounds.H/2})
 	h.view.Frame()
 	h.click("出典: 国語に関する世論調査")
 	h.view.Frame()
@@ -234,14 +234,14 @@ func TestProofreadPanelIssuesRulesAndDictionary(t *testing.T) {
 	if !ok {
 		t.Fatal("辞書 tab missing")
 	}
-	h.view.ClickAt(dictTab.Bounds.X+dictTab.Bounds.W/2, dictTab.Bounds.Y+dictTab.Bounds.H/2)
+	h.view.ClickAt(ui.Point{X: dictTab.Bounds.X + dictTab.Bounds.W/2, Y: dictTab.Bounds.Y + dictTab.Bounds.H/2})
 	h.view.Frame()
 	h.click("原稿から候補を出す")
 	h.view.Frame()
 	if !h.view.HasText("黒崎怜") || !h.view.HasText("アルカナ") {
 		t.Fatalf("expected candidates 黒崎怜 and アルカナ; got %+v", h.app.proofread.candidates)
 	}
-	h.view.Scroll(cx, cy, 0, 220)
+	h.view.Scroll(ui.Point{X: cx, Y: cy}, 0, 220)
 	h.view.Frame()
 	writeProofreadShot(t, "proofread-dict-bulk-light", h.view.Image())
 
@@ -262,7 +262,7 @@ func TestProofreadPanelIssuesRulesAndDictionary(t *testing.T) {
 
 	h.click("一括入力")
 	h.view.Frame()
-	h.view.Scroll(cx, cy, 0, 240)
+	h.view.Scroll(ui.Point{X: cx, Y: cy}, 0, 240)
 	h.view.Frame()
 	h.click("ファイルへ保存")
 	h.view.Frame()
@@ -286,10 +286,12 @@ func TestProofreadPanelIssuesRulesAndDictionary(t *testing.T) {
 
 	// Open inline editor in list mode, move term to global, and capture dark mode screenshot.
 	h.app.theme = "ダーク"
-	h.view.Scroll(cx, cy, 0, -2000)
+	h.app.refreshUI()
+	h.view.Frame()
+	h.view.Scroll(ui.Point{X: cx, Y: cy}, 0, -2000)
 	h.view.Frame()
 	h.click("魔導")
-	h.view.Scroll(cx, cy, 0, 120)
+	h.view.Scroll(ui.Point{X: cx, Y: cy}, 0, 260)
 	h.view.Frame()
 	if !h.view.HasText("共通へ移す") {
 		t.Fatal("inline term editor did not open")

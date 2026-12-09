@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -39,7 +40,7 @@ func TestFluentAndAcrylicThemes(t *testing.T) {
 		if acrylic := def.acrylic != nil; acrylic != (id[:7] == "acrylic") || p.acrylicOn() != acrylic {
 			t.Fatalf("%s acrylic = %v", id, acrylic)
 		}
-		if p.acrylicOn() && (p.canvasBg != ui.Transparent || p.sidebarGrad == nil) {
+		if p.acrylicOn() && (p.canvasBg != s.Transparent || p.sidebarGrad == nil) {
 			t.Fatalf("%s: the wallpaper does not show around the glass", id)
 		}
 	}
@@ -67,6 +68,7 @@ func TestFluentAndAcrylicThemes(t *testing.T) {
 				h.open(fx.third)
 				h.view.Frame()
 				h.app.theme = id
+				h.app.refreshUI()
 				h.view.Frame()
 				h.view.Frame()
 				if got := h.app.palette.def.id; got != id {
@@ -97,18 +99,20 @@ func TestFluentAndAcrylicThemes(t *testing.T) {
 				if !ok {
 					t.Fatal("no tab")
 				}
-				h.view.ClickAt(node.Bounds.X+node.Bounds.W/2, node.Bounds.Y+node.Bounds.H/2)
+				h.view.ClickAt(ui.Point{X: node.Bounds.X + node.Bounds.W/2, Y: node.Bounds.Y + node.Bounds.H/2})
 				h.view.Frame()
 				if h.app.active != second {
 					t.Fatal("tab click on the themed bar did not select it")
 				}
 				// Back to a theme without a material removes it.
 				h.app.theme = "default"
+				h.app.refreshUI()
 				h.view.Frame()
 				if materials[len(materials)-1] != "" || h.app.palette.backdrop {
 					t.Fatal("the material stayed after leaving the theme")
 				}
 				h.app.theme = id
+				h.app.refreshUI()
 				h.view.Frame()
 				h.view.Frame()
 				saveMaterialShot(t, h.view.Image(), name, backdrop, h.app.palette.def.dark)
@@ -126,7 +130,8 @@ func TestFluentWorkspaceAlignsWithDockedPanels(t *testing.T) {
 			a.testBackdrop = true
 			a.theme = id
 			a.settings.horizontal = false
-			v.SetSize(1280, 720)
+			a.refreshUI()
+			v.Resize(1280, 720)
 			v.SetScale(1)
 			tab := h.open(fx.second)
 			a.openPanel(&a.panels.outline)

@@ -93,7 +93,7 @@ func TestProjectTreeComparison(t *testing.T) {
 				}}
 			app.settings.family, app.settings.horizontal, app.settings.typewriter = "MS Mincho", mode.horizontal, false
 			original := app.addTab(body, file)
-			view := ui.NewTester(app.view, mode.width, mode.height)
+			view := ui.NewTester(app.view, float32(mode.width), float32(mode.height))
 			view.SetScale(mode.scale)
 			view.UseScreenReader()
 			click := func(label string) {
@@ -132,7 +132,7 @@ func TestProjectTreeComparison(t *testing.T) {
 				if dir == "" {
 					return
 				}
-				view.Move(0, 0)
+				view.MoveTo(ui.Point{X: 0, Y: 0})
 				f, err := os.Create(filepath.Join(dir, "go-tree-"+mode.name+"-"+state+".png"))
 				if err != nil {
 					t.Fatal(err)
@@ -157,7 +157,7 @@ func TestProjectTreeComparison(t *testing.T) {
 			open := func(path string, tabs int) {
 				t.Helper()
 				r := requireRow(path).Bounds
-				view.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+				view.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 				applyFileResult(path)
 				if app.active.file.Path != filepath.Join(root, path) || len(app.tabs) != tabs ||
 					!view.Focused(mode.body) || !requireRow(path).Selected {
@@ -189,12 +189,16 @@ func TestProjectTreeComparison(t *testing.T) {
 			yOffsets := []float32{108, 140, 168, 200, 228, 256, 288, 316}
 			levels := []int{2, 2, 3, 3, 4, 4, 2, 2}
 			panel := find(outlinePanelTitle + "パネル")
+			treeBox := find("作品内のファイル")
 			for i, path := range paths {
 				item := requireRow(path)
-				if item.Name != titles[i] || item.Level != levels[i] || item.Bounds.H != 28 ||
-					item.Bounds.Y != panel.Y+yOffsets[i] || item.Selected != (path == primary) {
-					t.Fatalf("row %q at %+v (panel %+v), want title %q, level %d, Y offset %v",
-						path, item, panel, titles[i], levels[i], yOffsets[i])
+				wantY := panel.Y + yOffsets[i]
+				// MyGo 1.0 clips AccessInfo.Bounds to the ScrollView viewport.
+				wantH := min(float32(28), max(0, treeBox.Y+treeBox.H-wantY))
+				if item.Name != titles[i] || item.Level != levels[i] || item.Bounds.H != wantH ||
+					item.Bounds.Y != wantY || item.Selected != (path == primary) {
+					t.Fatalf("row %q at %+v (panel %+v, tree %+v), want title %q, level %d, Y %v, H %v",
+						path, item, panel, treeBox, titles[i], levels[i], wantY, wantH)
 				}
 			}
 			if _, ok := row("表紙.png"); ok || requireRow("20-空き").Expandable {

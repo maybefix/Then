@@ -27,7 +27,7 @@ func TestBodySettingsDirectionAndManuscriptWidth(t *testing.T) {
 	if _, ok := view.Find("横書き本文"); !ok || !app.settings.horizontal || !tab.settings.horizontal {
 		t.Fatal("本文方向 did not change the editor")
 	}
-	if _, ok := view.Find("文字表示幅（横書き） 83%（735px）"); !ok {
+	if _, ok := view.Find("文字表示幅（横書き） 83%（720px）"); !ok {
 		t.Fatal("the horizontal measure was not displayed")
 	}
 	for _, label := range []string{"文字表示幅（縦書き）", "文字表示幅（横書き）"} {
@@ -35,7 +35,7 @@ func TestBodySettingsDirectionAndManuscriptWidth(t *testing.T) {
 		if !ok {
 			t.Fatalf("measure slider %q missing", label)
 		}
-		view.ClickAt(slider.X+slider.W/4, slider.Y+slider.H/2)
+		view.ClickAt(ui.Point{X: slider.X + slider.W/4, Y: slider.Y + slider.H/2})
 	}
 	if app.settings.verticalWidth != 71 || app.settings.horizontalWidth != 83 {
 		t.Fatal("the manuscript measure control changed a normal measure")
@@ -65,6 +65,16 @@ func TestSettingsNarrowKeyboardNavigation(t *testing.T) {
 		t.Fatal("the close button moved out of the narrow modal")
 	}
 	saveSettingsPNG(t, view, "go-manuscript-settings-narrow-dark.png")
+	view.Key(0, ui.KeyEnd)
+	if item, ok := view.AccessByRole(ui.RoleTab, "Then について"); !ok || !item.Selected {
+		t.Fatal("keyboard did not select the About settings")
+	}
+	for _, label := range []string{appDisplayVersion(), "更新を確認", "リリース情報を開く"} {
+		if _, ok := view.Find(label); !ok {
+			t.Fatalf("the About settings did not show %q", label)
+		}
+	}
+	saveSettingsPNG(t, view, "then-about-narrow.png")
 }
 
 func saveSettingsPNG(t *testing.T, view *ui.Tester, name string) {

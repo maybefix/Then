@@ -38,7 +38,7 @@ func TestPanelSnapAndDockWorkflow(t *testing.T) {
 	app, v := h.app, h.view
 	app.settings.horizontal = false
 	app.settings.typewriter = false
-	v.SetSize(1200, 720)
+	v.Resize(1200, 720)
 	v.Frame()
 
 	find := func(label string) ui.Rect {
@@ -59,6 +59,12 @@ func TestPanelSnapAndDockWorkflow(t *testing.T) {
 		return float32(math.Abs(float64(a-b))) <= tol
 	}
 
+	// Start on a non-floating light theme to verify full-bleed docking first;
+	// floating-card docking (default, flat-light, promise-light) is verified in step 12.
+	app.theme = "slate-light"
+	app.refreshUI()
+	v.Frame()
+
 	// Close initial outline if opened so we start from a clean full-width stage.
 	if app.panels.outline.status == panelOpen {
 		app.hidePanel(&app.panels.outline, panelClosed)
@@ -75,12 +81,12 @@ func TestPanelSnapAndDockWorkflow(t *testing.T) {
 	launchPanel(t, v, outlinePanelTitle)
 	outlineGrip := find("ファイル・見出しパネルを移動")
 	gx, gy := outlineGrip.X+outlineGrip.W-10, outlineGrip.Y+outlineGrip.H/2
-	v.Press(gx, gy)
-	v.Move(10, areaTop+areaHeight*0.5)
+	v.Press(ui.Point{X: gx, Y: gy}, 0)
+	v.MoveTo(ui.Point{X: 10, Y: areaTop + areaHeight*0.5})
 	if app.panels.snapPreview != snapLeft {
 		t.Fatalf("expected snapLeft preview while dragging to left edge, got %v", app.panels.snapPreview)
 	}
-	v.Release(10, areaTop+areaHeight*0.5)
+	v.Release(ui.Point{X: 10, Y: areaTop + areaHeight*0.5})
 	if app.panels.outline.snap != snapLeft {
 		t.Fatalf("expected outline snapped to left, got %v", app.panels.outline.snap)
 	}
@@ -96,13 +102,13 @@ func TestPanelSnapAndDockWorkflow(t *testing.T) {
 	// 2. Open properties floating, drag to bottom-left to trigger vertical split (outline top, properties bottom).
 	launchPanel(t, v, propertiesPanelTitle)
 	propGrip := find("プロパティパネルを移動")
-	v.Press(propGrip.X+propGrip.W/2, propGrip.Y+propGrip.H/2)
-	v.Move(10, areaTop+areaHeight*0.82)
+	v.Press(ui.Point{X: propGrip.X + propGrip.W/2, Y: propGrip.Y + propGrip.H/2}, 0)
+	v.MoveTo(ui.Point{X: 10, Y: areaTop + areaHeight*0.82})
 	if app.panels.snapPreview != snapLeftBottom {
 		t.Fatalf("expected snapLeftBottom preview, got %v", app.panels.snapPreview)
 	}
 	savePanelDockPNG(t, v, shotDir, "01-drag-preview.png")
-	v.Release(10, areaTop+areaHeight*0.82)
+	v.Release(ui.Point{X: 10, Y: areaTop + areaHeight*0.82})
 
 	if app.panels.outline.snap != snapLeftTop || app.panels.properties.snap != snapLeftBottom {
 		t.Fatalf("expected left vertical split, got outline=%v properties=%v", app.panels.outline.snap, app.panels.properties.snap)
@@ -116,12 +122,12 @@ func TestPanelSnapAndDockWorkflow(t *testing.T) {
 	// 3. Open search floating, drag to right edge to dock full right, pushing center stage on both sides.
 	launchPanel(t, v, searchPanelTitle)
 	searchGrip := find("検索パネルを移動")
-	v.Press(searchGrip.X+searchGrip.W/2, searchGrip.Y+searchGrip.H/2)
-	v.Move(1190, areaTop+areaHeight*0.5)
+	v.Press(ui.Point{X: searchGrip.X + searchGrip.W/2, Y: searchGrip.Y + searchGrip.H/2}, 0)
+	v.MoveTo(ui.Point{X: 1190, Y: areaTop + areaHeight*0.5})
 	if app.panels.snapPreview != snapRight {
 		t.Fatalf("expected snapRight preview, got %v", app.panels.snapPreview)
 	}
-	v.Release(1190, areaTop+areaHeight*0.5)
+	v.Release(ui.Point{X: 1190, Y: areaTop + areaHeight*0.5})
 	if app.panels.search.snap != snapRight {
 		t.Fatalf("expected search snapped to right, got %v", app.panels.search.snap)
 	}
@@ -143,9 +149,9 @@ func TestPanelSnapAndDockWorkflow(t *testing.T) {
 	// 4. Resize left sidebar width and left vertical split ratio via splitters.
 	leftWidthSplitter := find("左サイドバーの幅")
 	sx, sy := leftWidthSplitter.X+leftWidthSplitter.W/2, leftWidthSplitter.Y+leftWidthSplitter.H/2
-	v.Press(sx, sy)
-	v.Move(sx-40, sy)
-	v.Release(sx-40, sy)
+	v.Press(ui.Point{X: sx, Y: sy}, 0)
+	v.MoveTo(ui.Point{X: sx - 40, Y: sy})
+	v.Release(ui.Point{X: sx - 40, Y: sy})
 	resizedTop := find("ファイル・見出しパネル")
 	resizedBot := find("プロパティパネル")
 	if !approx(resizedTop.W, topBox.W-40, 2) || !approx(resizedBot.W, resizedTop.W, 1) {
@@ -154,9 +160,9 @@ func TestPanelSnapAndDockWorkflow(t *testing.T) {
 
 	leftSplitDivider := find("左サイドバーの上下分割")
 	dx, dy := leftSplitDivider.X+leftSplitDivider.W/2, leftSplitDivider.Y+leftSplitDivider.H/2
-	v.Press(dx, dy)
-	v.Move(dx, dy-40)
-	v.Release(dx, dy-40)
+	v.Press(ui.Point{X: dx, Y: dy}, 0)
+	v.MoveTo(ui.Point{X: dx, Y: dy - 40})
+	v.Release(ui.Point{X: dx, Y: dy - 40})
 	shorterTop := find("ファイル・見出しパネル")
 	tallerBot := find("プロパティパネル")
 	if !approx(shorterTop.H, topBox.H-40, 2) || !approx(tallerBot.H, botBox.H+40, 2) {
@@ -214,6 +220,8 @@ func TestPanelSnapAndDockWorkflow(t *testing.T) {
 	// Capture dark mode screenshot with snap popover open.
 	app.theme = "ダーク"
 	app.settings.horizontal = true
+	app.refreshUI()
+	v.Frame()
 	click("ファイル・見出しパネルを配置")
 	savePanelDockPNG(t, v, shotDir, "03-snap-popover-dark.png")
 	click("フローティングに戻す")
@@ -226,9 +234,9 @@ func TestPanelSnapAndDockWorkflow(t *testing.T) {
 
 	// 9. Tear-off drag from docked right sidebar to center -> returns to floating!
 	dockedSearchGrip := find("検索パネルを移動")
-	v.Press(dockedSearchGrip.X+dockedSearchGrip.W/2, dockedSearchGrip.Y+dockedSearchGrip.H/2)
-	v.Move(600, areaTop+120)
-	v.Release(600, areaTop+120)
+	v.Press(ui.Point{X: dockedSearchGrip.X + dockedSearchGrip.W/2, Y: dockedSearchGrip.Y + dockedSearchGrip.H/2}, 0)
+	v.MoveTo(ui.Point{X: 600, Y: areaTop + 120})
+	v.Release(ui.Point{X: 600, Y: areaTop + 120})
 	if app.panels.search.snap != snapNone {
 		t.Fatalf("dragging docked search to center did not tear it off: snap=%v", app.panels.search.snap)
 	}
@@ -240,8 +248,8 @@ func TestPanelSnapAndDockWorkflow(t *testing.T) {
 
 	// 10. Cancel drag on docked panel -> stays docked!
 	dockedPropGrip := find("プロパティパネルを移動")
-	v.Press(dockedPropGrip.X+dockedPropGrip.W/2, dockedPropGrip.Y+dockedPropGrip.H/2)
-	v.Move(600, areaTop+180)
+	v.Press(ui.Point{X: dockedPropGrip.X + dockedPropGrip.W/2, Y: dockedPropGrip.Y + dockedPropGrip.H/2}, 0)
+	v.MoveTo(ui.Point{X: 600, Y: areaTop + 180})
 	v.CancelPress()
 	if !app.panels.properties.snap.isLeft() {
 		t.Fatalf("canceling drag on docked properties did not keep it docked: %v", app.panels.properties.snap)
@@ -250,13 +258,13 @@ func TestPanelSnapAndDockWorkflow(t *testing.T) {
 	// 11. Narrow window fallback -> body keeps >= minCenterStageWidth, widening restores push-out!
 	app.snapPanel(&app.panels.search, snapRight)
 	v.Frame()
-	v.SetSize(500, 480)
+	v.Resize(500, 480)
 	v.Frame()
 	narrowBody := find("横書き本文")
 	if narrowBody.W < 400 {
 		t.Fatalf("narrow window did not fall back to overlay to protect body width: %+v", narrowBody)
 	}
-	v.SetSize(1200, 720)
+	v.Resize(1200, 720)
 	v.Frame()
 	wideBody := find("横書き本文")
 	if wideBody.X <= 0 || wideBody.X+wideBody.W >= 1199 {
@@ -268,6 +276,7 @@ func TestPanelSnapAndDockWorkflow(t *testing.T) {
 	app.theme = "flat-light"
 	app.settings.horizontal = false
 	app.snapPanel(&app.panels.outline, snapLeftTop)
+	app.refreshUI()
 	v.Frame()
 	flatTop := find("ファイル・見出しパネル")
 	flatBot := find("プロパティパネル")
@@ -288,6 +297,7 @@ func TestPanelSnapAndDockWorkflow(t *testing.T) {
 	savePanelDockPNG(t, v, shotDir, "04-flat-light-rounded-sidebars.png")
 
 	app.theme = "promise-light"
+	app.refreshUI()
 	v.Frame()
 	savePanelDockPNG(t, v, shotDir, "05-promise-light-rounded-sidebars.png")
 
@@ -298,7 +308,7 @@ func TestPanelSnapAndDockWorkflow(t *testing.T) {
 	app.syncSession()
 
 	h2 := newSessionHarness(t, portalModes[0], fx)
-	h2.view.SetSize(1200, 720)
+	h2.view.Resize(1200, 720)
 	h2.view.Frame()
 	p2 := &h2.app.panels
 	if p2.outline.snap != snapLeftTop || p2.properties.snap != snapLeftBottom || p2.search.snap != snapRight {
@@ -353,7 +363,7 @@ func TestIdeaDarkContinuousCardAndTabHeight(t *testing.T) {
 	app, v := h.app, h.view
 	app.settings.horizontal = false
 	app.settings.typewriter = false
-	v.SetSize(1200, 720)
+	v.Resize(1200, 720)
 	// Add a second tab so active vs inactive tabs are both visible.
 	app.openPath(fx.second, nil)
 	v.Frame()
@@ -373,6 +383,7 @@ func TestIdeaDarkContinuousCardAndTabHeight(t *testing.T) {
 	app.snapPanel(&app.panels.outline, snapLeft)
 	app.openPanel(&app.panels.ideas)
 	app.snapPanel(&app.panels.ideas, snapRight)
+	app.refreshUI()
 	v.Frame()
 	if got := app.documentTabsHeight(); got != tabbarHeight {
 		t.Fatalf("default documentTabsHeight = %v, want %v", got, tabbarHeight)
@@ -382,6 +393,7 @@ func TestIdeaDarkContinuousCardAndTabHeight(t *testing.T) {
 	// Set compact tab height (26px) and verify body shifts up accordingly.
 	bodyDefault := h.find("縦書き本文")
 	app.state.setSetting("documentTabsHeight", 26)
+	app.refreshUI()
 	v.Frame()
 	if got := app.documentTabsHeight(); got != 26 {
 		t.Fatalf("documentTabsHeight = %v, want 26", got)

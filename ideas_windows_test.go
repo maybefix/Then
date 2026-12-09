@@ -42,7 +42,7 @@ func TestIdeasQuickPostAndThreadNote(t *testing.T) {
 		t.Fatal("Enter did not submit the quick post")
 	}
 	h.openAuxPanel(ideaPanelTitle)
-	h.view.Move(0, 0)
+	h.view.MoveTo(ui.Point{X: 0, Y: 0})
 	h.view.Frame()
 	panel := h.panelBox(ideaPanelTitle)
 	if panel.W != 340 || panel.H != 460 {
@@ -55,7 +55,7 @@ func TestIdeasQuickPostAndThreadNote(t *testing.T) {
 	}
 	h.clickRole(ui.RoleTextField, "投稿")
 	h.view.Type("灯台の階段")
-	h.view.Move(0, 0)
+	h.view.MoveTo(ui.Point{X: 0, Y: 0})
 	h.view.Frame()
 	composer, _ = h.view.AccessByRole(ui.RoleTextField, "投稿")
 	if composer.Bounds.H != 49 {
@@ -71,7 +71,7 @@ func TestIdeasQuickPostAndThreadNote(t *testing.T) {
 	if len(h.app.ideas.posts) != 2 || h.app.ideas.posts[1].ReplyTo != h.app.ideas.posts[0].ID {
 		t.Fatalf("posts: %+v", h.app.ideas.posts)
 	}
-	h.view.Move(0, 0)
+	h.view.MoveTo(ui.Point{X: 0, Y: 0})
 	h.view.Frame()
 	writeTaskShot(t, "idea-thread-v2", h.view.Image())
 	h.clickRole(ui.RoleButton, "ノートにする")
@@ -87,7 +87,7 @@ func TestIdeasQuickPostAndThreadNote(t *testing.T) {
 		t.Fatal("posts were not stored in the library")
 	}
 	h.click("すべて")
-	h.view.Move(0, 0)
+	h.view.MoveTo(ui.Point{X: 0, Y: 0})
 	h.view.Frame()
 	writeTaskShot(t, "idea-noted-v2", h.view.Image())
 	h.clickRole(ui.RoleButton, "港で手紙を拾う")
@@ -122,13 +122,13 @@ func TestIdeasCanvasAndManuscriptDrop(t *testing.T) {
 			t.Fatalf("post drag handle not found: %v", h.view.Texts())
 		}
 		sx, sy := source.X+source.W/2, source.Y+source.H/2
-		h.view.Press(sx, sy)
+		h.view.Press(ui.Point{X: sx, Y: sy}, 0)
 		for n := 1; n <= 8; n++ {
 			ratio := float32(n) / 8
-			h.view.Move(sx+(x-sx)*ratio, sy+(y-sy)*ratio)
+			h.view.MoveTo(ui.Point{X: sx + (x-sx)*ratio, Y: sy + (y-sy)*ratio})
 			h.view.Frame()
 		}
-		h.view.Release(x, y)
+		h.view.Release(ui.Point{X: x, Y: y})
 		h.view.Frame()
 	}
 	drag(470, 205)

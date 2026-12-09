@@ -4,6 +4,7 @@ import (
 	"math"
 	"strconv"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -415,6 +416,7 @@ func (a *application) snapPanel(panel *panelWindow, zone panelSnapZone) {
 	if zone == snapNone {
 		panel.snap = snapNone
 		a.panels.raise(panel)
+		a.bumpDock()
 		return
 	}
 	// Preserve a valid floating restore frame before docking.
@@ -483,6 +485,7 @@ func (a *application) snapPanel(panel *panelWindow, zone panelSnapZone) {
 		panel.restore = false
 	}
 	a.panels.raise(panel)
+	a.bumpDock()
 }
 
 // reconcilePanelSnapOnOpen adjusts panel.snap when reopening a closed or
@@ -615,7 +618,8 @@ func (a *application) snapPreviewRect(zone panelSnapZone, width, height float32)
 	return rect, split
 }
 
-func (a *application) snapPreviewOverlay(c *ui.Context, width, height float32) {
+func (a *application) snapPreviewOverlay(width, height float32) {
+	c := ui.Current()
 	zone := a.panels.snapPreview
 	if !zone.isSnapped() || a.panels.draggingPanel == nil {
 		return
@@ -633,130 +637,294 @@ func (a *application) snapPreviewOverlay(c *ui.Context, width, height float32) {
 	if a.palette.floatingCard && !a.focusMode && a.palette.def.radiusCard > 0 {
 		radius = a.palette.def.radiusCard
 	}
-	ui.Box(c.Key("snap preview")).Absolute().Left(rect.X).Top(rect.Y).Size(rect.W, rect.H).
-		ZIndex(19).AlignItems(ui.Center).Justify(ui.Center).
-		Background(t.Accent.Alpha(fillAlpha)).Border(2, t.Accent.Alpha(0.85)).Radius(radius).
-		Children(func() {
-			ui.Box(c).Padding(5, 12).Radius(999).Background(t.Background.Alpha(0.95)).Border(1, t.Accent).
-				Children(func() {
-					ui.Text(c, zone.previewLabel(split)).FontSize(12).FontWeight(650).TextColor(t.Text).SingleLine().Role(ui.RoleNone)
-				})
-		})
+	ui.Box().Key("snap preview").Style(
+		style.Position(style.Absolute), style.Left(rect.X), style.Top(rect.Y),
+		style.Width(rect.W), style.Height(rect.H),
+		style.ZIndex(19), style.Align(style.Center), style.Justify(style.Center),
+		style.Background(style.Palette.Accent.Alpha(fillAlpha)),
+		style.BorderWidth(2), style.BorderColor(style.Palette.Accent.Alpha(0.85)),
+		style.Radius(radius),
+	).Children(func() {
+		ui.Box().Style(style.Padding(5, 12), style.Radius(999), style.Background(style.Palette.Background.Alpha(0.95)), style.BorderWidth(1), style.BorderColor(style.Palette.Accent)).
+			Children(func() {
+				ui.Text(zone.previewLabel(split)).Style(style.FontSize(12), style.FontWeight(650), style.TextColor(style.Palette.Text), style.SingleLine(true)).Role(ui.RoleNone)
+			})
+	})
 }
 
-func (a *application) dockSplitters(c *ui.Context, dock dockLayout, width, height float32, disabled bool) {
-	t := c.Theme()
+func (a *application) dockSplitters(dock dockLayout, width, height float32, disabled bool) {
 	drawHighlight := func(horizontal bool) func(*ui.Painter, ui.Rect) {
 		return func(p *ui.Painter, r ui.Rect) {
 			if horizontal {
-				p.Fill(ui.Rect{X: r.X, Y: r.Y + 3, W: r.W, H: 2}, t.Accent, 0)
+				p.Fill(ui.Rect{X: r.X, Y: r.Y + 3, W: r.W, H: 2}, style.Palette.Accent, 0)
 			} else {
-				p.Fill(ui.Rect{X: r.X + 3, Y: r.Y, W: 2, H: r.H}, t.Accent, 0)
+				p.Fill(ui.Rect{X: r.X + 3, Y: r.Y, W: 2, H: r.H}, style.Palette.Accent, 0)
 			}
 		}
 	}
 	m := dock.outerMargin
 	splitterTop := m
-	splitterHeight := max(0, height-2*m)
+	liveSplitterHeight := func() style.Length {
+		_, h, _, _ := a.currentStageSize()
+		return style.Px(max(0, h-2*m))
+	}
+	dragSig := a.panels.ensureDragSig()
 
 	// Left sidebar width splitter.
 	if dock.left.pushed && dock.left.width > 0 {
-		maxW := max(minPanelWidth, min(maxDockWidth, width-minCenterStageWidth-dock.rightPush-m))
-		leftSplitterX := dock.left.width - 4
-		if dock.floatingCard {
-			leftSplitterX = m + dock.left.width
+		leftMaxW := func() float32 {
+			w, _, ld, _ := a.peekStageSize()
+			return max(minPanelWidth, min(maxDockWidth, w-minCenterStageWidth-ld.rightPush-m))
 		}
-		splitter := ui.Box(c.Key("dock left width splitter")).Absolute().
-			Left(leftSplitterX).Top(splitterTop).Width(8).Height(splitterHeight).
-			ZIndex(2).Role(ui.RoleSplitter).Label("左サイドバーの幅").
+		liveLeftX := func() style.Length {
+			_ = dragSig.Get()
+			_, _, ld, _ := a.currentStageSize()
+			x := ld.left.width - 4
+			if ld.floatingCard {
+				x = m + ld.left.width
+			}
+			return style.Px(x)
+		}
+		var el ui.Element
+		var focused, dragging bool
+		var startX, startW float32
+		splitter := ui.Box().Key("dock left width splitter").Style(
+			style.Position(style.Absolute), style.Left(liveLeftX), style.Top(splitterTop),
+			style.Width(8), style.Height(liveSplitterHeight), style.ZIndex(2), style.Cursor(style.CursorResizeEW),
+		).Role(ui.RoleSplitter).Label("左サイドバーの幅").
 			Value(strconv.Itoa(int(math.Round(float64(dock.left.width))))).
-			Cursor(ui.CursorResizeEW).Focusable().Disabled(disabled)
-		if splitter.Hovered() || splitter.Focused() || splitter.Pressed() {
-			splitter.Draw(drawHighlight(false))
-		}
-		if dx, _, pressed := splitter.Dragged(); pressed && dx != 0 {
-			a.panels.leftDock.width = max(minPanelWidth, min(dock.left.width+dx, maxW))
-		}
-		if splitter.DoubleClicked() {
-			a.panels.leftDock.width = min(defaultDockWidth, maxW)
-		}
+			Focusable().Disabled(disabled).Ref(&el)
+		splitter.OnFocus(func(in bool) {
+			focused = in
+			if el.Valid() {
+				el.Repaint()
+			}
+		}).Draw(func(p *ui.Painter, r ui.Rect) {
+			if p.Hovered() || p.Pressed() || focused {
+				drawHighlight(false)(p, r)
+			}
+		}).OnPointer(func(ev ui.PointerEvent) {
+			switch ev.Kind {
+			case ui.PointerPress:
+				if ev.Button != 0 {
+					return
+				}
+				if ev.Clicks == 2 {
+					a.panels.leftDock.width = min(defaultDockWidth, leftMaxW())
+					a.bumpDock()
+					return
+				}
+				dragging = true
+				startX = ev.Window.X
+				_, _, ld, _ := a.peekStageSize()
+				startW = ld.left.width
+			case ui.PointerMove:
+				if dragging {
+					dx := ev.Window.X - startX
+					a.panels.leftDock.width = max(minPanelWidth, min(startW+dx, leftMaxW()))
+					a.panels.bumpDrag()
+				}
+			case ui.PointerRelease, ui.PointerCancel:
+				if dragging {
+					dragging = false
+					a.bumpDock()
+				}
+			}
+		})
 		splitter.OnShortcut(0, ui.KeyLeft, func() {
-			a.panels.leftDock.width = max(minPanelWidth, dock.left.width-16)
+			_, _, ld, _ := a.peekStageSize()
+			a.panels.leftDock.width = max(minPanelWidth, ld.left.width-16)
+			a.bumpDock()
 		})
 		splitter.OnShortcut(0, ui.KeyRight, func() {
-			a.panels.leftDock.width = min(maxW, dock.left.width+16)
+			_, _, ld, _ := a.peekStageSize()
+			a.panels.leftDock.width = min(leftMaxW(), ld.left.width+16)
+			a.bumpDock()
 		})
 	}
 
 	// Right sidebar width splitter.
 	if dock.right.pushed && dock.right.width > 0 {
-		maxW := max(minPanelWidth, min(maxDockWidth, width-minCenterStageWidth-dock.leftPush-m))
-		rightSplitterX := width - dock.right.width - 4
-		if dock.floatingCard {
-			rightSplitterX = width - m - dock.right.width - 8
+		rightMaxW := func() float32 {
+			w, _, ld, _ := a.peekStageSize()
+			return max(minPanelWidth, min(maxDockWidth, w-minCenterStageWidth-ld.leftPush-m))
 		}
-		splitter := ui.Box(c.Key("dock right width splitter")).Absolute().
-			Left(rightSplitterX).Top(splitterTop).Width(8).Height(splitterHeight).
-			ZIndex(2).Role(ui.RoleSplitter).Label("右サイドバーの幅").
+		liveRightX := func() style.Length {
+			_ = dragSig.Get()
+			w, _, ld, _ := a.currentStageSize()
+			x := w - ld.right.width - 4
+			if ld.floatingCard {
+				x = w - m - ld.right.width - 8
+			}
+			return style.Px(x)
+		}
+		var el ui.Element
+		var focused, dragging bool
+		var startX, startW float32
+		splitter := ui.Box().Key("dock right width splitter").Style(
+			style.Position(style.Absolute), style.Left(liveRightX), style.Top(splitterTop),
+			style.Width(8), style.Height(liveSplitterHeight), style.ZIndex(2), style.Cursor(style.CursorResizeEW),
+		).Role(ui.RoleSplitter).Label("右サイドバーの幅").
 			Value(strconv.Itoa(int(math.Round(float64(dock.right.width))))).
-			Cursor(ui.CursorResizeEW).Focusable().Disabled(disabled)
-		if splitter.Hovered() || splitter.Focused() || splitter.Pressed() {
-			splitter.Draw(drawHighlight(false))
-		}
-		if dx, _, pressed := splitter.Dragged(); pressed && dx != 0 {
-			a.panels.rightDock.width = max(minPanelWidth, min(dock.right.width-dx, maxW))
-		}
-		if splitter.DoubleClicked() {
-			a.panels.rightDock.width = min(defaultDockWidth, maxW)
-		}
+			Focusable().Disabled(disabled).Ref(&el)
+		splitter.OnFocus(func(in bool) {
+			focused = in
+			if el.Valid() {
+				el.Repaint()
+			}
+		}).Draw(func(p *ui.Painter, r ui.Rect) {
+			if p.Hovered() || p.Pressed() || focused {
+				drawHighlight(false)(p, r)
+			}
+		}).OnPointer(func(ev ui.PointerEvent) {
+			switch ev.Kind {
+			case ui.PointerPress:
+				if ev.Button != 0 {
+					return
+				}
+				if ev.Clicks == 2 {
+					a.panels.rightDock.width = min(defaultDockWidth, rightMaxW())
+					a.bumpDock()
+					return
+				}
+				dragging = true
+				startX = ev.Window.X
+				_, _, ld, _ := a.peekStageSize()
+				startW = ld.right.width
+			case ui.PointerMove:
+				if dragging {
+					dx := ev.Window.X - startX
+					a.panels.rightDock.width = max(minPanelWidth, min(startW-dx, rightMaxW()))
+					a.panels.bumpDrag()
+				}
+			case ui.PointerRelease, ui.PointerCancel:
+				if dragging {
+					dragging = false
+					a.bumpDock()
+				}
+			}
+		})
 		splitter.OnShortcut(0, ui.KeyLeft, func() {
-			a.panels.rightDock.width = min(maxW, dock.right.width+16)
+			_, _, ld, _ := a.peekStageSize()
+			a.panels.rightDock.width = min(rightMaxW(), ld.right.width+16)
+			a.bumpDock()
 		})
 		splitter.OnShortcut(0, ui.KeyRight, func() {
-			a.panels.rightDock.width = max(minPanelWidth, dock.right.width-16)
+			_, _, ld, _ := a.peekStageSize()
+			a.panels.rightDock.width = max(minPanelWidth, ld.right.width-16)
+			a.bumpDock()
 		})
 	}
 
 	// Vertical split dividers for stacked top/bottom sidebars.
-	usableSplitH := max(0, height-3*m)
-	renderVerticalDivider := func(key, label string, x, w, topH float32, side *dockSideState) {
-		if usableSplitH <= 0 {
+	usableSplitH := func() float32 {
+		_, h, _, _ := a.peekStageSize()
+		return max(0, h-3*m)
+	}
+	renderVerticalDivider := func(key, label string, isLeft bool, side *dockSideState) {
+		if max(0, height-3*m) <= 0 {
 			return
 		}
-		dividerTop := topH - 4
-		if dock.floatingCard {
-			dividerTop = m + topH
+		liveRect := func() (x, y, w float32) {
+			_ = dragSig.Get()
+			stageW, _, ld, _ := a.currentStageSize()
+			var sideLayout dockSideLayout
+			if isLeft {
+				sideLayout = ld.left
+				x = m
+			} else {
+				sideLayout = ld.right
+				x = max(m, stageW-m-sideLayout.width)
+			}
+			y = sideLayout.topH - 4
+			if ld.floatingCard {
+				y = m + sideLayout.topH
+			}
+			return x, y, sideLayout.width
 		}
-		divider := ui.Box(c.Key(key)).Absolute().
-			Left(x).Top(dividerTop).Width(w).Height(8).
-			ZIndex(2).Role(ui.RoleSplitter).Label(label).
+		var el ui.Element
+		var focused, dragging bool
+		var startY, startTopH float32
+		divider := ui.Box().Key(key).Style(
+			style.Position(style.Absolute),
+			style.Left(func() style.Length { x, _, _ := liveRect(); return style.Px(x) }),
+			style.Top(func() style.Length { _, y, _ := liveRect(); return style.Px(y) }),
+			style.Width(func() style.Length { _, _, w := liveRect(); return style.Px(w) }),
+			style.Height(8), style.ZIndex(2), style.Cursor(style.CursorResizeNS),
+		).Role(ui.RoleSplitter).Label(label).
 			Value(strconv.Itoa(int(math.Round(float64(side.resolvedRatio() * 100))))).
-			Cursor(ui.CursorResizeNS).Focusable().Disabled(disabled)
-		if divider.Hovered() || divider.Focused() || divider.Pressed() {
-			divider.Draw(drawHighlight(true))
-		}
-		if _, dy, pressed := divider.Dragged(); pressed && dy != 0 {
-			minR := min(0.45, minDockSplitHeight/usableSplitH)
-			next := (topH + dy) / usableSplitH
-			side.ratio = max(minR, min(next, 1-minR))
-		}
-		if divider.DoubleClicked() {
-			side.ratio = defaultDockRatio
-		}
+			Focusable().Disabled(disabled).Ref(&el)
+		divider.OnFocus(func(in bool) {
+			focused = in
+			if el.Valid() {
+				el.Repaint()
+			}
+		}).Draw(func(p *ui.Painter, r ui.Rect) {
+			if p.Hovered() || p.Pressed() || focused {
+				drawHighlight(true)(p, r)
+			}
+		}).OnPointer(func(ev ui.PointerEvent) {
+			switch ev.Kind {
+			case ui.PointerPress:
+				if ev.Button != 0 {
+					return
+				}
+				if ev.Clicks == 2 {
+					side.ratio = defaultDockRatio
+					a.bumpDock()
+					return
+				}
+				dragging = true
+				startY = ev.Window.Y
+				_, _, ld, _ := a.peekStageSize()
+				if isLeft {
+					startTopH = ld.left.topH
+				} else {
+					startTopH = ld.right.topH
+				}
+			case ui.PointerMove:
+				if dragging {
+					ush := usableSplitH()
+					if ush <= 0 {
+						return
+					}
+					dy := ev.Window.Y - startY
+					minR := min(0.45, minDockSplitHeight/ush)
+					next := (startTopH + dy) / ush
+					side.ratio = max(minR, min(next, 1-minR))
+					a.panels.bumpDrag()
+				}
+			case ui.PointerRelease, ui.PointerCancel:
+				if dragging {
+					dragging = false
+					a.bumpDock()
+				}
+			}
+		})
 		divider.OnShortcut(0, ui.KeyUp, func() {
-			minR := min(0.45, minDockSplitHeight/usableSplitH)
+			ush := usableSplitH()
+			if ush <= 0 {
+				return
+			}
+			minR := min(0.45, minDockSplitHeight/ush)
 			side.ratio = max(minR, side.resolvedRatio()-0.05)
+			a.bumpDock()
 		})
 		divider.OnShortcut(0, ui.KeyDown, func() {
-			minR := min(0.45, minDockSplitHeight/usableSplitH)
+			ush := usableSplitH()
+			if ush <= 0 {
+				return
+			}
+			minR := min(0.45, minDockSplitHeight/ush)
 			side.ratio = min(1-minR, side.resolvedRatio()+0.05)
+			a.bumpDock()
 		})
 	}
 	if dock.left.split() {
-		renderVerticalDivider("dock left split divider", "左サイドバーの上下分割", m, dock.left.width, dock.left.topH, &a.panels.leftDock)
+		renderVerticalDivider("dock left split divider", "左サイドバーの上下分割", true, &a.panels.leftDock)
 	}
 	if dock.right.split() {
-		renderVerticalDivider("dock right split divider", "右サイドバーの上下分割", max(m, width-m-dock.right.width), dock.right.width, dock.right.topH, &a.panels.rightDock)
+		renderVerticalDivider("dock right split divider", "右サイドバーの上下分割", false, &a.panels.rightDock)
 	}
 }
 
@@ -776,73 +944,88 @@ func (a *application) populateSnapMenu(m *ui.Menu, panel *panelWindow) {
 		if i == 3 {
 			m.Separator()
 		}
-		if m.Item(item.label).Radio(panel.snap == item.zone).Chosen() {
-			a.snapPanel(panel, item.zone)
-		}
+		zone := item.zone
+		m.Item(item.label).Radio(panel.snap == zone).OnClick(func() {
+			a.snapPanel(panel, zone)
+		})
 	}
 	if panel.snap.isSnapped() {
 		m.Separator()
-		if m.Item("フローティングに戻す").Chosen() {
+		m.Item("フローティングに戻す").OnClick(func() {
 			a.snapPanel(panel, snapNone)
-		}
+		})
 	}
 }
 
-func (a *application) panelSnapPopover(c *ui.Context, panel *panelWindow, anchor ui.Element, disabled bool) {
-	ui.PopoverBase(c.Key("snap popover"), anchor, &panel.snapMenuOpen, func(popup ui.Element) {
-		t, colors := c.Theme(), panelTheme(c)
-		popup.AttachTo(anchor, ui.AnchorBottomEnd, ui.AnchorTopEnd).Margin(4, 0, 0).
-			Width(214).Padding(8).Background(t.Background).Border(1, colors.border).Radius(8)
-		if !t.Dark {
-			popup.Shadow(0, 10, 24, 0, ui.Hex("#000000").Alpha(.2))
+func (a *application) panelSnapPopover(panel *panelWindow, anchor ui.Element, open *ui.Signal[bool], disabled bool) {
+	c := ui.Current()
+	ui.PopoverBase(anchor, open, func(popup ui.Element) {
+		t, colors := c.Theme(), panelTheme()
+		popupAttrs := []style.Attr{
+			style.Width(214), style.Padding(8), style.Background(style.Palette.Background),
+			style.BorderWidth(1), style.BorderColor(colors.border), style.Radius(8),
 		}
-		ui.Column(c).Gap(6).Children(func() {
-			ui.Text(c, "パネルの配置").FontSize(11).FontWeight(600).TextColor(t.TextMuted).SingleLine().Role(ui.RoleNone)
+		if !t.Dark {
+			popupAttrs = append(popupAttrs, style.Shadow(style.BoxShadow{Y: 10, Blur: 24, Color: style.Hex("#000000").Alpha(.2)}))
+		}
+		popup.Key("snap popover").Style(popupAttrs...)
+		ui.Column().Style(style.Gap(6)).Children(func() {
+			ui.Text("パネルの配置").Style(style.FontSize(11), style.FontWeight(600), style.TextColor(style.Palette.TextMuted), style.SingleLine(true)).Role(ui.RoleNone)
 			// 2x3 visual snap layout grid: Left (full, top, bottom) and Right (full, top, bottom).
 			renderSide := func(heading string, full, top, bottom panelSnapZone, fullLabel, topLabel, bottomLabel string) {
-				ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-					ui.Text(c, heading).FontSize(10.5).TextColor(t.TextMuted).SingleLine().Role(ui.RoleNone)
-					ui.Row(c).Gap(4).Children(func() {
+				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(4)).Children(func() {
+					ui.Text(heading).Style(style.FontSize(10.5), style.TextColor(style.Palette.TextMuted), style.SingleLine(true)).Role(ui.RoleNone)
+					ui.Row().Style(style.Gap(4)).Children(func() {
 						// Full-height sidebar tile
-						a.snapZoneTile(c, panel, full, fullLabel, 44, 52, disabled)
+						a.snapZoneTile(panel, full, fullLabel, 44, 52, disabled, open)
 						// Top / Bottom split stack
-						ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-							a.snapZoneTile(c, panel, top, topLabel, 44, 24, disabled)
-							a.snapZoneTile(c, panel, bottom, bottomLabel, 44, 24, disabled)
+						ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(4)).Children(func() {
+							a.snapZoneTile(panel, top, topLabel, 44, 24, disabled, open)
+							a.snapZoneTile(panel, bottom, bottomLabel, 44, 24, disabled, open)
 						})
 					})
 				})
 			}
-			ui.Row(c).Gap(8).Children(func() {
+			ui.Row().Style(style.Gap(8)).Children(func() {
 				renderSide("左サイドバー", snapLeft, snapLeftTop, snapLeftBottom, "左に固定", "左上に配置", "左下に配置")
 				renderSide("右サイドバー", snapRight, snapRightTop, snapRightBottom, "右に固定", "右上に配置", "右下に配置")
 			})
 			if panel.snap.isSnapped() {
-				btn := panelButton(c.Key("unsnap"), "フローティングに戻す", 198, 26, disabled).
-					Radius(5).Border(1, t.Border).Background(colors.sidebar).AlignItems(ui.Center).Justify(ui.Center)
-				if btn.Hovered() || btn.Focused() {
-					btn.BorderColor(t.Accent).Background(colors.strong)
-				}
+				btn := panelButton("フローティングに戻す", 198, 26, disabled).Key("unsnap").
+					Style(
+						style.Radius(5), style.BorderWidth(1), style.BorderColor(style.Palette.Border),
+						style.Background(colors.sidebar), style.Align(style.Center), style.Justify(style.Center),
+						style.Hover(style.BorderColor(style.Palette.Accent), style.Background(colors.strong)),
+						style.Focused(style.BorderColor(style.Palette.Accent), style.Background(colors.strong)),
+					)
 				btn.Children(func() {
-					ui.Text(c, "フローティングに戻す").FontSize(11.5).TextColor(t.Text).SingleLine().Role(ui.RoleNone)
+					ui.Text("フローティングに戻す").Style(style.FontSize(11.5), style.TextColor(style.Palette.Text), style.SingleLine(true)).Role(ui.RoleNone)
 				}).OnClick(func() {
+					open.Set(false)
 					a.snapPanel(panel, snapNone)
 				})
 			}
 		})
-	})
+	}, ui.Placement{Side: ui.SideBottom, Align: style.End, Offset: 4})
 }
 
-func (a *application) snapZoneTile(c *ui.Context, panel *panelWindow, zone panelSnapZone, label string, w, h float32, disabled bool) {
-	t, colors := c.Theme(), panelTheme(c)
+func (a *application) snapZoneTile(panel *panelWindow, zone panelSnapZone, label string, w, h float32, disabled bool, open *ui.Signal[bool]) {
+	colors := panelTheme()
 	active := panel.snap == zone
-	btn := panelButton(c.Key(zone), label, w, h, disabled).
-		Radius(4).Border(1, t.Border).Background(colors.sidebar).AlignItems(ui.Center).Justify(ui.Center)
-	if active {
-		btn.BorderColor(t.Accent).Background(t.Accent.Alpha(0.18))
-	} else if btn.Hovered() || btn.Focused() {
-		btn.BorderColor(t.Accent).Background(colors.strong)
+	attrs := []style.Attr{
+		style.Radius(4), style.BorderWidth(1),
+		style.Align(style.Center), style.Justify(style.Center),
 	}
+	if active {
+		attrs = append(attrs, style.BorderColor(style.Palette.Accent), style.Background(style.Palette.Accent.Alpha(0.18)))
+	} else {
+		attrs = append(attrs,
+			style.BorderColor(style.Palette.Border), style.Background(colors.sidebar),
+			style.Hover(style.BorderColor(style.Palette.Accent), style.Background(colors.strong)),
+			style.Focused(style.BorderColor(style.Palette.Accent), style.Background(colors.strong)),
+		)
+	}
+	btn := panelButton(label, w, h, disabled).Key(zone).Style(attrs...)
 	short := "全体"
 	switch {
 	case zone.isTop():
@@ -853,10 +1036,11 @@ func (a *application) snapZoneTile(c *ui.Context, panel *panelWindow, zone panel
 	btn.Children(func() {
 		ink := colors.secondary
 		if active {
-			ink = t.Text
+			ink = style.Palette.Text
 		}
-		ui.Text(c, short).FontSize(10.5).FontWeight(600).TextColor(ink).SingleLine().Role(ui.RoleNone)
+		ui.Text(short).Style(style.FontSize(10.5), style.FontWeight(600), style.TextColor(ink), style.SingleLine(true)).Role(ui.RoleNone)
 	}).OnClick(func() {
+		open.Set(false)
 		a.snapPanel(panel, zone)
 	})
 }

@@ -5,6 +5,7 @@ import (
 	"math"
 	"time"
 
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
 	"thennative/internal/vertical"
@@ -33,7 +34,11 @@ type ContinuousView struct {
 	width, height    float32
 	transparentBg    bool
 	scrollbarInset   float32
-	focus            ui.Handle
+	canvas           ui.Element
+	scrollbarEl      ui.Element
+	ctx              *ui.Context
+	viewMode         *ui.Signal[editorViewMode]
+	pageSig          *ui.Signal[[2]int]
 	focusRequested   bool
 	hadFocus         bool
 	pageIndex        int
@@ -55,6 +60,7 @@ type ContinuousView struct {
 
 	OnActiveChange func(index int)
 	OnOpenSingle   func(index int)
+	OnFocusChange  func(bool)
 }
 
 var _ ui.TextInputClient = (*ContinuousView)(nil)
@@ -63,18 +69,73 @@ func NewContinuousView() *ContinuousView {
 	return &ContinuousView{}
 }
 
+func (cv *ContinuousView) ensureSignals() {
+	if cv.viewMode == nil {
+		cv.viewMode = ui.NewSignal(cv.currentViewMode())
+	}
+	if cv.pageSig == nil {
+		cv.pageSig = ui.NewSignal([2]int{cv.pageIndex, max(1, cv.totalPages())})
+	}
+}
+
+func (cv *ContinuousView) currentViewMode() editorViewMode {
+	mode := editorViewMode{
+		transparentBg:  cv.transparentBg,
+		scrollbarInset: cv.scrollbarInset,
+	}
+	if g, ok := cv.referenceGeometry(); ok {
+		mode.horizontal = g.Horizontal
+		mode.paged = g.Paged
+	}
+	if ed := cv.ActiveEditor(); ed != nil {
+		mode.verticalPageFlow = ed.pages.vertical
+	}
+	return mode
+}
+
+func (cv *ContinuousView) syncViewMode() {
+	if cv.viewMode != nil {
+		cv.viewMode.Set(cv.currentViewMode())
+	}
+}
+
+func (cv *ContinuousView) syncPageSig() {
+	if cv.pageSig != nil {
+		cv.pageSig.Set([2]int{cv.pageIndex, max(1, cv.totalPages())})
+	}
+}
+
+func (cv *ContinuousView) repaint() {
+	if cv.canvas.Valid() {
+		cv.canvas.Repaint()
+	}
+	if cv.scrollbarEl.Valid() {
+		cv.scrollbarEl.Repaint()
+	}
+}
+
+func (cv *ContinuousView) now() time.Time {
+	if cv.ctx != nil {
+		return cv.ctx.Now()
+	}
+	return time.Now()
+}
+
 func (cv *ContinuousView) SetSections(sections []ContinuousSection, active int) {
 	for _, s := range cv.sections {
 		if s.Editor != nil {
 			s.Editor.continuousMode = false
 			s.Editor.onBoundaryMove = nil
 			s.Editor.onReveal = nil
+			s.Editor.onRepaint = nil
 		}
 	}
 	cv.sections = sections
 	cv.layoutReady = false
 	if len(sections) == 0 {
 		cv.active = 0
+		cv.syncViewMode()
+		cv.repaint()
 		return
 	}
 	cv.active = max(0, min(active, len(sections)-1))
@@ -95,11 +156,17 @@ func (cv *ContinuousView) SetSections(sections []ContinuousSection, active int) 
 				cv.requestReveal(smooth)
 			}
 		}
+		ed.onRepaint = func() {
+			cv.syncViewMode()
+			cv.repaint()
+		}
 	}
 	if ed := cv.ActiveEditor(); ed != nil {
 		ed.claimSelection()
 	}
 	cv.requestReveal(false)
+	cv.syncViewMode()
+	cv.repaint()
 }
 
 func (cv *ContinuousView) Detach() {
@@ -108,11 +175,14 @@ func (cv *ContinuousView) Detach() {
 			s.Editor.continuousMode = false
 			s.Editor.onBoundaryMove = nil
 			s.Editor.onReveal = nil
+			s.Editor.onRepaint = nil
 		}
 	}
 	cv.sections = nil
 	cv.active = 0
 	cv.layoutReady = false
+	cv.syncViewMode()
+	cv.repaint()
 }
 
 func (cv *ContinuousView) ActiveIndex() int { return cv.active }
@@ -124,13 +194,34 @@ func (cv *ContinuousView) ActiveEditor() *Editor {
 	return cv.sections[cv.active].Editor
 }
 
-func (cv *ContinuousView) Focus() { cv.focusRequested = true }
+func (cv *ContinuousView) Focus() {
+	cv.focusRequested = true
+	if cv.canvas.Valid() {
+		cv.focusRequested = false
+		cv.canvas.Focus()
+	}
+}
 
 func (cv *ContinuousView) HasFocus() bool { return cv.hadFocus }
 
-func (cv *ContinuousView) SetTransparentBackground(transparent bool) { cv.transparentBg = transparent }
+func (cv *ContinuousView) SetTransparentBackground(transparent bool) {
+	if cv.transparentBg == transparent {
+		return
+	}
+	cv.transparentBg = transparent
+	cv.syncViewMode()
+	cv.repaint()
+}
 
-func (cv *ContinuousView) SetScrollbarInset(inset float32) { cv.scrollbarInset = max(0, inset) }
+func (cv *ContinuousView) SetScrollbarInset(inset float32) {
+	inset = max(0, inset)
+	if cv.scrollbarInset == inset {
+		return
+	}
+	cv.scrollbarInset = inset
+	cv.syncViewMode()
+	cv.repaint()
+}
 
 func (cv *ContinuousView) SetActive(index int, reveal bool) {
 	if len(cv.sections) == 0 {
@@ -511,15 +602,15 @@ func (cv *ContinuousView) sectionAt(x, y float32) int {
 	return len(cv.sections) - 1
 }
 
-func (cv *ContinuousView) handleInput(ev ui.InputEvent) bool {
+func (cv *ContinuousView) handlePointer(ev ui.PointerEvent) {
 	ed := cv.ActiveEditor()
 	if ed == nil {
-		return false
+		return
 	}
 	switch ev.Kind {
-	case ui.InputPointerDown:
+	case ui.PointerPress:
 		if ev.Button != 0 {
-			return false
+			return
 		}
 		cv.scroll.follow = caretFollow{}
 		hit := cv.sectionAt(ev.X, ev.Y)
@@ -530,8 +621,9 @@ func (cv *ContinuousView) handleInput(ev ui.InputEvent) bool {
 		cv.syncSectionScrolls()
 		cv.dragging = true
 		cv.dragSection = cv.active
-		return ed.handleInput(ev)
-	case ui.InputPointerMove:
+		ed.handlePointer(ev)
+		cv.repaint()
+	case ui.PointerMove:
 		if cv.dragging {
 			g, ok := cv.referenceGeometry()
 			if ok && !g.Paged {
@@ -543,28 +635,64 @@ func (cv *ContinuousView) handleInput(ev ui.InputEvent) bool {
 			}
 			cv.syncSectionScrolls()
 			if cv.dragSection >= 0 && cv.dragSection < len(cv.sections) {
-				return cv.sections[cv.dragSection].Editor.handleInput(ev)
+				cv.sections[cv.dragSection].Editor.handlePointer(ev)
 			}
+			cv.repaint()
 		}
-		return false
-	case ui.InputPointerUp:
-		if ev.Button == 0 && cv.dragging {
+	case ui.PointerRelease, ui.PointerCancel:
+		if (ev.Kind == ui.PointerCancel || ev.Button == 0) && cv.dragging {
 			cv.dragging = false
 			cv.syncSectionScrolls()
 			if cv.dragSection >= 0 && cv.dragSection < len(cv.sections) {
-				return cv.sections[cv.dragSection].Editor.handleInput(ev)
+				cv.sections[cv.dragSection].Editor.handlePointer(ev)
 			}
+			cv.repaint()
 		}
-		return false
-	case ui.InputScroll:
-		return cv.wheel(ev)
-	default:
-		cv.syncSectionScrolls()
-		return ed.handleInput(ev)
 	}
 }
 
-func (cv *ContinuousView) wheel(ev ui.InputEvent) bool {
+func (cv *ContinuousView) handleScroll(ev ui.ScrollEvent) bool {
+	if cv.wheel(ev) {
+		cv.repaint()
+		return true
+	}
+	return false
+}
+
+func (cv *ContinuousView) handleKey(ev ui.KeyEvent) bool {
+	ed := cv.ActiveEditor()
+	if ed == nil {
+		return false
+	}
+	cv.syncSectionScrolls()
+	if ed.handleKey(ev) {
+		cv.repaint()
+		return true
+	}
+	return false
+}
+
+func (cv *ContinuousView) SetTextSelection(r ui.TextInputRange) {
+	if ed := cv.ActiveEditor(); ed != nil {
+		cv.syncSectionScrolls()
+		ed.SetTextSelection(r)
+		cv.repaint()
+	}
+}
+
+func (cv *ContinuousView) Command(name string, run bool) bool {
+	if ed := cv.ActiveEditor(); ed != nil {
+		cv.syncSectionScrolls()
+		ok := ed.Command(name, run)
+		if ok && run {
+			cv.repaint()
+		}
+		return ok
+	}
+	return false
+}
+
+func (cv *ContinuousView) wheel(ev ui.ScrollEvent) bool {
 	g, ok := cv.referenceGeometry()
 	if !ok {
 		return false
@@ -573,10 +701,7 @@ func (cv *ContinuousView) wheel(ev ui.InputEvent) bool {
 		if ev.DY > -3 && ev.DY < 3 {
 			return ev.DX != 0 || ev.DY != 0
 		}
-		now := ev.Time
-		if now.IsZero() {
-			now = time.Now()
-		}
+		now := cv.now()
 		if !cv.lastWheel.IsZero() && now.Sub(cv.lastWheel) >= 0 && now.Sub(cv.lastWheel) < 280*time.Millisecond {
 			return true
 		}
@@ -586,6 +711,7 @@ func (cv *ContinuousView) wheel(ev ui.InputEvent) bool {
 			delta = -1
 		}
 		cv.setGlobalPage(cv.pageIndex+delta, true)
+		cv.syncPageSig()
 		return true
 	}
 	delta := ev.DY
@@ -659,148 +785,214 @@ func (cv *ContinuousView) contextMenu(m *ui.Menu) {
 	}
 	ed.contextMenu(m)
 	if cv.OnOpenSingle != nil && cv.active >= 0 && cv.active < len(cv.sections) {
+		idx := cv.active
 		m.Separator()
-		if m.Item("このファイルを単独タブで開く").Chosen() {
-			cv.OnOpenSingle(cv.active)
-		}
+		m.Item("このファイルを単独タブで開く").OnClick(func() {
+			cv.OnOpenSingle(idx)
+		})
 	}
 }
 
 // WritingView renders the continuous manuscript canvas plus its scrollbar gutter.
-func (cv *ContinuousView) WritingView(c *ui.Context, disabled bool) {
-	g, ok := cv.referenceGeometry()
-	if !ok {
-		return
-	}
-	ed := cv.ActiveEditor()
-	if g.Paged && ed != nil && ed.pages.vertical {
-		cv.view(c, disabled)
-		return
-	}
-	pane := ui.Column(c)
-	if g.Horizontal && !g.Paged {
-		pane.Row()
-	}
-	pane.Grow(1).MinWidth(0).MinHeight(0).FillWidth().AlignItems(ui.Stretch).Children(func() {
-		cv.view(c, disabled)
-		cv.scrollbarView(c, disabled)
+func (cv *ContinuousView) WritingView(disabled bool) {
+	cv.writingView(disabled, nil)
+}
+
+func (cv *ContinuousView) WritingViewBound(disabled func() bool) {
+	cv.writingView(false, disabled)
+}
+
+func (cv *ContinuousView) writingView(staticDisabled bool, disabled func() bool) {
+	cv.ensureSignals()
+	ui.DynamicOn(func() editorViewMode { return cv.viewMode.Get() }, func(mode editorViewMode) {
+		if len(cv.sections) == 0 {
+			return
+		}
+		if mode.paged && mode.verticalPageFlow {
+			cv.viewInner(staticDisabled, disabled, mode)
+			return
+		}
+		dir := mygostyle.Vertical
+		if mode.horizontal && !mode.paged {
+			dir = mygostyle.Horizontal
+		}
+		ui.Box().Style(
+			mygostyle.Direction(dir), mygostyle.Grow(1), mygostyle.MinWidth(0), mygostyle.MinHeight(0),
+			mygostyle.Width(mygostyle.Fill), mygostyle.Align(mygostyle.Stretch),
+		).Children(func() {
+			cv.viewInner(staticDisabled, disabled, mode)
+			if disabled != nil {
+				cv.scrollbarView(disabled, mode)
+			} else {
+				cv.scrollbarView(func() bool { return staticDisabled }, mode)
+			}
+		})
 	})
 }
 
-func (cv *ContinuousView) view(c *ui.Context, disabled bool) {
-	g, ok := cv.referenceGeometry()
-	if !ok {
-		return
-	}
-	if g.Paged {
-		ui.Box(c).Grow(1).MinWidth(0).MinHeight(0).Clip().Children(func() {
-			cv.canvasView(c, disabled)
-			cv.pageButtons(c, disabled)
+func (cv *ContinuousView) viewInner(staticDisabled bool, disabled func() bool, mode editorViewMode) {
+	if mode.paged {
+		ui.Box().Style(mygostyle.Grow(1), mygostyle.MinWidth(0), mygostyle.MinHeight(0), mygostyle.Overflow(mygostyle.Clip)).Children(func() {
+			cv.canvasView(staticDisabled, disabled, mode)
+			if disabled != nil {
+				cv.pageButtons(disabled, mode)
+			} else {
+				cv.pageButtons(func() bool { return staticDisabled }, mode)
+			}
 		})
 		return
 	}
-	cv.canvasView(c, disabled)
+	cv.canvasView(staticDisabled, disabled, mode)
 }
 
-func (cv *ContinuousView) pageButtons(c *ui.Context, disabled bool) {
-	ed := cv.ActiveEditor()
-	if ed == nil {
-		return
-	}
-	p := &ed.pages
-	margin := float32(0)
-	if cv.width >= 480 && cv.height >= 360 {
-		margin = 20
-	}
-	edge := max(0, margin-10)
-	total := cv.totalPages()
+func (cv *ContinuousView) pageButtons(disabled func() bool, mode editorViewMode) {
+	c := ui.Current()
+	size := c.Size()
 	for _, dir := range []int{-1, 1} {
+		d := dir
 		label, arrow := "前のページ", "›"
-		if dir > 0 {
+		if d > 0 {
 			label, arrow = "次のページ", "‹"
 		}
-		if p.vertical {
+		if mode.verticalPageFlow {
 			arrow = "⌃"
-			if dir > 0 {
+			if d > 0 {
 				arrow = "⌄"
 			}
 		}
-		button := ui.Button(c.Key(label), arrow).Label(label).Tooltip(label).Absolute().Radius(7).
-			Disabled(disabled || cv.pageIndex+dir < 0 || cv.pageIndex+dir >= total)
-		if p.vertical {
-			button.Width(46).Height(20).LeftPercent(50).Translate(-23, 0)
-			if dir < 0 {
-				button.Top(edge)
-			} else {
-				button.Bottom(edge)
+		edgeAttr := mygostyle.Dynamic(func() mygostyle.Attr {
+			sz := size.Get()
+			margin := float32(0)
+			if sz.Width >= 480 && sz.Height >= 360 {
+				margin = 20
 			}
+			edge := max(0, margin-10)
+			if mode.verticalPageFlow {
+				if d < 0 {
+					return mygostyle.Top(edge)
+				}
+				return mygostyle.Bottom(edge)
+			}
+			if d < 0 {
+				return mygostyle.Right(edge)
+			}
+			return mygostyle.Left(edge)
+		})
+		var posStyle mygostyle.Attr
+		if mode.verticalPageFlow {
+			posStyle = mygostyle.Of(mygostyle.Position(mygostyle.Absolute), mygostyle.Radius(7), mygostyle.Width(46), mygostyle.Height(20), mygostyle.Left(mygostyle.Percent(50)), mygostyle.Translate(-23, 0), edgeAttr)
 		} else {
-			button.Width(20).Height(46).TopPercent(50).Translate(0, -23)
-			if dir < 0 {
-				button.Right(edge)
-			} else {
-				button.Left(edge)
-			}
+			posStyle = mygostyle.Of(mygostyle.Position(mygostyle.Absolute), mygostyle.Radius(7), mygostyle.Width(20), mygostyle.Height(46), mygostyle.Top(mygostyle.Percent(50)), mygostyle.Translate(0, -23), edgeAttr)
 		}
-		if button.Clicked() {
-			cv.setGlobalPage(cv.pageIndex+dir, true)
-		}
+		ui.Button(arrow).Key(label).Label(label).Tooltip(label).Style(posStyle).
+			Disabled(func() bool {
+				if disabled != nil && disabled() {
+					return true
+				}
+				pg := cv.pageSig.Get()
+				return pg[0]+d < 0 || pg[0]+d >= pg[1]
+			}).
+			OnClick(func() {
+				cv.setGlobalPage(cv.pageIndex+d, true)
+				cv.syncPageSig()
+				cv.repaint()
+			})
 	}
 }
 
-func (cv *ContinuousView) canvasView(c *ui.Context, disabled bool) {
+func (cv *ContinuousView) canvasView(staticDisabled bool, disabled func() bool, mode editorViewMode) {
+	c := ui.Current()
+	cv.ctx = c
 	ed := cv.ActiveEditor()
 	if ed == nil {
 		return
 	}
 	ed.claimSelection()
-	ed.services = c.Services()
 	for i := range cv.sections {
-		cv.sections[i].Editor.services = c.Services()
+		cv.sections[i].Editor.ctx = c
+		cv.sections[i].Editor.ensureSignals()
 	}
 	label := "縦書き連続本文"
-	if ed.geometry.Horizontal {
+	if mode.horizontal {
 		label = "横書き連続本文"
 	}
-	canvas := ui.Box(c).Grow(1).Clip().
-		MinWidth(0).MinHeight(0).Cursor(ui.CursorText).
-		Label(label).Role(ui.RoleTextField).HandleTextInput(cv).
-		HandleInput(cv.handleInput).Disabled(disabled).AutoFocus()
-	if !cv.transparentBg {
-		canvas.Background(c.Theme().Surface)
+	attrs := []mygostyle.Attr{mygostyle.Grow(1), mygostyle.Overflow(mygostyle.Clip), mygostyle.MinWidth(0), mygostyle.MinHeight(0), mygostyle.Cursor(mygostyle.CursorText)}
+	if !mode.transparentBg {
+		attrs = append(attrs, mygostyle.Background(mygostyle.Palette.Surface))
 	}
-	canvas.Bind(&cv.focus)
-	if cv.focusRequested && !disabled {
-		cv.focusRequested = false
-		cv.focus.RequestFocus()
+	isDisabled := staticDisabled
+	if disabled != nil {
+		ui.Watch(disabled, func(v, _ bool) { isDisabled = v })
 	}
-	canvas.PopoverMenu(cv.contextMenu)
-	focused := canvas.Focused()
-	cv.hadFocus = focused
-	for i := range cv.sections {
-		cv.sections[i].Editor.hadFocus = focused && i == cv.active
-	}
-	if !focused || disabled {
-		ed.links.suggest = linkSuggest{}
-	} else {
-		ed.linkSuggestions(c, canvas.Bounds())
-	}
-	ed.imagePreview(c, canvas, disabled)
-	if !disabled && !ed.Composing() {
-		if post, ok := ui.Drop[PostTextDrop](canvas); ok {
-			x, y, _ := canvas.PointerPosition()
-			hit := cv.sectionAt(x, y)
-			if hit != cv.active {
-				cv.SetActive(hit, false)
-				ed = cv.ActiveEditor()
+	canvas := ui.Box().
+		Label(label).Role(ui.RoleTextField).
+		TextInputClient(cv).
+		OnPointer(cv.handlePointer).
+		OnPointerMove(func(x, y float32) {
+			if cur := cv.ActiveEditor(); cur != nil {
+				cv.syncSectionScrolls()
+				cur.handleImagePointerMove(x, y, isDisabled)
 			}
-			cv.syncSectionScrolls()
-			ed.move(ed.positionAt(x, y), false, false)
-			ed.ReplaceText(nil, post.Body)
-			cv.Focus()
-		}
+		}).
+		OnHover(func(in bool) {
+			if !in {
+				if cur := cv.ActiveEditor(); cur != nil {
+					cur.clearImageHover()
+				}
+			}
+		}).
+		OnScroll(cv.handleScroll).
+		OnKey(cv.handleKey).
+		OnFocus(func(focused bool) {
+			cv.hadFocus = focused
+			for i := range cv.sections {
+				cv.sections[i].Editor.hadFocus = focused && i == cv.active
+			}
+			if !focused {
+				if cur := cv.ActiveEditor(); cur != nil {
+					cur.clearSuggest()
+				}
+			}
+			cv.repaint()
+			if cv.OnFocusChange != nil {
+				cv.OnFocusChange(focused)
+			}
+		}).
+		AutoFocus().
+		PopoverMenu(cv.contextMenu).
+		Style(attrs...).
+		Ref(&cv.canvas)
+	if disabled != nil {
+		canvas.Disabled(disabled)
+	} else {
+		canvas.Disabled(staticDisabled)
 	}
-	theme := c.Theme()
+	if cv.focusRequested && !isDisabled {
+		cv.focusRequested = false
+		c.Post(func() {
+			if cv.canvas.Valid() && !isDisabled {
+				cv.canvas.Focus()
+			}
+		})
+	}
+	canvas.OnDrop(func(post PostTextDrop, at ui.Point) {
+		cur := cv.ActiveEditor()
+		if cur == nil || isDisabled || cur.Composing() {
+			return
+		}
+		b := cv.canvas.Bounds()
+		x, y := at.X-b.X, at.Y-b.Y
+		hit := cv.sectionAt(x, y)
+		if hit != cv.active {
+			cv.SetActive(hit, false)
+			cur = cv.ActiveEditor()
+		}
+		cv.syncSectionScrolls()
+		cur.move(cur.positionAt(x, y), false, false)
+		cur.ReplaceText(nil, post.Body)
+		cv.Focus()
+		cv.repaint()
+	})
 	canvas.Draw(func(p *ui.Painter, bounds ui.Rect) {
 		if bounds.W <= 0 || bounds.H <= 0 {
 			return
@@ -816,6 +1008,8 @@ func (cv *ContinuousView) canvasView(c *ui.Context, disabled bool) {
 		if !ok {
 			return
 		}
+		theme := p.Theme()
+		focused := cv.hadFocus
 		if g.Paged {
 			cv.drawPaged(p, bounds, focused, theme)
 			return
@@ -827,6 +1021,38 @@ func (cv *ContinuousView) canvasView(c *ui.Context, disabled bool) {
 		p.Clip(bounds, 0, func() {
 			cv.drawContinuous(p, bounds, focused, theme)
 		})
+	})
+	ui.Dynamic(func() {
+		cur := cv.ActiveEditor()
+		if cur == nil {
+			return
+		}
+		cur.ensureSignals()
+		_ = cur.suggestSig.Get()
+		dis := staticDisabled
+		if disabled != nil {
+			dis = disabled()
+		}
+		if !cv.hadFocus || dis {
+			return
+		}
+		cur.linkSuggestions(cv.canvas.Bounds())
+	})
+	ui.Dynamic(func() {
+		cur := cv.ActiveEditor()
+		if cur == nil {
+			return
+		}
+		cur.ensureSignals()
+		_ = cur.imageSig.Get()
+		dis := staticDisabled
+		if disabled != nil {
+			dis = disabled()
+		}
+		if dis || cur.marked != nil {
+			return
+		}
+		cur.renderImagePreview(cv.canvas)
 	})
 }
 
@@ -996,55 +1222,64 @@ func (cv *ContinuousView) scrollbarBox(bounds ui.Rect) ui.Rect {
 	return bounds
 }
 
-func (cv *ContinuousView) scrollbarView(c *ui.Context, disabled bool) {
-	t := c.Theme()
-	g, ok := cv.referenceGeometry()
-	if !ok {
-		return
-	}
+func (cv *ContinuousView) resolvedScrollbarStyle(t *ui.Theme) ui.ScrollbarStyle {
 	rounded := cv.scrollbarInset > 0
 	trackColor := t.Scrollbar.Alpha(.12)
 	if rounded {
-		trackColor = ui.Transparent
+		trackColor = mygostyle.Transparent
 	}
-	style := (ui.ScrollbarStyle{
+	return (ui.ScrollbarStyle{
 		TrackWidth: scrollbarWidth, ThumbWidth: 6, MinLength: 40,
 		Track: trackColor, Thumb: t.Scrollbar, Hover: t.TextMuted, Active: t.TextMuted,
 	}).Resolve(t)
-	gutter := ui.Box(c).Shrink(0).Role(ui.RoleScroll).Label("連続本文スクロール").Disabled(disabled)
-	if !cv.transparentBg {
-		gutter.Background(t.Surface)
-	}
-	if g.Horizontal && !g.Paged {
-		gutter.Width(scrollbarWidth).FillHeight()
-	} else {
-		gutter.Height(scrollbarWidth).FillWidth()
-	}
-	gutter.HandleInput(func(ev ui.InputEvent) bool {
-		return cv.scrollbarInput(ev, style)
-	}).Draw(func(p *ui.Painter, bounds ui.Rect) {
-		box := cv.scrollbarBox(bounds)
-		bar := cv.scrollbar(box, style)
-		hovered := gutter.Hovered()
-		if rounded && bar.Scrolls() && (hovered || cv.scroll.dragging) {
-			pill := box
-			if bar.Horizontal {
-				pill.Y += (pill.H - 6) / 2
-				pill.H = 6
-			} else {
-				pill.X += (pill.W - 6) / 2
-				pill.W = 6
-			}
-			p.Fill(pill, t.Scrollbar.Alpha(.12), 3)
-		}
-		p.Scrollbar(bar, ui.ScrollbarState{Hovered: hovered, Dragging: cv.scroll.dragging})
-	})
 }
 
-func (cv *ContinuousView) scrollbarInput(ev ui.InputEvent, style ui.ScrollbarStyle) bool {
+func (cv *ContinuousView) scrollbarView(disabled func() bool, mode editorViewMode) {
+	c := ui.Current()
+	rounded := mode.scrollbarInset > 0
+	attrs := []mygostyle.Attr{mygostyle.NoShrink(true)}
+	if !mode.transparentBg {
+		attrs = append(attrs, mygostyle.Background(mygostyle.Palette.Surface))
+	}
+	if mode.horizontal && !mode.paged {
+		attrs = append(attrs, mygostyle.Width(scrollbarWidth), mygostyle.Height(mygostyle.Fill))
+	} else {
+		attrs = append(attrs, mygostyle.Height(scrollbarWidth), mygostyle.Width(mygostyle.Fill))
+	}
+	ui.Box().
+		Role(ui.RoleScroll).Label("連続本文スクロール").
+		Disabled(disabled).
+		Style(attrs...).
+		Ref(&cv.scrollbarEl).
+		OnScroll(cv.handleScroll).
+		OnPointer(func(ev ui.PointerEvent) {
+			cv.scrollbarPointer(ev, cv.resolvedScrollbarStyle(c.Theme()))
+		}).
+		Draw(func(p *ui.Painter, bounds ui.Rect) {
+			t := p.Theme()
+			st := cv.resolvedScrollbarStyle(t)
+			box := cv.scrollbarBox(bounds)
+			bar := cv.scrollbar(box, st)
+			hovered := p.Hovered()
+			if rounded && bar.Scrolls() && (hovered || cv.scroll.dragging) {
+				pill := box
+				if bar.Horizontal {
+					pill.Y += (pill.H - 6) / 2
+					pill.H = 6
+				} else {
+					pill.X += (pill.W - 6) / 2
+					pill.W = 6
+				}
+				p.Fill(pill, t.Scrollbar.Alpha(.12), 3)
+			}
+			p.Scrollbar(bar, ui.ScrollbarState{Hovered: hovered, Dragging: cv.scroll.dragging})
+		})
+}
+
+func (cv *ContinuousView) scrollbarPointer(ev ui.PointerEvent, style ui.ScrollbarStyle) {
 	g, ok := cv.referenceGeometry()
 	if !ok {
-		return false
+		return
 	}
 	bounds := ui.Rect{W: cv.width, H: scrollbarWidth}
 	point := ev.X
@@ -1059,11 +1294,9 @@ func (cv *ContinuousView) scrollbarInput(ev ui.InputEvent, style ui.ScrollbarSty
 	}
 	bar := cv.scrollbar(bounds, style)
 	switch ev.Kind {
-	case ui.InputScroll:
-		return cv.wheel(ev)
-	case ui.InputPointerDown:
+	case ui.PointerPress:
 		if ev.Button != 0 || !bar.Scrolls() {
-			return false
+			return
 		}
 		cv.scroll.follow = caretFollow{}
 		start, length := bar.Thumb()
@@ -1074,29 +1307,31 @@ func (cv *ContinuousView) scrollbarInput(ev ui.InputEvent, style ui.ScrollbarSty
 					delta = -1
 				}
 				cv.setGlobalPage(cv.pageIndex+delta, true)
-				return true
+				cv.syncPageSig()
+				cv.repaint()
+				return
 			}
 			delta := -bar.View
 			if point > start {
 				delta = bar.View
 			}
 			cv.SetScrollUnit(float64((bar.Offset + delta) / (bar.Content - bar.View)))
-			return true
+			cv.repaint()
+			return
 		}
 		cv.scroll.grab, cv.scroll.dragging = point-start, true
-		return true
-	case ui.InputPointerMove:
+		cv.repaint()
+	case ui.PointerMove:
 		if cv.scroll.dragging && bar.Scrolls() {
 			cv.SetScrollUnit(float64(bar.OffsetAt(point-cv.scroll.grab) / (bar.Content - bar.View)))
-			return true
+			cv.repaint()
 		}
-	case ui.InputPointerUp:
-		if ev.Button == 0 && cv.scroll.dragging {
+	case ui.PointerRelease, ui.PointerCancel:
+		if (ev.Kind == ui.PointerCancel || ev.Button == 0) && cv.scroll.dragging {
 			cv.scroll.dragging = false
-			return true
+			cv.repaint()
 		}
 	}
-	return false
 }
 
 // --- ui.TextInputClient delegation to the active section ------------------

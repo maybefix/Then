@@ -51,7 +51,7 @@ func TestWritingViewRoundTrip(t *testing.T) {
 			}
 			app := &application{settings: defaultWritingSettings(), theme: mode.theme, fonts: []string{defaultFontLabel}}
 			tab := app.addTab(body, file)
-			view := ui.NewTester(app.view, mode.width, mode.height)
+			view := ui.NewTester(app.view, float32(mode.width), float32(mode.height))
 			view.SetScale(mode.scale)
 			if _, ok := view.Find("ファイルメニュー"); !ok {
 				t.Fatal("file menu missing")
@@ -59,12 +59,16 @@ func TestWritingViewRoundTrip(t *testing.T) {
 			if _, ok := view.Find("保存済み"); !ok {
 				t.Fatal("saved state missing")
 			}
-			if body, ok := view.Find("縦書き本文"); !ok || body.Y != 71 ||
-				body.W != float32(mode.width) || body.H != float32(mode.height-131) {
+			inset := float32(0)
+			if app.palette.floatingCard {
+				inset = dockCardGap + app.palette.cardBorderWidth
+			}
+			if body, ok := view.Find("縦書き本文"); !ok || body.X != inset || body.Y != 71+inset ||
+				body.W != float32(mode.width)-2*inset || body.H != float32(mode.height-131)-2*inset {
 				t.Fatalf("vertical writing area: %+v, found=%v", body, ok)
 			}
 			if gutter, ok := view.Find("本文スクロール"); !ok ||
-				gutter.Y != float32(mode.height-60) || gutter.H != 10 {
+				gutter.Y != float32(mode.height-60)-inset || gutter.H != 10 {
 				t.Fatalf("vertical writing scrollbar: %+v, found=%v", gutter, ok)
 			}
 			view.Key(0, ui.KeyDown)
@@ -88,7 +92,7 @@ func TestWritingViewRoundTrip(t *testing.T) {
 				t.Fatal(err)
 			}
 			if body, ok := view.Find("横書き本文"); !ok || !app.settings.horizontal ||
-				body.W != float32(mode.width-10) || body.H != float32(mode.height-121) {
+				body.W != float32(mode.width-10)-2*inset || body.H != float32(mode.height-121)-2*inset {
 				t.Fatalf("horizontal writing area: %+v, found=%v", body, ok)
 			}
 			if got := tab.editor.Selection(); got != before {
