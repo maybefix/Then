@@ -1209,3 +1209,5 @@ MyGo Tester で、別タブで離す・操作を取り消す・背景タブを�
 ライブラリ直下の `.then/text-templates.json` にタイトル・本文・一階層のフォルダーを保存する。ライブラリに属さない単独の作品では、パネルに保存先の案内を出す。フォルダーを削除したときは、登録した文章を「未分類」へ移す。パネルのプレビューとコマンドパレットから、編集中の原稿の選択範囲またはカーソル位置へ挿入する。
 
 検証には `TestTextTemplateLibraryStorage`・`TestTextTemplatePanelAndPalette`・`TestTextTemplateTargetsActiveManuscript` を使う。描画は [登録](.tmp/text-templates-20261210/text-template-register.png)・[パネル](.tmp/text-templates-20261210/text-template-panel.png)・[パレット](.tmp/text-templates-20261210/text-template-palette.png) を確認。Windows 実機での操作は次の QA に含める。
+
+2026年12月11日、選択中の行の再クリックと「選択解除」ボタンでプレビューを閉じられるようにした。プレビューは最大96 DIPで、長い文章は枠内でスクロールできる。パネルの残りの高さは一覧に使う。プレビューの高さ、両方の入口からの解除、選び直して挿入する操作を `TestTextTemplatePanelAndPalette` と PNG で確認した。 [選択中](.tmp/text-templates-preview-20261211/text-template-panel.png) · [選択解除後](.tmp/text-templates-preview-20261211/text-template-list-only.png)

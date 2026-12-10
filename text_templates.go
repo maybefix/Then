@@ -284,11 +284,14 @@ func (a *application) textTemplatePanel(disabled bool) {
 		if i := t.data.Index(t.selected); i >= 0 && t.data.Entries[i].Folder == folder {
 			selected = t.data.Entries[i]
 		}
-		listStyle := s.Of(s.Grow(1), s.MinHeight(40))
-		if selected.ID != "" {
-			listStyle = s.Of(s.Shrink(1), s.MinHeight(40), s.MaxHeight(155))
+		selectEntry := func(id string) {
+			if t.selected == id {
+				id = ""
+			}
+			t.selected = id
+			a.bumpPanels()
 		}
-		ui.ScrollView().Key("text template entries").Style(listStyle).ScrollbarAxes(false, true).
+		ui.ScrollView().Key("text template entries").Style(s.Grow(1), s.MinHeight(40)).ScrollbarAxes(false, true).
 			TrackScroll(a.scrollState("panel:text-templates:" + root + ":" + folder)).Children(func() {
 			found := false
 			for _, entry := range t.data.Entries {
@@ -304,8 +307,7 @@ func (a *application) textTemplatePanel(disabled bool) {
 				button.Children(func() {
 					ui.Text(entry.Title).Style(s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…")).Role(ui.RoleNone)
 				}).OnClick(func() {
-					t.selected = entry.ID
-					a.bumpPanels()
+					selectEntry(entry.ID)
 				})
 			}
 			if !found {
@@ -315,9 +317,9 @@ func (a *application) textTemplatePanel(disabled bool) {
 		if selected.ID == "" {
 			return
 		}
-		ui.ScrollView().Key(selected.ID).Style(s.Grow(1), s.MinHeight(36), s.Shrink(1), s.Padding(8),
+		ui.ScrollView().Key(selected.ID).Role(ui.RoleGroup).Label("文章テンプレートのプレビュー").Style(s.MaxHeight(96), s.MinHeight(36), s.Shrink(1), s.Padding(8),
 			s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.BorderWidth(1), s.Radius(5)).ScrollbarAxes(false, true).Children(func() {
-			ui.Text(selected.Body).Style(s.FontSize(13), s.LineHeight(1.5), s.Width(s.Fill)).Label("文章テンプレートのプレビュー")
+			ui.Text(selected.Body).Style(s.FontSize(13), s.LineHeight(1.5), s.Width(s.Fill))
 		})
 		ui.Row().Style(s.Gap(6), s.Wrap(true)).Children(func() {
 			textTemplateButton("挿入", disabled).OnClick(func() {
@@ -325,6 +327,7 @@ func (a *application) textTemplatePanel(disabled bool) {
 			})
 			textTemplateButton("編集", disabled).OnClick(func() { a.openTextTemplateEditor(selected, false) })
 			textTemplateButton("削除", disabled).OnClick(func() { a.deleteTextTemplateItem(root, "", selected) })
+			textTemplateButton("選択解除", disabled).OnClick(func() { selectEntry("") })
 		})
 	})
 }

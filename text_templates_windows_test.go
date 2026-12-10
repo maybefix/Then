@@ -12,7 +12,7 @@ import (
 
 func TestTextTemplatePanelAndPalette(t *testing.T) {
 	fx := newSessionFixture(t)
-	if err := os.WriteFile(fx.first, []byte(sessionDraft+"　次回もお楽しみに。\r\n"), 0600); err != nil {
+	if err := os.WriteFile(fx.first, []byte(sessionDraft+"　次回もお楽しみに。\r\n更新予定のお知らせ\r\n次回の見出し\r\n前回への案内\r\n関連作品への案内\r\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	h := startSessionWork(t, portalModes[0], fx)
@@ -72,7 +72,24 @@ func TestTextTemplatePanelAndPalette(t *testing.T) {
 	if !view.HasText("章末の案内") || !view.HasText(strings.TrimSpace(selected)) {
 		t.Fatalf("missing preview: %q", view.Texts())
 	}
+	if preview, ok := view.AccessByRole(ui.RoleGroup, "文章テンプレートのプレビュー"); !ok || preview.Bounds.H < 36 || preview.Bounds.H > 96 {
+		t.Fatalf("preview should fit within 96 DIP: %+v", preview.Bounds)
+	}
 	writeTaskShot(t, "text-template-panel", view.Image())
+	assertListOnly := func() {
+		t.Helper()
+		if _, exists := view.AccessNamed("文章テンプレートのプレビュー"); exists ||
+			!view.HasText("章末の案内") || view.HasText(strings.TrimSpace(selected)) || a.textTemplates.selected != "" {
+			t.Fatalf("expected only the template list: %q", view.Texts())
+		}
+	}
+	h.clickRole(ui.RoleButton, "選択解除")
+	assertListOnly()
+	writeTaskShot(t, "text-template-list-only", view.Image())
+	h.clickRole(ui.RoleButton, "章末の案内")
+	h.clickRole(ui.RoleButton, "章末の案内")
+	assertListOnly()
+	h.clickRole(ui.RoleButton, "章末の案内")
 	h.clickRole(ui.RoleButton, "挿入")
 	if got := ed.Text().String(); got != original+selected {
 		t.Fatalf("panel insertion: %q", got)
