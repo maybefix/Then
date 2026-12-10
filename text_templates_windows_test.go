@@ -514,3 +514,39 @@ func TestTextTemplateEditorContextMenu(t *testing.T) {
 		t.Fatalf("context menu did not open register dialog: %+v", a.textTemplates.dialog)
 	}
 }
+
+func TestTextTemplateStandardThemeRadii(t *testing.T) {
+	fx := newSessionFixture(t)
+	if _, err := document.UpdateTextTemplates(fx.library, func(data *document.TextTemplates) error {
+		data.Folders = []string{"テスト"}
+		data.Entries = []document.TextTemplate{
+			{ID: "u1", Title: "文章テンプレートをテストする", Body: "やっぱりモーダルもほしいよね", Folder: ""},
+			{ID: "t1", Title: "よく使う文章を登録するテスト", Body: "新規文章テンプレート画面です。よく使う文章を登録して…", Folder: "テスト"},
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h := startSessionWork(t, portalModes[0], fx)
+	a, view := h.app, h.view
+	a.theme = "standard"
+	a.palette = writingColorsForTheme("standard", "")
+	a.bumpAll()
+	view.Frame()
+
+	h.openAuxPanel(textTemplatesTitle)
+	h.view.Advance(600 * time.Millisecond)
+	h.clickRole(ui.RoleButton, "文章テンプレートをテストする")
+	view.Frame()
+	writeTaskShot(t, "text-template-standard-theme", view.Image())
+
+	// Also verify Idea reply card thread line under Standard theme (radiusCard=20).
+	h.openAuxPanel(ideaPanelTitle)
+	a.ideas.posts = []document.Post{
+		{ID: "p1", Body: "親のアイデア投稿", At: "2026-12-11T12:15:00Z"},
+		{ID: "p2", ReplyTo: "p1", Body: "元となる定型文を配置する場所を作りたいんだよね", At: "2026-12-11T12:18:00Z"},
+	}
+	a.bumpPanels()
+	view.Frame()
+	writeTaskShot(t, "idea-reply-standard-theme", view.Image())
+}

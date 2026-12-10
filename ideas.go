@@ -574,9 +574,6 @@ func (a *application) ideaPost(row ideaRow, query string, disabled bool) {
 	if pinnedControls {
 		cardStyle = append(cardStyle, s.Background(hovered), s.BorderColor(strongBorder))
 	}
-	if row.depth > 0 {
-		cardStyle = append(cardStyle, s.BorderWidth(1, 1, 1, 2))
-	}
 	if row.context {
 		cardStyle = append(cardStyle, s.Opacity(0.55))
 	}
@@ -588,7 +585,9 @@ func (a *application) ideaPost(row ideaRow, query string, disabled bool) {
 	card := ui.Column().Key("post-" + post.ID).Group().Style(cardStyle...)
 	if row.depth > 0 {
 		card.Draw(func(p *ui.Painter, r ui.Rect) {
-			p.Fill(ui.Rect{X: r.X, Y: r.Y + 5, W: 2, H: r.H - 10}, strongBorder, 0)
+			if r.H > 12 {
+				p.Fill(ui.Rect{X: r.X - 9, Y: r.Y + 6, W: 2, H: r.H - 12}, strongBorder, 1)
+			}
 		})
 	}
 	if revealed {
