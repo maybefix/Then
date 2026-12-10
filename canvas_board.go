@@ -517,8 +517,10 @@ func (a *application) canvasViewport(pal canvasColors) {
 				}
 				return mygostyle.Of(
 					mygostyle.Left(0), mygostyle.Top(0),
-					mygostyle.Origin(0, 0),
-					mygostyle.Pose(mygostyle.Transform{X: pan.x, Y: pan.y, Scale: v.zoom}),
+					mygostyle.Pose(mygostyle.Transform{
+						X: pan.x, Y: pan.y, Scale: v.zoom,
+						OriginX: mygostyle.Frac(0), OriginY: mygostyle.Frac(0),
+					}),
 				)
 			}),
 		)

@@ -1,5 +1,10 @@
 # Then Go版の全面互換計画
 
+## キャンバスの拡大・縮小（2026年12月10日）
+
+- 固定版 Tauri `6b8766b` の `canvas.css` はキャンバスの左上を拡縮原点にする。MyGo 1.0 の `Pose` は原点を含む変形全体を設定するため、直前の `Origin(0, 0)` が上書きされていた。原点を `Pose` に含め、Tauri と同じ座標でカードと接続線を表示する。100% 表示では引き続き位置だけを設定し、文字をデバイスピクセルに揃える。
+- `TestCanvasCardsPaintAtReducedZoom` は、Windows の125%スケールでキャンバスを46%に縮小し、計算どおりの座標にカードの背景色が描かれることを確認する。
+
 ## MyGo 1.0 beta.4 移行（2026年12月8日、`migrate/mygo-v1.0.0-beta.4`）
 
 - 依存を `github.com/egoist/mygo v0.10.0` から `v1.0.0-beta.4` へ更新し、`internal/editor`・`internal/plugin`・`internal/plugin/ticket`・`package main`・全テストを MyGo 1.0 の retained / signal API へ全面移行した（`TODO(mygo 1.0)` 0 件）。
