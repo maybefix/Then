@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/rand"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -30,6 +31,7 @@ type textTemplateDialog struct {
 	open, folderEdit, fromSelection bool
 	root, oldFolder                 string
 	original, draft                 document.TextTemplate
+	folderOrder                     []string
 }
 
 type textTemplateTarget struct {
@@ -115,6 +117,16 @@ func (a *application) openTextTemplateFolderEditor(name string) {
 	a.bumpModals()
 }
 
+func (a *application) openTextTemplateFolderOrder() {
+	a.loadTextTemplates()
+	t := &a.textTemplates
+	if t.err != nil || len(t.data.Folders) == 0 {
+		return
+	}
+	t.dialog = textTemplateDialog{open: true, root: t.root, folderOrder: t.data.OrderedFolders()}
+	a.bumpModals()
+}
+
 func (a *application) closeTextTemplateDialog() {
 	fromSelection := a.textTemplates.dialog.fromSelection
 	a.textTemplates.dialog = textTemplateDialog{}
@@ -153,6 +165,9 @@ func (a *application) saveTextTemplateDialog(d textTemplateDialog) error {
 				return errors.New("変更するフォルダーが見つかりません")
 			}
 			data.Folders[i] = draft.Title
+			if i := slices.Index(data.FolderOrder, d.oldFolder); i >= 0 {
+				data.FolderOrder[i] = draft.Title
+			}
 			for i := range data.Entries {
 				if data.Entries[i].Folder == d.oldFolder {
 					data.Entries[i].Folder = draft.Title
@@ -236,7 +251,11 @@ func textTemplateFolderLabel(folder string) string {
 }
 
 func textTemplateFolderLabels(data document.TextTemplates) []string {
-	return append([]string{textTemplateFolderLabel("")}, data.Folders...)
+	labels := data.OrderedFolders()
+	for i, folder := range labels {
+		labels[i] = textTemplateFolderLabel(folder)
+	}
+	return labels
 }
 
 func textTemplateFolderValue(label string) string {
@@ -273,6 +292,7 @@ func (a *application) textTemplatePanel(disabled bool) {
 			options.PopoverMenuButton(func(m *ui.Menu) {
 				m.Item("フォルダーを作成…").OnClick(func() { a.openTextTemplateFolderEditor("") })
 				m.Item("フォルダー名を変更…").Disabled(folder == "").OnClick(func() { a.openTextTemplateFolderEditor(folder) })
+				m.Item("フォルダーを並べ替え…").Disabled(len(t.data.Folders) == 0).OnClick(a.openTextTemplateFolderOrder)
 				m.Item("フォルダーを削除…").Disabled(folder == "").OnClick(func() { a.deleteTextTemplateItem(root, folder, document.TextTemplate{}) })
 			})
 		})
@@ -346,6 +366,8 @@ func (a *application) textTemplateDialogView() {
 	}
 	title := "新規文章テンプレート"
 	switch {
+	case d.folderOrder != nil:
+		title = "テンプレートフォルダーを並べ替え"
 	case d.folderEdit && d.oldFolder == "":
 		title = "テンプレートフォルダーを作成"
 	case d.folderEdit:
@@ -363,6 +385,10 @@ func (a *application) textTemplateDialogView() {
 		backdrop.Style(s.Background(s.Hex("#000000").Alpha(.32)))
 		panel.Key("text template editor").Label(title).Style(s.Width(480), s.MaxWidth(func() float32 { return max(0, size.Get().Width-32) }),
 			s.MaxHeight(func() float32 { return max(0, size.Get().Height-32) }), s.Background(p.band), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(10))
+		if d.folderOrder != nil {
+			a.textTemplateFolderOrderView(p, title, *d)
+			return
+		}
 		ui.ScrollView().Style(s.MinHeight(0), s.Shrink(1)).Children(func() {
 			ui.Column().Style(s.Padding(14), s.Gap(10)).Children(func() {
 				ui.Text(title).Style(s.FontSize(16), s.FontWeight(650)).Role(ui.RoleHeading)
@@ -397,6 +423,57 @@ func (a *application) textTemplateDialogView() {
 					setupButton(p, "キャンセル", false, false).OnClick(a.closeTextTemplateDialog)
 					setupButton(p, "保存", false, true).OnClick(save)
 				})
+			})
+		})
+	})
+}
+
+func (a *application) textTemplateFolderOrderView(p portalPalette, title string, d textTemplateDialog) {
+	order := slices.Clone(d.folderOrder)
+	revision := ui.NewSignal(uint64(0))
+	errText := ui.NewSignal("")
+	move := func(folder string, delta int) {
+		i := slices.Index(order, folder)
+		if i >= 0 && i+delta >= 0 && i+delta < len(order) {
+			order[i], order[i+delta] = order[i+delta], order[i]
+			revision.Update(func(n uint64) uint64 { return n + 1 })
+		}
+	}
+	ui.Column().Style(s.Padding(14), s.Gap(10), s.MinHeight(0), s.Shrink(1)).Children(func() {
+		ui.Text(title).Style(s.FontSize(16), s.FontWeight(650)).Role(ui.RoleHeading)
+		ui.ScrollView().Style(s.Shrink(1), s.MinHeight(0), s.MaxHeight(350)).ScrollbarAxes(false, true).
+			TrackScroll(a.scrollState("modal:text-template-folder-order")).Children(func() {
+			ui.Dynamic(func() {
+				_ = revision.Get()
+				for i, folder := range order {
+					label := textTemplateFolderLabel(folder)
+					ui.Row().Key("folder:"+folder).Style(s.Width(s.Fill), s.Height(36), s.Padding(0, 8), s.Align(s.Center), s.Gap(4),
+						s.BorderColor(s.Palette.Border), s.BorderWidth(0, 0, 1, 0)).Children(func() {
+						ui.Text(label).Style(s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…"))
+						chromeButton("↑", fmt.Sprintf("「%s」を上へ移動", label), 32, 28, i == 0).OnClick(func() { move(folder, -1) })
+						chromeButton("↓", fmt.Sprintf("「%s」を下へ移動", label), 32, 28, i == len(order)-1).OnClick(func() { move(folder, 1) })
+					})
+				}
+			})
+		})
+		ui.Show(func() bool { return errText.Get() != "" }, func() {
+			ui.Text(errText).Style(s.FontSize(12), s.TextColor(s.Palette.Danger)).Role(ui.RoleAlert)
+		})
+		ui.Row().Style(s.Gap(8), s.Justify(s.End)).Children(func() {
+			setupButton(p, "キャンセル", false, false).OnClick(a.closeTextTemplateDialog)
+			setupButton(p, "保存", false, true).OnClick(func() {
+				if err := a.editTextTemplates(d.root, func(data *document.TextTemplates) error {
+					if !slices.Equal(data.OrderedFolders(), d.folderOrder) {
+						return errors.New("フォルダー一覧が変更されました。開き直してください")
+					}
+					data.FolderOrder = order
+					return nil
+				}); err != nil {
+					errText.Set(err.Error())
+					return
+				}
+				a.closeTextTemplateDialog()
+				a.bumpPanels()
 			})
 		})
 	})

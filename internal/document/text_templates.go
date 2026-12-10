@@ -19,8 +19,9 @@ type TextTemplate struct {
 }
 
 type TextTemplates struct {
-	Folders []string       `json:"folders"`
-	Entries []TextTemplate `json:"entries"`
+	Folders     []string       `json:"folders"`
+	Entries     []TextTemplate `json:"entries"`
+	FolderOrder []string       `json:"folderOrder,omitempty"` // "" is the uncategorized folder.
 }
 
 const textTemplatesFile = "text-templates.json"
@@ -29,6 +30,32 @@ var textTemplatesWriteMu sync.Mutex
 
 func (t TextTemplates) HasFolder(folder string) bool {
 	return folder == "" || slices.Contains(t.Folders, folder)
+}
+
+// OrderedFolders includes the uncategorized folder and supplies the original
+// order for libraries without a saved preference.
+func (t TextTemplates) OrderedFolders() []string {
+	folders := append([]string{""}, t.Folders...)
+	if len(t.FolderOrder) == 0 {
+		return folders
+	}
+	remaining := make(map[string]bool, len(folders))
+	for _, folder := range folders {
+		remaining[folder] = true
+	}
+	order := make([]string, 0, len(folders))
+	for _, folder := range t.FolderOrder {
+		if remaining[folder] {
+			order = append(order, folder)
+			delete(remaining, folder)
+		}
+	}
+	for _, folder := range folders {
+		if remaining[folder] {
+			order = append(order, folder)
+		}
+	}
+	return order
 }
 
 func (t TextTemplates) Index(id string) int {
@@ -99,6 +126,9 @@ func UpdateTextTemplates(root string, edit func(*TextTemplates) error) (TextTemp
 		return TextTemplates{}, err
 	}
 	slices.Sort(collection.Folders)
+	if len(collection.FolderOrder) > 0 {
+		collection.FolderOrder = collection.OrderedFolders()
+	}
 	slices.SortStableFunc(collection.Entries, func(a, b TextTemplate) int {
 		return strings.Compare(a.Title, b.Title)
 	})

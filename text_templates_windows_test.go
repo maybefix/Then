@@ -3,12 +3,69 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
 )
+
+func TestTextTemplateFolderOrder(t *testing.T) {
+	fx := newSessionFixture(t)
+	if _, err := document.UpdateTextTemplates(fx.library, func(data *document.TextTemplates) error {
+		data.Folders = []string{"シリーズA", "シリーズB"}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h := startSessionWork(t, portalModes[0], fx)
+	h.openAuxPanel(textTemplatesTitle)
+	readOrder := func(want []string) {
+		t.Helper()
+		data, err := document.ReadTextTemplates(fx.library)
+		if err != nil || !slices.Equal(data.OrderedFolders(), want) {
+			t.Fatalf("stored folder order = %q, %v; want %q", data.OrderedFolders(), err, want)
+		}
+	}
+	openOrder := func() {
+		t.Helper()
+		h.click("フォルダーの操作")
+		h.click("フォルダーを並べ替え…")
+	}
+	openOrder()
+	h.clickRole(ui.RoleButton, "「未分類」を下へ移動")
+	h.clickRole(ui.RoleButton, "キャンセル")
+	readOrder([]string{"", "シリーズA", "シリーズB"})
+
+	openOrder()
+	h.clickRole(ui.RoleButton, "「シリーズB」を上へ移動")
+	h.clickRole(ui.RoleButton, "「シリーズB」を上へ移動")
+	h.clickRole(ui.RoleButton, "「未分類」を下へ移動")
+	writeTaskShot(t, "text-template-folder-order", h.view.Image())
+	h.clickRole(ui.RoleButton, "保存")
+	readOrder([]string{"シリーズB", "シリーズA", ""})
+
+	h.app.loadTextTemplates()
+	h.app.bumpPanels()
+	h.view.Frame()
+	h.click("テンプレートフォルダー")
+	writeTaskShot(t, "text-template-folder-dropdown", h.view.Image())
+	var y float32
+	for _, name := range []string{"シリーズB", "シリーズA", "未分類"} {
+		option, ok := h.view.AccessByRole(ui.RoleListItem, name)
+		if !ok || option.Bounds.Y <= y {
+			t.Fatalf("folder option %q not in order: %+v; visible %q", name, option, h.view.Texts())
+		}
+		y = option.Bounds.Y
+	}
+	h.clickRole(ui.RoleListItem, "シリーズB")
+	h.click("フォルダーの操作")
+	h.click("フォルダー名を変更…")
+	h.typeInto(ui.RoleTextField, "フォルダー名", "完結シリーズ")
+	h.clickRole(ui.RoleButton, "保存")
+	readOrder([]string{"完結シリーズ", "シリーズA", ""})
+}
 
 func TestTextTemplatePanelAndPalette(t *testing.T) {
 	fx := newSessionFixture(t)

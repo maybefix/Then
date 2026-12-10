@@ -4,8 +4,37 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"testing"
 )
+
+func TestTextTemplateFolderOrderStorage(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{
+		".then/library.json":        `{"schemaVersion":1}`,
+		".then/text-templates.json": `{"folders":["A","B"],"entries":[]}`,
+	})
+	old, err := ReadTextTemplates(root)
+	if err != nil || !slices.Equal(old.OrderedFolders(), []string{"", "A", "B"}) {
+		t.Fatalf("previous file format = %+v, %v", old, err)
+	}
+	if _, err := UpdateTextTemplates(root, func(data *TextTemplates) error {
+		data.FolderOrder = []string{"B", "", "A"}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := UpdateTextTemplates(root, func(data *TextTemplates) error {
+		data.Folders = []string{"A", "C"}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	data, err := ReadTextTemplates(root)
+	if err != nil || !slices.Equal(data.FolderOrder, []string{"", "A", "C"}) {
+		t.Fatalf("after deleting and adding folders = %+v, %v", data, err)
+	}
+}
 
 func TestTextTemplateLibraryStorage(t *testing.T) {
 	root, other := t.TempDir(), t.TempDir()

@@ -1211,3 +1211,5 @@ MyGo Tester で、別タブで離す・操作を取り消す・背景タブを�
 検証には `TestTextTemplateLibraryStorage`・`TestTextTemplatePanelAndPalette`・`TestTextTemplateTargetsActiveManuscript` を使う。描画は [登録](.tmp/text-templates-20261210/text-template-register.png)・[パネル](.tmp/text-templates-20261210/text-template-panel.png)・[パレット](.tmp/text-templates-20261210/text-template-palette.png) を確認。Windows 実機での操作は次の QA に含める。
 
 2026年12月11日、選択中の行の再クリックと「選択解除」ボタンでプレビューを閉じられるようにした。プレビューは最大96 DIPで、長い文章は枠内でスクロールできる。パネルの残りの高さは一覧に使う。プレビューの高さ、両方の入口からの解除、選び直して挿入する操作を `TestTextTemplatePanelAndPalette` と PNG で確認した。 [選択中](.tmp/text-templates-preview-20261211/text-template-panel.png) · [選択解除後](.tmp/text-templates-preview-20261211/text-template-list-only.png)
+
+文章テンプレートのフォルダー順をライブラリごとに保存できるようにした。並べ替えモーダルの上下ボタンは「未分類」にも使える。順番を保存していないライブラリでは従来の表示順を使う。保存後はフォルダー名を変えても位置を保ち、新しいフォルダーを末尾に追加する。旧データの読み込み、保存とキャンセル、プルダウンへの反映は `TestTextTemplateFolderOrderStorage` と `TestTextTemplateFolderOrder` で確認した。 [並べ替え](.tmp/text-template-folder-order-20261211/text-template-folder-order.png)
