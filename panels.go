@@ -40,9 +40,9 @@ type panelWindow struct {
 }
 
 type writingPanels struct {
-	outline, search                panelWindow
-	scene, connections, properties panelWindow
-	ideas, proofread               panelWindow
+	outline, search                 panelWindow
+	scene, connections, properties  panelWindow
+	ideas, proofread, textTemplates panelWindow
 	// order is Tauri's layout order: the last open panel is in front.
 	order        []*panelWindow
 	launcher     bool
@@ -89,7 +89,7 @@ func (p *writingPanels) zIndex(panel *panelWindow) int {
 }
 
 func (a *application) navigationDisabled() bool {
-	return a.busy || a.linkChoice.open || a.settingsOpen || a.helpOpen || a.templateDialog.open || a.replacement.detailsOpen || a.home.work.open || a.home.createOpen ||
+	return a.busy || a.linkChoice.open || a.settingsOpen || a.helpOpen || a.templateDialog.open || a.textTemplates.dialog.open || a.replacement.detailsOpen || a.home.work.open || a.home.createOpen ||
 		a.ideas.quick || a.ideas.noteOpen || a.plugins.managerOpen
 }
 
@@ -120,6 +120,8 @@ func (a *application) openPanel(panel *panelWindow) {
 		a.outline.focus = a.panels.showHeadings
 	} else if panel == &a.panels.ideas {
 		a.updateIdeas(true)
+	} else if panel == &a.panels.textTemplates {
+		a.loadTextTemplates()
 	}
 	a.bumpDock()
 	a.bumpPanels()
@@ -378,7 +380,8 @@ func (a *application) panelItems() []panelItem {
 	items := []panelItem{{panel: &a.panels.outline, title: outlinePanelTitle, icon: "files", taskWidth: 121}, {panel: &a.panels.search, title: searchPanelTitle, icon: "search", taskWidth: 55},
 		{panel: &a.panels.scene, title: scenePanelTitle, icon: "scene", taskWidth: 77}, {panel: &a.panels.connections, title: connectionsPanelTitle, icon: "connections", taskWidth: 77},
 		{panel: &a.panels.ideas, title: ideaPanelTitle, icon: "idea", taskWidth: 77}, {panel: &a.panels.proofread, title: proofreadPanelTitle, icon: "proof", taskWidth: 55},
-		{panel: &a.panels.properties, title: propertiesPanelTitle, icon: "properties", taskWidth: 87}}
+		{panel: &a.panels.properties, title: propertiesPanelTitle, icon: "properties", taskWidth: 87},
+		{panel: &a.panels.textTemplates, title: textTemplatesTitle, icon: "file", taskWidth: 123}}
 	for _, rv := range a.plugins.views {
 		v := rv.view
 		pw := a.pluginPanelWindow(pluginPanelID(v.PluginID, v.ID))
@@ -504,6 +507,16 @@ func (a *application) panelLayer(tab *manuscriptTab, dock dockLayout, width, hei
 				ui.Dynamic(func() {
 					_ = a.ui.panels.Get()
 					a.proofreadPanelView(disabled)
+				})
+			})
+	}
+	if p.textTemplates.status == panelOpen {
+		frame := ui.Rect{X: -1, Y: 94, W: 340, H: 460}
+		a.floatingPanel(&p.textTemplates, dock, textTemplatesTitle, "文章テンプレートパネルを閉じる", frame, width, height, disabled,
+			func(_ ui.Element, _ float32) {
+				ui.Dynamic(func() {
+					_ = a.ui.panels.Get()
+					a.textTemplatePanel(disabled)
 				})
 			})
 	}
@@ -780,6 +793,8 @@ func (a *application) floatingPanel(panel *panelWindow, dock dockLayout, title, 
 			icon = "idea"
 		case &a.panels.proofread:
 			icon = "proof"
+		case &a.panels.textTemplates:
+			icon = "file"
 		}
 		if panel == &a.panels.outline {
 			headerHeight, headerBackground, separator = 35, s.Palette.Background, 0

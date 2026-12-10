@@ -227,7 +227,7 @@ func (a *application) finishAutosave(tab *manuscriptTab, file document.File, rev
 // --- dialogs --------------------------------------------------------------
 
 func (a *application) modalOpen() bool {
-	return a.prompt.open || a.linkChoice.open || a.fileDialog.open || a.templateDialog.open || a.helpOpen || a.choice.open || a.importResult.open ||
+	return a.prompt.open || a.linkChoice.open || a.fileDialog.open || a.templateDialog.open || a.textTemplates.dialog.open || a.helpOpen || a.choice.open || a.importResult.open ||
 		a.replacement.detailsOpen || a.replacement.confirming || a.home.work.open || a.home.createOpen || a.settingsOpen || a.themePickerOpen ||
 		a.ideas.quick || a.ideas.noteOpen
 }

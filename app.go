@@ -290,6 +290,7 @@ type application struct {
 	importResult         importResult
 	helpOpen             bool
 	templateDialog       templateDialogState
+	textTemplates        textTemplateState
 	tauriMigration       tauriMigrationState
 	tauriStatePath       func() string
 	tablePalette         tablePaletteState
@@ -870,6 +871,7 @@ func (a *application) renderModals() {
 	a.helpDialog()
 	a.fileDialogs()
 	a.templateDialogView()
+	a.textTemplateDialogView()
 	a.scopeDialogs()
 	a.checkpointDetailsDialog()
 	a.materialLinkDialog()

@@ -237,7 +237,7 @@ func (d dockLayout) rectFor(panel *panelWindow, totalWidth, totalHeight float32)
 func (a *application) allPanelWindows() []*panelWindow {
 	p := &a.panels
 	list := []*panelWindow{
-		&p.outline, &p.search, &p.scene, &p.connections, &p.properties, &p.ideas, &p.proofread,
+		&p.outline, &p.search, &p.scene, &p.connections, &p.properties, &p.ideas, &p.proofread, &p.textTemplates,
 	}
 	for _, rv := range a.plugins.views {
 		list = append(list, a.pluginPanelWindow(pluginPanelID(rv.view.PluginID, rv.view.ID)))

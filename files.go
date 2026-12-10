@@ -201,6 +201,9 @@ func (a *application) setProject(project *document.Project) {
 		a.loadTreeCollapse(project)
 	}
 	a.project, a.status = project, ""
+	if a.textTemplates.root != project.LibraryRoot {
+		a.loadTextTemplates()
+	}
 	a.libraryDisplayName = ""
 	if project.LibraryRoot != "" {
 		a.libraryDisplayName = document.LibraryName(project.LibraryRoot)
