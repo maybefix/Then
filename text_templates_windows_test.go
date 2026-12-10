@@ -529,24 +529,40 @@ func TestTextTemplateStandardThemeRadii(t *testing.T) {
 	}
 	h := startSessionWork(t, portalModes[0], fx)
 	a, view := h.app, h.view
-	a.theme = "standard"
-	a.palette = writingColorsForTheme("standard", "")
-	a.bumpAll()
-	view.Frame()
-
 	h.openAuxPanel(textTemplatesTitle)
 	h.view.Advance(600 * time.Millisecond)
 	h.clickRole(ui.RoleButton, "文章テンプレートをテストする")
 	view.Frame()
-	writeTaskShot(t, "text-template-standard-theme", view.Image())
 
-	// Also verify Idea reply card thread line under Standard theme (radiusCard=20).
+	themes := []string{
+		"default",
+		"standard",
+		"coral-light",
+		"drive-light",
+		"blue-sky-dark",
+		"promise-light",
+		"rose-dark",
+		"fluent-dark",
+	}
+	for _, id := range themes {
+		a.theme = id
+		a.palette = writingColorsForTheme(id, "")
+		a.bumpAll()
+		view.Frame()
+		writeTaskShot(t, "theme-template-"+id, view.Image())
+	}
+
+	// Also verify Idea reply card thread line under Standard and Rose Dark themes.
 	h.openAuxPanel(ideaPanelTitle)
 	a.ideas.posts = []document.Post{
 		{ID: "p1", Body: "親のアイデア投稿", At: "2026-12-11T12:15:00Z"},
 		{ID: "p2", ReplyTo: "p1", Body: "元となる定型文を配置する場所を作りたいんだよね", At: "2026-12-11T12:18:00Z"},
 	}
-	a.bumpPanels()
-	view.Frame()
-	writeTaskShot(t, "idea-reply-standard-theme", view.Image())
+	for _, id := range []string{"standard", "rose-dark", "drive-light"} {
+		a.theme = id
+		a.palette = writingColorsForTheme(id, "")
+		a.bumpAll()
+		view.Frame()
+		writeTaskShot(t, "theme-idea-"+id, view.Image())
+	}
 }

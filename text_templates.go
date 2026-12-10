@@ -673,6 +673,8 @@ func (a *application) textTemplateToggleFolder(folder string) {
 
 func (a *application) textTemplateFolderDrop(header ui.Element, root, folder string) {
 	accent := ui.Current().Theme().Accent
+	_, controlRadius, _ := a.textTemplateRadii()
+	borderRadius := min(float32(10), controlRadius)
 	isAfter := func(at ui.Point) bool {
 		_, y, ok := header.WindowToLocal(at.X, at.Y)
 		if !ok {
@@ -705,7 +707,7 @@ func (a *application) textTemplateFolderDrop(header ui.Element, root, folder str
 		}
 		if !overFolder {
 			// Dropping a template onto a folder header moves it into that folder.
-			p.Border(ui.Rect{X: r.X + 1, Y: r.Y + 1, W: r.W - 2, H: r.H - 2}, accent, 1.5, 5)
+			p.Border(ui.Rect{X: r.X + 1, Y: r.Y + 1, W: r.W - 2, H: r.H - 2}, accent, 1.5, borderRadius)
 			return
 		}
 		y := r.Y
@@ -726,6 +728,7 @@ func (a *application) textTemplateFolderDrop(header ui.Element, root, folder str
 
 func (a *application) textTemplateFolderBodyDrop(body ui.Element, root, folder string) {
 	accent := ui.Current().Theme().Accent
+	cardRadius, _, _ := a.textTemplateRadii()
 	var over bool
 	body.OnDragOver(func(drag textTemplateDrag, in bool) {
 		if drag.isFolder || drag.folder == folder {
@@ -739,7 +742,7 @@ func (a *application) textTemplateFolderBodyDrop(body ui.Element, root, folder s
 		if !over {
 			return
 		}
-		p.Border(ui.Rect{X: r.X + 14, Y: r.Y + 1, W: max(0, r.W-16), H: max(0, r.H-2)}, accent, 1.5, 5)
+		p.Border(ui.Rect{X: r.X + 14, Y: r.Y + 1, W: max(0, r.W-16), H: max(0, r.H-2)}, accent, 1.5, cardRadius)
 	}).OnDrop(func(drag textTemplateDrag, _ ui.Point) {
 		over = false
 		body.Repaint()
@@ -816,7 +819,7 @@ func (a *application) textTemplatePanel(disabled bool) {
 			s.BorderColor(s.Palette.Border), s.BorderWidth(0, 0, 1, 0),
 		).Children(func() {
 			searchPadX := float32(7)
-			if btnRadius >= 16 {
+			if btnRadius >= 13 {
 				searchPadX = 10
 			}
 			searchBox := ui.Row().Key("text template search").Style(
@@ -875,7 +878,7 @@ func (a *application) textTemplatePanel(disabled bool) {
 		ui.Dynamic(func() {
 			_ = a.ui.panels.Get()
 			q := strings.TrimSpace(querySig.Get())
-			colors := panelTheme()
+			faint := s.Palette.TextMuted.Alpha(.72)
 			ground, _, _, _ := a.ideaSurfaces()
 
 			if a.textTemplateLibrary() == "" {
@@ -944,8 +947,8 @@ func (a *application) textTemplatePanel(disabled bool) {
 				s.Padding(0, 22, 0, 10), s.Gap(8), s.Align(s.Center),
 				s.BorderColor(s.Palette.Border), s.BorderWidth(1, 0, 0, 0),
 			).Children(func() {
-				ui.Text("ドラッグで並替 · ダブルクリックで挿入").Style(s.FontSize(11), s.TextColor(colors.faint), s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…"))
-				ui.Textf("%d件", len(t.data.Entries)).Style(s.FontSize(11), s.TextColor(colors.faint), s.SingleLine(true), s.NoShrink(true))
+				ui.Text("ドラッグで並替 · ダブルクリックで挿入").Style(s.FontSize(11), s.TextColor(faint), s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…"))
+				ui.Textf("%d件", len(t.data.Entries)).Style(s.FontSize(11), s.TextColor(faint), s.SingleLine(true), s.NoShrink(true))
 			})
 		})
 	})
@@ -1078,7 +1081,7 @@ func (a *application) textTemplateInlineCard(root string, isNew bool, initial do
 
 func (a *application) textTemplateFolderSection(root, folder string, folderIdx, folderCount int, allFolders []string, items []document.TextTemplate, searching, creatingHere, disabled bool) {
 	t := &a.textTemplates
-	colors := panelTheme()
+	faint := s.Palette.TextMuted.Alpha(.72)
 	label := textTemplateFolderLabel(folder)
 	collapsed := !searching && !creatingHere && t.collapsed[folder]
 	renamingHere := folder != "" && t.editingFolder == folder
@@ -1174,10 +1177,10 @@ func (a *application) textTemplateFolderSection(root, folder string, folderIdx, 
 				if collapsed {
 					chev = "chevron-right"
 				}
-				panelIcon(chev, 11, colors.faint)
-				panelIcon("folder", 13, colors.faint)
-				ui.Text(label).Style(s.FontSize(11), s.FontWeight(700), s.TextColor(colors.secondary), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Grow(1)).Role(ui.RoleNone)
-				ui.Textf("%d", len(items)).Style(s.FontSize(11), s.TextColor(colors.faint), s.SingleLine(true), s.NoShrink(true)).Role(ui.RoleNone)
+				panelIcon(chev, 11, faint)
+				panelIcon("folder", 13, faint)
+				ui.Text(label).Style(s.FontSize(11), s.FontWeight(700), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Grow(1)).Role(ui.RoleNone)
+				ui.Textf("%d", len(items)).Style(s.FontSize(11), s.TextColor(faint), s.SingleLine(true), s.NoShrink(true)).Role(ui.RoleNone)
 			})
 
 			addHere := panelButton(fmt.Sprintf("「%s」に新規作成", label), 22, 22, disabled).
@@ -1221,7 +1224,7 @@ func (a *application) textTemplateFolderSection(root, folder string, folderIdx, 
 			a.textTemplateInlineCard(root, true, document.TextTemplate{Folder: folder}, disabled)
 		}
 		if len(items) == 0 && !creatingHere {
-			ui.Text("テンプレートがありません").Style(s.FontSize(11), s.TextColor(colors.faint), s.Padding(3, 6))
+			ui.Text("テンプレートがありません").Style(s.FontSize(11), s.TextColor(faint), s.Padding(3, 6))
 			return
 		}
 		for _, entry := range items {
@@ -1234,7 +1237,7 @@ func (a *application) textTemplateEntryRow(root string, entry document.TextTempl
 	c := ui.Current()
 	theme := c.Theme()
 	t := &a.textTemplates
-	colors := panelTheme()
+	faint := s.Palette.TextMuted.Alpha(.72)
 
 	if t.editingID == entry.ID {
 		a.textTemplateInlineCard(root, false, t.editingOriginal, disabled)
@@ -1245,7 +1248,6 @@ func (a *application) textTemplateEntryRow(root string, entry document.TextTempl
 	cardRadius, controlRadius, btnRadius := a.textTemplateRadii()
 	_, cardSurface, cardHovered, captureBg := a.ideaSurfaces()
 	strongBorder := s.Palette.TextMuted.Alpha(.38)
-	onAccent := textTemplateAccentText()
 	dragPayload := textTemplateDrag{isFolder: false, folder: entry.Folder, entryID: entry.ID}
 
 	insertNow := func() {
@@ -1317,21 +1319,22 @@ func (a *application) textTemplateEntryRow(root string, entry document.TextTempl
 			mainBtn.Children(func() {
 				ui.Text(entry.Title).Style(s.FontSize(12), s.FontWeight(600), s.TextColor(s.Palette.Text), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0)).Role(ui.RoleNone)
 				if snippet := textTemplateSnippet(entry.Body); snippet != "" {
-					ui.Text(snippet).Style(s.FontSize(11), s.TextColor(colors.faint), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0)).Role(ui.RoleNone)
+					ui.Text(snippet).Style(s.FontSize(11), s.TextColor(faint), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0)).Role(ui.RoleNone)
 				}
 			})
 
 			quickPad := float32(8)
-			if btnRadius >= 16 {
+			if btnRadius >= 13 {
 				quickPad = 10
 			}
+			quickFill, quickInk := a.textTemplateActionFill()
 			quickInsert := panelButton(fmt.Sprintf("「%s」を挿入", entry.Title), 0, 22, disabled).
 				Style(
-					s.Padding(0, quickPad), s.Radius(btnRadius), s.Background(s.Palette.Accent),
+					s.Padding(0, quickPad), s.Radius(btnRadius), quickFill,
 					s.Opacity(0), s.GroupHover(s.Opacity(1)), s.Hover(s.Opacity(1)), s.Focused(s.Opacity(1)),
 				)
 			quickInsert.Children(func() {
-				ui.Text("挿入").Style(s.FontSize(11), s.FontWeight(650), s.TextColor(onAccent), s.SingleLine(true)).Role(ui.RoleNone)
+				ui.Text("挿入").Style(s.FontSize(11), s.FontWeight(650), s.TextColor(quickInk), s.SingleLine(true)).Role(ui.RoleNone)
 			}).OnClick(insertNow)
 		})
 		return
@@ -1372,7 +1375,7 @@ func (a *application) textTemplateEntryRow(root string, entry document.TextTempl
 			titleBtn.Children(func() {
 				panelIcon("textTemplate", 13, theme.Accent)
 				ui.Text(entry.Title).Style(s.FontSize(12), s.FontWeight(650), s.TextColor(s.Palette.Text), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Shrink(1)).Role(ui.RoleNone)
-				ui.Textf("%d字", textTemplateCharCount(entry.Body)).Style(s.FontSize(11), s.TextColor(colors.faint), s.SingleLine(true), s.NoShrink(true)).Role(ui.RoleNone)
+				ui.Textf("%d字", textTemplateCharCount(entry.Body)).Style(s.FontSize(11), s.TextColor(faint), s.SingleLine(true), s.NoShrink(true)).Role(ui.RoleNone)
 			})
 			closePreview := panelIconButton("close", "プレビューを閉じる", 22, 22, btnRadius, disabled, false)
 			closePreview.OnClick(func() {
@@ -1399,7 +1402,7 @@ func (a *application) textTemplateEntryRow(root string, entry document.TextTempl
 			moreBtn := panelButton(fmt.Sprintf("「%s」のその他の操作", entry.Title), 26, 26, disabled).Style(
 				s.Radius(btnRadius),
 				s.BorderWidth(1), s.BorderColor(s.Palette.Border),
-				s.Background(s.Palette.Background),
+				s.Background(cardSurface),
 				styleHoverPressed(s.Background(s.Palette.SurfaceHover), s.BorderColor(strongBorder)),
 			)
 			moreBtn.Children(func() {
@@ -1411,15 +1414,26 @@ func (a *application) textTemplateEntryRow(root string, entry document.TextTempl
 	})
 }
 
+func (a *application) textTemplateActionFill() (s.Attr, s.Color) {
+	if a.palette.actionGrad != nil {
+		ink := a.palette.actionText
+		if ink == (s.Color{}) {
+			ink = textTemplateAccentText()
+		}
+		return ui.GradientFill(*a.palette.actionGrad), ink
+	}
+	return s.Background(s.Palette.Accent), textTemplateAccentText()
+}
+
 func (a *application) textTemplatePrimaryButton(label string, disabled bool) ui.Element {
 	_, _, btnRadius := a.textTemplateRadii()
-	onAccent := textTemplateAccentText()
+	fillAttr, onAccent := a.textTemplateActionFill()
 	padX := float32(10)
-	if btnRadius >= 16 {
+	if btnRadius >= 13 {
 		padX = 12
 	}
 	return panelButton(label, 0, 26, disabled).Style(
-		s.Padding(0, padX), s.Gap(5), s.Radius(btnRadius), s.Background(s.Palette.Accent),
+		s.Padding(0, padX), s.Gap(5), s.Radius(btnRadius), fillAttr,
 		s.Disabled(s.Opacity(.5)),
 	).Children(func() {
 		if label == "挿入" {
@@ -1431,14 +1445,15 @@ func (a *application) textTemplatePrimaryButton(label string, disabled bool) ui.
 
 func (a *application) textTemplateSubtleButton(label string, disabled bool) ui.Element {
 	_, _, btnRadius := a.textTemplateRadii()
+	_, cardSurface, _, _ := a.ideaSurfaces()
 	strongBorder := s.Palette.TextMuted.Alpha(.38)
 	padX := float32(9)
-	if btnRadius >= 16 {
+	if btnRadius >= 13 {
 		padX = 11
 	}
 	return panelButton(label, 0, 26, disabled).Style(
 		s.Padding(0, padX), s.Radius(btnRadius), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
-		s.Background(s.Palette.Background),
+		s.Background(cardSurface),
 		s.Hover(s.Background(s.Palette.SurfaceHover), s.BorderColor(strongBorder)), s.Disabled(s.Opacity(.5)),
 	).Children(func() {
 		ui.Text(label).Style(s.FontSize(12), s.TextColor(s.Palette.Text), s.SingleLine(true)).Role(ui.RoleNone)
@@ -1473,13 +1488,16 @@ func (a *application) textTemplateDialogView() {
 		if d.folderEdit || d.folderOrder != nil {
 			dialogWidth = 440
 		}
+		cardRadius, controlRadius, btnRadius := a.textTemplateRadii()
+		dialogRadius := min(float32(16), cardRadius)
 		panel.Key("text template editor").Label(title).Style(
 			s.Width(dialogWidth),
 			s.MaxWidth(func() float32 { return max(0, size.Get().Width-32) }),
 			s.MaxHeight(func() float32 { return max(0, size.Get().Height-32) }),
 			s.Background(p.band), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
-			s.Radius(10), s.Overflow(s.Clip),
+			s.Radius(dialogRadius), s.Overflow(s.Clip),
 		)
+		applyThemeShadow(panel, a.palette.def.shadowModal)
 		if d.folderOrder != nil {
 			a.textTemplateFolderOrderView(p, title, *d)
 			return
@@ -1541,7 +1559,7 @@ func (a *application) textTemplateDialogView() {
 			s.BorderColor(s.Palette.Border), s.BorderWidth(0, 0, 1, 0),
 		).Children(func() {
 			ui.Text(title).Style(s.FontSize(14), s.FontWeight(650), s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…")).Role(ui.RoleHeading)
-			panelIconButton("close", "閉じる", 26, 26, 4, false, false).OnClick(a.closeTextTemplateDialog)
+			panelIconButton("close", "閉じる", 26, 26, btnRadius, false, false).OnClick(a.closeTextTemplateDialog)
 		})
 
 		// Dialog body
@@ -1569,7 +1587,7 @@ func (a *application) textTemplateDialogView() {
 									ui.Select(folder, opts).Label("保存先フォルダー").Style(s.Height(32), s.Grow(1), s.MinWidth(0), s.FontSize(12))
 								})
 								addFolderBtn := panelButton("新しいフォルダーを追加", 32, 32, false).Style(
-									s.Radius(5), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+									s.Radius(btnRadius), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
 									s.Background(s.Palette.Surface),
 									styleHoverPressed(s.Background(s.Palette.SurfaceHover)),
 								)
@@ -1585,7 +1603,7 @@ func (a *application) textTemplateDialogView() {
 					ui.Show(addingFolder.Get, func() {
 						ui.Row().Style(
 							s.Width(s.Fill), s.Padding(8), s.Gap(6), s.Align(s.Center),
-							s.Radius(6), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Background(s.Palette.Surface),
+							s.Radius(controlRadius), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Background(s.Palette.Surface),
 						).Children(func() {
 							nfInput := ui.TextInput(newFolderName).Placeholder("新しいフォルダー名…").OnSubmit(addInlineFolder)
 							nfInput.Label("新しいフォルダー名").AutoFocus().Style(s.Height(28), s.Grow(1), s.MinWidth(0), s.FontSize(12))
@@ -1640,6 +1658,7 @@ func (a *application) textTemplateDialogView() {
 }
 
 func (a *application) textTemplateFolderOrderView(p portalPalette, title string, d textTemplateDialog) {
+	_, controlRadius, btnRadius := a.textTemplateRadii()
 	order := slices.Clone(d.folderOrder)
 	revision := ui.NewSignal(uint64(0))
 	errText := ui.NewSignal("")
@@ -1664,13 +1683,13 @@ func (a *application) textTemplateFolderOrderView(p portalPalette, title string,
 				ui.Text(title).Style(s.FontSize(14), s.FontWeight(650), s.SingleLine(true), s.Ellipsis("…")).Role(ui.RoleHeading)
 				ui.Text("パネルと候補に表示するフォルダーの順番を変更します").Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted)).Role(ui.RoleNone)
 			})
-			panelIconButton("close", "閉じる", 26, 26, 4, false, false).OnClick(a.closeTextTemplateDialog)
+			panelIconButton("close", "閉じる", 26, 26, btnRadius, false, false).OnClick(a.closeTextTemplateDialog)
 		})
 
 		// List body
 		ui.Column().Style(s.Padding(12, 16), s.Gap(8), s.MinHeight(0), s.Shrink(1)).Children(func() {
 			ui.ScrollView().Style(s.Shrink(1), s.MinHeight(0), s.MaxHeight(340),
-				s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(6), s.Background(s.Palette.Surface)).
+				s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(controlRadius), s.Background(s.Palette.Surface)).
 				ScrollbarAxes(false, true).TrackScroll(a.scrollState("modal:text-template-folder-order")).Children(func() {
 				ui.Dynamic(func() {
 					_ = revision.Get()
@@ -1689,7 +1708,7 @@ func (a *application) textTemplateFolderOrderView(p portalPalette, title string,
 							ui.Text(label).Style(s.FontSize(12), s.FontWeight(500), s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…"))
 							ui.Textf("%d件", counts[folder]).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.NoShrink(true)).Role(ui.RoleNone)
 							upBtn := panelButton(fmt.Sprintf("「%s」を上へ移動", label), 0, 24, i == 0).Style(
-								s.Padding(0, 7), s.Radius(4), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+								s.Padding(0, 8), s.Radius(btnRadius), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
 								s.Background(s.Palette.Background),
 								s.Hover(s.Background(s.Palette.SurfaceHover)), s.Disabled(s.Opacity(.35)),
 							)
@@ -1697,7 +1716,7 @@ func (a *application) textTemplateFolderOrderView(p portalPalette, title string,
 								ui.Text("上へ").Style(s.FontSize(11), s.SingleLine(true)).Role(ui.RoleNone)
 							}).OnClick(func() { move(folder, -1) })
 							downBtn := panelButton(fmt.Sprintf("「%s」を下へ移動", label), 0, 24, i == len(order)-1).Style(
-								s.Padding(0, 7), s.Radius(4), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+								s.Padding(0, 8), s.Radius(btnRadius), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
 								s.Background(s.Palette.Background),
 								s.Hover(s.Background(s.Palette.SurfaceHover)), s.Disabled(s.Opacity(.35)),
 							)
