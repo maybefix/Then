@@ -606,11 +606,11 @@ func (a *application) studioFileCard(f document.FileDiff, index int, labels stud
 				style.Hover(style.Background(style.Palette.SurfaceHover)),
 			)
 			toggle.Children(func() {
-				mark := "›"
+				chevron := "chevronRight"
 				if open {
-					mark = "⌄"
+					chevron = "chevronDown"
 				}
-				ui.Text(mark).Style(style.FontSize(14), style.Width(14), style.TextColor(style.Palette.TextMuted)).Role(ui.RoleNone)
+				ui.Icon(writingIcons[chevron]).Style(style.Width(13), style.Height(13), style.NoShrink(true), style.TextColor(style.Palette.TextMuted))
 				ui.Text(f.Name).Style(style.FontSize(14), style.FontWeight(700), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1)).Role(ui.RoleNone)
 				if f.Folder != "" {
 					ui.Text(f.Folder).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1)).Role(ui.RoleNone)
@@ -781,11 +781,11 @@ func (a *application) studioOrderCard(changes []document.OrderChange, index int,
 				style.Hover(style.Background(style.Palette.SurfaceHover)),
 			)
 			toggle.Children(func() {
-				mark := "›"
+				chevron := "chevronRight"
 				if open {
-					mark = "⌄"
+					chevron = "chevronDown"
 				}
-				ui.Text(mark).Style(style.FontSize(14), style.Width(14), style.TextColor(style.Palette.TextMuted)).Role(ui.RoleNone)
+				ui.Icon(writingIcons[chevron]).Style(style.Width(13), style.Height(13), style.NoShrink(true), style.TextColor(style.Palette.TextMuted))
 				ui.Text("フォルダの並び順").Style(style.FontSize(14), style.FontWeight(700)).Role(ui.RoleNone)
 				ui.Text("並び順").Style(style.FontSize(11), style.FontWeight(650), style.Padding(2, 8), style.Radius(10), style.Background(p.strong)).Role(ui.RoleNone)
 			}).OnClick(func() { s.open["order"] = !open; a.bumpScreen() })

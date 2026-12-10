@@ -348,12 +348,22 @@ func (a *application) workspaceRows(entries []document.ProjectEntry, depth int, 
 			continue
 		}
 		b := &a.breadcrumb
-		ui.Row().Key(entry.Path).Style(s.Padding(0, 0, 0, float32(depth*14)), s.Height(28)).Children(func() {
-			label, mark := entry.Name+" を展開", "›"
+		ui.Row().Key(entry.Path).Style(s.Padding(0, 0, 0, float32(depth*14)), s.Height(28), s.Align(s.Center)).Children(func() {
+			label, icon := entry.Name+" を展開", "chevronRight"
 			if b.expanded[entry.Path] {
-				label, mark = entry.Name+" を折りたたむ", "⌄"
+				label, icon = entry.Name+" を折りたたむ", "chevronDown"
 			}
-			chromeButton(mark, label, 22, 28, len(entry.Children) == 0).OnClick(func() {
+			toggle := panelButton(label, 22, 28, len(entry.Children) == 0).
+				Expanded(b.expanded[entry.Path]).
+				Style(
+					s.Radius(4), s.TextColor(s.Palette.TextMuted),
+					s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)),
+					s.Pressed(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)),
+					s.Disabled(s.Opacity(.35)),
+				)
+			toggle.Children(func() {
+				ui.Icon(writingIcons[icon]).Style(s.Width(12), s.Height(12), s.NoShrink(true))
+			}).OnClick(func() {
 				if b.expanded == nil {
 					b.expanded = make(map[string]bool)
 				}
@@ -416,7 +426,14 @@ func (a *application) folderBreadcrumb(anchor string) {
 		if !samePath(path, anchor) {
 			ui.Row().Style(s.Height(28), s.Gap(5), s.Align(s.Center)).Children(func() {
 				parent := filepath.Dir(path)
-				chromeButton("‹", filepath.Base(parent)+" に戻る", 25, 26, false).OnClick(func() {
+				backBtn := panelButton(filepath.Base(parent)+" に戻る", 25, 26, false).Style(
+					s.Radius(4), s.TextColor(s.Palette.TextMuted),
+					s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)),
+					s.Pressed(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)),
+				)
+				backBtn.Children(func() {
+					ui.Icon(writingIcons["back"]).Style(s.Width(13), s.Height(13), s.NoShrink(true))
+				}).OnClick(func() {
 					b.folder = parent
 					bumpNav()
 				})

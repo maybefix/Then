@@ -104,6 +104,10 @@
 
 ## 現在地（2026年12月11日）
 
+- パンくずのプロジェクト切替ポップオーバー（`breadcrumbs.go`）およびチェックポイント比較カード（`checkpoint_view.go`）の折りたたみ矢印（Unicode 文字 `"›"` / `"⌄"` および戻る矢印 `"‹"`）を、幾何学的中心の揃った SVG アイコン（`writingIcons["chevronRight"]` / `writingIcons["chevronDown"]` / `writingIcons["back"]`）へ置換し、展開時の縦位置・サイズズレを解消した。`TestScopeHomeAndBreadcrumbs`・`TestCheckpoint*`・PNG（`.tmp/breadcrumb-chevron-fix-20261211/`）で確認。最新の Windows x64 セットアップ EXE（文章テンプレート刷新＋シェブロン修正）は `dist/text-template-and-chevron-20261211/`。
+
+- 文章テンプレートの UI・操作性を「ツリー折りたたみ型（案A）」へ刷新した（`text_templates.go`・`internal/document/text_templates.go`・`internal/document/text_templates_test.go`・`chrome.go`・`panels.go`・`table_palette.go`・`body_links.go`・`continuous.go`・`internal/editor/editor.go`・`internal/editor/input.go`・`text_templates_windows_test.go`）。プルダウンを廃止して全フォルダーの折りたたみツリー（フォルダーアイコン付きスレート見出し＋縦ガイド線＋枠付きテンプレートカード＋本文1行スニペット）・検索欄・ホバー即挿入・ダブルクリック即挿入・インライン展開プレビュー（右上 `×` 閉じ＋プライマリ挿入ボタン＋複製/移動/削除メニュー分離）を実装。さらに、フォルダー見出しおよびテンプレートカードのドラッグ＆ドロップによる並べ替え・フォルダー間移動（テンプレートの手動並び順を保持）、ならびにパネル内インライン編集・インライン新規作成・インラインフォルダー作成／改名（`ScrollIntoView` 自動追従付き）を実装した。コマンドパレットの本文検索・1行スニペット・フォルダー順表示、本文右クリックの「文章テンプレート」サブメニュー、専用アイコン `textTemplate` も導入。Go 全テスト・`TestAppTypingRetainedWorkBudget`（`Made=0`）・PNG（`.tmp/text-template-planA-v3-20261211/`）で確認。手元用の Windows x64 セットアップ EXE は `dist/text-template-planA-v3-20261211/`。
+
 - 文章テンプレートパネルの「フォルダーを並べ替え…」で、「未分類」を含むフォルダーを上下に移動し、ライブラリごとに順番を保存できるようにした。検証用 PNG は `.tmp/text-template-folder-order-20261211/`。
 
 - 文章テンプレートの選択中の行をもう一度クリックするか「選択解除」を押すと、プレビューを閉じて一覧だけ表示するようにした。選択中もプレビューを約4行に抑え、一覧の表示領域を確保した。検証用 PNG は `.tmp/text-templates-preview-20261211/`。
