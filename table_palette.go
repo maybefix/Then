@@ -79,7 +79,7 @@ func (a *application) tablePaletteView() {
 			paletteTitle, filterLabel, placeholder, emptyLabel := "コマンドパレット", "コマンド検索", "コマンドを検索…", "一致するコマンドがありません"
 			if s.textTemplates {
 				paletteKey, filterKey = "text template palette", "text template filter"
-				paletteTitle, filterLabel, placeholder, emptyLabel = insertTextTemplateLabel, "文章テンプレートを検索", "タイトルやフォルダーを検索…", "一致する文章テンプレートがありません"
+				paletteTitle, filterLabel, placeholder, emptyLabel = insertTextTemplateLabel, "文章テンプレートを検索", "タイトル・本文・フォルダーを検索…", "一致する文章テンプレートがありません"
 				if len(a.textTemplates.data.Entries) == 0 {
 					emptyLabel = "文章テンプレートがありません"
 				}
@@ -100,6 +100,7 @@ func (a *application) tablePaletteView() {
 			// app, a command that does not act on the body.
 			type command struct {
 				label, hint, alignment string
+				subtitle, searchText   string
 				id                     string
 				run                    func(*editor.Editor)
 				app                    func()
@@ -109,10 +110,18 @@ func (a *application) tablePaletteView() {
 			var all []command
 			if s.textTemplates {
 				root, target := a.textTemplates.root, s.templateTarget
-				for _, entry := range a.textTemplates.data.Entries {
-					all = append(all, command{id: entry.ID, label: entry.Title, hint: textTemplateFolderLabel(entry.Folder), app: func() {
-						a.insertTextTemplate(root, target, entry)
-					}})
+				for _, entry := range textTemplateOrderedEntries(a.textTemplates.data) {
+					entry := entry
+					all = append(all, command{
+						id:         entry.ID,
+						label:      entry.Title,
+						subtitle:   textTemplateSnippet(entry.Body),
+						searchText: entry.Body,
+						hint:       textTemplateFolderLabel(entry.Folder),
+						app: func() {
+							a.insertTextTemplate(root, target, entry)
+						},
+					})
 				}
 			} else {
 				column, inTable := s.tab.editor.TableColumn()
@@ -259,7 +268,9 @@ func (a *application) tablePaletteView() {
 				var commands []command
 				query := strings.ToLower(raw)
 				for _, cmd := range all {
-					if strings.Contains(strings.ToLower(cmd.label), query) || strings.Contains(strings.ToLower(cmd.hint), query) {
+					if strings.Contains(strings.ToLower(cmd.label), query) ||
+						strings.Contains(strings.ToLower(cmd.hint), query) ||
+						(cmd.searchText != "" && strings.Contains(strings.ToLower(cmd.searchText), query)) {
 						commands = append(commands, cmd)
 					}
 				}
@@ -405,6 +416,8 @@ func (a *application) tablePaletteView() {
 								ui.Text(c.label).Style(mygostyle.FontSize(14), mygostyle.TextColor(ink), mygostyle.SingleLine(true), mygostyle.Ellipsis("…")).Role(ui.RoleNone)
 								if c.reason != "" {
 									ui.Text(c.reason).Style(mygostyle.FontSize(12), mygostyle.TextColor(ink)).Role(ui.RoleNone)
+								} else if c.subtitle != "" {
+									ui.Text(c.subtitle).Style(mygostyle.FontSize(12), mygostyle.TextColor(mygostyle.Palette.TextMuted), mygostyle.SingleLine(true), mygostyle.Ellipsis("…")).Role(ui.RoleNone)
 								}
 							})
 							if c.hint != "" {

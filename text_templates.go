@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -18,13 +19,34 @@ const (
 	insertTextTemplateLabel  = "文章テンプレートを挿入"
 	saveTextTemplateLabel    = "選択範囲を文章テンプレートとして保存"
 	textTemplateNeedsLibrary = "文章テンプレートを使うにはライブラリを開いてください"
+	textTemplateDoubleClick  = 450 * time.Millisecond
 )
+
+type textTemplateDrag struct {
+	isFolder bool
+	folder   string
+	entryID  string
+}
 
 type textTemplateState struct {
 	root, folder, selected string
-	data                   document.TextTemplates
-	err                    error
-	dialog                 textTemplateDialog
+	query                  string
+	collapsed              map[string]bool
+	lastClickID            string
+	lastClickAt            time.Time
+
+	// Inline creation / editing inside the panel (avoids modal round-trips).
+	creating        bool
+	createFolder    string
+	editingID       string
+	editingOriginal document.TextTemplate
+	creatingFolder  bool
+	editingFolder   string
+	revealKey       string
+
+	data   document.TextTemplates
+	err    error
+	dialog textTemplateDialog
 }
 
 type textTemplateDialog struct {
@@ -87,6 +109,31 @@ func (a *application) insertTextTemplate(root string, target textTemplateTarget,
 	a.focusManuscript()
 }
 
+func (a *application) openTextTemplatePalette() {
+	tab := a.textTemplateEditor()
+	if tab == nil {
+		return
+	}
+	if a.textTemplateLibrary() == "" {
+		a.showToast(textTemplateNeedsLibrary)
+		return
+	}
+	a.loadTextTemplates()
+	if a.textTemplates.err != nil {
+		a.showToast(a.textTemplates.err.Error())
+		return
+	}
+	target := captureTextTemplateTarget(tab)
+	a.tablePalette = tablePaletteState{
+		open:           true,
+		textTemplates:  true,
+		templateTarget: target,
+		tab:            target.tab,
+		text:           target.text,
+	}
+	a.bumpModals()
+}
+
 func (a *application) registerSelectedTextTemplate() {
 	tab := a.textTemplateEditor()
 	if tab == nil || strings.TrimSpace(tab.editor.SelectedText()) == "" {
@@ -104,7 +151,7 @@ func (a *application) openTextTemplateEditor(entry document.TextTemplate, fromSe
 		return
 	}
 	draft := entry
-	if entry.ID == "" && t.data.HasFolder(t.folder) {
+	if entry.ID == "" && draft.Folder == "" && t.data.HasFolder(t.folder) {
 		draft.Folder = t.folder
 	}
 	t.dialog = textTemplateDialog{open: true, root: t.root, original: entry, draft: draft, fromSelection: fromSelection}
@@ -112,7 +159,12 @@ func (a *application) openTextTemplateEditor(entry document.TextTemplate, fromSe
 }
 
 func (a *application) openTextTemplateFolderEditor(name string) {
+	a.loadTextTemplates()
 	t := &a.textTemplates
+	if t.root == "" || t.err != nil {
+		a.showToast("文章テンプレートの保存先を開けませんでした")
+		return
+	}
 	t.dialog = textTemplateDialog{open: true, folderEdit: true, root: t.root, oldFolder: name, draft: document.TextTemplate{Title: name}}
 	a.bumpModals()
 }
@@ -136,6 +188,68 @@ func (a *application) closeTextTemplateDialog() {
 	a.bumpModals()
 }
 
+func (a *application) clearTextTemplateInline() {
+	t := &a.textTemplates
+	t.creating = false
+	t.createFolder = ""
+	t.editingID = ""
+	t.editingOriginal = document.TextTemplate{}
+	t.creatingFolder = false
+	t.editingFolder = ""
+}
+
+func (a *application) startInlineCreateTemplate(folder string) {
+	a.loadTextTemplates()
+	t := &a.textTemplates
+	if t.root == "" || t.err != nil {
+		a.showToast("文章テンプレートの保存先を開けませんでした")
+		return
+	}
+	a.clearTextTemplateInline()
+	if !t.data.HasFolder(folder) {
+		folder = ""
+	}
+	t.creating = true
+	t.createFolder = folder
+	t.selected = ""
+	t.revealKey = "inline-create-entry"
+	if t.collapsed != nil {
+		delete(t.collapsed, folder)
+	}
+	a.bumpPanels()
+}
+
+func (a *application) startInlineEditTemplate(entry document.TextTemplate) {
+	a.clearTextTemplateInline()
+	t := &a.textTemplates
+	t.selected = entry.ID
+	t.editingID = entry.ID
+	t.editingOriginal = entry
+	t.revealKey = "inline-edit:" + entry.ID
+	a.bumpPanels()
+}
+
+func (a *application) startInlineCreateFolder() {
+	a.loadTextTemplates()
+	t := &a.textTemplates
+	if t.root == "" || t.err != nil {
+		a.showToast("文章テンプレートの保存先を開けませんでした")
+		return
+	}
+	a.clearTextTemplateInline()
+	t.creatingFolder = true
+	a.bumpPanels()
+}
+
+func (a *application) startInlineRenameFolder(folder string) {
+	if folder == "" {
+		return
+	}
+	a.clearTextTemplateInline()
+	a.textTemplates.editingFolder = folder
+	a.bumpPanels()
+}
+
 func (a *application) editTextTemplates(root string, edit func(*document.TextTemplates) error) error {
 	if root == "" || root != a.textTemplateLibrary() {
 		return errors.New("ライブラリが切り替わりました")
@@ -146,6 +260,204 @@ func (a *application) editTextTemplates(root string, edit func(*document.TextTem
 	}
 	a.textTemplates.data, a.textTemplates.err = data, nil
 	return nil
+}
+
+func (a *application) commitInlineTemplate(root string, isNew bool, original document.TextTemplate, title, body, folder string) error {
+	draft := document.TextTemplate{
+		ID:     original.ID,
+		Title:  strings.TrimSpace(title),
+		Body:   body,
+		Folder: folder,
+	}
+	var savedID string
+	err := a.editTextTemplates(root, func(data *document.TextTemplates) error {
+		if isNew {
+			draft.ID = rand.Text()
+			data.Entries = append(data.Entries, draft)
+			savedID = draft.ID
+			return nil
+		}
+		i := data.Index(draft.ID)
+		if i < 0 || data.Entries[i] != original {
+			return errors.New("文章テンプレートが変更されました。開き直してください")
+		}
+		data.Entries[i] = draft
+		savedID = draft.ID
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	a.clearTextTemplateInline()
+	if a.textTemplates.collapsed != nil {
+		delete(a.textTemplates.collapsed, draft.Folder)
+	}
+	a.textTemplates.folder = draft.Folder
+	a.textTemplates.selected = savedID
+	a.bumpPanels()
+	return nil
+}
+
+func (a *application) commitInlineFolder(root, oldFolder, rawName string) error {
+	name := strings.TrimSpace(rawName)
+	if name == "未分類" {
+		return errors.New("「未分類」は既定の保存先です。別の名前を入力してください")
+	}
+	if oldFolder != "" && name == oldFolder {
+		a.clearTextTemplateInline()
+		a.bumpPanels()
+		return nil
+	}
+	err := a.editTextTemplates(root, func(data *document.TextTemplates) error {
+		if oldFolder == "" {
+			data.Folders = append(data.Folders, name)
+			return nil
+		}
+		i := slices.Index(data.Folders, oldFolder)
+		if i < 0 {
+			return errors.New("変更するフォルダーが見つかりません")
+		}
+		data.Folders[i] = name
+		if j := slices.Index(data.FolderOrder, oldFolder); j >= 0 {
+			data.FolderOrder[j] = name
+		}
+		for k := range data.Entries {
+			if data.Entries[k].Folder == oldFolder {
+				data.Entries[k].Folder = name
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	if a.textTemplates.collapsed != nil && oldFolder != "" {
+		if a.textTemplates.collapsed[oldFolder] {
+			delete(a.textTemplates.collapsed, oldFolder)
+			a.textTemplates.collapsed[name] = true
+		}
+	}
+	a.clearTextTemplateInline()
+	a.textTemplates.folder = name
+	a.bumpPanels()
+	return nil
+}
+
+func (a *application) moveTextTemplateFolder(root, folder string, delta int) {
+	err := a.editTextTemplates(root, func(data *document.TextTemplates) error {
+		order := data.OrderedFolders()
+		i := slices.Index(order, folder)
+		if i < 0 || i+delta < 0 || i+delta >= len(order) {
+			return nil
+		}
+		order[i], order[i+delta] = order[i+delta], order[i]
+		data.FolderOrder = order
+		return nil
+	})
+	if err != nil {
+		a.showToast(err.Error())
+		return
+	}
+	a.bumpPanels()
+}
+
+func (a *application) reorderTextTemplateFolder(root, srcFolder, dstFolder string, after bool) {
+	if srcFolder == dstFolder {
+		return
+	}
+	err := a.editTextTemplates(root, func(data *document.TextTemplates) error {
+		order := data.OrderedFolders()
+		srcIdx := slices.Index(order, srcFolder)
+		if srcIdx < 0 {
+			return nil
+		}
+		order = slices.Delete(order, srcIdx, srcIdx+1)
+		dstIdx := slices.Index(order, dstFolder)
+		if dstIdx < 0 {
+			return nil
+		}
+		if after {
+			dstIdx++
+		}
+		order = slices.Insert(order, dstIdx, srcFolder)
+		data.FolderOrder = order
+		return nil
+	})
+	if err != nil {
+		a.showToast(err.Error())
+		return
+	}
+	a.bumpPanels()
+}
+
+func (a *application) moveTextTemplateEntry(root, entryID, dstFolder, targetEntryID string, after bool) {
+	if entryID == "" || entryID == targetEntryID {
+		return
+	}
+	err := a.editTextTemplates(root, func(data *document.TextTemplates) error {
+		srcIdx := data.Index(entryID)
+		if srcIdx < 0 {
+			return nil
+		}
+		entry := data.Entries[srcIdx]
+		entry.Folder = dstFolder
+		entries := slices.Delete(slices.Clone(data.Entries), srcIdx, srcIdx+1)
+		if targetEntryID == "" {
+			// Append to the end of the destination folder (or end of list).
+			entries = append(entries, entry)
+		} else {
+			dstIdx := slices.IndexFunc(entries, func(e document.TextTemplate) bool { return e.ID == targetEntryID })
+			if dstIdx < 0 {
+				entries = append(entries, entry)
+			} else {
+				if after {
+					dstIdx++
+				}
+				entries = slices.Insert(entries, dstIdx, entry)
+			}
+		}
+		data.Entries = entries
+		return nil
+	})
+	if err != nil {
+		a.showToast(err.Error())
+		return
+	}
+	if a.textTemplates.collapsed != nil {
+		delete(a.textTemplates.collapsed, dstFolder)
+	}
+	a.textTemplates.folder = dstFolder
+	a.bumpPanels()
+}
+
+func (a *application) duplicateTextTemplate(root string, entry document.TextTemplate) {
+	var createdID string
+	err := a.editTextTemplates(root, func(data *document.TextTemplates) error {
+		dup := entry
+		dup.ID = rand.Text()
+		dup.Title = strings.TrimSpace(entry.Title) + " のコピー"
+		idx := data.Index(entry.ID)
+		if idx >= 0 {
+			data.Entries = slices.Insert(data.Entries, idx+1, dup)
+		} else {
+			data.Entries = append(data.Entries, dup)
+		}
+		createdID = dup.ID
+		return nil
+	})
+	if err != nil {
+		a.showToast(err.Error())
+		return
+	}
+	a.textTemplates.selected = createdID
+	a.bumpPanels()
+}
+
+func (a *application) moveTextTemplateToFolder(root string, entry document.TextTemplate, targetFolder string) {
+	if entry.Folder == targetFolder {
+		return
+	}
+	a.moveTextTemplateEntry(root, entry.ID, targetFolder, "", false)
 }
 
 func (a *application) saveTextTemplateDialog(d textTemplateDialog) error {
@@ -165,18 +477,24 @@ func (a *application) saveTextTemplateDialog(d textTemplateDialog) error {
 				return errors.New("変更するフォルダーが見つかりません")
 			}
 			data.Folders[i] = draft.Title
-			if i := slices.Index(data.FolderOrder, d.oldFolder); i >= 0 {
-				data.FolderOrder[i] = draft.Title
+			if j := slices.Index(data.FolderOrder, d.oldFolder); j >= 0 {
+				data.FolderOrder[j] = draft.Title
 			}
-			for i := range data.Entries {
-				if data.Entries[i].Folder == d.oldFolder {
-					data.Entries[i].Folder = draft.Title
+			for k := range data.Entries {
+				if data.Entries[k].Folder == d.oldFolder {
+					data.Entries[k].Folder = draft.Title
 				}
 			}
 			return nil
 		})
 		if err != nil {
 			return err
+		}
+		if a.textTemplates.collapsed != nil && d.oldFolder != "" {
+			if a.textTemplates.collapsed[d.oldFolder] {
+				delete(a.textTemplates.collapsed, d.oldFolder)
+				a.textTemplates.collapsed[draft.Title] = true
+			}
 		}
 		a.textTemplates.folder = draft.Title
 	} else {
@@ -195,6 +513,9 @@ func (a *application) saveTextTemplateDialog(d textTemplateDialog) error {
 		})
 		if err != nil {
 			return err
+		}
+		if a.textTemplates.collapsed != nil {
+			delete(a.textTemplates.collapsed, draft.Folder)
 		}
 		a.textTemplates.folder, a.textTemplates.selected = draft.Folder, draft.ID
 	}
@@ -217,9 +538,9 @@ func (a *application) deleteTextTemplateItem(root, folder string, entry document
 						return errors.New("削除するフォルダーが見つかりません")
 					}
 					data.Folders = slices.Delete(data.Folders, i, i+1)
-					for i := range data.Entries {
-						if data.Entries[i].Folder == folder {
-							data.Entries[i].Folder = ""
+					for k := range data.Entries {
+						if data.Entries[k].Folder == folder {
+							data.Entries[k].Folder = ""
 						}
 					}
 					return nil
@@ -236,7 +557,22 @@ func (a *application) deleteTextTemplateItem(root, folder string, entry document
 				return
 			}
 			if folder != "" {
-				a.textTemplates.folder = ""
+				if a.textTemplates.folder == folder {
+					a.textTemplates.folder = ""
+				}
+				if a.textTemplates.editingFolder == folder {
+					a.textTemplates.editingFolder = ""
+				}
+				if a.textTemplates.collapsed != nil {
+					delete(a.textTemplates.collapsed, folder)
+				}
+			} else {
+				if a.textTemplates.selected == entry.ID {
+					a.textTemplates.selected = ""
+				}
+				if a.textTemplates.editingID == entry.ID {
+					a.textTemplates.editingID = ""
+				}
 			}
 			a.bumpPanels()
 		}}
@@ -265,97 +601,817 @@ func textTemplateFolderValue(label string) string {
 	return label
 }
 
+func textTemplateSnippet(body string) string {
+	fields := strings.Fields(body)
+	if len(fields) == 0 {
+		return ""
+	}
+	return strings.Join(fields, " ")
+}
+
+func textTemplateCharCount(body string) int {
+	n := 0
+	for _, r := range body {
+		if r != '\r' && r != '\n' {
+			n++
+		}
+	}
+	return n
+}
+
+func textTemplateLineCount(body string) int {
+	if body == "" {
+		return 0
+	}
+	norm := strings.ReplaceAll(body, "\r\n", "\n")
+	return strings.Count(norm, "\n") + 1
+}
+
+func textTemplateMatchesQuery(entry document.TextTemplate, query string) bool {
+	if query == "" {
+		return true
+	}
+	q := strings.ToLower(query)
+	return strings.Contains(strings.ToLower(entry.Title), q) ||
+		strings.Contains(strings.ToLower(entry.Body), q) ||
+		strings.Contains(strings.ToLower(textTemplateFolderLabel(entry.Folder)), q)
+}
+
+func textTemplateOrderedEntries(data document.TextTemplates) []document.TextTemplate {
+	folders := data.OrderedFolders()
+	result := make([]document.TextTemplate, 0, len(data.Entries))
+	for _, folder := range folders {
+		for _, entry := range data.Entries {
+			if entry.Folder == folder {
+				result = append(result, entry)
+			}
+		}
+	}
+	return result
+}
+
+func textTemplateAccentText() s.Color {
+	onAccent := s.Palette.AccentText
+	if onAccent == (s.Color{}) {
+		onAccent = s.Palette.Background
+	}
+	return onAccent
+}
+
+func (a *application) textTemplateToggleFolder(folder string) {
+	t := &a.textTemplates
+	if t.collapsed == nil {
+		t.collapsed = map[string]bool{}
+	}
+	if t.collapsed[folder] {
+		delete(t.collapsed, folder)
+	} else {
+		t.collapsed[folder] = true
+	}
+	a.bumpPanels()
+}
+
+func (a *application) textTemplateFolderDrop(header ui.Element, root, folder string) {
+	accent := ui.Current().Theme().Accent
+	isAfter := func(at ui.Point) bool {
+		_, y, ok := header.WindowToLocal(at.X, at.Y)
+		if !ok {
+			return false
+		}
+		return y >= header.LayoutBounds().H/2
+	}
+	var over, overFolder, after bool
+	header.OnDragOver(func(drag textTemplateDrag, in bool) {
+		if drag.isFolder && drag.folder == folder {
+			over = false
+			header.Repaint()
+			return
+		}
+		over = in
+		overFolder = drag.isFolder
+		header.Repaint()
+	}).OnDragMove(func(drag textTemplateDrag, at ui.Point) {
+		if drag.isFolder && drag.folder == folder {
+			return
+		}
+		next := isAfter(at)
+		if !over || overFolder != drag.isFolder || next != after {
+			over, overFolder, after = true, drag.isFolder, next
+			header.Repaint()
+		}
+	}).DrawOver(func(p *ui.Painter, r ui.Rect) {
+		if !over {
+			return
+		}
+		if !overFolder {
+			// Dropping a template onto a folder header moves it into that folder.
+			p.Border(ui.Rect{X: r.X + 1, Y: r.Y + 1, W: r.W - 2, H: r.H - 2}, accent, 1.5, 5)
+			return
+		}
+		y := r.Y
+		if after {
+			y = r.Y + r.H - 2
+		}
+		p.Fill(ui.Rect{X: r.X + 4, Y: y, W: r.W - 8, H: 2}, accent, 1)
+	}).OnDrop(func(drag textTemplateDrag, at ui.Point) {
+		over = false
+		header.Repaint()
+		if drag.isFolder {
+			a.reorderTextTemplateFolder(root, drag.folder, folder, isAfter(at))
+		} else {
+			a.moveTextTemplateEntry(root, drag.entryID, folder, "", false)
+		}
+	})
+}
+
+func (a *application) textTemplateFolderBodyDrop(body ui.Element, root, folder string) {
+	accent := ui.Current().Theme().Accent
+	var over bool
+	body.OnDragOver(func(drag textTemplateDrag, in bool) {
+		if drag.isFolder || drag.folder == folder {
+			over = false
+			body.Repaint()
+			return
+		}
+		over = in
+		body.Repaint()
+	}).DrawOver(func(p *ui.Painter, r ui.Rect) {
+		if !over {
+			return
+		}
+		p.Border(ui.Rect{X: r.X + 14, Y: r.Y + 1, W: max(0, r.W-16), H: max(0, r.H-2)}, accent, 1.5, 5)
+	}).OnDrop(func(drag textTemplateDrag, _ ui.Point) {
+		over = false
+		body.Repaint()
+		if !drag.isFolder {
+			a.moveTextTemplateEntry(root, drag.entryID, folder, "", false)
+		}
+	})
+}
+
+func (a *application) textTemplateEntryDrop(el ui.Element, root string, target document.TextTemplate) {
+	accent := ui.Current().Theme().Accent
+	isAfter := func(at ui.Point) bool {
+		_, y, ok := el.WindowToLocal(at.X, at.Y)
+		if !ok {
+			return false
+		}
+		return y >= el.LayoutBounds().H/2
+	}
+	var over, after bool
+	el.OnDragOver(func(drag textTemplateDrag, in bool) {
+		if drag.isFolder || drag.entryID == target.ID {
+			over = false
+			el.Repaint()
+			return
+		}
+		over = in
+		el.Repaint()
+	}).OnDragMove(func(drag textTemplateDrag, at ui.Point) {
+		if drag.isFolder || drag.entryID == target.ID {
+			return
+		}
+		next := isAfter(at)
+		if !over || next != after {
+			over, after = true, next
+			el.Repaint()
+		}
+	}).DrawOver(func(p *ui.Painter, r ui.Rect) {
+		if !over {
+			return
+		}
+		y := r.Y - 1
+		if after {
+			y = r.Y + r.H - 1
+		}
+		p.Fill(ui.Rect{X: r.X + 2, Y: y, W: max(0, r.W-4), H: 2}, accent, 1)
+	}).OnDrop(func(drag textTemplateDrag, at ui.Point) {
+		over = false
+		el.Repaint()
+		if !drag.isFolder && drag.entryID != target.ID {
+			a.moveTextTemplateEntry(root, drag.entryID, target.Folder, target.ID, isAfter(at))
+		}
+	})
+}
+
 func (a *application) textTemplatePanel(disabled bool) {
 	t := &a.textTemplates
-	ui.Column().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Padding(10), s.Gap(8)).Children(func() {
-		if a.textTemplateLibrary() == "" {
-			ui.Text(textTemplateNeedsLibrary).Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
-			return
-		}
-		if t.err != nil {
-			ui.Text(t.err.Error()).Style(s.FontSize(13), s.TextColor(s.Palette.Danger)).Role(ui.RoleAlert)
-			return
-		}
-		root, folder := t.root, t.folder
-		if !t.data.HasFolder(folder) {
-			folder = ""
-		}
-		folderSig := ui.NewSignal(textTemplateFolderLabel(folder))
-		ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
-			ui.Select(folderSig, textTemplateFolderLabels(t.data)).Label("テンプレートフォルダー").
-				Style(s.Grow(1), s.MinWidth(0)).Disabled(disabled).OnChange(func() {
-				t.folder = textTemplateFolderValue(folderSig.Peek())
-				t.selected = ""
-				a.bumpPanels()
-			})
-			options := chromeButton("…", "フォルダーの操作", 28, 28, disabled)
-			options.PopoverMenuButton(func(m *ui.Menu) {
-				m.Item("フォルダーを作成…").OnClick(func() { a.openTextTemplateFolderEditor("") })
-				m.Item("フォルダー名を変更…").Disabled(folder == "").OnClick(func() { a.openTextTemplateFolderEditor(folder) })
-				m.Item("フォルダーを並べ替え…").Disabled(len(t.data.Folders) == 0).OnClick(a.openTextTemplateFolderOrder)
-				m.Item("フォルダーを削除…").Disabled(folder == "").OnClick(func() { a.deleteTextTemplateItem(root, folder, document.TextTemplate{}) })
-			})
-		})
-		ui.Row().Style(s.Gap(6), s.Wrap(true)).Children(func() {
-			textTemplateButton("新規テンプレート", disabled).OnClick(func() { a.openTextTemplateEditor(document.TextTemplate{}, false) })
-			textTemplateButton("選択範囲から登録", disabled).OnClick(a.registerSelectedTextTemplate)
-		})
-		var selected document.TextTemplate
-		if i := t.data.Index(t.selected); i >= 0 && t.data.Entries[i].Folder == folder {
-			selected = t.data.Entries[i]
-		}
-		selectEntry := func(id string) {
-			if t.selected == id {
-				id = ""
-			}
-			t.selected = id
-			a.bumpPanels()
-		}
-		ui.ScrollView().Key("text template entries").Style(s.Grow(1), s.MinHeight(40)).ScrollbarAxes(false, true).
-			TrackScroll(a.scrollState("panel:text-templates:" + root + ":" + folder)).Children(func() {
-			found := false
-			for _, entry := range t.data.Entries {
-				if entry.Folder != folder {
-					continue
-				}
-				found = true
-				button := ui.ButtonBase().Key(entry.ID).Label(entry.Title).Role(ui.RoleButton).Checked(func() bool { return entry.ID == selected.ID }).
-					Disabled(disabled).Style(s.Width(s.Fill), s.Justify(s.Start), s.Padding(6, 8), s.Radius(5), s.Hover(s.Background(s.Palette.SurfaceHover)))
-				if entry.ID == t.selected {
-					button.Style(s.Background(s.Palette.Accent.Alpha(.14)))
-				}
-				button.Children(func() {
-					ui.Text(entry.Title).Style(s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…")).Role(ui.RoleNone)
-				}).OnClick(func() {
-					selectEntry(entry.ID)
+	querySig := bindFieldSynced(&t.query, a.ui.panels)
+	btnRadius := max(float32(4), a.palette.def.radiusBtn)
+	strongBorder := s.Palette.TextMuted.Alpha(.38)
+	faintInk := s.Palette.TextMuted.Alpha(.78)
+
+	ui.Column().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)).Children(func() {
+		// Compact single-row toolbar: search box + add + more menu.
+		ui.Row().Style(
+			s.Width(s.Fill), s.NoShrink(true), s.Padding(8, 10), s.Gap(6), s.Align(s.Center),
+			s.BorderColor(s.Palette.Border), s.BorderWidth(0, 0, 1, 0),
+		).Children(func() {
+			searchBox := ui.Row().Key("text template search").Style(
+				s.Grow(1), s.MinWidth(0), s.Height(26), s.Padding(0, 7), s.Gap(5), s.Align(s.Center),
+				s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(btnRadius),
+				s.Background(s.Palette.Surface),
+				s.FocusWithin(s.BorderColor(strongBorder)),
+			)
+			searchBox.Children(func() {
+				panelIcon("search", 12, faintInk)
+				input := ui.TextInputBase(querySig)
+				input.Placeholder("テンプレートを検索…")
+				input.OnTextKey(func(k ui.TextKey) bool {
+					if k.Key == ui.KeyEscape && k.Text() != "" {
+						t.query = ""
+						querySig.Set("")
+						k.SetText("")
+						return true
+					}
+					return false
 				})
-			}
-			if !found {
-				ui.Text("文章テンプレートがありません").Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.Padding(6, 2))
-			}
-		})
-		if selected.ID == "" {
-			return
-		}
-		ui.ScrollView().Key(selected.ID).Role(ui.RoleGroup).Label("文章テンプレートのプレビュー").Style(s.MaxHeight(96), s.MinHeight(36), s.Shrink(1), s.Padding(8),
-			s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.BorderWidth(1), s.Radius(5)).ScrollbarAxes(false, true).Children(func() {
-			ui.Text(selected.Body).Style(s.FontSize(13), s.LineHeight(1.5), s.Width(s.Fill))
-		})
-		ui.Row().Style(s.Gap(6), s.Wrap(true)).Children(func() {
-			textTemplateButton("挿入", disabled).OnClick(func() {
-				a.insertTextTemplate(root, captureTextTemplateTarget(a.textTemplateEditor()), selected)
+				input.Label("テンプレートを検索").Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.FontSize(12)).Disabled(disabled)
 			})
-			textTemplateButton("編集", disabled).OnClick(func() { a.openTextTemplateEditor(selected, false) })
-			textTemplateButton("削除", disabled).OnClick(func() { a.deleteTextTemplateItem(root, "", selected) })
-			textTemplateButton("選択解除", disabled).OnClick(func() { selectEntry("") })
+
+			addBtn := panelButton("新規テンプレート", 26, 26, disabled).Key("text template add").Style(
+				s.Radius(btnRadius), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+				s.Background(s.Palette.Surface),
+				styleHoverPressed(s.Background(s.Palette.SurfaceHover), s.BorderColor(strongBorder)),
+			)
+			addBtn.Children(func() {
+				panelIcon("plus", 13, s.Palette.Text)
+			}).OnClick(func() {
+				a.startInlineCreateTemplate(t.folder)
+			})
+
+			moreBtn := panelButton("テンプレートの操作", 26, 26, disabled).Key("text template more").Style(
+				s.Radius(btnRadius), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+				s.Background(s.Palette.Surface),
+				styleHoverPressed(s.Background(s.Palette.SurfaceHover), s.BorderColor(strongBorder)),
+			)
+			moreBtn.Children(func() {
+				panelIcon("idea-more", 14, s.Palette.TextMuted)
+			}).PopoverMenuButton(func(m *ui.Menu) {
+				hasLib := a.textTemplateLibrary() != "" && t.err == nil
+				m.Item("新規テンプレート…").Disabled(!hasLib).OnClick(func() {
+					a.startInlineCreateTemplate(t.folder)
+				})
+				m.Item("選択範囲から登録…").Disabled(!hasLib).OnClick(a.registerSelectedTextTemplate)
+				m.Separator()
+				m.Item("フォルダーを作成…").Disabled(!hasLib).OnClick(a.startInlineCreateFolder)
+				m.Item("フォルダーを並べ替え…").Disabled(!hasLib || len(t.data.Folders) == 0).OnClick(a.openTextTemplateFolderOrder)
+			})
+		})
+
+		// Reactive tree list + inline editors + footer.
+		ui.Dynamic(func() {
+			_ = a.ui.panels.Get()
+			q := strings.TrimSpace(querySig.Get())
+			colors := panelTheme()
+
+			if a.textTemplateLibrary() == "" {
+				ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Padding(18, 14), s.Gap(6)).Children(func() {
+					ui.Text(textTemplateNeedsLibrary).Style(s.FontSize(12), s.LineHeight(1.5), s.TextColor(s.Palette.TextMuted))
+				})
+				return
+			}
+			if t.err != nil {
+				ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Padding(14)).Children(func() {
+					ui.Text(t.err.Error()).Style(s.FontSize(12), s.LineHeight(1.5), s.TextColor(s.Palette.Danger)).Role(ui.RoleAlert)
+				})
+				return
+			}
+
+			root := t.root
+			folders := t.data.OrderedFolders()
+
+			// Inline folder creation bar right beneath the toolbar.
+			if t.creatingFolder {
+				a.textTemplateInlineFolderBar(root, disabled)
+			}
+
+			ui.ScrollView().Key("text template entries").Style(s.Grow(1), s.MinHeight(40), s.Padding(6, 6, 10)).
+				ScrollbarAxes(false, true).TrackScroll(a.scrollState("panel:text-templates:" + root)).Children(func() {
+				if q == "" && !t.creating && len(t.data.Entries) == 0 && len(t.data.Folders) == 0 {
+					ui.Column().Style(s.Width(s.Fill), s.Padding(24, 12), s.Gap(10), s.Align(s.Center)).Children(func() {
+						ui.Text("文章テンプレートがありません").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+						ui.Row().Style(s.Gap(6), s.Wrap(true), s.Justify(s.Center)).Children(func() {
+							textTemplatePrimaryButton("新規テンプレート", disabled).OnClick(func() {
+								a.startInlineCreateTemplate("")
+							})
+							textTemplateSubtleButton("選択範囲から登録", disabled).OnClick(a.registerSelectedTextTemplate)
+						})
+					})
+					return
+				}
+
+				renderedAny := false
+				for folderIdx, folder := range folders {
+					folder := folder
+					folderIdx := folderIdx
+					var items []document.TextTemplate
+					for _, entry := range t.data.Entries {
+						if entry.Folder == folder && textTemplateMatchesQuery(entry, q) {
+							items = append(items, entry)
+						}
+					}
+					creatingHere := t.creating && t.createFolder == folder
+					if q != "" && len(items) == 0 && !creatingHere {
+						continue
+					}
+					renderedAny = true
+					a.textTemplateFolderSection(root, folder, folderIdx, len(folders), folders, items, q != "", creatingHere, disabled)
+				}
+				if !renderedAny {
+					ui.Column().Style(s.Width(s.Fill), s.Padding(24, 12), s.Align(s.Center)).Children(func() {
+						ui.Text("一致する文章テンプレートがありません").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+					})
+				}
+			})
+
+			// Slim footer bar with hint and total count (padded on right to clear resize grip).
+			ui.Row().Style(
+				s.Width(s.Fill), s.Height(26), s.NoShrink(true),
+				s.Padding(0, 22, 0, 10), s.Gap(8), s.Align(s.Center),
+				s.BorderColor(s.Palette.Border), s.BorderWidth(1, 0, 0, 0),
+			).Children(func() {
+				ui.Text("ドラッグで並替 · ダブルクリックで挿入").Style(s.FontSize(11), s.TextColor(colors.faint), s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…"))
+				ui.Textf("%d件", len(t.data.Entries)).Style(s.FontSize(11), s.TextColor(colors.faint), s.SingleLine(true), s.NoShrink(true))
+			})
 		})
 	})
 }
 
-func textTemplateButton(label string, disabled bool) ui.Element {
-	return panelButton(label, 0, 28, disabled).Style(s.Padding(0, 9), s.Radius(5), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
-		s.Hover(s.Background(s.Palette.SurfaceHover)), s.Disabled(s.Opacity(.5))).Children(func() {
-		ui.Text(label).Style(s.FontSize(12), s.SingleLine(true)).Role(ui.RoleNone)
+func (a *application) textTemplateInlineFolderBar(root string, disabled bool) {
+	nameSig := ui.NewSignal("")
+	errSig := ui.NewSignal("")
+	submit := func() {
+		if err := a.commitInlineFolder(root, "", nameSig.Peek()); err != nil {
+			errSig.Set(err.Error())
+		}
+	}
+	cancel := func() {
+		a.clearTextTemplateInline()
+		a.bumpPanels()
+	}
+	ui.Column().Key("inline-create-folder").Style(
+		s.Width(s.Fill), s.NoShrink(true), s.Padding(8, 10), s.Gap(6),
+		s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.BorderWidth(0, 0, 1, 0),
+	).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Center)).Children(func() {
+			panelIcon("folder", 14, s.Palette.TextMuted)
+			inp := ui.TextInput(nameSig).Placeholder("新しいフォルダー名…").OnSubmit(submit)
+			inp.OnTextKey(func(k ui.TextKey) bool {
+				if k.Key == ui.KeyEscape {
+					cancel()
+					return true
+				}
+				return false
+			})
+			inp.Label("フォルダー名").AutoFocus().Style(s.Grow(1), s.MinWidth(0), s.Height(26), s.FontSize(12)).Disabled(disabled)
+			textTemplatePrimaryButton("作成", disabled).Disabled(func() bool {
+				return disabled || strings.TrimSpace(nameSig.Get()) == ""
+			}).OnClick(submit)
+			panelIconButton("close", "作成をキャンセル", 24, 24, 4, disabled, false).OnClick(cancel)
+		})
+		ui.Show(func() bool { return errSig.Get() != "" }, func() {
+			ui.Text(errSig).Style(s.FontSize(11), s.TextColor(s.Palette.Danger)).Role(ui.RoleAlert)
+		})
+	})
+}
+
+func (a *application) textTemplateInlineCard(root string, isNew bool, initial document.TextTemplate, disabled bool) {
+	theme := ui.Current().Theme()
+	titleSig := ui.NewSignal(initial.Title)
+	bodySig := ui.NewSignal(initial.Body)
+	folderSig := ui.NewSignal(textTemplateFolderLabel(initial.Folder))
+	errSig := ui.NewSignal("")
+	radius := max(float32(5), a.palette.def.radiusBtn)
+
+	canSave := func() bool {
+		return !disabled && strings.TrimSpace(titleSig.Get()) != "" && strings.TrimSpace(bodySig.Get()) != ""
+	}
+	save := func() {
+		if err := a.commitInlineTemplate(root, isNew, initial, titleSig.Peek(), bodySig.Peek(), textTemplateFolderValue(folderSig.Peek())); err != nil {
+			errSig.Set(err.Error())
+		}
+	}
+	cancel := func() {
+		a.clearTextTemplateInline()
+		a.bumpPanels()
+	}
+
+	key := "inline-create-entry"
+	if !isNew {
+		key = "inline-edit:" + initial.ID
+	}
+	cardBg := theme.Accent.Alpha(.05).Over(theme.Surface)
+	if a.palette.defaultFolio && a.palette.def.sidebarBg != "" {
+		cardBg = theme.Accent.Alpha(.06).Over(s.Hex(a.palette.def.sidebarBg))
+	}
+
+	card := ui.Column().Key(key).Role(ui.RoleGroup).Label("文章テンプレートを編集").Style(
+		s.Width(s.Fill), s.NoShrink(true), s.Margin(2, 0),
+		s.Radius(radius), s.BorderWidth(1), s.BorderColor(s.Palette.Accent.Alpha(.55)),
+		s.Background(cardBg), s.Padding(8), s.Gap(6),
+	)
+	if a.textTemplates.revealKey == key {
+		a.textTemplates.revealKey = ""
+		card.ScrollIntoView(ui.ScrollIntoViewOptions{})
+	}
+	card.Children(func() {
+		titleInput := ui.TextInput(titleSig).Placeholder("タイトル…").OnSubmit(save)
+		titleInput.OnTextKey(func(k ui.TextKey) bool {
+			if k.Key == ui.KeyEscape {
+				cancel()
+				return true
+			}
+			return false
+		})
+		titleInput.Label("タイトル").AutoFocus().Style(s.Width(s.Fill), s.Height(28), s.FontSize(12)).Disabled(disabled)
+
+		ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Center)).Children(func() {
+			ui.Select(folderSig, textTemplateFolderLabels(a.textTemplates.data)).Label("保存先フォルダー").
+				Style(s.Grow(1), s.MinWidth(0), s.Height(26), s.FontSize(11)).Disabled(disabled)
+			ui.Text(func() string {
+				v := bodySig.Get()
+				return fmt.Sprintf("%d行 · %d字", textTemplateLineCount(v), textTemplateCharCount(v))
+			}).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.NoShrink(true)).Role(ui.RoleNone)
+		})
+
+		ta := ui.TextArea(bodySig)
+		ta.OnTextKey(func(k ui.TextKey) bool {
+			if k.Key == ui.KeyEnter && (k.Mods&ui.Cmd) != 0 {
+				bodySig.Set(k.Text())
+				save()
+				return true
+			}
+			if k.Key == ui.KeyEscape {
+				cancel()
+				return true
+			}
+			return false
+		})
+		ta.Label("文章").Style(s.Width(s.Fill), s.Height(108), s.FontSize(12), s.LineHeight(1.55)).Disabled(disabled)
+
+		ui.Show(func() bool { return errSig.Get() != "" }, func() {
+			ui.Text(errSig).Style(s.FontSize(11), s.TextColor(s.Palette.Danger)).Role(ui.RoleAlert)
+		})
+
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(6)).Children(func() {
+			ui.Text("Ctrl+Enterで保存").Style(s.FontSize(10.5), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…")).Role(ui.RoleNone)
+			textTemplateSubtleButton("キャンセル", disabled).OnClick(cancel)
+			textTemplatePrimaryButton("保存", false).Disabled(func() bool { return !canSave() }).OnClick(save)
+		})
+	})
+}
+
+func (a *application) textTemplateFolderSection(root, folder string, folderIdx, folderCount int, allFolders []string, items []document.TextTemplate, searching, creatingHere, disabled bool) {
+	t := &a.textTemplates
+	colors := panelTheme()
+	label := textTemplateFolderLabel(folder)
+	collapsed := !searching && !creatingHere && t.collapsed[folder]
+	renamingHere := folder != "" && t.editingFolder == folder
+	radius := max(float32(4), a.palette.def.radiusBtn)
+
+	populateFolderMenu := func(m *ui.Menu) {
+		m.Item("このフォルダーに新規作成…").OnClick(func() {
+			a.startInlineCreateTemplate(folder)
+		})
+		m.Separator()
+		m.Item("フォルダー名を変更…").Disabled(folder == "").OnClick(func() {
+			a.startInlineRenameFolder(folder)
+		})
+		m.Item("上へ移動").Disabled(folderIdx == 0).OnClick(func() {
+			a.moveTextTemplateFolder(root, folder, -1)
+		})
+		m.Item("下へ移動").Disabled(folderIdx >= folderCount-1).OnClick(func() {
+			a.moveTextTemplateFolder(root, folder, 1)
+		})
+		m.Item("フォルダーを並べ替え…").Disabled(len(t.data.Folders) == 0).OnClick(a.openTextTemplateFolderOrder)
+		m.Separator()
+		m.Item("フォルダーを削除…").Disabled(folder == "").OnClick(func() {
+			a.deleteTextTemplateItem(root, folder, document.TextTemplate{})
+		})
+	}
+
+	sectionMarginTop := float32(8)
+	if folderIdx == 0 {
+		sectionMarginTop = 0
+	}
+
+	if renamingHere {
+		nameSig := ui.NewSignal(folder)
+		errSig := ui.NewSignal("")
+		submit := func() {
+			if err := a.commitInlineFolder(root, folder, nameSig.Peek()); err != nil {
+				errSig.Set(err.Error())
+			}
+		}
+		cancel := func() {
+			a.clearTextTemplateInline()
+			a.bumpPanels()
+		}
+		ui.Column().Key("folder-rename:"+folder).Style(s.Width(s.Fill), s.Margin(sectionMarginTop, 0, 2, 0), s.Gap(4)).Children(func() {
+			ui.Row().Style(s.Width(s.Fill), s.Padding(2, 4), s.Gap(4), s.Align(s.Center)).Children(func() {
+				panelIcon("folder", 13, s.Palette.TextMuted)
+				inp := ui.TextInput(nameSig).OnSubmit(submit)
+				inp.OnTextKey(func(k ui.TextKey) bool {
+					if k.Key == ui.KeyEscape {
+						cancel()
+						return true
+					}
+					return false
+				})
+				inp.Label("フォルダー名").AutoFocus().Style(s.Grow(1), s.MinWidth(0), s.Height(24), s.FontSize(12)).Disabled(disabled)
+				textTemplatePrimaryButton("保存", disabled).Disabled(func() bool {
+					return disabled || strings.TrimSpace(nameSig.Get()) == ""
+				}).OnClick(submit)
+				panelIconButton("close", "キャンセル", 24, 24, 4, disabled, false).OnClick(cancel)
+			})
+			ui.Show(func() bool { return errSig.Get() != "" }, func() {
+				ui.Text(errSig).Style(s.FontSize(11), s.TextColor(s.Palette.Danger), s.Padding(0, 6)).Role(ui.RoleAlert)
+			})
+		})
+	} else {
+		header := ui.Row().Key("folder-header:"+folder).Group().Style(
+			s.Width(s.Fill), s.Height(26), s.NoShrink(true),
+			s.Margin(sectionMarginTop, 0, 2, 0), s.Padding(0, 4, 0, 4), s.Gap(4),
+			s.Align(s.Center), s.Radius(radius),
+			s.Hover(s.Background(s.Palette.SurfaceHover)),
+		)
+		if !disabled {
+			header.ContextMenu(populateFolderMenu)
+			if !searching {
+				a.textTemplateFolderDrop(header, root, folder)
+			}
+		}
+		header.Children(func() {
+			toggle := ui.ButtonBase().Role(ui.RoleTreeItem).Level(1).Label(label).Expanded(!collapsed).
+				Disabled(disabled).FocusRingOffset(-2).KeepFocus().
+				Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Gap(5), s.Align(s.Center), s.Justify(s.Start)).
+				OnClick(func() {
+					if !searching {
+						a.textTemplateToggleFolder(folder)
+					}
+				})
+			if !disabled && !searching {
+				toggle.Drag(textTemplateDrag{isFolder: true, folder: folder})
+			}
+			toggle.Children(func() {
+				chev := "chevron-down"
+				if collapsed {
+					chev = "chevron-right"
+				}
+				panelIcon(chev, 11, colors.faint)
+				panelIcon("folder", 13, colors.faint)
+				ui.Text(label).Style(s.FontSize(11), s.FontWeight(700), s.TextColor(colors.secondary), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Grow(1)).Role(ui.RoleNone)
+				ui.Textf("%d", len(items)).Style(s.FontSize(11), s.TextColor(colors.faint), s.SingleLine(true), s.NoShrink(true)).Role(ui.RoleNone)
+			})
+
+			addHere := panelButton(fmt.Sprintf("「%s」に新規作成", label), 22, 22, disabled).
+				Style(
+					s.Radius(4), s.Opacity(0),
+					s.GroupHover(s.Opacity(1)), s.Hover(s.Opacity(1), s.Background(s.Palette.Surface)), s.Focused(s.Opacity(1)),
+				)
+			addHere.Children(func() {
+				panelIcon("plus", 12, s.Palette.TextMuted)
+			}).OnClick(func() {
+				a.startInlineCreateTemplate(folder)
+			})
+
+			menuBtn := panelButton(fmt.Sprintf("「%s」の操作", label), 22, 22, disabled).
+				Style(
+					s.Radius(4), s.Opacity(0),
+					s.GroupHover(s.Opacity(1)), s.Hover(s.Opacity(1), s.Background(s.Palette.Surface)), s.Focused(s.Opacity(1)),
+				)
+			menuBtn.Children(func() {
+				panelIcon("idea-more", 13, s.Palette.TextMuted)
+			}).PopoverMenuButton(populateFolderMenu)
+		})
+	}
+
+	if collapsed {
+		return
+	}
+
+	body := ui.Column().Key("folder-body:"+folder).Style(s.Width(s.Fill), s.Padding(2, 2, 4, 18), s.Gap(5))
+	guideColor := s.Palette.Border
+	body.Draw(func(p *ui.Painter, r ui.Rect) {
+		if r.H > 8 {
+			p.Fill(ui.Rect{X: r.X + 8, Y: r.Y + 2, W: 1, H: r.H - 6}, guideColor, 0)
+		}
+	})
+	if !disabled && !searching {
+		a.textTemplateFolderBodyDrop(body, root, folder)
+	}
+	body.Children(func() {
+		if creatingHere {
+			a.textTemplateInlineCard(root, true, document.TextTemplate{Folder: folder}, disabled)
+		}
+		if len(items) == 0 && !creatingHere {
+			ui.Text("テンプレートがありません").Style(s.FontSize(11), s.TextColor(colors.faint), s.Padding(3, 6))
+			return
+		}
+		for _, entry := range items {
+			a.textTemplateEntryRow(root, entry, allFolders, searching, disabled)
+		}
+	})
+}
+
+func (a *application) textTemplateEntryRow(root string, entry document.TextTemplate, allFolders []string, searching, disabled bool) {
+	c := ui.Current()
+	theme := c.Theme()
+	t := &a.textTemplates
+	colors := panelTheme()
+
+	if t.editingID == entry.ID {
+		a.textTemplateInlineCard(root, false, t.editingOriginal, disabled)
+		return
+	}
+
+	expanded := t.selected == entry.ID
+	radius := max(float32(5), a.palette.def.radiusBtn)
+	onAccent := textTemplateAccentText()
+	dragPayload := textTemplateDrag{isFolder: false, folder: entry.Folder, entryID: entry.ID}
+
+	insertNow := func() {
+		a.insertTextTemplate(root, captureTextTemplateTarget(a.textTemplateEditor()), entry)
+	}
+
+	handleRowClick := func() {
+		now := c.Now()
+		if t.lastClickID == entry.ID && !t.lastClickAt.IsZero() && now.Sub(t.lastClickAt) <= textTemplateDoubleClick {
+			t.lastClickID = ""
+			t.lastClickAt = time.Time{}
+			insertNow()
+			return
+		}
+		t.lastClickID = entry.ID
+		t.lastClickAt = now
+		if t.selected == entry.ID {
+			t.selected = ""
+		} else {
+			t.selected = entry.ID
+			t.revealKey = "card:" + entry.ID
+		}
+		a.bumpPanels()
+	}
+
+	populateEntryMenu := func(m *ui.Menu) {
+		m.Item("本文へ挿入").OnClick(insertNow)
+		m.Item("編集").OnClick(func() { a.startInlineEditTemplate(entry) })
+		m.Item("複製").OnClick(func() { a.duplicateTextTemplate(root, entry) })
+		if len(allFolders) > 1 {
+			m.Submenu("フォルダーへ移動", func(sub *ui.Menu) {
+				for _, dest := range allFolders {
+					dest := dest
+					sub.Item(textTemplateFolderLabel(dest)).Radio(entry.Folder == dest).OnClick(func() {
+						a.moveTextTemplateToFolder(root, entry, dest)
+					})
+				}
+			})
+		}
+		m.Separator()
+		m.Item("削除…").OnClick(func() { a.deleteTextTemplateItem(root, "", entry) })
+	}
+
+	if !expanded {
+		strongBorder := s.Palette.TextMuted.Alpha(.38)
+		row := ui.Row().Key("row:"+entry.ID).Group().Style(
+			s.Width(s.Fill), s.NoShrink(true), s.Padding(6, 7, 6, 9), s.Gap(6),
+			s.Align(s.Center), s.Radius(radius),
+			s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+			s.Hover(s.Background(s.Palette.SurfaceHover), s.BorderColor(strongBorder)),
+		)
+		if !disabled {
+			row.ContextMenu(populateEntryMenu)
+			if !searching {
+				a.textTemplateEntryDrop(row, root, entry)
+			}
+		}
+		row.Children(func() {
+			mainBtn := ui.ButtonBase().Role(ui.RoleButton).Label(entry.Title).Checked(false).
+				Disabled(disabled).FocusRingOffset(-2).KeepFocus().
+				Style(s.Grow(1), s.MinWidth(0), s.Direction(s.Vertical), s.Align(s.Stretch), s.Justify(s.Center), s.Gap(3)).
+				OnClick(handleRowClick)
+			if !disabled && !searching {
+				mainBtn.Drag(dragPayload)
+			}
+			mainBtn.Children(func() {
+				ui.Text(entry.Title).Style(s.FontSize(12), s.FontWeight(600), s.TextColor(s.Palette.Text), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0)).Role(ui.RoleNone)
+				if snippet := textTemplateSnippet(entry.Body); snippet != "" {
+					ui.Text(snippet).Style(s.FontSize(11), s.TextColor(colors.faint), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0)).Role(ui.RoleNone)
+				}
+			})
+
+			quickInsert := panelButton(fmt.Sprintf("「%s」を挿入", entry.Title), 0, 22, disabled).
+				Style(
+					s.Padding(0, 8), s.Radius(4), s.Background(s.Palette.Accent),
+					s.Opacity(0), s.GroupHover(s.Opacity(1)), s.Hover(s.Opacity(1)), s.Focused(s.Opacity(1)),
+				)
+			quickInsert.Children(func() {
+				ui.Text("挿入").Style(s.FontSize(11), s.FontWeight(650), s.TextColor(onAccent), s.SingleLine(true)).Role(ui.RoleNone)
+			}).OnClick(insertNow)
+		})
+		return
+	}
+
+	// Expanded inline accordion card.
+	cardBg := s.Palette.Surface
+	if a.palette.defaultFolio && a.palette.def.sidebarBg != "" {
+		cardBg = theme.Accent.Alpha(.06).Over(s.Hex(a.palette.def.sidebarBg))
+	} else {
+		cardBg = theme.Accent.Alpha(.06).Over(theme.Surface)
+	}
+	card := ui.Column().Key("card:"+entry.ID).Style(
+		s.Width(s.Fill), s.NoShrink(true), s.Margin(2, 0),
+		s.Radius(radius), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+		s.Background(cardBg), s.Padding(6, 8, 8, 8), s.Gap(6),
+	)
+	if a.textTemplates.revealKey == "card:"+entry.ID {
+		a.textTemplates.revealKey = ""
+		card.ScrollIntoView(ui.ScrollIntoViewOptions{})
+	}
+	if !disabled {
+		card.ContextMenu(populateEntryMenu)
+		if !searching {
+			a.textTemplateEntryDrop(card, root, entry)
+		}
+	}
+	card.Children(func() {
+		// Card header with accent pill, title, char count, and close button.
+		head := ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(6))
+		accent := theme.Accent
+		head.Draw(func(p *ui.Painter, r ui.Rect) {
+			h := min(float32(14), max(0, r.H-4))
+			p.Fill(ui.Rect{X: r.X - 2, Y: r.Y + (r.H-h)/2, W: 3, H: h}, accent, 1.5)
+		})
+		head.Children(func() {
+			titleBtn := ui.ButtonBase().Role(ui.RoleButton).Label(entry.Title).Checked(true).
+				Disabled(disabled).FocusRingOffset(-2).KeepFocus().
+				Style(s.Grow(1), s.MinWidth(0), s.Padding(2, 0, 2, 5), s.Gap(6), s.Align(s.Center), s.Justify(s.Start)).
+				OnClick(handleRowClick)
+			if !disabled && !searching {
+				titleBtn.Drag(dragPayload)
+			}
+			titleBtn.Children(func() {
+				ui.Text(entry.Title).Style(s.FontSize(12), s.FontWeight(650), s.TextColor(s.Palette.Text), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Shrink(1)).Role(ui.RoleNone)
+				ui.Textf("%d字", textTemplateCharCount(entry.Body)).Style(s.FontSize(11), s.TextColor(colors.faint), s.SingleLine(true), s.NoShrink(true)).Role(ui.RoleNone)
+			})
+			closePreview := panelIconButton("close", "プレビューを閉じる", 22, 22, 4, disabled, false)
+			closePreview.OnClick(func() {
+				t.selected = ""
+				a.bumpPanels()
+			})
+		})
+
+		// Scrollable body preview (compact 4-5 lines).
+		ui.ScrollView().Key("preview:"+entry.ID).Role(ui.RoleGroup).Label("文章テンプレートのプレビュー").
+			Style(
+				s.Width(s.Fill), s.MaxHeight(104), s.MinHeight(36), s.Shrink(1),
+				s.Padding(6, 8), s.Background(s.Palette.Background),
+				s.BorderColor(s.Palette.Border), s.BorderWidth(1), s.Radius(4),
+			).ScrollbarAxes(false, true).Children(func() {
+			ui.Text(entry.Body).Style(s.FontSize(12), s.LineHeight(1.55), s.Width(s.Fill), s.TextColor(s.Palette.Text))
+		})
+
+		// Action row: Edit (inline!) & More on left, Primary Insert on right.
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(6)).Children(func() {
+			textTemplateSubtleButton("編集", disabled).OnClick(func() {
+				a.startInlineEditTemplate(entry)
+			})
+			moreBtn := panelButton(fmt.Sprintf("「%s」のその他の操作", entry.Title), 26, 26, disabled).Style(
+				s.Radius(max(float32(4), a.palette.def.radiusBtn)),
+				s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+				s.Background(s.Palette.Background),
+				styleHoverPressed(s.Background(s.Palette.SurfaceHover)),
+			)
+			moreBtn.Children(func() {
+				panelIcon("idea-more", 13, s.Palette.TextMuted)
+			}).PopoverMenuButton(populateEntryMenu)
+			ui.Box().Style(s.Grow(1))
+			textTemplatePrimaryButton("挿入", disabled).OnClick(insertNow)
+		})
+	})
+}
+
+func textTemplatePrimaryButton(label string, disabled bool) ui.Element {
+	onAccent := textTemplateAccentText()
+	return panelButton(label, 0, 26, disabled).Style(
+		s.Padding(0, 10), s.Gap(5), s.Radius(5), s.Background(s.Palette.Accent),
+		s.Disabled(s.Opacity(.5)),
+	).Children(func() {
+		if label == "挿入" {
+			panelIcon("insert", 12, onAccent)
+		}
+		ui.Text(label).Style(s.FontSize(12), s.FontWeight(650), s.TextColor(onAccent), s.SingleLine(true)).Role(ui.RoleNone)
+	})
+}
+
+func textTemplateSubtleButton(label string, disabled bool) ui.Element {
+	return panelButton(label, 0, 26, disabled).Style(
+		s.Padding(0, 9), s.Radius(5), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+		s.Background(s.Palette.Background),
+		s.Hover(s.Background(s.Palette.SurfaceHover)), s.Disabled(s.Opacity(.5)),
+	).Children(func() {
+		ui.Text(label).Style(s.FontSize(12), s.TextColor(s.Palette.Text), s.SingleLine(true)).Role(ui.RoleNone)
 	})
 }
 
@@ -383,47 +1439,172 @@ func (a *application) textTemplateDialogView() {
 	open := bindDialogOpen(&d.open, a.closeTextTemplateDialog)
 	ui.DialogBase(open, func(backdrop, panel ui.Element) {
 		backdrop.Style(s.Background(s.Hex("#000000").Alpha(.32)))
-		panel.Key("text template editor").Label(title).Style(s.Width(480), s.MaxWidth(func() float32 { return max(0, size.Get().Width-32) }),
-			s.MaxHeight(func() float32 { return max(0, size.Get().Height-32) }), s.Background(p.band), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(10))
+		dialogWidth := float32(500)
+		if d.folderEdit || d.folderOrder != nil {
+			dialogWidth = 440
+		}
+		panel.Key("text template editor").Label(title).Style(
+			s.Width(dialogWidth),
+			s.MaxWidth(func() float32 { return max(0, size.Get().Width-32) }),
+			s.MaxHeight(func() float32 { return max(0, size.Get().Height-32) }),
+			s.Background(p.band), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+			s.Radius(10), s.Overflow(s.Clip),
+		)
 		if d.folderOrder != nil {
 			a.textTemplateFolderOrderView(p, title, *d)
 			return
 		}
+		errText := ui.NewSignal("")
+		name := ui.NewSignal(d.draft.Title)
+		body := ui.NewSignal(d.draft.Body)
+		folder := ui.NewSignal(textTemplateFolderLabel(d.draft.Folder))
+		folderRev := ui.NewSignal(uint64(0))
+		addingFolder := ui.NewSignal(false)
+		newFolderName := ui.NewSignal("")
+
+		canSave := func() bool {
+			if strings.TrimSpace(name.Get()) == "" {
+				return false
+			}
+			if !d.folderEdit && strings.TrimSpace(body.Get()) == "" {
+				return false
+			}
+			return true
+		}
+		save := func() {
+			draft := *d
+			draft.draft.Title = name.Peek()
+			draft.draft.Body = body.Peek()
+			draft.draft.Folder = textTemplateFolderValue(folder.Peek())
+			if err := a.saveTextTemplateDialog(draft); err != nil {
+				errText.Set(err.Error())
+			}
+		}
+		addInlineFolder := func() {
+			fn := strings.TrimSpace(newFolderName.Peek())
+			if fn == "" {
+				errText.Set("フォルダー名を入力してください")
+				return
+			}
+			if fn == "未分類" {
+				errText.Set("「未分類」は既定の保存先です。別の名前を入力してください")
+				return
+			}
+			if err := a.editTextTemplates(d.root, func(data *document.TextTemplates) error {
+				data.Folders = append(data.Folders, fn)
+				return nil
+			}); err != nil {
+				errText.Set(err.Error())
+				return
+			}
+			errText.Set("")
+			folderRev.Update(func(n uint64) uint64 { return n + 1 })
+			folder.Set(fn)
+			newFolderName.Set("")
+			addingFolder.Set(false)
+			a.bumpPanels()
+		}
+
+		// Dialog header
+		ui.Row().Style(
+			s.Width(s.Fill), s.Padding(12, 14, 12, 16), s.Align(s.Center), s.Gap(8),
+			s.BorderColor(s.Palette.Border), s.BorderWidth(0, 0, 1, 0),
+		).Children(func() {
+			ui.Text(title).Style(s.FontSize(14), s.FontWeight(650), s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…")).Role(ui.RoleHeading)
+			panelIconButton("close", "閉じる", 26, 26, 4, false, false).OnClick(a.closeTextTemplateDialog)
+		})
+
+		// Dialog body
 		ui.ScrollView().Style(s.MinHeight(0), s.Shrink(1)).Children(func() {
-			ui.Column().Style(s.Padding(14), s.Gap(10)).Children(func() {
-				ui.Text(title).Style(s.FontSize(16), s.FontWeight(650)).Role(ui.RoleHeading)
-				errText := ui.NewSignal("")
-				name := ui.NewSignal(d.draft.Title)
-				body := ui.NewSignal(d.draft.Body)
-				folder := ui.NewSignal(textTemplateFolderLabel(d.draft.Folder))
-				save := func() {
-					draft := *d
-					draft.draft.Title, draft.draft.Body, draft.draft.Folder = name.Peek(), body.Peek(), textTemplateFolderValue(folder.Peek())
-					if err := a.saveTextTemplateDialog(draft); err != nil {
-						errText.Set(err.Error())
-					}
-				}
-				nameLabel := "タイトル"
+			ui.Column().Style(s.Padding(14, 16), s.Gap(12)).Children(func() {
 				if d.folderEdit {
-					nameLabel = "フォルダー名"
-				}
-				ui.Text(nameLabel).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted)).Role(ui.RoleNone)
-				input := ui.TextInput(name).OnSubmit(save)
-				input.Label(nameLabel).AutoFocus().Style(s.Height(34), s.Width(s.Fill))
-				if !d.folderEdit {
-					ui.Text("保存先フォルダー").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted)).Role(ui.RoleNone)
-					ui.Select(folder, textTemplateFolderLabels(a.textTemplates.data)).Label("保存先フォルダー").Style(s.Height(34), s.Width(s.Fill))
-					ui.Text("文章").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted)).Role(ui.RoleNone)
-					ui.TextArea(body).Label("文章").Style(s.Height(160), s.Width(s.Fill), s.FontSize(14))
+					ui.Column().Style(s.Width(s.Fill), s.Gap(5)).Children(func() {
+						ui.Text("フォルダー名").Style(s.FontSize(12), s.FontWeight(600), s.TextColor(s.Palette.TextMuted)).Role(ui.RoleNone)
+						input := ui.TextInput(name).Placeholder("例：シリーズA").OnSubmit(save)
+						input.Label("フォルダー名").AutoFocus().Style(s.Height(32), s.Width(s.Fill), s.FontSize(13))
+					})
+				} else {
+					ui.Row().Style(s.Width(s.Fill), s.Gap(10), s.Align(s.End)).Children(func() {
+						ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(5)).Children(func() {
+							ui.Text("タイトル").Style(s.FontSize(12), s.FontWeight(600), s.TextColor(s.Palette.TextMuted)).Role(ui.RoleNone)
+							input := ui.TextInput(name).Placeholder("例：章末の案内").OnSubmit(save)
+							input.Label("タイトル").AutoFocus().Style(s.Height(32), s.Width(s.Fill), s.FontSize(13))
+						})
+						ui.Column().Style(s.Width(188), s.NoShrink(true), s.Gap(5)).Children(func() {
+							ui.Text("保存先フォルダー").Style(s.FontSize(12), s.FontWeight(600), s.TextColor(s.Palette.TextMuted)).Role(ui.RoleNone)
+							ui.Row().Style(s.Width(s.Fill), s.Gap(4), s.Align(s.Center)).Children(func() {
+								ui.Dynamic(func() {
+									_ = folderRev.Get()
+									opts := textTemplateFolderLabels(a.textTemplates.data)
+									ui.Select(folder, opts).Label("保存先フォルダー").Style(s.Height(32), s.Grow(1), s.MinWidth(0), s.FontSize(12))
+								})
+								addFolderBtn := panelButton("新しいフォルダーを追加", 32, 32, false).Style(
+									s.Radius(5), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+									s.Background(s.Palette.Surface),
+									styleHoverPressed(s.Background(s.Palette.SurfaceHover)),
+								)
+								addFolderBtn.Children(func() {
+									panelIcon("plus", 14, s.Palette.Text)
+								}).OnClick(func() {
+									addingFolder.Set(!addingFolder.Peek())
+								})
+							})
+						})
+					})
+
+					ui.Show(addingFolder.Get, func() {
+						ui.Row().Style(
+							s.Width(s.Fill), s.Padding(8), s.Gap(6), s.Align(s.Center),
+							s.Radius(6), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Background(s.Palette.Surface),
+						).Children(func() {
+							nfInput := ui.TextInput(newFolderName).Placeholder("新しいフォルダー名…").OnSubmit(addInlineFolder)
+							nfInput.Label("新しいフォルダー名").AutoFocus().Style(s.Height(28), s.Grow(1), s.MinWidth(0), s.FontSize(12))
+							textTemplatePrimaryButton("追加", false).OnClick(addInlineFolder)
+							textTemplateSubtleButton("閉じる", false).OnClick(func() {
+								addingFolder.Set(false)
+								newFolderName.Set("")
+							})
+						})
+					})
+
+					ui.Column().Style(s.Width(s.Fill), s.Gap(5)).Children(func() {
+						ui.Row().Style(s.Width(s.Fill), s.Align(s.Center)).Children(func() {
+							ui.Text("文章").Style(s.FontSize(12), s.FontWeight(600), s.TextColor(s.Palette.TextMuted), s.Grow(1)).Role(ui.RoleNone)
+							ui.Text(func() string {
+								v := body.Get()
+								return fmt.Sprintf("%d行 · %d文字", textTemplateLineCount(v), textTemplateCharCount(v))
+							}).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted)).Role(ui.RoleNone)
+						})
+						ta := ui.TextArea(body)
+						ta.OnTextKey(func(k ui.TextKey) bool {
+							if k.Key == ui.KeyEnter && (k.Mods&ui.Cmd) != 0 {
+								body.Set(k.Text())
+								save()
+								return true
+							}
+							return false
+						})
+						ta.Label("文章").Style(s.Height(180), s.Width(s.Fill), s.FontSize(13), s.LineHeight(1.55))
+					})
 				}
 				ui.Show(func() bool { return errText.Get() != "" }, func() {
 					ui.Text(errText).Style(s.FontSize(12), s.TextColor(s.Palette.Danger)).Role(ui.RoleAlert)
 				})
-				ui.Row().Style(s.Gap(8), s.Justify(s.End)).Children(func() {
-					setupButton(p, "キャンセル", false, false).OnClick(a.closeTextTemplateDialog)
-					setupButton(p, "保存", false, true).OnClick(save)
-				})
 			})
+		})
+
+		// Dialog footer
+		ui.Row().Style(
+			s.Width(s.Fill), s.Padding(10, 16), s.Gap(8), s.Align(s.Center),
+			s.BorderColor(s.Palette.Border), s.BorderWidth(1, 0, 0, 0), s.Background(s.Palette.Surface),
+		).Children(func() {
+			if !d.folderEdit {
+				ui.Text("Ctrl+Enter で保存").Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.Grow(1)).Role(ui.RoleNone)
+			} else {
+				ui.Box().Style(s.Grow(1))
+			}
+			setupButton(p, "キャンセル", false, false).OnClick(a.closeTextTemplateDialog)
+			setupButton(p, "保存", false, true).Disabled(func() bool { return !canSave() }).OnClick(save)
 		})
 	})
 }
@@ -432,6 +1613,10 @@ func (a *application) textTemplateFolderOrderView(p portalPalette, title string,
 	order := slices.Clone(d.folderOrder)
 	revision := ui.NewSignal(uint64(0))
 	errText := ui.NewSignal("")
+	counts := map[string]int{}
+	for _, entry := range a.textTemplates.data.Entries {
+		counts[entry.Folder]++
+	}
 	move := func(folder string, delta int) {
 		i := slices.Index(order, folder)
 		if i >= 0 && i+delta >= 0 && i+delta < len(order) {
@@ -439,27 +1624,70 @@ func (a *application) textTemplateFolderOrderView(p portalPalette, title string,
 			revision.Update(func(n uint64) uint64 { return n + 1 })
 		}
 	}
-	ui.Column().Style(s.Padding(14), s.Gap(10), s.MinHeight(0), s.Shrink(1)).Children(func() {
-		ui.Text(title).Style(s.FontSize(16), s.FontWeight(650)).Role(ui.RoleHeading)
-		ui.ScrollView().Style(s.Shrink(1), s.MinHeight(0), s.MaxHeight(350)).ScrollbarAxes(false, true).
-			TrackScroll(a.scrollState("modal:text-template-folder-order")).Children(func() {
-			ui.Dynamic(func() {
-				_ = revision.Get()
-				for i, folder := range order {
-					label := textTemplateFolderLabel(folder)
-					ui.Row().Key("folder:"+folder).Style(s.Width(s.Fill), s.Height(36), s.Padding(0, 8), s.Align(s.Center), s.Gap(4),
-						s.BorderColor(s.Palette.Border), s.BorderWidth(0, 0, 1, 0)).Children(func() {
-						ui.Text(label).Style(s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…"))
-						chromeButton("↑", fmt.Sprintf("「%s」を上へ移動", label), 32, 28, i == 0).OnClick(func() { move(folder, -1) })
-						chromeButton("↓", fmt.Sprintf("「%s」を下へ移動", label), 32, 28, i == len(order)-1).OnClick(func() { move(folder, 1) })
-					})
-				}
+	ui.Column().Style(s.Width(s.Fill), s.MinHeight(0), s.Shrink(1)).Children(func() {
+		// Header
+		ui.Row().Style(
+			s.Width(s.Fill), s.Padding(12, 14, 12, 16), s.Align(s.Center), s.Gap(8),
+			s.BorderColor(s.Palette.Border), s.BorderWidth(0, 0, 1, 0),
+		).Children(func() {
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+				ui.Text(title).Style(s.FontSize(14), s.FontWeight(650), s.SingleLine(true), s.Ellipsis("…")).Role(ui.RoleHeading)
+				ui.Text("パネルと候補に表示するフォルダーの順番を変更します").Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted)).Role(ui.RoleNone)
+			})
+			panelIconButton("close", "閉じる", 26, 26, 4, false, false).OnClick(a.closeTextTemplateDialog)
+		})
+
+		// List body
+		ui.Column().Style(s.Padding(12, 16), s.Gap(8), s.MinHeight(0), s.Shrink(1)).Children(func() {
+			ui.ScrollView().Style(s.Shrink(1), s.MinHeight(0), s.MaxHeight(340),
+				s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(6), s.Background(s.Palette.Surface)).
+				ScrollbarAxes(false, true).TrackScroll(a.scrollState("modal:text-template-folder-order")).Children(func() {
+				ui.Dynamic(func() {
+					_ = revision.Get()
+					for i, folder := range order {
+						folder := folder
+						label := textTemplateFolderLabel(folder)
+						borderB := float32(1)
+						if i == len(order)-1 {
+							borderB = 0
+						}
+						ui.Row().Key("folder:"+folder).Style(
+							s.Width(s.Fill), s.Height(38), s.Padding(0, 10), s.Align(s.Center), s.Gap(6),
+							s.BorderColor(s.Palette.Border), s.BorderWidth(0, 0, borderB, 0),
+						).Children(func() {
+							panelIcon("folder", 14, s.Palette.TextMuted)
+							ui.Text(label).Style(s.FontSize(12), s.FontWeight(500), s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…"))
+							ui.Textf("%d件", counts[folder]).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.NoShrink(true)).Role(ui.RoleNone)
+							upBtn := panelButton(fmt.Sprintf("「%s」を上へ移動", label), 0, 24, i == 0).Style(
+								s.Padding(0, 7), s.Radius(4), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+								s.Background(s.Palette.Background),
+								s.Hover(s.Background(s.Palette.SurfaceHover)), s.Disabled(s.Opacity(.35)),
+							)
+							upBtn.Children(func() {
+								ui.Text("上へ").Style(s.FontSize(11), s.SingleLine(true)).Role(ui.RoleNone)
+							}).OnClick(func() { move(folder, -1) })
+							downBtn := panelButton(fmt.Sprintf("「%s」を下へ移動", label), 0, 24, i == len(order)-1).Style(
+								s.Padding(0, 7), s.Radius(4), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+								s.Background(s.Palette.Background),
+								s.Hover(s.Background(s.Palette.SurfaceHover)), s.Disabled(s.Opacity(.35)),
+							)
+							downBtn.Children(func() {
+								ui.Text("下へ").Style(s.FontSize(11), s.SingleLine(true)).Role(ui.RoleNone)
+							}).OnClick(func() { move(folder, 1) })
+						})
+					}
+				})
+			})
+			ui.Show(func() bool { return errText.Get() != "" }, func() {
+				ui.Text(errText).Style(s.FontSize(12), s.TextColor(s.Palette.Danger)).Role(ui.RoleAlert)
 			})
 		})
-		ui.Show(func() bool { return errText.Get() != "" }, func() {
-			ui.Text(errText).Style(s.FontSize(12), s.TextColor(s.Palette.Danger)).Role(ui.RoleAlert)
-		})
-		ui.Row().Style(s.Gap(8), s.Justify(s.End)).Children(func() {
+
+		// Footer
+		ui.Row().Style(
+			s.Width(s.Fill), s.Padding(10, 16), s.Gap(8), s.Justify(s.End),
+			s.BorderColor(s.Palette.Border), s.BorderWidth(1, 0, 0, 0), s.Background(s.Palette.Surface),
+		).Children(func() {
 			setupButton(p, "キャンセル", false, false).OnClick(a.closeTextTemplateDialog)
 			setupButton(p, "保存", false, true).OnClick(func() {
 				if err := a.editTextTemplates(d.root, func(data *document.TextTemplates) error {
@@ -475,6 +1703,21 @@ func (a *application) textTemplateFolderOrderView(p portalPalette, title string,
 				a.closeTextTemplateDialog()
 				a.bumpPanels()
 			})
+		})
+	})
+}
+
+func (a *application) populateEditorTextTemplateMenu(m *ui.Menu, ed *editor.Editor) {
+	if a.textTemplateLibrary() == "" {
+		return
+	}
+	hasSelection := ed != nil && strings.TrimSpace(ed.SelectedText()) != ""
+	m.Submenu(textTemplatesTitle, func(sub *ui.Menu) {
+		sub.Item(insertTextTemplateLabel + "…").OnClick(a.openTextTemplatePalette)
+		sub.Item(saveTextTemplateLabel + "…").Disabled(!hasSelection).OnClick(a.registerSelectedTextTemplate)
+		sub.Separator()
+		sub.Item("文章テンプレートパネルを開く").OnClick(func() {
+			a.openPanel(&a.panels.textTemplates)
 		})
 	})
 }

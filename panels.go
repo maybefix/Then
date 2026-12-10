@@ -381,7 +381,7 @@ func (a *application) panelItems() []panelItem {
 		{panel: &a.panels.scene, title: scenePanelTitle, icon: "scene", taskWidth: 77}, {panel: &a.panels.connections, title: connectionsPanelTitle, icon: "connections", taskWidth: 77},
 		{panel: &a.panels.ideas, title: ideaPanelTitle, icon: "idea", taskWidth: 77}, {panel: &a.panels.proofread, title: proofreadPanelTitle, icon: "proof", taskWidth: 55},
 		{panel: &a.panels.properties, title: propertiesPanelTitle, icon: "properties", taskWidth: 87},
-		{panel: &a.panels.textTemplates, title: textTemplatesTitle, icon: "file", taskWidth: 123}}
+		{panel: &a.panels.textTemplates, title: textTemplatesTitle, icon: "textTemplate", taskWidth: 123}}
 	for _, rv := range a.plugins.views {
 		v := rv.view
 		pw := a.pluginPanelWindow(pluginPanelID(v.PluginID, v.ID))
@@ -514,10 +514,7 @@ func (a *application) panelLayer(tab *manuscriptTab, dock dockLayout, width, hei
 		frame := ui.Rect{X: -1, Y: 94, W: 340, H: 460}
 		a.floatingPanel(&p.textTemplates, dock, textTemplatesTitle, "文章テンプレートパネルを閉じる", frame, width, height, disabled,
 			func(_ ui.Element, _ float32) {
-				ui.Dynamic(func() {
-					_ = a.ui.panels.Get()
-					a.textTemplatePanel(disabled)
-				})
+				a.textTemplatePanel(disabled)
 			})
 	}
 	for i, rv := range a.plugins.views {
@@ -794,7 +791,7 @@ func (a *application) floatingPanel(panel *panelWindow, dock dockLayout, title, 
 		case &a.panels.proofread:
 			icon = "proof"
 		case &a.panels.textTemplates:
-			icon = "file"
+			icon = "textTemplate"
 		}
 		if panel == &a.panels.outline {
 			headerHeight, headerBackground, separator = 35, s.Palette.Background, 0

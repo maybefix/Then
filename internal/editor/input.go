@@ -419,6 +419,9 @@ func (e *Editor) contextMenu(m *ui.Menu) {
 			e.RequestTidy()
 		})
 	})
+	if e.extraContextMenu != nil {
+		e.extraContextMenu(m)
+	}
 	if a != b && len(e.pluginMenuItems) > 0 {
 		m.Submenu("プラグイン", func(m *ui.Menu) {
 			for _, item := range e.pluginMenuItems {

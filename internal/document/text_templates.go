@@ -129,9 +129,6 @@ func UpdateTextTemplates(root string, edit func(*TextTemplates) error) (TextTemp
 	if len(collection.FolderOrder) > 0 {
 		collection.FolderOrder = collection.OrderedFolders()
 	}
-	slices.SortStableFunc(collection.Entries, func(a, b TextTemplate) int {
-		return strings.Compare(a.Title, b.Title)
-	})
 	data, err := json.MarshalIndent(collection, "", "  ")
 	if err != nil {
 		return TextTemplates{}, err

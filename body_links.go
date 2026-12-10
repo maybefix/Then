@@ -42,6 +42,9 @@ func (a *application) writingEditorInstance(tab *manuscriptTab, ed *editor.Edito
 		a.activateBodyLink(tab, link)
 	})
 	ed.SetImages(tab.file.Path, a.editorImage)
+	ed.SetExtraContextMenu(func(m *ui.Menu) {
+		a.populateEditorTextTemplateMenu(m, ed)
+	})
 	if cmds := a.pluginSelectionCommands(); len(cmds) > 0 {
 		items := make([]editor.PluginMenuItem, 0, len(cmds))
 		for _, cmd := range cmds {

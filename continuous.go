@@ -468,6 +468,9 @@ func (a *application) syncContinuousSectionSettings() {
 			a.activateBodyLink(tabRef, link)
 		})
 		tab.editor.SetImages(tab.file.Path, a.editorImage)
+		tab.editor.SetExtraContextMenu(func(m *ui.Menu) {
+			a.populateEditorTextTemplateMenu(m, tabRef.editor)
+		})
 		tab.editor.SetPluginSelectionMenu(pluginItems)
 	}
 	if !a.focusMode && a.palette.floatingCard && a.palette.def.radiusCard > 0 {

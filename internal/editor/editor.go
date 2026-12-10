@@ -75,6 +75,7 @@ type Editor struct {
 	notationRequest    *NotationRequest
 	tidyRequest        *TidyRequest
 	pluginMenuItems    []PluginMenuItem
+	extraContextMenu   func(*ui.Menu)
 	shared             *sharedDoc
 	syncedText         ui.TextSnapshot
 	peerSel            document.Selection
@@ -99,6 +100,10 @@ type PluginMenuItem struct {
 
 func (e *Editor) SetPluginSelectionMenu(items []PluginMenuItem) {
 	e.pluginMenuItems = items
+}
+
+func (e *Editor) SetExtraContextMenu(fn func(*ui.Menu)) {
+	e.extraContextMenu = fn
 }
 
 func New(text, family string, size float32) *Editor {

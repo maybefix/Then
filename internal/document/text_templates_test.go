@@ -34,6 +34,20 @@ func TestTextTemplateFolderOrderStorage(t *testing.T) {
 	if err != nil || !slices.Equal(data.FolderOrder, []string{"", "A", "C"}) {
 		t.Fatalf("after deleting and adding folders = %+v, %v", data, err)
 	}
+	// Entries preserve manual insertion/reordering order instead of forcing title sort.
+	if _, err := UpdateTextTemplates(root, func(col *TextTemplates) error {
+		col.Entries = []TextTemplate{
+			{ID: "z", Title: "ん", Body: "最後"},
+			{ID: "a", Title: "あ", Body: "最初"},
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	data, err = ReadTextTemplates(root)
+	if err != nil || len(data.Entries) != 2 || data.Entries[0].ID != "z" || data.Entries[1].ID != "a" {
+		t.Fatalf("entry manual order was not preserved: %+v, %v", data.Entries, err)
+	}
 }
 
 func TestTextTemplateLibraryStorage(t *testing.T) {
