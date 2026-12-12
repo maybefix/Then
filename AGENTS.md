@@ -37,6 +37,7 @@
   - JS のテンプレート文字列の中では、Go の正規表現の `\[` などが落ちます。書いた後に確認してください。
   - node スクリプトの文字列に書いた `\\n` が、実際の改行になって書き込まれたことがあります。エスケープを含む文字列は、既存の定数から切り出すか、`String.fromCharCode(92)` などで組み立てます。
   - JS の `replace` の置換文字列では、`$'` や `$&` が特別な意味を持ちます（`$'` は一致した箇所より後ろの全文に置き換わります）。`$` を含む文字列を入れるときは、`s.replace(a, () => b)` のように関数で渡します。
+- C: が足りないときは、何も消さずに `GOCACHE`・`GOTMPDIR`・`TMP`・`TEMP` とビルドの `-OutDir` を E: に向ける（`E:\then-build-work`）。E: は exFAT でハードリンクを作れず、`go test` は一時フォルダーに GOTMPDIR を使うので、テストは `go test -c -o E:\...` で作ったバイナリをパッケージのフォルダーで `GOTMPDIR` なしに実行する（`E:\then-build-work\runall.sh`）。ページファイルも C: にあり、コンパイラーがメモリ不足（errno 1455）で落ちるときは `GOFLAGS=-p=1`・`GOMAXPROCS=1`・`GOGC=25` にする。NSIS は `.tmp/nsis-3.13-portable/nsis-3.13/makensis.exe` を `-Makensis` で渡す。
 - 変更したファイルの改行（LF）や BOM は、node でバイトを数えて確かめます（Git Bash の grep は CR を正しく数えないことがあります）。
 - 仕上げの手順（現在の開発版は `0.8.1`）
   - `go test -count=1 ./...` を通す
@@ -106,7 +107,7 @@
 
 - Vivliostyle（PDF）出力の脚注組版を実装した（`internal/export/types.go`・`internal/export/vivliostyle.go`・`internal/export/footnotes_test.go`・`export_screen.go`・`export_windows_test.go`）。出力設定の「本文」に「脚注の配置（ページ脚注／章末注／巻末注、既定はページ脚注）」を追加。ページ脚注は CSS GCPM の `float: footnote` / `@footnote` で横書きはページ下端・縦書きはページ左端へ区切り線・ぶら下げインデント付きで自動配置し、縦書き参照記号は縦中横の上付き、行頭禁則（`&#x2060;`）および複数回参照の重複防止に対応。脚注なし原稿の Tauri バイト一致は維持。実 Vivliostyle＋pdfium の PNG（`.tmp/vivliostyle-footnotes-20261212/`）で確認。
 
-- 脚注記法（`[^識別子]`・`[^識別子]: 内容`）および側注モードを実装した（`internal/notation/footnotes.go`・`internal/vertical/layout.go`・`internal/vertical/notation.go`・`internal/editor/sidenote.go`・`settings.go`・`settings_state.go`・`table_palette.go`・`internal/export/`）。参照順の自動採番（数字 ID の出現順自動振り直し＋末尾定義行ソート、カット＆ペースト途中の保護）・孤立定義行の安全な削除・側注モード ON 時の脚注挿入で本文スクロールを保持したままガターへフォーカス移動・複数箇所参照・任意位置定義・ルビ／傍点／縦中横との併用・行頭禁則・ガター内直接編集＋日本語 IME＋本文と共通の Undo/Redo・脚注番号⇔側注の双方向ジャンプ・ドラッグおよび設定からのガター寸法変更・コマンドパレットおよび設定「執筆サポート」からの切替・既存エクスポート（投稿用テキスト／DOCX／Vivliostyle HTML）との整合性を実装。Go テストおよび PNG 8 枚（`.tmp/sidenote-20261212/`）で確認。最新の Windows x64 EXE・インストーラーは `dist/sidenote-20261212/`。
+- 脚注記法（`[^識別子]`・`[^識別子]: 内容`）および側注モードを実装した（`internal/notation/footnotes.go`・`internal/vertical/layout.go`・`internal/vertical/notation.go`・`internal/editor/sidenote.go`・`settings.go`・`settings_state.go`・`table_palette.go`・`internal/export/`）。参照順の自動採番（数字 ID の出現順自動振り直し＋末尾定義行ソート、カット＆ペースト途中の保護）・孤立定義行の安全な削除・側注モード ON 時の脚注挿入で本文スクロールを保持したままガターへフォーカス移動・複数箇所参照・任意位置定義・ルビ／傍点／縦中横との併用・行頭禁則・ガター内直接編集＋日本語 IME＋本文と共通の Undo/Redo・脚注番号⇔側注の双方向ジャンプ・ドラッグおよび設定からのガター寸法変更・コマンドパレットおよび設定「執筆サポート」からの切替・既存エクスポート（投稿用テキスト／DOCX／Vivliostyle HTML）との整合性を実装。Go テストおよび PNG 8 枚（`.tmp/sidenote-20261212/`）で確認。コミット `b23925a`（校正パネル）・`f12d55e`（脚注・側注）。C: の空き不足のため、全プラットフォームのビルドとセットアップ EXE は `E:\then-build-work\dist\footnotes-sidenote-20261212\` に置いた。
 
 - Ivory を白い原稿面と無彩色の操作面に変更し、表示名を Monochrome に改めた。保存済みのテーマ ID は `tui-ivory-light`。選択中のタブとフォーカス中の原稿・パネルをチャコールの枠で示す。
 
@@ -269,4 +270,4 @@
 7. タブを最上段にした試作版を Windows 実機で確認する。既存テーマのタブとパンくず、タブの切替、狭いウィンドウでのパネル操作と原稿保存・保存点の表示を確認する。
 8. 同じ試作版で、アイデアパネルを狭くしたときのタブの収まりと、開いた検索欄への日本語 IME 入力を確認する。
 9. 実際の作品で、狭いファイルツリーの原稿名と、字数表示の設定を切り替えた際の見やすさを確認する。
-10. 脚注・側注を作品で確認する。Windows で側注の日本語 IME と、WebView2 プレビューからの縦書き・横書き PDF 出力を試す。脚注・側注の作業ツリー差分は別途コミットする。
+10. 脚注・側注を作品で確認する。Windows で側注の日本語 IME と、WebView2 プレビューからの縦書き・横書き PDF 出力を試す。
