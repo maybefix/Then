@@ -201,6 +201,10 @@ func TestExportMatchesTauri6b8766b(t *testing.T) {
 				if want.Name == "docProps/core.xml" {
 					gotStr = coreTimeRe.ReplaceAllString(gotStr, "<dcterms:$1>FIXED</dcterms:$1>")
 				}
+				if want.Name == "word/settings.xml" && !layout.Page.FacingPages {
+					// Tauri always mirrors margins, which can add a blank page in Word.
+					wantStr = strings.Replace(wantStr, "<w:mirrorMargins/>", "", 1)
+				}
 				if want.Name == "word/document.xml" {
 					// Tauri 6b8766b emits vanished TC fields on every heading, which both breaks
 					// Word TOC updates and shows `{ TC ... }` inline when formatting marks are on.

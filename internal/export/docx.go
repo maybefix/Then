@@ -223,6 +223,46 @@ func docxParagraphWithValue(font, value, align string, isPageField bool) string 
 	return `<w:p><w:pPr><w:jc w:val="` + align + `"/></w:pPr>` + content + `</w:p>`
 }
 
+// Word uses duplex pagination when its document-wide odd/even header switch
+// is on, even with mirroring disabled. Use fields in single-sided documents
+// with front matter so the body can restart numbering on the next sheet.
+func docxUsesParityFields(doc LinkedDocument) bool {
+	return !doc.Layout.Page.FacingPages && doc.FrontMatter != nil
+}
+
+func docxHasEvenVariant(doc LinkedDocument) bool {
+	pos := doc.Layout.Footer.PageNumberPosition
+	return doc.Layout.Header.DifferentOddEven || pos == "outer" || pos == "inner"
+}
+
+func docxParityField(font, even, odd, cached string) string {
+	page := docxFieldBegin + docxFieldInstr(" PAGE ") + docxFieldEnd
+	parity := docxFieldBegin + docxFieldInstr(" =MOD(") + page + docxFieldInstr(",2) ") + docxFieldEnd
+	return docxFieldBegin + docxFieldInstr(" IF ") + parity +
+		docxFieldInstr(` = 0 "`) + even + docxFieldInstr(`" "`) + odd + docxFieldInstr(`" `) +
+		docxFieldSeparate + docxNormalRun(font, cached, "") + docxFieldEnd
+}
+
+func docxParityFooter(doc LinkedDocument, font, text string, pageNumber bool) string {
+	value := docxFieldInstr(docxFieldText(text))
+	if pageNumber {
+		value = docxFieldBegin + docxFieldInstr(" PAGE ") + docxFieldEnd
+		text = "1"
+	}
+	var left, right string
+	if doc.Layout.Footer.PageNumberPosition == "outer" {
+		left = docxParityField(font, value, "", "")
+		right = docxParityField(font, "", value, text)
+	} else {
+		left = docxParityField(font, "", value, text)
+		right = docxParityField(font, value, "", "")
+	}
+	width, _ := ResolvePageDimensions(doc.Layout)
+	page := doc.Layout.Page
+	tab := mmToTwips(width) - mmToTwips(page.MarginInnerMm) - mmToTwips(page.MarginOuterMm)
+	return fmt.Sprintf(`<w:p><w:pPr><w:tabs><w:tab w:val="right" w:pos="%d"/></w:tabs><w:jc w:val="left"/></w:pPr>%s<w:r><w:tab/></w:r>%s</w:p>`, tab, left, right)
+}
+
 func docxHeaderValue(doc LinkedDocument, sec Section, even bool) string {
 	h := doc.Layout.Header
 	if !h.Enabled || h.Content == "none" {
@@ -301,7 +341,8 @@ func buildDocxSectionParts(doc LinkedDocument, sec Section, sectionIndex, firstR
 	relIdx := firstRelID
 
 	pos := doc.Layout.Footer.PageNumberPosition
-	hasEven := doc.Layout.Header.DifferentOddEven || pos == "outer" || pos == "inner"
+	useParityFields := docxUsesParityFields(doc)
+	hasEven := docxHasEvenVariant(doc) && !useParityFields
 	normalHeader := docxHeaderValue(doc, sec, false)
 	normalFooterText, normalFooterPage := docxFooterValue(doc)
 	topPageNum := doc.Layout.Footer.Enabled && doc.Layout.Footer.PageNumber && pos == "top-center"
@@ -323,11 +364,13 @@ func buildDocxSectionParts(doc LinkedDocument, sec Section, sectionIndex, firstR
 		even := variant == "even"
 		first := variant == "first"
 		headerText := docxHeaderValue(doc, sec, even)
+		evenHeader := docxHeaderValue(doc, sec, true)
 		if first && docxHeaderHiddenOnFirst(doc, sectionIndex) {
-			headerText = ""
+			headerText, evenHeader = "", ""
 		}
+		parityHeader := useParityFields && evenHeader != headerText
 		pageNumInHeader := topPageNum && !(first && docxFooterHiddenOnFirst(doc, sectionIndex))
-		if headerText != "" || pageNumInHeader {
+		if headerText != "" || parityHeader || pageNumInHeader {
 			suffix := ""
 			if even {
 				suffix = "Even"
@@ -339,7 +382,10 @@ func buildDocxSectionParts(doc LinkedDocument, sec Section, sectionIndex, firstR
 			if pageNumInHeader {
 				paragraphs.WriteString(docxParagraphWithValue(font, "", "center", true))
 			}
-			if headerText != "" {
+			if parityHeader {
+				paragraphs.WriteString(`<w:p><w:pPr><w:jc w:val="center"/></w:pPr>` +
+					docxParityField(font, docxFieldInstr(docxFieldText(evenHeader)), docxFieldInstr(docxFieldText(headerText)), headerText) + `</w:p>`)
+			} else if headerText != "" {
 				paragraphs.WriteString(docxParagraphWithValue(font, headerText, "center", false))
 			}
 			refs = append(refs, docxPartRef{
@@ -369,6 +415,10 @@ func buildDocxSectionParts(doc LinkedDocument, sec Section, sectionIndex, firstR
 			}
 			target := fmt.Sprintf("footer%d%s.xml", sectionIndex+1, suffix)
 			align := docxHorizontalAlignment(pos, even)
+			paragraph := docxParagraphWithValue(font, fText, align, fPage)
+			if useParityFields && (pos == "outer" || pos == "inner") {
+				paragraph = docxParityFooter(doc, font, fText, fPage)
+			}
 			refs = append(refs, docxPartRef{
 				id:      fmt.Sprintf("rId%d", relIdx),
 				kind:    "footer",
@@ -378,7 +428,7 @@ func buildDocxSectionParts(doc LinkedDocument, sec Section, sectionIndex, firstR
 			relIdx++
 			files = append(files, docxPartFile{
 				path:        "word/" + target,
-				xml:         `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr xmlns:w="` + wordNS + `">` + docxParagraphWithValue(font, fText, align, fPage) + `</w:ftr>`,
+				xml:         `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr xmlns:w="` + wordNS + `">` + paragraph + `</w:ftr>`,
 				contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml",
 			})
 		}
@@ -850,16 +900,19 @@ func docxStylesXML(doc LinkedDocument, plan docxTocPlan) string {
 }
 
 func docxSettingsXML(doc LinkedDocument) string {
-	pos := doc.Layout.Footer.PageNumberPosition
+	mirrorMargins := ""
+	if doc.Layout.Page.FacingPages {
+		mirrorMargins = "<w:mirrorMargins/>"
+	}
 	evenOdd := ""
-	if doc.Layout.Header.DifferentOddEven || pos == "outer" || pos == "inner" {
+	if docxHasEvenVariant(doc) && !docxUsesParityFields(doc) {
 		evenOdd = "<w:evenAndOddHeaders/>"
 	}
 	updateFields := ""
 	if doc.FrontMatter != nil && doc.FrontMatter.Toc != nil {
 		updateFields = `<w:updateFields w:val="true"/>`
 	}
-	return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:settings xmlns:w="` + wordNS + `"><w:zoom w:percent="100"/><w:defaultTabStop w:val="720"/><w:mirrorMargins/>` + evenOdd + `<w:characterSpacingControl w:val="doNotCompress"/>` + updateFields + `<w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`
+	return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:settings xmlns:w="` + wordNS + `"><w:zoom w:percent="100"/><w:defaultTabStop w:val="720"/>` + mirrorMargins + evenOdd + `<w:characterSpacingControl w:val="doNotCompress"/>` + updateFields + `<w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`
 }
 
 func docxCoverImage(doc LinkedDocument) *CoverImage {
