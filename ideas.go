@@ -36,7 +36,11 @@ type ideaPane struct {
 	boards                                map[string][]ideaBoardPlace
 }
 
-var ideaFilters = []string{"受信箱", "すべて", "この作品"}
+const (
+	ideaInbox = "受信箱"
+	ideaWork  = "この作品"
+	ideaAll   = "すべて"
+)
 
 func (a *application) ideaTreeSection(disabled bool) {
 	a.updateIdeas(false)
@@ -122,7 +126,7 @@ func (a *application) updateIdeas(force bool) {
 	}
 	i := &a.ideas
 	if scope != i.scope {
-		*i = ideaPane{scope: scope, filter: ideaFilters[0]}
+		*i = ideaPane{scope: scope, filter: ideaInbox}
 		force = true
 	}
 	if !force || scope == "" {
@@ -165,7 +169,7 @@ func (a *application) openQuickIdea() {
 }
 
 func (a *application) revealIdea(id string) {
-	a.openIdeas(ideaFilters[1])
+	a.openIdeas(ideaAll)
 	a.ideas.query, a.ideas.reveal = "", id
 	a.bumpPanels()
 }
@@ -218,8 +222,8 @@ func ideaRows(posts []document.Post, work document.PostWork, filter, query strin
 		byID[post.ID] = post
 	}
 	for _, post := range posts {
-		if filter == ideaFilters[0] && (post.Filed || post.Note != nil) ||
-			filter == ideaFilters[2] && !ideaFromWork(post, work) ||
+		if filter == ideaInbox && (post.Filed || post.Note != nil) ||
+			filter == ideaWork && !ideaFromWork(post, work) ||
 			strings.TrimSpace(query) != "" && !strings.Contains(strings.ToLower(post.Body), query) {
 			continue
 		}
@@ -334,7 +338,7 @@ func (a *application) ideaCapture(disabled bool) {
 		}
 	}
 	box.Children(func() {
-		input := ui.TextAreaBase(bodySig)
+		input := ui.TextAreaBase(bodySig).Placeholder("アイデアを書く…")
 		input.OnTextKey(func(k ui.TextKey) bool {
 			if k.Key != ui.KeyEnter || k.Mods != 0 || disabled {
 				return false
@@ -352,7 +356,7 @@ func (a *application) ideaCapture(disabled bool) {
 				}
 				return 22
 			}),
-			s.Padding(2, 0, 0, 22), s.FontSize(13), s.LineHeight(1.6),
+			s.Padding(2, 0, 0, 22), s.FontSize(13), s.LineHeight(1.45),
 		).Label("投稿").Disabled(disabled)
 
 		ui.Box().Key("plus").Style(
@@ -382,13 +386,21 @@ func (a *application) ideaCapture(disabled bool) {
 	})
 }
 
-func (a *application) ideaFiltersRow(disabled bool, querySig *ui.Signal[string]) {
+func (a *application) ideaListControls(disabled bool, querySig *ui.Signal[string]) {
 	i := &a.ideas
 	strongBorder := s.Palette.TextMuted.Alpha(.38)
-	faintInk := s.Palette.TextMuted.Alpha(.78)
 	radius := a.palette.def.radiusBtn
-	ui.Row().Style(s.Width(s.Fill), s.GapX(8), s.GapY(6), s.Align(s.Center), s.Wrap(true)).Children(func() {
-		ui.Row().Key("filters").Style(s.Gap(6), s.NoShrink(true)).Children(func() {
+	open := ui.NewSignal(i.query != "")
+	var toggle ui.Element
+	closeSearch := func() {
+		i.query = ""
+		querySig.Set("")
+		open.Set(false)
+		toggle.Focus()
+	}
+	ui.Row().Style(s.Width(s.Fill), s.Gap(5), s.Align(s.Center)).Children(func() {
+		ui.Row().Key("filters").Label("表示するアイデア").Role(ui.RoleGroup).
+			Style(s.Gap(3), s.Grow(1), s.MinWidth(0), s.Wrap(true)).Children(func() {
 			ui.Dynamic(func() {
 				_ = a.ui.panels.Get()
 				count := 0
@@ -397,17 +409,17 @@ func (a *application) ideaFiltersRow(disabled bool, querySig *ui.Signal[string])
 						count++
 					}
 				}
-				for n, filter := range ideaFilters {
-					if n == 2 && i.work.Name == "" {
+				for _, filter := range []string{ideaInbox, ideaWork, ideaAll} {
+					if filter == ideaWork && i.work.Name == "" {
 						continue
 					}
-					width, detail := [...]float32{57, 57, 69}[n], ""
-					if n == 0 && count != 0 {
+					detail := ""
+					if filter == ideaInbox && count != 0 {
 						detail = formatCount(count)
-						width += 5 + 7*float32(len(detail))
 					}
 					btnStyle := []s.Attr{
-						s.Radius(radius), s.Gap(5), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+						s.Radius(radius), s.Padding(0, 7), s.Gap(5), s.BorderWidth(1),
+						s.BorderColor(s.Palette.Border.Alpha(0)),
 						s.TextColor(s.Palette.TextMuted),
 					}
 					if i.filter == filter {
@@ -419,7 +431,7 @@ func (a *application) ideaFiltersRow(disabled bool, querySig *ui.Signal[string])
 					} else {
 						btnStyle = append(btnStyle, s.Hover(s.BorderColor(strongBorder)))
 					}
-					button := panelButton(filter, width, 26, disabled).Key("filter-" + filter).Style(btnStyle...)
+					button := panelButton(filter, 0, 26, disabled).Key("filter-" + filter).Style(btnStyle...)
 					button.AccessSelected(i.filter == filter).Children(func() {
 						ui.Text(filter).Style(s.FontSize(12)).Role(ui.RoleNone)
 						if detail != "" {
@@ -432,26 +444,55 @@ func (a *application) ideaFiltersRow(disabled bool, querySig *ui.Signal[string])
 				}
 			})
 		})
+		label := func() string {
+			if open.Get() {
+				return "投稿検索を閉じる"
+			}
+			return "投稿検索を開く"
+		}
+		toggle = panelButton("投稿検索を開く", 28, 26, disabled).Key("toggle post search").
+			Label(label).Tooltip(label).AccessSelected(open.Get).Style(
+			s.Radius(radius), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+			s.Hover(s.BorderColor(strongBorder)),
+			s.Dynamic(func() s.Attr {
+				if open.Get() {
+					return s.Of(s.Background(s.Palette.Accent.Alpha(.16)), s.BorderColor(s.Palette.Accent))
+				}
+				return s.Of()
+			}),
+		).Children(func() {
+			panelIcon("search", 13, s.Palette.TextMuted)
+		}).OnClick(func() {
+			if open.Peek() {
+				closeSearch()
+			} else {
+				open.Set(true)
+			}
+		})
+	})
+	ui.Show(open.Get, func() {
 		search := ui.Row().Key("post search").Style(
-			s.Width(96), s.MinWidth(96), s.Height(26), s.Grow(1), s.NoShrink(true),
+			s.Width(s.Fill), s.Height(26), s.NoShrink(true),
 			s.Padding(0, 7), s.Gap(5), s.Align(s.Center),
 			s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(radius),
 			s.FocusWithin(s.BorderColor(strongBorder)),
 		)
 		search.Children(func() {
-			panelIcon("search", 12, faintInk)
+			panelIcon("search", 12, s.Palette.TextMuted)
 			searchInput := ui.TextInputBase(querySig)
 			searchInput.Placeholder("検索")
 			searchInput.OnTextKey(func(k ui.TextKey) bool {
-				if k.Key == ui.KeyEscape && k.Text() != "" {
-					i.query = ""
-					querySig.Set("")
+				if k.Key == ui.KeyEscape {
 					k.SetText("")
+					closeSearch()
 					return true
 				}
 				return false
 			})
 			searchInput.Label("投稿を検索").Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.FontSize(12)).Disabled(disabled)
+			if !disabled {
+				searchInput.AutoFocus()
+			}
 		})
 	})
 }
@@ -520,7 +561,7 @@ func (a *application) ideaPanel(disabled bool) {
 		querySig := bindFieldSynced(&i.query, a.ui.panels)
 		ui.Column().Style(s.Padding(10, 14, 12), s.Gap(10), s.NoShrink(true), s.BorderColor(s.Palette.Border), s.BorderWidth(0, 0, 1, 0)).Children(func() {
 			a.ideaCapture(disabled)
-			a.ideaFiltersRow(disabled, querySig)
+			a.ideaListControls(disabled, querySig)
 		})
 		ground, _, _, _ := a.ideaSurfaces()
 		faintInk := s.Palette.TextMuted.Alpha(.78)
@@ -615,7 +656,7 @@ func (a *application) ideaPost(row ideaRow, query string, disabled bool) {
 						a.dragToDetachedCanvas(handle)
 					}
 				}
-				if post.Work != nil && i.filter != ideaFilters[2] && !ideaFromWork(post, i.work) {
+				if post.Work != nil && i.filter != ideaWork && !ideaFromWork(post, i.work) {
 					workStyle := []s.Attr{s.FontSize(11), s.TextColor(faintInk), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.MaxWidth(96)}
 					if !disabled {
 						workStyle = append(workStyle, s.Cursor(s.CursorGrab))

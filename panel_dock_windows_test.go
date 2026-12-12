@@ -370,7 +370,7 @@ func TestIdeaDarkContinuousCardAndTabHeight(t *testing.T) {
 
 	// Seed sample posts directly in memory so the test stays sandbox-safe (no os.Link needed).
 	app.ideas.scope = app.project.Path
-	app.ideas.filter = ideaFilters[0]
+	app.ideas.filter = ideaInbox
 	app.ideas.posts = []document.Post{
 		{ID: "p1", At: "2026-12-05T08:10:00+09:00", Body: "ダークモードのアイデアパネル配色を確認する。背景とカードの明度差が落ち着いていること。"},
 		{ID: "p2", At: "2026-12-04T21:45:00+09:00", Body: "角丸テーマではサイドバーもカード形式で統一する。"},
