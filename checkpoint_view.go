@@ -1157,7 +1157,9 @@ func (a *application) checkpointStatus(joined bool) {
 		b.Style(style.NoShrink(false), style.Shrink(1), style.MinWidth(0), style.Overflow(style.Clip))
 	}
 	b.Children(func() {
-		panelIcon("checkpoint", 13, style.Palette.TextMuted)
+		if !joined {
+			panelIcon("checkpoint", 13, style.Palette.TextMuted)
+		}
 		ui.Text(func() string {
 			_ = a.ui.status.Get()
 			label, _, _ := a.checkpointStatusLabel()

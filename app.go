@@ -1691,7 +1691,6 @@ func (a *application) statusbarContent(joined bool) {
 					style.Width(12),
 					style.NoShrink(true),
 				).Role(ui.RoleNone)
-				ui.Text("原稿").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.NoShrink(true)).Role(ui.RoleNone)
 				ui.Text(func() string {
 					_ = a.ui.status.Get()
 					state, _, _ := a.saveStatusInfo()
@@ -1767,26 +1766,6 @@ func (a *application) statusbarContent(joined bool) {
 			ui.Box().Style(style.Grow(1))
 		}
 	})
-	if joined {
-		ui.Dynamic(func() {
-			_ = a.ui.taskbar.Get()
-			a.panelToggleAll()
-		})
-		saveState()
-		ui.Show(func() bool {
-			_ = a.ui.status.Get()
-			return a.showCheckpointStatus()
-		}, func() {
-			ui.Show(func() bool {
-				_ = a.ui.status.Get()
-				return a.currentEditingTab() != nil
-			}, func() {
-				ui.Box().Style(style.Width(1), style.Height(12), style.NoShrink(true), style.Background(style.Palette.Border))
-			})
-			a.checkpointStatus(true)
-		})
-	}
-
 	ui.Show(func() bool {
 		_ = a.ui.status.Get()
 		return a.continuous.open && a.settings.paged && a.continuous.view != nil
@@ -1828,10 +1807,26 @@ func (a *application) statusbarContent(joined bool) {
 		})
 	})
 
+	if joined {
+		saveState()
+	}
 	ui.Text(func() string {
 		_ = a.ui.status.Get()
 		return a.statusCharacterCountText()
 	}).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.NoShrink(true))
+	if joined {
+		ui.Show(func() bool {
+			_ = a.ui.status.Get()
+			return a.showCheckpointStatus()
+		}, func() {
+			ui.Box().Style(style.Width(1), style.Height(12), style.NoShrink(true), style.Background(style.Palette.Border))
+			a.checkpointStatus(true)
+		})
+		ui.Dynamic(func() {
+			_ = a.ui.taskbar.Get()
+			a.panelToggleAll()
+		})
+	}
 }
 
 func (a *application) cycleTabs(delta int) {
