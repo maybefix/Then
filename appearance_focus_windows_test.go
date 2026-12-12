@@ -166,7 +166,7 @@ func TestAppearanceSettingsAndThemePicker(t *testing.T) {
 	for _, want := range []string{
 		"テーマを選択",
 		"選択内容はすぐにプレビューされ、自動的に保存されます。",
-		"ライト", "37テーマ", "Ivory",
+		"ライト", "37テーマ", "Monochrome",
 		"ダーク", "32テーマ", "Plum",
 	} {
 		if _, ok := view.Find(want); !ok {
@@ -725,7 +725,7 @@ func TestTUIThemesEditorFrame(t *testing.T) {
 		manuscriptBg    string
 	}{
 		{id: "tui-plum-dark", pickerLabel: "Plum（ダーク）", manuscriptBg: "#3a303f"},
-		{id: "tui-ivory-light", pickerLabel: "Ivory", horizontal: true, manuscriptBg: "#ffffff"},
+		{id: "tui-ivory-light", pickerLabel: "Monochrome", horizontal: true, manuscriptBg: "#ffffff"},
 	} {
 		t.Run(tc.id, func(t *testing.T) {
 			def := getThemeDefinition(tc.id)
@@ -798,11 +798,11 @@ func TestTUIThemesEditorFrame(t *testing.T) {
 			if tc.id == "tui-ivory-light" {
 				pal := h.app.palette
 				if pal.theme.AccentPressed != style.Hex("#171717") {
-					t.Fatalf("Ivory pressed accent = %v", pal.theme.AccentPressed)
+					t.Fatalf("%s pressed accent = %v", tc.pickerLabel, pal.theme.AccentPressed)
 				}
 				px := h.view.Image().RGBAAt(int(field.Bounds.X+field.Bounds.W)-24, int(field.Bounds.Y+field.Bounds.H)-24)
 				if got := fmt.Sprintf("#%02x%02x%02x", px.R, px.G, px.B); got != tc.manuscriptBg {
-					t.Fatalf("Ivory manuscript background = %s, want %s", got, tc.manuscriptBg)
+					t.Fatalf("%s manuscript background = %s, want %s", tc.pickerLabel, got, tc.manuscriptBg)
 				}
 			}
 			saveAppearancePNG(t, h.view, tc.id+".png")
