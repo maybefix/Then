@@ -1598,7 +1598,7 @@ func (a *application) statusCharacterCountText() string {
 		length = formatCount(curCount) + " / " + formatCount(totalCount)
 	}
 	if tab.editor.SelectedLength() > 0 {
-		length = strconv.Itoa(notation.CountSelection(tab.editor.SelectedText(), s.countWhitespace)) + " / " + length
+		length = strconv.Itoa(tab.editor.SelectedCharacterCount(s.countWhitespace)) + " / " + length
 	}
 	return length + "文字"
 }

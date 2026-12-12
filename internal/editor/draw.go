@@ -3,6 +3,7 @@ package editor
 import (
 	"fmt"
 	"math"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -34,8 +35,7 @@ func (e *Editor) draw(p *ui.Painter, bounds ui.Rect, focused bool, theme *ui.The
 	}
 	first, end := g.Visible(clip, e.layout.Columns())
 	if g.Paged {
-		pageFirst, pageEnd := e.pages.lineRange()
-		first, end = max(first, pageFirst), min(end, pageEnd)
+		first, end = e.pages.lineRange()
 	}
 	a, b := e.selectionRange()
 	snapshot := e.Text()
@@ -90,7 +90,24 @@ func (e *Editor) draw(p *ui.Painter, bounds ui.Rect, focused bool, theme *ui.The
 		}
 		size := glyphs.font.Size
 		firstCell := g.Cell(col, 0)
-		if e.lineRules {
+		breakSelected := a < column.End && b > column.Start
+		showBreakSource := col == caretColumn || !g.Paged && breakSelected
+		if column.PageBreak && !showBreakSource {
+			if !g.Paged || !e.layout.IsPageBreakColumn(col-1) && !e.layout.IsPageBreakColumn(caretColumn) {
+				inline, length := g.InlineStart()
+				rule := ui.Rect{X: snap(bounds.X + firstCell.X + firstCell.W/2), Y: bounds.Y + inline, W: hairline, H: length}
+				if g.Horizontal {
+					rule = ui.Rect{X: bounds.X + inline, Y: snap(bounds.Y + firstCell.Y + firstCell.H/2), W: length, H: hairline}
+				}
+				color := theme.TextMuted.Alpha(.35)
+				if breakSelected {
+					color = accent
+				}
+				p.Fill(rule, color, 0)
+			}
+			continue
+		}
+		if e.lineRules && !column.PageBreak {
 			// Then's visualLineRules (commit ff2d1cf5): 1 physical-pixel rule
 			// snapped to device pixels along the block-end edge of each rendered
 			// row or column so every line rule has identical thickness at any DPI.
@@ -134,7 +151,7 @@ func (e *Editor) draw(p *ui.Painter, bounds ui.Rect, focused bool, theme *ui.The
 		if g.LineNumbers {
 			e.drawLineNumber(p, bounds, firstCell, col, theme.TextMuted)
 		}
-		if m := e.manuscript; m != nil && m.Grid && !g.Paged {
+		if m := e.manuscript; m != nil && m.Grid && !g.Paged && !column.PageBreak {
 			e.drawManuscriptCells(p, bounds, firstCell, m.Chars, accent.Alpha(.2))
 		}
 		if column.Table != nil {
@@ -187,7 +204,7 @@ func (e *Editor) draw(p *ui.Painter, bounds ui.Rect, focused bool, theme *ui.The
 			if strings.TrimSpace(cell.Text) != "" {
 				color := ink
 				switch {
-				case column.Role == "comment" || column.Role == "fence":
+				case column.Role == "comment" || column.Role == "fence" || column.PageBreak:
 					color = theme.TextMuted
 				case deco != nil && deco.Note:
 					color = accent
@@ -306,16 +323,24 @@ func (e *Editor) drawManuscriptCells(p *ui.Painter, bounds, first ui.Rect, chars
 // manuscriptPageBoundary): a dashed line after every page's last line but
 // the document's, labelled "Nページ終了 / N+1ページ開始".
 func (e *Editor) drawPageEnds(p *ui.Painter, bounds ui.Rect, first, end int, m *Manuscript, color s.Color) {
+	if m.Lines <= 0 || first >= end {
+		return
+	}
 	g := e.geometry
-	total := e.layout.Columns()
+	page := first/m.Lines + 1
+	boundary := func(page int) int { return page * m.Lines }
+	if e.layout.HasPageBreaks() {
+		flow := e.pageFlow()
+		e.layoutPages(flow, float32(m.Lines)*flow.Pitch(), m.Lines)
+		pages := e.pages.starts
+		page = sort.SearchInts(pages, first+1)
+		boundary = func(page int) int { return pages[page] }
+	}
+	limit := min(end, e.layout.Columns()-1)
 	start, length := g.InlineStart()
-	for line := first; line < end; line++ {
-		n := line + 1
-		if m.Lines <= 0 || n%m.Lines != 0 || n >= total {
-			continue
-		}
-		cell := g.Cell(line, 0)
-		label := fmt.Sprintf("%dページ終了 / %dページ開始", n/m.Lines, n/m.Lines+1)
+	for n := boundary(page); n <= limit; page, n = page+1, boundary(page+1) {
+		cell := g.Cell(n-1, 0)
+		label := fmt.Sprintf("%dページ終了 / %dページ開始", page, page+1)
 		font := ui.Font{Size: 10}
 		if g.Horizontal {
 			y := bounds.Y + cell.Y + cell.H

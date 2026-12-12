@@ -10,6 +10,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"thennative/internal/notation"
 )
 
 // astLine represents one parsed manuscript line matching Tauri's LineNode.
@@ -46,9 +48,6 @@ type astMarkup struct {
 
 var (
 	reLeadingSpace   = regexp.MustCompile(`^[ \t　]*`)
-	reTrailingSpace  = regexp.MustCompile(`[ \t　]*$`)
-	reFenceOpen      = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})(.*)$")
-	reFenceClose     = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})[ \\t]*$")
 	reHeadingLine    = regexp.MustCompile(`^(#{1,6})(\s+|$)`)
 	reJitsukiLine    = regexp.MustCompile(`^(>>)(\s*)`)
 	reUnorderedList  = regexp.MustCompile(`^(\s*)([-*+])(\s+)`)
@@ -76,14 +75,6 @@ func leadingSpaceLen(line string) int {
 	return m[1]
 }
 
-func trimmedEnd(line string) string {
-	return reTrailingSpace.ReplaceAllString(line, "")
-}
-
-func isSlashComment(line string) bool {
-	return strings.HasPrefix(line[leadingSpaceLen(line):], "//")
-}
-
 func escapedSlashOffset(line string) int {
 	start := leadingSpaceLen(line)
 	if strings.HasPrefix(line[start:], `\//`) {
@@ -107,91 +98,6 @@ func sliceWithoutSlashEscape(source string, from, to int) string {
 		return source[from:to]
 	}
 	return source[from:esc] + source[esc+1:to]
-}
-
-type fenceOpening struct {
-	marker byte
-	length int
-}
-
-func parseFenceOpening(line string) (fenceOpening, bool) {
-	m := reFenceOpen.FindStringSubmatch(line)
-	if m == nil {
-		return fenceOpening{}, false
-	}
-	marker := m[1][0]
-	if marker == '`' && strings.ContainsRune(m[2], '`') {
-		return fenceOpening{}, false
-	}
-	return fenceOpening{marker: marker, length: len(m[1])}, true
-}
-
-func closesFence(line string, open fenceOpening) bool {
-	m := reFenceClose.FindStringSubmatch(line)
-	return m != nil && m[1][0] == open.marker && len(m[1]) >= open.length
-}
-
-func opensHTMLComment(line string) bool {
-	return strings.HasPrefix(line[leadingSpaceLen(line):], "<!--")
-}
-
-func closesHTMLComment(line string, isOpeningLine bool) bool {
-	body := trimmedEnd(line)
-	if !strings.HasSuffix(body, "-->") {
-		return false
-	}
-	if isOpeningLine {
-		return len(body)-leadingSpaceLen(line) >= len("<!---->")
-	}
-	return true
-}
-
-func classifySourceLines(lines []string) []string {
-	out := make([]string, len(lines))
-	for i := 0; i < len(lines); i++ {
-		line := lines[i]
-		if isSlashComment(line) {
-			out[i] = "slash"
-			continue
-		}
-		if fence, ok := parseFenceOpening(line); ok {
-			closeIdx := -1
-			for p := i + 1; p < len(lines); p++ {
-				if closesFence(lines[p], fence) {
-					closeIdx = p
-					break
-				}
-			}
-			if closeIdx < 0 {
-				continue
-			}
-			out[i] = "codeFence"
-			for p := i + 1; p < closeIdx; p++ {
-				out[p] = "code"
-			}
-			out[closeIdx] = "codeFence"
-			i = closeIdx
-			continue
-		}
-		if !opensHTMLComment(line) {
-			continue
-		}
-		closeIdx := -1
-		for p := i; p < len(lines); p++ {
-			if closesHTMLComment(lines[p], p == i) {
-				closeIdx = p
-				break
-			}
-		}
-		if closeIdx < 0 {
-			continue
-		}
-		for p := i; p <= closeIdx; p++ {
-			out[p] = "html"
-		}
-		i = closeIdx
-	}
-	return out
 }
 
 func findCodeSpans(text string) [][3]int {
@@ -452,7 +358,7 @@ func parseInlines(text string, baseOffset int) []astMarkup {
 func parseDocumentLines(text string) []astLine {
 	normalized := normalizeNewlines(text)
 	rawLines := strings.Split(normalized, "\n")
-	roles := classifySourceLines(rawLines)
+	roles := notation.BlockRoles(rawLines)
 	out := make([]astLine, len(rawLines))
 
 	for i, line := range rawLines {
@@ -462,11 +368,13 @@ func parseDocumentLines(text string) []astLine {
 			kind:      "paragraph",
 		}
 		role := roles[i]
-		if role == "slash" || role == "html" {
+		if role == notation.CommentRole {
 			node.kind = "comment"
-		} else if role == "codeFence" || role == "code" {
+		} else if role == notation.FenceRole || role == notation.CodeRole {
 			node.kind = "code"
-			node.codeFence = role == "codeFence"
+			node.codeFence = role == notation.FenceRole
+		} else if role == notation.PageBreakRole {
+			node.kind = notation.PageBreakKind
 		} else if line == "" {
 			node.kind = "blank"
 		} else {
@@ -549,6 +457,9 @@ func markupToExportInlines(mk astMarkup) []Inline {
 }
 
 func lineToExportBlock(line astLine) Block {
+	if line.kind == notation.PageBreakKind {
+		return Block{Kind: notation.PageBreakKind}
+	}
 	cursor := 0
 	if line.kind == "heading" || line.jitsuki {
 		cursor = len(line.marker)
@@ -642,7 +553,7 @@ func mergeSoftBreaks(blocks []Block) []Block {
 			flush()
 			continue
 		}
-		if b.Kind == "heading" || b.Kind == "code" || b.Kind == "figure" {
+		if b.Kind == "heading" || b.Kind == "code" || b.Kind == "figure" || b.Kind == notation.PageBreakKind {
 			flush()
 			out = append(out, b)
 			continue
@@ -663,6 +574,29 @@ func mergeSoftBreaks(blocks []Block) []Block {
 	}
 	flush()
 	return out
+}
+
+// applyPageBreaks binds a directive to the next renderable block. Leading and
+// trailing directives are resolved at file boundaries, where parity can also
+// be specified. A run of directives never creates a block of its own.
+func applyPageBreaks(blocks []Block) (body []Block, leading, trailing bool) {
+	pending := false
+	for _, block := range blocks {
+		if block.Kind == notation.PageBreakKind {
+			pending = true
+			continue
+		}
+		if pending {
+			if len(body) == 0 {
+				leading = true
+			} else {
+				block.PageBreakBefore = true
+			}
+		}
+		body = append(body, block)
+		pending = false
+	}
+	return body, leading, pending
 }
 
 func resolveBlockImages(blocks []Block, documentPath string, job Job) []Block {
@@ -810,6 +744,9 @@ func anchorTocTargets(sections []Section, depth string) ([]Section, []TocEntry) 
 		leadIndex := -1
 		mergedLevel := -1
 		for bi, b := range secCopy.Blocks {
+			if b.PageBreakBefore {
+				break
+			}
 			if b.Kind == "heading" {
 				leadIndex = bi
 				if blockPlainText(b) == secCopy.ChapterTitle {
@@ -867,6 +804,7 @@ func CreateLinkedDocument(job Job, loadedSources []LoadedSource) (LinkedDocument
 	job.Layout = layout
 
 	sections := make([]Section, 0, len(enabled))
+	pendingBreak := false
 	for _, src := range enabled {
 		loaded, ok := byID[src.ID]
 		if !ok {
@@ -874,17 +812,36 @@ func CreateLinkedDocument(job Job, loadedSources []LoadedSource) (LinkedDocument
 		}
 		lines := parseDocumentLines(loaded.Content)
 		rawBlocks := linesToExportBlocks(lines)
-		blocks := mergeSoftBreaks(resolveBlockImages(rawBlocks, src.Path, job))
+		blocks, leading, trailing := applyPageBreaks(mergeSoftBreaks(resolveBlockImages(rawBlocks, src.Path, job)))
+		if len(blocks) == 0 && (trailing || pendingBreak) {
+			pendingBreak = true
+			continue
+		}
+		breakAtBoundary := len(sections) > 0 && (pendingBreak || leading)
+		if breakAtBoundary && src.StartMode == StartContinue {
+			src.StartMode = StartNewPage
+		}
+		pendingBreak = trailing
 		fallbackTitle := StripManuscriptExt(src.DisplayName)
 		chapterTitle := src.Title
 		if chapterTitle == "" {
 			chapterTitle = firstHeadingText(blocks, fallbackTitle)
 		}
 		sections = append(sections, Section{
-			Source:       src,
-			Blocks:       blocks,
-			ChapterTitle: chapterTitle,
+			Source:          src,
+			Blocks:          blocks,
+			ChapterTitle:    chapterTitle,
+			breakAtBoundary: breakAtBoundary,
 		})
+	}
+	if len(sections) == 0 {
+		// An all-directive manuscript still has an empty body sheet.
+		src := enabled[0]
+		title := src.Title
+		if title == "" {
+			title = StripManuscriptExt(src.DisplayName)
+		}
+		sections = append(sections, Section{Source: src, ChapterTitle: title})
 	}
 
 	title := strings.TrimSpace(job.Title)
@@ -1130,6 +1087,9 @@ func PaginateLinkedDocument(doc LinkedDocument) []PageModel {
 
 		sourceFirstPage := true
 		for _, origBlock := range sec.Blocks {
+			if origBlock.PageBreakBefore && len(pages[len(pages)-1].Blocks) > 0 {
+				addSourcePage(sec.Source.ID, sec.Source.DisplayName, sec.ChapterTitle, sourceFirstPage)
+			}
 			block := &origBlock
 			blockPasses := 0
 			maxPasses := max(64, int(math.Ceil(float64(blockUTF16Len(origBlock))/float64(lineCap)))+8)
@@ -1211,6 +1171,7 @@ func PaginateLinkedDocument(doc LinkedDocument) []PageModel {
 				if len(tail) > 0 {
 					next := *block
 					next.Kind = "paragraph"
+					next.PageBreakBefore = false
 					next.Inlines = tail
 					block = &next
 					addSourcePage(sec.Source.ID, sec.Source.DisplayName, sec.ChapterTitle, false)

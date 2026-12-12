@@ -81,6 +81,7 @@ type paragraph struct {
 	style         lineStyle
 	table         *TableRow
 	ruleCandidate bool
+	pageBreak     bool
 }
 
 // lineStyle is how Then's editor sets a paragraph within its line
@@ -134,6 +135,7 @@ type Work struct{ Paragraphs, Runes int }
 // Hundredths of an em keep the index independent of the font size and line height.
 type lineMetrics struct {
 	count, headings, headingEmHundredths int
+	pageBreaks, pageOmitted              int
 }
 
 type Layout struct {
@@ -309,6 +311,8 @@ func (l *Layout) updatePrefix(first int) {
 			count:               prev.count + line.count,
 			headings:            prev.headings + line.headings,
 			headingEmHundredths: prev.headingEmHundredths + line.headingEmHundredths,
+			pageBreaks:          prev.pageBreaks + line.pageBreaks,
+			pageOmitted:         prev.pageOmitted + line.pageOmitted,
 		}
 	}
 }
@@ -325,8 +329,15 @@ func (l *Layout) lineMetrics(index int) lineMetrics {
 		return lineMetrics{count: 1, headings: 1}
 	}
 	count := len(l.visibleLine(index).columns)
+	if l.isPageBreak(index) {
+		return lineMetrics{count: count, pageBreaks: 1, pageOmitted: count}
+	}
+	if index == len(l.paragraphs)-1 && index > 0 && l.paragraphs[index].runes == 0 && l.isPageBreak(index-1) {
+		// A terminating newline still has a source caret position.
+		return lineMetrics{count: count, pageOmitted: count}
+	}
 	if level := l.heading(index); level != 0 {
-		return lineMetrics{count, count, count * headingEmHundredths[level]}
+		return lineMetrics{count: count, headings: count, headingEmHundredths: count * headingEmHundredths[level]}
 	}
 	return lineMetrics{count: count}
 }
@@ -349,6 +360,9 @@ func (l *Layout) visibleLine(index int) lineLayout {
 	p := l.paragraphs[index]
 	if p.literal {
 		return p.raw
+	}
+	if p.pageBreak {
+		return lineLayout{cells: p.raw.cells, columns: []span{{end: len(p.raw.cells)}}}
 	}
 	if p.table != nil && p.formatted != nil {
 		// A table keeps its grid on the caret's line too.
@@ -448,7 +462,7 @@ func (p paragraph) sourceLine() lineLayout {
 
 func (l *Layout) lay(text string) paragraph {
 	rows, horizontal, manuscript, measure := l.rows, l.horizontal, l.Manuscript, l.Measure
-	p := paragraph{hint: notation.Hint(text)}
+	p := paragraph{hint: notation.Hint(text), pageBreak: notation.IsPageBreakLine(text)}
 	var s string
 	for rest, state := text, -1; rest != ""; {
 		s, rest, _, state = uniseg.FirstGraphemeClusterInString(rest, state)
@@ -748,6 +762,63 @@ func hangingEnd(cells []Cell, fit int) int {
 
 func (l *Layout) Columns() int { return l.prefix[len(l.prefix)-1].count }
 
+func (l *Layout) isPageBreak(line int) bool {
+	p := &l.paragraphs[line]
+	return p.pageBreak && !p.literal
+}
+
+// PageBreakLines visits directive source lines within the inclusive range.
+func (l *Layout) PageBreakLines(first, last int, visit func(int)) {
+	if l.prefix[last+1].pageBreaks == l.prefix[first].pageBreaks {
+		return
+	}
+	for line := first; line <= last; line++ {
+		if l.isPageBreak(line) {
+			visit(line)
+		}
+	}
+}
+
+func (l *Layout) IsPageBreakColumn(column int) bool {
+	return l.HasPageBreaks() && column >= 0 && column < l.Columns() &&
+		l.isPageBreak(l.paragraphAt(column))
+}
+
+func (l *Layout) HasPageBreaks() bool { return l.prefix[len(l.prefix)-1].pageBreaks > 0 }
+
+// PageOmitted reports a display column with no block advance on a sheet.
+func (l *Layout) PageOmitted(column int) bool {
+	if !l.HasPageBreaks() {
+		return false
+	}
+	line := l.paragraphAt(column)
+	return l.prefix[line].pageOmitted < l.prefix[line+1].pageOmitted
+}
+
+// PageBreaks returns the first display column of each run of directives with
+// body text on both sides. A run belongs to the page it introduces.
+func (l *Layout) PageBreaks(dst []int) []int {
+	if !l.HasPageBreaks() {
+		return dst
+	}
+	for line := 0; line < len(l.paragraphs); {
+		if !l.isPageBreak(line) {
+			line++
+			continue
+		}
+		first := line
+		for line < len(l.paragraphs) && l.isPageBreak(line) {
+			line++
+		}
+		// No new sheet for a trailing run, even with a final newline.
+		if l.prefix[first].count > 0 && line < len(l.paragraphs) &&
+			(line != len(l.paragraphs)-1 || l.paragraphs[line].runes > 0) {
+			dst = append(dst, l.prefix[first].count)
+		}
+	}
+	return dst
+}
+
 func (l *Layout) paragraphAt(column int) int {
 	return sort.Search(len(l.paragraphs), func(i int) bool { return l.prefix[i+1].count > column })
 }
@@ -761,6 +832,7 @@ type Column struct {
 	Inset, Gap          float32 // Start and extra spacing, in full-width cells.
 	Role                string  // "comment", "code", "fence" or "".
 	Title               bool    // a heading, also when set at body size
+	PageBreak           bool    // a standalone directive, with source cells for editing
 	Table               *TableRow
 	TableBand           int  // display line within the table row
 	Newline             bool // This column is followed by a paragraph break.
@@ -788,6 +860,7 @@ func (l *Layout) Column(text ui.TextSnapshot, index int) Column {
 	}
 	column.Inset, column.Gap = l.place(line, p, i, column.Cells)
 	column.Role = l.role(line)
+	column.PageBreak = l.isPageBreak(line)
 	column.Table = l.paragraphs[line].table
 	if column.Table != nil {
 		column.TableBand = i

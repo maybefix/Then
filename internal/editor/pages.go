@@ -8,6 +8,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"thennative/internal/vertical"
 )
 
 const pageGap = 28
@@ -18,6 +19,7 @@ type pageView struct {
 	panX, panY     float32
 	current        int
 	starts         []int // start of each page, followed by the end of the document
+	breaks         []int
 	revision       uint64
 	block, pitch   float32
 	lines          int
@@ -71,8 +73,6 @@ func (p *pageView) pageOf(line int) int {
 
 func (e *Editor) updatePages() {
 	g, p := &e.geometry, &e.pages
-	flow := *g
-	flow.Scroll, flow.PageBlockInset = 0, 0
 	block, lines := p.content.W, 0
 	if g.Horizontal {
 		block = p.content.H
@@ -80,7 +80,23 @@ func (e *Editor) updatePages() {
 	if e.manuscript != nil {
 		lines = e.manuscript.Lines
 	}
-	revision, pitch := e.layout.LineRevision(), g.Pitch()
+	flow := e.pageFlow()
+	e.layoutPages(flow, block, lines)
+	first, _ := p.lineRange()
+	g.Scroll = flow.LineStart(first)
+	e.scroll.offset = g.Scroll
+	e.syncPageSig()
+}
+
+func (e *Editor) pageFlow() vertical.Geometry {
+	flow := e.geometry
+	flow.Paged, flow.Scroll, flow.PageBlockInset = true, 0, 0
+	return flow
+}
+
+func (e *Editor) layoutPages(flow vertical.Geometry, block float32, lines int) {
+	p := &e.pages
+	revision, pitch := e.layout.LineRevision(), flow.Pitch()
 	if len(p.starts) < 2 || p.revision != revision || p.block != block || p.pitch != pitch || p.lines != lines {
 		anchor := 0
 		if len(p.starts) >= 2 {
@@ -88,16 +104,21 @@ func (e *Editor) updatePages() {
 		}
 		p.revision, p.block, p.pitch, p.lines = revision, block, pitch, lines
 		p.starts = append(p.starts[:0], 0)
+		p.breaks = e.layout.PageBreaks(p.breaks[:0])
 		total := e.layout.Columns()
 		for first := 0; first < total; {
-			var end int
-			if lines > 0 {
-				end = min(total, first+lines)
-			} else {
+			end := min(total, first+lines)
+			if lines == 0 || e.layout.HasPageBreaks() {
 				limit := flow.LineStart(first) + block
+				if lines > 0 {
+					limit = flow.LineStart(first) + float32(lines)*pitch
+				}
 				end = first + sort.Search(total-first, func(i int) bool {
 					return flow.LineStart(first+i+1) > limit+.001
 				})
+			}
+			if i := sort.SearchInts(p.breaks, first+1); i < len(p.breaks) {
+				end = min(end, p.breaks[i])
 			}
 			first = max(first+1, end)
 			p.starts = append(p.starts, first)
@@ -107,10 +128,6 @@ func (e *Editor) updatePages() {
 		}
 		p.current = p.pageOf(anchor)
 	}
-	first, _ := p.lineRange()
-	g.Scroll = flow.LineStart(first)
-	e.scroll.offset = g.Scroll
-	e.syncPageSig()
 }
 
 func (e *Editor) showPageFor(line int) {
@@ -122,12 +139,23 @@ func (e *Editor) pageStartIndex() int {
 	if len(e.pages.starts) < 2 {
 		return -1
 	}
-	first, _ := e.pages.lineRange()
+	first, _ := e.pageBodyRange(e.pages.current)
 	line := e.layout.Column(e.Text(), first)
 	if line.Table != nil {
 		return line.Start
 	}
 	return line.Position(0).Index
+}
+
+func (e *Editor) pageBodyRange(index int) (first, end int) {
+	first, end = e.pages.starts[index], e.pages.starts[index+1]
+	for first+1 < end && e.layout.PageOmitted(first) {
+		first++
+	}
+	for first+1 < end && e.layout.PageOmitted(end-1) {
+		end--
+	}
+	return first, end
 }
 
 func (e *Editor) setPage(index int) {
@@ -185,6 +213,23 @@ func (e *Editor) pageWheel(ev ui.ScrollEvent) bool {
 func (e *Editor) hit(x, y float32) (int, int) {
 	if e.geometry.Paged {
 		first, end := e.pages.lineRange()
+		g := e.geometry
+		caret, _ := e.caret()
+		for _, column := range []int{caret, first, end - 1, end - 2} {
+			if column < first || column >= end || !e.layout.IsPageBreakColumn(column) {
+				continue
+			}
+			cell := g.Cell(column, 0)
+			if g.Horizontal && y >= cell.Y && y < cell.Y+cell.H ||
+				!g.Horizontal && x >= cell.X && x < cell.X+cell.W {
+				inline, _ := g.InlineStart()
+				point := x
+				if !g.Horizontal {
+					point = y
+				}
+				return column, e.layout.RowAt(column, (point-inline)/g.Advance())
+			}
+		}
 		return e.geometry.HitLines(x, y, first, end)
 	}
 	return e.geometry.Hit(x, y, e.layout.Columns())
@@ -220,12 +265,7 @@ func (e *Editor) drawPage(p *ui.Painter, bounds ui.Rect, focused bool, theme *ui
 			})
 		}
 	}
-	if g.Horizontal {
-		clip.X, clip.W = sheet.X, sheet.W
-	} else {
-		clip.Y, clip.H = sheet.Y, sheet.H
-	}
-	p.Clip(clip, 0, func() { e.draw(p, bounds, focused, theme) })
+	p.Clip(sheet, 0, func() { e.draw(p, bounds, focused, theme) })
 }
 
 func (e *Editor) pageButtons(disabled func() bool) {

@@ -102,7 +102,9 @@
   - 中身は `writingSettings`（app.go）、画面は settings.go です。
   - 保存は settings_state.go で、Tauri の `EditorSettings` と同じキー名を使います。設定を足したら、ここにも足してください。
 
-## 現在地（2026年12月11日）
+## 現在地（2026年12月12日）
+
+- 独立行の `[(pb)]` と `［＃改ページ］` を実装した。縦書き・横書きのページ表示、スクロール表示の区切り線、文字数、コマンドパレットと右クリックからの挿入、Vivliostyle・PDF・DOCX・推定ページ数・目次に反映する。連続命令とファイル境界の改ページはまとめる。編集画面の確認用 PNG は `.tmp/page-break-20261212/`。
 
 - 全 66 テーマ（大角丸ピル型・直角・暖色・ダーク・グラデーション・Fluent/Acrylic）で文章テンプレートパネルおよびアイデア返信カードのデザインが破綻しないよう統一修正した（`text_templates.go`・`ideas.go`・`text_templates_windows_test.go`）。カードに `radiusCard`、内側プレビュー・入力枠に同心角丸 `min(radiusControl, card-4)`、全ボタン・ダイアログに `radiusBtn` / `radiusControl` / `shadowModal` を適用し、固定の青グレー（`panelTheme().secondary`/`faint`）を `s.Palette.TextMuted` 系へ置換して暖色・モノクロ・ダークに完全追従。さらに `actionGrad` 付きテーマのプライマリボタン（挿入・保存・作成）にグラデーション＋`actionText` を適用し、展開カードの左縦棒をアクセント色アイコンへ変更。アイデア返信カードの縦ガイド線もカード外側のインデント領域へ移動して大角丸からのはみ出しを解消した。全パッケージテストおよび代表 8 テーマ（`default`・`standard`・`coral-light`・`drive-light`・`blue-sky-dark`・`promise-light`・`rose-dark`・`fluent-dark`）の PNG（`.tmp/theme-matrix-20261211/`）で確認。最新の Windows x64 セットアップ EXE は `dist/text-template-all-themes-20261211/`。
 
@@ -235,6 +237,8 @@
   - ページ送りは Tauri が滑らかにスクロールし、Go は用紙単位で即時に切り替える。
 
 ## 次の作業
+
+改ページ記法は次回の Windows 実機 QA で Word の目次更新と奇数・偶数ページ開始も確認する。
 
 1. MyGo 1.0 beta.4 に移行した開発版を Windows 実機で確認する（復元したタブでの日本語 IME と自動保存、10万字の原稿での入力・スクロール、Default ライト、Fluent/Acrylic の OS 背景素材とタスクバー、WebView2 の PDF プレビュー）。Microsoft Store 対応は保留中。
 2. キャンバス縮小表示の修正と文章テンプレートを次の Windows 配布に含める。Windows 実機でフォルダーの並べ替え、パネルの選択解除、パネル・パレットからの挿入を確認し、更新、復元タブの自動保存、縦書きとパネル配置に関する報告を確認する。

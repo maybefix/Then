@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/rivo/uniseg"
+	"thennative/internal/notation"
 )
 
 type SubmissionTarget string
@@ -121,7 +122,7 @@ func buildSubmissionSection(src LoadedSource) submissionSection {
 	astLines := parseDocumentLines(src.Content)
 	lines := make([]submissionLine, 0, len(astLines))
 	for _, block := range astLines {
-		if block.kind == "comment" {
+		if block.kind == "comment" || block.kind == notation.PageBreakKind {
 			continue
 		}
 		cursor := 0

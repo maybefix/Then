@@ -7,6 +7,7 @@ import (
 	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/editor"
+	"thennative/internal/notation"
 )
 
 const insertTableLabel = "表を挿入"
@@ -163,6 +164,7 @@ func (a *application) tablePaletteView() {
 					{label: "チェックポイントを開く", hint: "チェックポイント", app: func() { a.openCheckpointStudio("") }, reason: project},
 					{label: "ルビ…", hint: "[本文(rb,ルビ)]", run: (*editor.Editor).RequestRuby, reason: wrap},
 					{label: "縦中横", hint: "[本文(tcy)]", run: (*editor.Editor).ToggleTcy, reason: wrap},
+					{label: "改ページを挿入", hint: notation.PageBreakMark, run: (*editor.Editor).InsertPageBreak},
 				}
 				for level := 1; level <= 6; level++ {
 					lvl := level

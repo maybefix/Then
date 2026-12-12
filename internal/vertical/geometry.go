@@ -121,7 +121,8 @@ func (g Geometry) pitch(level int) float32 {
 
 func (g Geometry) LineStart(line int) float32 {
 	block := g.BlockPadding() - g.Scroll
-	if !g.hasHeadings() {
+	hasOmitted := g.Paged && g.Layout != nil && len(g.Layout.prefix) > 0 && g.Layout.prefix[len(g.Layout.prefix)-1].pageOmitted > 0
+	if !g.hasHeadings() && !hasOmitted {
 		return block + float32(line)*g.Pitch()
 	}
 	p := g.Layout.paragraphAt(line)
@@ -132,6 +133,9 @@ func (g Geometry) LineStart(line int) float32 {
 			before.headings += count
 			before.headingEmHundredths += count * headingEmHundredths[level]
 		}
+	}
+	if hasOmitted {
+		line -= before.pageOmitted
 	}
 	return block + float32(line-before.headings)*g.Pitch() +
 		float32(before.headingEmHundredths)*(.01*g.Size*headingLineHeight)
@@ -148,6 +152,10 @@ func (g Geometry) Cell(column, row int) ui.Rect {
 	inline += offset * advance
 	block := g.LineStart(column)
 	pitch := g.pitch(level)
+	if g.Paged && g.Layout != nil && g.Layout.IsPageBreakColumn(column) && block <= g.BlockPadding()+.001 {
+		// Source for a leading directive occupies the sheet margin.
+		block -= pitch
+	}
 	if g.Horizontal {
 		return ui.Rect{X: inline, Y: block, W: advance * width, H: pitch}
 	}

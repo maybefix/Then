@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
 	"thennative/internal/metrics"
+	"thennative/internal/notation"
 	"thennative/internal/platform"
 	"thennative/internal/vertical"
 )
@@ -259,6 +260,22 @@ func (e *Editor) SetPassive(passive bool) { e.passive = passive }
 func (e *Editor) SelectedText() string {
 	start, end := e.doc.Range()
 	return e.Text().Slice(start, end)
+}
+
+func (e *Editor) SelectedCharacterCount(whitespace bool) int {
+	first, end := e.doc.Range()
+	text := e.Text()
+	count := notation.CountSelection(text.Slice(first, end), whitespace)
+	if first < end {
+		e.layout.PageBreakLines(text.LineAt(first), text.LineAt(end-1), func(line int) {
+			from, to := text.LineRange(line)
+			if to < text.Len() {
+				to++ // the directive's terminating newline
+			}
+			count -= notation.CountSelection(text.Slice(max(first, from), min(end, to)), whitespace)
+		})
+	}
+	return count
 }
 
 func (e *Editor) SelectedLength() int {

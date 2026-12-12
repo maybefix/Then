@@ -13,6 +13,7 @@ import (
 	"unicode"
 
 	"gopkg.in/yaml.v3"
+	"thennative/internal/notation"
 )
 
 const (
@@ -235,19 +236,21 @@ type Inline struct {
 }
 
 type Block struct {
-	Kind     string   `json:"kind"` // "blank" | "paragraph" | "heading" | "list" | "code" | "figure"
-	Level    int      `json:"level"`
-	Align    string   `json:"align"` // "start" | "center" | "end"
-	Inlines  []Inline `json:"inlines"`
-	AnchorID string   `json:"anchorId,omitempty"`
-	Caption  string   `json:"caption,omitempty"`
+	Kind            string   `json:"kind"` // "blank" | "paragraph" | "heading" | "list" | "code" | "figure" | "pageBreak"
+	Level           int      `json:"level"`
+	Align           string   `json:"align"` // "start" | "center" | "end"
+	Inlines         []Inline `json:"inlines"`
+	AnchorID        string   `json:"anchorId,omitempty"`
+	Caption         string   `json:"caption,omitempty"`
+	PageBreakBefore bool     `json:"pageBreakBefore,omitempty"`
 }
 
 type Section struct {
-	Source       SourceFile `json:"source"`
-	Blocks       []Block    `json:"blocks"`
-	ChapterTitle string     `json:"chapterTitle"`
-	AnchorID     string     `json:"anchorId,omitempty"`
+	Source          SourceFile `json:"source"`
+	Blocks          []Block    `json:"blocks"`
+	ChapterTitle    string     `json:"chapterTitle"`
+	AnchorID        string     `json:"anchorId,omitempty"`
+	breakAtBoundary bool
 }
 
 type TocEntry struct {
@@ -542,15 +545,21 @@ func CreateLoadedSource(path, name, rawContent string, index int) LoadedSource {
 		startMode = StartContinue
 	}
 	chars := 0
-	for _, r := range body {
-		if !unicode.IsSpace(r) {
-			if r > 0xFFFF {
-				chars += 2
-			} else {
-				chars++
+	count := func(text string) int {
+		n := 0
+		for _, r := range text {
+			if !unicode.IsSpace(r) {
+				n++
+				if r > 0xFFFF {
+					n++
+				}
 			}
 		}
+		return n
 	}
+	chars = count(body)
+	lines := strings.Split(normalizeNewlines(body), "\n")
+	notation.PageBreakLines(lines, func(i int) { chars -= count(lines[i]) })
 	return LoadedSource{
 		SourceFile: SourceFile{
 			ID:               id,

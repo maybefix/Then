@@ -124,12 +124,16 @@ func docxInlineXML(font string, baseHalfPoints int, in Inline, writingMode Writi
 	}
 }
 
-func docxParagraphXML(font string, baseHalfPoints int, b Block, writingMode WritingMode, leadingRuns, styleOverride string) string {
+func docxParagraphXML(font string, baseHalfPoints int, b Block, writingMode WritingMode, leadingRuns, styleOverride string, breakAfter bool) string {
 	if b.Kind == "blank" {
 		if leadingRuns != "" {
 			return `<w:p>` + leadingRuns + `</w:p>`
 		}
 		return "<w:p/>"
+	}
+	pageBreak := ""
+	if b.PageBreakBefore {
+		pageBreak = "<w:pageBreakBefore/>"
 	}
 	if b.Kind == "code" {
 		var runs strings.Builder
@@ -140,7 +144,7 @@ func docxParagraphXML(font string, baseHalfPoints int, b Block, writingMode Writ
 				runs.WriteString(docxCodeRun(in.Text))
 			}
 		}
-		return `<w:p><w:pPr><w:jc w:val="start"/><w:widowControl/></w:pPr>` + leadingRuns + runs.String() + `</w:p>`
+		return `<w:p><w:pPr>` + pageBreak + `<w:jc w:val="start"/><w:widowControl/></w:pPr>` + leadingRuns + runs.String() + `</w:p>`
 	}
 	style := ""
 	keep := ""
@@ -152,11 +156,17 @@ func docxParagraphXML(font string, baseHalfPoints int, b Block, writingMode Writ
 		}
 		style = `<w:pStyle w:val="` + styleID + `"/>`
 		keep = "<w:keepNext/><w:keepLines/>"
+		if breakAfter {
+			keep = `<w:keepNext w:val="0"/><w:keepLines/>`
+		}
 	}
 	align := `<w:jc w:val="` + b.Align + `"/>`
 	var runs strings.Builder
 	for _, in := range b.Inlines {
 		runs.WriteString(docxInlineXML(font, baseHalfPoints, in, writingMode))
+	}
+	if b.PageBreakBefore || breakAfter {
+		return `<w:p><w:pPr>` + style + keep + pageBreak + `<w:widowControl/>` + align + `</w:pPr>` + leadingRuns + runs.String() + `</w:p>`
 	}
 	return `<w:p><w:pPr>` + style + align + keep + `<w:widowControl/></w:pPr>` + leadingRuns + runs.String() + `</w:p>`
 }
@@ -762,13 +772,26 @@ func docxDocumentXML(doc LinkedDocument, parts []docxSectionParts, plan docxTocP
 		paras := make([]string, len(blocks))
 		for bi, b := range blocks {
 			key := [2]int{si, bi}
-			paras[bi] = docxParagraphXML(font, half, b, doc.Layout.Body.WritingMode, plan.tcFields[key], plan.styleOverride[key])
+			breakAfter := false
+			if bi+1 < len(blocks) {
+				breakAfter = blocks[bi+1].PageBreakBefore
+			} else if si+1 < len(doc.Sections) {
+				breakAfter = doc.Sections[si+1].breakAtBoundary
+			}
+			paras[bi] = docxParagraphXML(font, half, b, doc.Layout.Body.WritingMode, plan.tcFields[key], plan.styleOverride[key], breakAfter)
+		}
+		sectionEnd := ""
+		if si < len(doc.Sections)-1 {
+			sectPr := docxSectionProperties(doc, si, parts[si])
+			if doc.Sections[si+1].breakAtBoundary && len(paras) > 0 && strings.Contains(paras[len(paras)-1], "</w:pPr>") {
+				last := len(paras) - 1
+				paras[last] = strings.Replace(paras[last], "</w:pPr>", sectPr+"</w:pPr>", 1)
+			} else {
+				sectionEnd = `<w:p><w:pPr>` + sectPr + `</w:pPr></w:p>`
+			}
 		}
 		joined := strings.Join(paras, "\n")
-		if si < len(doc.Sections)-1 {
-			joined += `<w:p><w:pPr>` + docxSectionProperties(doc, si, parts[si]) + `</w:pPr></w:p>`
-		}
-		secXMLs[si] = joined
+		secXMLs[si] = joined + sectionEnd
 	}
 	finalIdx := len(doc.Sections) - 1
 	return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` + "\n" +

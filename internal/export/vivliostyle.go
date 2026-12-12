@@ -175,6 +175,10 @@ func exportBlockHTML(b Block) string {
 	if b.AnchorID != "" {
 		id = ` id="` + escapeHTML(b.AnchorID) + `"`
 	}
+	breakBefore := ""
+	if b.PageBreakBefore {
+		breakBefore = ` style="break-before: page;"`
+	}
 	if b.Kind == "figure" {
 		for _, in := range b.Inlines {
 			if in.Kind == "image" {
@@ -182,7 +186,7 @@ func exportBlockHTML(b Block) string {
 				if b.Caption != "" {
 					caption = `<figcaption class="then-figure-caption">` + escapeHTML(b.Caption) + `</figcaption>`
 				}
-				return `<figure` + id + ` class="then-block then-figure then-align-` + b.Align + `">` + exportImageHTML(in, "then-figure-image") + caption + `</figure>`
+				return `<figure` + id + breakBefore + ` class="then-block then-figure then-align-` + b.Align + `">` + exportImageHTML(in, "then-figure-image") + caption + `</figure>`
 			}
 		}
 	}
@@ -194,7 +198,7 @@ func exportBlockHTML(b Block) string {
 	for _, in := range b.Inlines {
 		sb.WriteString(exportInlineHTML(in))
 	}
-	return `<` + tag + id + ` class="then-block then-` + b.Kind + ` then-align-` + b.Align + `">` + sb.String() + `</` + tag + `>`
+	return `<` + tag + id + breakBefore + ` class="then-block then-` + b.Kind + ` then-align-` + b.Align + `">` + sb.String() + `</` + tag + `>`
 }
 
 func exportImageCSS(layout LayoutProfile) string {
@@ -381,6 +385,77 @@ type VivliostyleOptions struct {
 	UseSystemFonts bool
 }
 
+// A forced page boundary around a column container is handled by the page
+// flow. Inside one, Vivliostyle can treat the same boundary as a column break.
+func vivSplitColumns(doc LinkedDocument) bool {
+	if doc.Layout.Body.Columns <= 1 {
+		return false
+	}
+	for _, sec := range doc.Sections {
+		if sec.breakAtBoundary {
+			return true
+		}
+		for _, b := range sec.Blocks {
+			if b.PageBreakBefore {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func vivSectionsHTML(doc LinkedDocument, sideBreak, groupColumns string) string {
+	var sections, groups []string
+	groupBreak := "auto"
+	flushGroup := func() {
+		if len(sections) > 0 {
+			groups = append(groups, fmt.Sprintf(`<div style="break-before: %s; %s">%s</div>`,
+				groupBreak, groupColumns, strings.Join(sections, "\n")))
+			sections = sections[:0]
+		}
+	}
+	for i, sec := range doc.Sections {
+		brk := vivBreakBefore(sec.Source.StartMode)
+		if i == 0 {
+			brk = "auto"
+			if doc.FrontMatter != nil {
+				brk = sideBreak
+			}
+		}
+		if groupColumns != "" && brk != "auto" {
+			flushGroup()
+			groupBreak, brk = brk, "auto"
+		}
+		srcName := StripManuscriptExt(sec.Source.DisplayName)
+		marker := fmt.Sprintf(`<span class="then-viv-srcmark" style="string-set: sourcename %s;"></span>`, cssString(srcName))
+		id := ""
+		if sec.AnchorID != "" {
+			id = ` id="` + escapeHTML(sec.AnchorID) + `"`
+		}
+		blocks := make([]string, 0, len(sec.Blocks))
+		appendSection := func() {
+			sections = append(sections, fmt.Sprintf(`<section%s class="then-viv-section" style="break-before: %s;">%s%s</section>`,
+				id, brk, marker, strings.Join(blocks, "\n")))
+		}
+		for _, b := range sec.Blocks {
+			if groupColumns != "" && b.PageBreakBefore {
+				appendSection()
+				flushGroup()
+				groupBreak, brk, id, marker = "page", "auto", "", ""
+				blocks = blocks[:0]
+				b.PageBreakBefore = false
+			}
+			blocks = append(blocks, exportBlockHTML(b))
+		}
+		appendSection()
+	}
+	if groupColumns != "" {
+		flushGroup()
+		return strings.Join(groups, "\n")
+	}
+	return strings.Join(sections, "\n")
+}
+
 // BuildVivliostyleHTML builds the CSS Paged Media HTML document matching Tauri's
 // buildLinkedVivliostyleHtml byte-for-byte when UseSystemFonts is false.
 func BuildVivliostyleHTML(doc LinkedDocument, baseURL string, opts ...VivliostyleOptions) string {
@@ -417,34 +492,15 @@ func BuildVivliostyleHTML(doc LinkedDocument, baseURL string, opts ...Vivliostyl
 		sideBreak = "recto"
 	}
 
-	sectionHTMLs := make([]string, len(doc.Sections))
-	for i, sec := range doc.Sections {
-		brk := vivBreakBefore(sec.Source.StartMode)
-		if i == 0 {
-			if doc.FrontMatter != nil {
-				brk = sideBreak
-			} else {
-				brk = "auto"
-			}
-		}
-		srcName := StripManuscriptExt(sec.Source.DisplayName)
-		marker := fmt.Sprintf(`<span class="then-viv-srcmark" style="string-set: sourcename %s;"></span>`, cssString(srcName))
-		blocks := make([]string, len(sec.Blocks))
-		for bi, b := range sec.Blocks {
-			blocks[bi] = exportBlockHTML(b)
-		}
-		id := ""
-		if sec.AnchorID != "" {
-			id = ` id="` + escapeHTML(sec.AnchorID) + `"`
-		}
-		sectionHTMLs[i] = fmt.Sprintf(`<section%s class="then-viv-section" style="break-before: %s;">%s%s</section>`, id, brk, marker, strings.Join(blocks, "\n"))
-	}
-	sectionsHTML := strings.Join(sectionHTMLs, "\n")
-
 	columnsCSS := ""
 	if body.Columns > 1 {
 		columnsCSS = fmt.Sprintf("column-count: %d; column-gap: %smm; column-fill: auto;", body.Columns, fmtNum(body.ColumnGapMm))
 	}
+	groupColumns := ""
+	if vivSplitColumns(doc) {
+		groupColumns, columnsCSS = columnsCSS, ""
+	}
+	sectionsHTML := vivSectionsHTML(doc, sideBreak, groupColumns)
 	docHTML := sectionsHTML
 	if doc.FrontMatter != nil {
 		docHTML = vivFrontMatterHTML(*doc.FrontMatter) + `<div class="then-main">` + sectionsHTML + `</div>`

@@ -6,6 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
 	"thennative/internal/metrics"
+	"thennative/internal/notation"
 	"thennative/internal/vertical"
 )
 
@@ -260,8 +261,9 @@ func (e *Editor) key(ev ui.KeyEvent) bool {
 					}
 				}
 				target := max(0, min(page+delta, len(e.pages.starts)-2))
-				next = min(e.pages.starts[target+1]-1, e.pages.starts[target]+column-e.pages.starts[page])
-				next = max(0, next)
+				from, _ := e.pageBodyRange(page)
+				first, end := e.pageBodyRange(target)
+				next = max(first, min(end-1, first+column-from))
 				e.move(e.layout.Column(e.Text(), next).Position(e.preferredRow), extend, true)
 				return true
 			}
@@ -407,6 +409,7 @@ func (e *Editor) contextMenu(m *ui.Menu) {
 		m.Item("圏点").Disabled(!wrap).Tooltip("[本文(em,goma)]").OnClick(func() {
 			e.ToggleEmphasis(true)
 		})
+		m.Item("改ページを挿入").Tooltip(notation.PageBreakMark).OnClick(e.InsertPageBreak)
 		m.Item("記法をクリア").Tooltip("選択範囲または行の独自記法を外します").OnClick(func() {
 			e.ClearNotation()
 		})

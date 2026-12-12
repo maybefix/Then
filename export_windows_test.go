@@ -526,3 +526,80 @@ func TestLiveVivliostylePrintToPDF(t *testing.T) {
 		rendered.Cleanup()
 	}
 }
+
+func TestLiveVivliostyleForcedPageBreaks(t *testing.T) {
+	// Run each direction in its own WebView2 test process.
+	mode := export.WritingVertical
+	switch os.Getenv("THEN_VERIFY_LIVE_PDF") {
+	case "":
+		t.Skip("set THEN_VERIFY_LIVE_PDF=1 (vertical) or horizontal (two columns)")
+	case "horizontal":
+		mode = export.WritingHorizontal
+	}
+	t.Run(string(mode), func(t *testing.T) {
+		first := export.CreateLoadedSource("first.md", "first.md", "[(pb)]\n# 序章\n海岸の朝\n[(pb)]\n［＃改ページ］\n## 出航\n漢字《かんじ》と[12(tcy)]時の《《静けさ》》。\n［＃改ページ］\n", 0)
+		last := export.CreateLoadedSource("last.md", "last.md", "[(pb)]\n# 終章\n港の灯\n[(pb)]\n", 1)
+		last.StartMode = export.StartContinue
+		layout := export.DefaultLayout()
+		layout.Body.WritingMode = mode
+		layout.Page.FacingPages = false
+		layout.FrontMatter.Toc.Enabled = true
+		layout.FrontMatter.Toc.Depth = "2"
+		if mode == export.WritingHorizontal {
+			layout.Body.Columns = 2
+		}
+		doc, err := export.CreateLinkedDocument(export.Job{Layout: layout, Sources: []export.SourceFile{first.SourceFile, last.SourceFile}}, []export.LoadedSource{first, last})
+		if err != nil {
+			t.Fatal(err)
+		}
+		html := export.BuildVivliostyleHTML(doc, "/", export.VivliostyleOptions{UseSystemFonts: !exportProtocol.hasBundledFonts()})
+		w, h := export.ResolvePageDimensions(doc.Layout)
+		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+		defer cancel()
+		pdf, err := exportPDFWithVivliostyle(ctx, html, w, h)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if dir := os.Getenv("THEN_PAGE_BREAK_SCREENSHOTS"); dir != "" {
+			if err := os.WriteFile(filepath.Join(dir, "forced-page-break-"+string(mode)+".pdf"), pdf, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		pool, err := referencePDFPool()
+		if err != nil {
+			t.Fatal(err)
+		}
+		eng, err := pool.GetInstance(30 * time.Second)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer eng.Close()
+		pdoc, err := eng.OpenDocument(&requests.OpenDocument{File: &pdf})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer eng.FPDF_CloseDocument(&requests.FPDF_CloseDocument{Document: pdoc.Document})
+		pages, err := eng.FPDF_GetPageCount(&requests.FPDF_GetPageCount{Document: pdoc.Document})
+		want := []string{"目次", "海岸の朝", "静けさ", "港の灯"}
+		if err != nil || pages.PageCount != len(want) || pages.PageCount != export.EstimateTotalPages(doc) {
+			t.Fatalf("PDF pages = %+v, estimate = %d, err = %v", pages, export.EstimateTotalPages(doc), err)
+		}
+		for i, body := range want {
+			p, err := eng.FPDFText_LoadPage(&requests.FPDFText_LoadPage{Page: requests.Page{
+				ByIndex: &requests.PageByIndex{Document: pdoc.Document, Index: i},
+			}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			n, err := eng.FPDFText_CountChars(&requests.FPDFText_CountChars{TextPage: p.TextPage})
+			if err != nil {
+				t.Fatal(err)
+			}
+			result, err := eng.FPDFText_GetText(&requests.FPDFText_GetText{TextPage: p.TextPage, Count: n.Count})
+			_, _ = eng.FPDFText_ClosePage(&requests.FPDFText_ClosePage{TextPage: p.TextPage})
+			if err != nil || !strings.Contains(strings.Join(strings.Fields(result.Text), ""), body) {
+				t.Fatalf("page %d missing %q: %+v, %v", i+1, body, result, err)
+			}
+		}
+	})
+}

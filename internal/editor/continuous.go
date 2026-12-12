@@ -496,7 +496,7 @@ func (cv *ContinuousView) setGlobalPage(index int, moveCaret bool) {
 		cv.SetActive(secIdx, false)
 	}
 	if moveCaret && index != prevPage {
-		first, _ := ed.pages.lineRange()
+		first, _ := ed.pageBodyRange(localPage)
 		col := ed.layout.Column(ed.Text(), first)
 		ed.move(col.Position(0), false, false)
 	}

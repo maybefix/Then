@@ -2,6 +2,24 @@ package editor
 
 import "thennative/internal/notation"
 
+// InsertPageBreak splits the current source line at the caret when needed.
+func (e *Editor) InsertPageBreak() {
+	if e.Composing() {
+		return
+	}
+	text, at := e.Text(), e.selection().Caret
+	start, end := text.LineRange(text.LineAt(at))
+	insert := notation.PageBreakMark
+	if at > start {
+		insert = "\n" + insert
+	}
+	caret := at + len(insert) + 1
+	if at < end || at == text.Len() {
+		insert += "\n"
+	}
+	e.applyFormat(notation.Edit{From: at, To: at, Insert: insert, Anchor: caret, Caret: caret})
+}
+
 // Then's ルビ, 縦中横, 記法をクリア and 文章方向 (editorNotationActions.ts),
 // from the context menu and the command palette.
 
