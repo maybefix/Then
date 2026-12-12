@@ -342,6 +342,15 @@ func (a *application) fileSettings() {
 		a.state.setSettingBool("colorizeFileTreeNames", treeColorsSig.Peek())
 		a.bumpApp()
 	})
+	treeCountsSig := ui.NewSignal(a.showFileTreeCountsOnInteraction())
+	ui.Column().Style(style.Gap(2)).Children(func() {
+		ui.Checkbox(treeCountsSig, "ファイルツリーの文字数を操作中のファイルにだけ表示").OnChange(func() {
+			a.state.setSettingBool("showFileTreeCountsOnInteraction", treeCountsSig.Peek())
+			a.bumpApp()
+		})
+		ui.Text("ポインターを合わせたとき、選択したとき、キーボードでフォーカスしたときに表示します").
+			Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.Padding(0, 0, 0, 26))
+	})
 	pathsSig := ui.NewSignal(a.showWorkspacePaths())
 	ui.Checkbox(pathsSig, "プロジェクト切替にパスを表示").OnChange(func() {
 		a.state.setSettingBool("showWorkspacePaths", pathsSig.Peek())
@@ -439,6 +448,10 @@ func (a *application) showOutlineGuides() bool {
 // progress status; off by default.
 func (a *application) colorizeFileTreeNames() bool {
 	return a.state.settingBool("colorizeFileTreeNames", false)
+}
+
+func (a *application) showFileTreeCountsOnInteraction() bool {
+	return a.state.settingBool("showFileTreeCountsOnInteraction", false)
 }
 
 // showWorkspacePaths is Then's showWorkspacePaths, on by default: the

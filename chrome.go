@@ -7,9 +7,15 @@ import (
 )
 
 var writingIcons = map[string]*ui.SVG{
-	"menu":       writingIcon("1.8", `<path d="M4 6h16M4 12h16M4 18h16"/>`),
-	"vertical":   writingIcon("1.6", `<path d="M7 4v16M12 4v16M17 4v10"/>`),
-	"horizontal": writingIcon("1.6", `<path d="M4 7h16M4 12h16M4 17h10"/>`),
+	"menu":                   writingIcon("1.8", `<path d="M4 6h16M4 12h16M4 18h16"/>`),
+	"tree-progress-folder":   writingIcon("2", `<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5" fill="black" stroke="none"/>`),
+	"tree-progress-todo":     writingIcon("2", `<circle cx="12" cy="12" r="9"/>`),
+	"tree-progress-writing":  writingIcon("2", `<path d="m15 4 5 5-11 11H4v-5L15 4zm-2 2 5 5"/>`),
+	"tree-progress-revising": writingIcon("2", `<path d="M12 3H5v18h10v-5m2-11 4 4-7 7h-4v-4l7-7z"/>`),
+	"tree-progress-done":     writingIcon("2", `<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>`),
+	"tree-progress-archived": writingIcon("2", `<path d="M5 9v11h14V9M3 4h18v5H3zm7 9h4"/>`),
+	"vertical":               writingIcon("1.6", `<path d="M7 4v16M12 4v16M17 4v10"/>`),
+	"horizontal":             writingIcon("1.6", `<path d="M4 7h16M4 12h16M4 17h10"/>`),
 	"theme": writingIcon("1.6", `<circle cx="13.5" cy="6.5" r="2.5"/><circle cx="7.5" cy="10.5" r="2.5"/><circle cx="16.5" cy="14.5" r="2.5"/>
 		<path d="M12 22a9 9 0 1 1 8.8-10.9 2.4 2.4 0 0 1-2.35 2.9H17a2 2 0 0 0 0 4h.35A2.4 2.4 0 0 1 19.7 21 9.1 9.1 0 0 1 12 22z"/>`),
 	"settings": writingIcon("1.6", `<circle cx="12" cy="12" r="3.5"/>
