@@ -160,7 +160,7 @@ func (a *application) panelTaskbar() {
 	const glyphWidth, glyphGap, labelSize = float32(14), float32(5), float32(11)
 	c := ui.Current()
 	p := &a.panels
-	t, colors := c.Theme(), panelTheme()
+	t, colors := c.Theme(), a.workspacePanelColors()
 	disabled := a.navigationDisabled()
 	if p.taskScroll == nil {
 		p.taskScroll = ui.NewScrollState()
@@ -624,7 +624,7 @@ func (a *application) panelLayer(tab *manuscriptTab, dock dockLayout, width, hei
 func (a *application) floatingPanel(panel *panelWindow, dock dockLayout, title, closeLabel string, initial ui.Rect,
 	width, height float32, disabled bool, content func(ui.Element, float32)) {
 	c := ui.Current()
-	t, colors := c.Theme(), panelTheme()
+	t, colors := c.Theme(), a.workspacePanelColors()
 	dockRect, dockZone, dockSplit, dockPushed, isDocked := dock.rectFor(panel, width, height)
 	if panel.dragging && panel.dragTornOff {
 		isDocked = false
@@ -730,6 +730,8 @@ func (a *application) floatingPanel(panel *panelWindow, dock dockLayout, title, 
 	case a.palette.sidebarGrad != nil:
 		boxAttrs = append(boxAttrs, ui.GradientFill(*a.palette.sidebarGrad))
 	case a.palette.defaultFolio && isDocked && a.palette.def.sidebarBg != "":
+		boxAttrs = append(boxAttrs, s.Background(s.Hex(a.palette.def.sidebarBg)))
+	case a.palette.def.id == "tui-ivory-light":
 		boxAttrs = append(boxAttrs, s.Background(s.Hex(a.palette.def.sidebarBg)))
 	default:
 		boxAttrs = append(boxAttrs, s.Background(s.Palette.Background))

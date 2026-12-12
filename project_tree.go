@@ -11,7 +11,7 @@ const documentOutlineTitle = "この文書の見出し"
 const filePanelScopeLabel = "ファイル・見出しの表示"
 
 func (a *application) filePanelScope(disabled bool) {
-	colors := panelTheme()
+	colors := a.workspacePanelColors()
 	title, icon := fileTreeTitle, "files"
 	if a.panels.showHeadings {
 		title, icon = documentOutlineTitle, "write"
@@ -42,7 +42,7 @@ func (a *application) filePanelScope(disabled bool) {
 }
 
 func (a *application) fileTreeView(tab *manuscriptTab, disabled bool) {
-	colors := panelTheme()
+	colors := a.workspacePanelColors()
 	project := a.project
 	if project == nil {
 		ui.Row().Style(s.Height(30), s.NoShrink(true), s.Padding(0, 9), s.Gap(8), s.Align(s.Center)).Children(func() {
@@ -121,7 +121,7 @@ func (a *application) toggleFolder(path string) {
 
 func (a *application) projectTreeSection(path, title, icon string, entries []treeRow, count int,
 	tab *manuscriptTab, disabled bool) {
-	colors := panelTheme()
+	colors := a.workspacePanelColors()
 	expanded := !a.collapsedFolders[path]
 	var header ui.Element
 	if path == "" {
@@ -160,7 +160,7 @@ func (a *application) projectTreeSection(path, title, icon string, entries []tre
 
 func (a *application) fileTreeToolbar(project *document.Project, libraryRoot, disabled bool) {
 	dark := ui.Current().Theme().Dark
-	colors := panelTheme()
+	colors := a.workspacePanelColors()
 	ui.Row().Style(s.Height(30), s.NoShrink(true), s.Padding(0, 9), s.Gap(6), s.Align(s.Center)).Children(func() {
 		if project.LibraryRoot != "" && !libraryRoot {
 			label := "ライブラリ「" + a.libraryDisplayName + "」へ戻る"
@@ -405,7 +405,7 @@ func (a *application) projectTreeRows(entries []treeRow, depth int, tab *manuscr
 
 func (a *application) treeRowBody(row ui.Element, data treeRow, indent float32, current, currentHeading bool) {
 	c := ui.Current()
-	t, colors := c.Theme(), panelTheme()
+	t, colors := c.Theme(), a.workspacePanelColors()
 	entry := data.ProjectEntry
 	left, size, weight, ink := indent+21, float32(11.3), 400, s.Palette.Text
 	icon := ""

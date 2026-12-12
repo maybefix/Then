@@ -93,7 +93,7 @@ func (a *application) fileTreeHeadingList(data treeRow, headings []notation.Head
 func (a *application) fileTreeHeading(path string, heading notation.Heading, indent float32, depth int,
 	selected, children, collapsed, disabled bool) {
 	c := ui.Current()
-	t, colors := c.Theme(), panelTheme()
+	t, colors := c.Theme(), a.workspacePanelColors()
 	headingKey := outlineHeadingKey{heading.Line, heading.Level, heading.Title}
 	location := headingLocation{path, headingKey}
 	chosen := slices.Contains(a.selectedTreeHeadings, location)

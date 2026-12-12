@@ -9,6 +9,14 @@ type panelColors struct {
 	sidebar, strong, border, secondary, faint, accentStrong s.Color
 }
 
+func (a *application) workspacePanelColors() panelColors {
+	if a.palette.def.id == "tui-ivory-light" {
+		t := ui.Current().Theme()
+		return panelColors{t.Surface, t.SurfaceHover, t.Border, t.Text, t.TextMuted, t.Accent}
+	}
+	return panelTheme()
+}
+
 func panelTheme() panelColors {
 	c := ui.Current()
 	if c.Theme().Dark {

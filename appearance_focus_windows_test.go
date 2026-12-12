@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
 )
@@ -721,9 +722,10 @@ func TestTUIThemesEditorFrame(t *testing.T) {
 	for _, tc := range []struct {
 		id, pickerLabel string
 		horizontal      bool
+		manuscriptBg    string
 	}{
-		{id: "tui-plum-dark", pickerLabel: "Plum（ダーク）"},
-		{id: "tui-ivory-light", pickerLabel: "Ivory", horizontal: true},
+		{id: "tui-plum-dark", pickerLabel: "Plum（ダーク）", manuscriptBg: "#3a303f"},
+		{id: "tui-ivory-light", pickerLabel: "Ivory", horizontal: true, manuscriptBg: "#ffffff"},
 	} {
 		t.Run(tc.id, func(t *testing.T) {
 			def := getThemeDefinition(tc.id)
@@ -731,7 +733,7 @@ func TestTUIThemesEditorFrame(t *testing.T) {
 				fg, bg string
 				min    float64
 			}{
-				{def.text, def.surface, 9}, {def.textMuted, def.bg, 4.5},
+				{def.text, tc.manuscriptBg, 9}, {def.textMuted, def.bg, 4.5},
 				{def.textMuted, def.surfaceHover, 4.5}, {def.accent, def.surface, 4.25},
 				{def.scrollbar, def.surface, 3}, {def.onAccent, def.accent, 4.5},
 			} {
@@ -793,6 +795,16 @@ func TestTUIThemesEditorFrame(t *testing.T) {
 				t.Fatal(err)
 			}
 			checkFrame(def.accent)
+			if tc.id == "tui-ivory-light" {
+				pal := h.app.palette
+				if pal.theme.AccentPressed != style.Hex("#171717") {
+					t.Fatalf("Ivory pressed accent = %v", pal.theme.AccentPressed)
+				}
+				px := h.view.Image().RGBAAt(int(field.Bounds.X+field.Bounds.W)-24, int(field.Bounds.Y+field.Bounds.H)-24)
+				if got := fmt.Sprintf("#%02x%02x%02x", px.R, px.G, px.B); got != tc.manuscriptBg {
+					t.Fatalf("Ivory manuscript background = %s, want %s", got, tc.manuscriptBg)
+				}
+			}
 			saveAppearancePNG(t, h.view, tc.id+".png")
 		})
 	}

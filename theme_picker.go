@@ -182,6 +182,9 @@ func writingColorsForTheme(themeID, uiFont string) writingPalette {
 	t.Border, t.Scrollbar = style.Hex(def.border), style.Hex(def.scrollbar)
 	t.Accent, t.AccentText = style.Hex(def.accent), style.Hex(def.onAccent)
 	t.AccentHover, t.AccentPressed = t.Accent, t.Accent
+	if def.accentPressed != "" {
+		t.AccentPressed = style.Hex(def.accentPressed)
+	}
 	t.Success, t.Warning, t.Danger = style.Hex(def.success), style.Hex(def.warning), style.Hex(def.danger)
 	t.Selection, t.Focus = t.Accent.Alpha(.26), t.Accent
 	t.Radius = def.radiusControl
