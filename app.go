@@ -949,6 +949,9 @@ func (a *application) topbar(pinnedTabs bool) {
 			bottomBorder := float32(1)
 			if pinnedTabs {
 				rowH = max(26, a.documentTabsHeight())
+				if pal.defaultFolio {
+					bottomBorder = 0
+				}
 			}
 			if pal.topbarAccentGrad != nil {
 				rowH -= 2
@@ -1109,6 +1112,11 @@ func (a *application) hoverTabbar(background style.Color) {
 func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 	barH := a.documentTabsHeight()
 	roundedTabs := a.palette.floatingCard && !a.focusMode && !overlay
+	connectedTabs := inHeader && roundedTabs && a.palette.defaultFolio
+	topPad := float32(5)
+	if barH <= 28 {
+		topPad = 3
+	}
 	rowBg := background
 	if roundedTabs {
 		if a.palette.defaultFolio {
@@ -1123,23 +1131,17 @@ func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 	} else if !roundedTabs {
 		row.Style(style.BorderColor(style.Palette.Border), style.BorderWidth(0, 0, 1, 0))
 	} else {
-		topPad := float32(5)
-		if barH <= 28 {
-			topPad = 3
-		}
 		row.Style(style.Padding(topPad, 8, 0, 8), style.Gap(4))
 	}
 	if overlay {
 		row.Style(style.Shadow(style.BoxShadow{X: 0, Y: 8, Blur: 18, Spread: 0, Color: style.Hex("#000000").Alpha(.18)}))
 	}
 	innerH := max(20, barH-1)
-	if inHeader {
+	if connectedTabs {
+		innerH = max(26, barH) - topPad
+	} else if inHeader {
 		innerH = barH - 6
 	} else if roundedTabs {
-		topPad := float32(5)
-		if barH <= 28 {
-			topPad = 3
-		}
 		innerH = max(20, barH-topPad)
 	}
 	tabRadius := min(float32(10), min(max(a.palette.def.radiusControl, 6), innerH/2))
@@ -1156,6 +1158,9 @@ func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 			TrackScroll(a.tabScroll).OnScroll(a.tabStripWheel)
 		if inHeader {
 			scroller.Style(style.Height(innerH))
+		}
+		if connectedTabs {
+			scroller.Style(style.AlignSelf(style.End))
 		}
 		viewport := scroller.Size()
 		scroller.Children(func() {
@@ -1201,14 +1206,8 @@ func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 								ink = style.Palette.Text
 							case a.palette.def.tui:
 								bar.Style(style.Hover(style.Background(style.Palette.SurfaceHover)))
-							case inHeader && active:
-								bar.Style(style.Background(style.Palette.Surface), style.BorderWidth(1), style.BorderColor(style.Palette.Border))
-								ink = style.Palette.Text
-							case inHeader:
-								bar.Style(style.Hover(style.Background(style.Palette.SurfaceHover)))
 							case a.palette.defaultFolio:
-								// Seamless Folio: the active tab rises out of the outer shell
-								// and connects seamlessly into the workspace layer below.
+								// Leave the bottom open so the selected tab joins the breadcrumb band.
 								bar.Style(style.Radius(8, 8, 0, 0))
 								if active {
 									bar.Style(style.Background(a.palette.canvasBg), style.BorderWidth(1, 1, 0, 1), style.BorderColor(style.Palette.Border))
@@ -1216,6 +1215,11 @@ func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 								} else {
 									bar.Style(style.Hover(style.Background(style.Palette.SurfaceHover)))
 								}
+							case inHeader && active:
+								bar.Style(style.Background(style.Palette.Surface), style.BorderWidth(1), style.BorderColor(style.Palette.Border))
+								ink = style.Palette.Text
+							case inHeader:
+								bar.Style(style.Hover(style.Background(style.Palette.SurfaceHover)))
 							case a.palette.fluent && a.palette.backdrop:
 								// WinUI TabView: the selected tab is the top of the content
 								// layer, rounded at its top corners, and the others are clear.

@@ -76,6 +76,8 @@ func (a *application) workspaceBreadcrumbBar() {
 		bar.Style(s.Background(s.Transparent), s.BorderColor(a.palette.stroke))
 	} else if a.palette.acrylicOn() {
 		bar.Material(a.palette.barMaterial()).Style(s.BorderColor(a.palette.rimColor()))
+	} else if a.palette.def.id == "standard" {
+		bar.Style(s.Background(a.palette.topbarBg))
 	} else if !a.palette.floatingCard {
 		bar.Style(s.Background(a.palette.tabs))
 	}

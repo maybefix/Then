@@ -3,6 +3,7 @@
 package main
 
 import (
+	"image/color"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -103,6 +104,11 @@ func TestDefaultLightSeamlessFolio(t *testing.T) {
 	// Docked panel uses sidebarBg (#fafbfd), distinct from pure white manuscript (#ffffff).
 	body := find("縦書き本文")
 	img := v.Image()
+	seamX, seamY := int(selected.Bounds.X+selected.Bounds.W/2), int(crumbs.Y)
+	folio := color.RGBA{R: 0xee, G: 0xf2, B: 0xf7, A: 0xff}
+	if tab, trail := img.RGBAAt(seamX, seamY-1), img.RGBAAt(seamX, seamY); tab != folio || trail != folio {
+		t.Errorf("selected tab and breadcrumb should share the folio surface at their seam: tab=%v breadcrumb=%v", tab, trail)
+	}
 	panelColor := img.At(int(right.X+right.W-12), int(right.Y+right.H-12))
 	editorColor := img.At(int(body.X+16), int(body.Y+16))
 	if panelColor == editorColor {

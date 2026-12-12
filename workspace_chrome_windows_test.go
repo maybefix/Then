@@ -1,6 +1,7 @@
 package main
 
 import (
+	"image/color"
 	"os"
 	"testing"
 
@@ -36,6 +37,16 @@ func TestTabsFirstWorkspace(t *testing.T) {
 			crumbs, body := h.box("パンくず"), h.box("縦書き本文")
 			if tab.Bounds.Y+tab.Bounds.H > crumbs.Y || crumbs.Y+crumbs.H > body.Y {
 				t.Fatalf("tab, breadcrumb, editor are out of order: %+v, %+v, %+v", tab.Bounds, crumbs, body)
+			}
+			if theme == "standard" {
+				img := v.Image()
+				x := int(crumbs.X + crumbs.W*.65)
+				topbar := img.RGBAAt(x, int(crumbs.Y/2))
+				trail := img.RGBAAt(x, int(crumbs.Y+crumbs.H/2))
+				white := color.RGBA{R: 255, G: 255, B: 255, A: 255}
+				if topbar != white || trail != white {
+					t.Fatalf("Standard should use the same white surface for tabs and breadcrumbs: tabs=%v breadcrumb=%v", topbar, trail)
+				}
 			}
 			checkFooter := func() {
 				t.Helper()
