@@ -18,9 +18,10 @@ const (
 	TCY      Kind = "tcy"
 	Bold     Kind = "bold"
 	// Drawn by Then's editor but outside its AST baseline (Display only).
-	Code  Kind = "code"  // `code`: backticks hidden, the text in a code face
-	Note  Kind = "note"  // ［＃…］: brackets hidden, the note coloured
-	Align Kind = "align" // [(al:…)]: hidden
+	Code        Kind = "code"        // `code`: backticks hidden, the text in a code face
+	Note        Kind = "note"        // ［＃…］: brackets hidden, the note coloured
+	Align       Kind = "align"       // [(al:…)]: hidden
+	FootnoteRef Kind = "footnoteRef" // [^id]: drawn as auto-numbered footnote marker
 )
 
 // Range is a line-relative UTF-16 range, matching Then's AST.
@@ -48,14 +49,15 @@ type Mark struct {
 }
 
 var (
-	layout   = regexp.MustCompile(`\[([^\[\]\n]*?)\((rb|em|tcy)(?:,([^)]*))?\)\]`)
-	ruby     = regexp.MustCompile(`｜([^《》｜]+)《([^《》]+)》|([一-龠々〆ヶ]+)《([^《》]+)》`)
-	emphasis = regexp.MustCompile(`《《([^《》]+)》》`)
-	align    = regexp.MustCompile(`\[\(al:(start|center|end)\)\]`)
-	aozora   = regexp.MustCompile(`［＃[^］]+］`)
-	image    = regexp.MustCompile(`!\[[^\[\]\n]*\]\([^()\s]+(?:\s+"[^"\n]*")?\)`)
-	bold     = regexp.MustCompile(`\*\*([^*]+)\*\*`)
-	backtick = regexp.MustCompile("`+")
+	layout      = regexp.MustCompile(`\[([^\[\]\n]*?)\((rb|em|tcy)(?:,([^)]*))?\)\]`)
+	ruby        = regexp.MustCompile(`｜([^《》｜]+)《([^《》]+)》|([一-龠々〆ヶ]+)《([^《》]+)》`)
+	emphasis    = regexp.MustCompile(`《《([^《》]+)》》`)
+	align       = regexp.MustCompile(`\[\(al:(start|center|end)\)\]`)
+	aozora      = regexp.MustCompile(`［＃[^］]+］`)
+	image       = regexp.MustCompile(`!\[[^\[\]\n]*\]\([^()\s]+(?:\s+"[^"\n]*")?\)`)
+	bold        = regexp.MustCompile(`\*\*([^*]+)\*\*`)
+	backtick    = regexp.MustCompile("`+")
+	footnoteRef = regexp.MustCompile(`\[\^([^\s\[\]]+)\]`)
 )
 
 type candidate struct {
@@ -176,6 +178,15 @@ func inlineCandidates(line string) []candidate {
 			start: m[0], end: m[1], content: m[2], limit: m[3], kind: Bold,
 		})
 	}
+	for _, m := range footnoteRef.FindAllStringSubmatchIndex(line, -1) {
+		// Skip the leading [^id]: header of a footnote definition line.
+		if isFootnoteDefPrefixAt(line, m[0], m[1]) {
+			continue
+		}
+		candidates = append(candidates, candidate{
+			start: m[0], end: m[1], content: m[2], limit: m[3], kind: FootnoteRef,
+		})
+	}
 	sort.SliceStable(candidates, func(i, j int) bool {
 		a, b := candidates[i], candidates[j]
 		if a.start != b.start {
@@ -235,7 +246,7 @@ func Images(line string) []ImageSpan {
 }
 
 func (c candidate) displayOnly() bool {
-	return c.kind == Bold || c.kind == Code || c.kind == Note || c.kind == Align
+	return c.kind == Bold || c.kind == Code || c.kind == Note || c.kind == Align || c.kind == FootnoteRef
 }
 
 // codeCandidate is an inline code span; its text is between the backtick runs.

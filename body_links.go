@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"math"
 	"unicode/utf8"
 
 	s "github.com/egoist/mygo/style"
@@ -42,6 +43,17 @@ func (a *application) writingEditorInstance(tab *manuscriptTab, ed *editor.Edito
 		a.activateBodyLink(tab, link)
 	})
 	ed.SetImages(tab.file.Path, a.editorImage)
+	ed.OnSidenoteSizeChange = func(horizontal bool, size float32) {
+		z := a.uiScale()
+		px := math.Round(float64(size) * z)
+		if horizontal {
+			a.settings.sidenoteWidth = max(float64(editor.MinSidenoteWidth), min(float64(editor.MaxSidenoteWidth), px))
+		} else {
+			a.settings.sidenoteHeight = max(float64(editor.MinSidenoteHeight), min(float64(editor.MaxSidenoteHeight), px))
+		}
+		a.applyAllEditorSettings()
+		a.storeWritingSettings()
+	}
 	ed.SetExtraContextMenu(func(m *ui.Menu) {
 		a.populateEditorTextTemplateMenu(m, ed)
 	})

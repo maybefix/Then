@@ -2,6 +2,7 @@ package vertical
 
 import (
 	"sort"
+	"strconv"
 	"strings"
 	"unicode/utf16"
 	"unicode/utf8"
@@ -12,13 +13,27 @@ import (
 
 // Decoration is allocated only for cells with visible notation.
 type Decoration struct {
-	Ruby      *Ruby
-	RubyIndex int
-	Emphasis  string
-	TCY       bool
-	Bold      bool
-	Code      bool // inline code: a code face on a tinted ground
-	Note      bool // the text of an Aozora note, coloured
+	Ruby        *Ruby
+	RubyIndex   int
+	Emphasis    string
+	TCY         bool
+	Bold        bool
+	Code        bool         // inline code: a code face on a tinted ground
+	Note        bool         // the text of an Aozora note, coloured
+	FootnoteRef *FootnoteRef // [^id] rendered as an auto-numbered footnote marker
+	FootnoteDef *FootnoteDef // [^id]: prefix rendered as a numbered badge when shown inline
+}
+
+// FootnoteRef identifies a rendered footnote reference marker in body text.
+type FootnoteRef struct {
+	ID     string
+	Number int
+}
+
+// FootnoteDef identifies a rendered footnote definition prefix when shown inline.
+type FootnoteDef struct {
+	ID     string
+	Number int
 }
 
 // Ruby is shared by the cells of a reading. Decoration.RubyIndex records
@@ -36,20 +51,61 @@ var (
 	noted    = &Decoration{Note: true}
 )
 
-func decorate(text string, raw []Cell, runeCount int, horizontal bool) []Cell {
+func footnoteRefWidth(label string, horizontal bool) float32 {
+	if !horizontal {
+		return .72
+	}
+	n := utf8.RuneCountInString(label)
+	return min(1.8, .35+float32(n)*.36)
+}
+
+func footnoteDefBadgeWidth(label string, horizontal bool) float32 {
+	n := utf8.RuneCountInString(label)
+	if !horizontal {
+		if n <= 2 {
+			return 1.15
+		}
+		return min(3.5, .6+float32(n)*.45)
+	}
+	return min(4.0, .75+float32(n)*.45)
+}
+
+func decorate(text string, raw []Cell, runeCount int, horizontal bool, footnoteNumbers map[string]int) []Cell {
 	if strings.HasPrefix(strings.TrimLeft(text, " \t　"), "//") {
 		return nil
 	}
+	def, isDef := notation.ParseFootnoteDef(text)
 	marks := notation.Display(text)
-	if len(marks) == 0 {
+	if len(marks) == 0 && !isDef {
 		return nil
-	}
-	units := make([]int, 1, runeCount+1)
-	for _, r := range text {
-		units = append(units, units[len(units)-1]+utf16.RuneLen(r))
 	}
 	var out []Cell
 	pos, carry := 0, -1
+	if isDef {
+		prefixEnd := sort.Search(len(raw), func(i int) bool { return raw[i].Start >= def.PrefixRunes })
+		if prefixEnd > 0 {
+			num := footnoteNumbers[def.ID]
+			label := "[^" + def.ID + "]"
+			if num > 0 {
+				label = strconv.Itoa(num)
+			}
+			out = append(out, Cell{
+				Text:       label,
+				Start:      0,
+				End:        raw[prefixEnd-1].End,
+				Width:      footnoteDefBadgeWidth(label, horizontal),
+				Decoration: &Decoration{FootnoteDef: &FootnoteDef{ID: def.ID, Number: num}},
+			})
+			pos = prefixEnd
+		}
+	}
+	var units []int
+	if len(marks) > 0 {
+		units = make([]int, 1, runeCount+1)
+		for _, r := range text {
+			units = append(units, units[len(units)-1]+utf16.RuneLen(r))
+		}
+	}
 	for _, mark := range marks {
 		first, end, fullOK := cellRange(raw, units, mark.FullRange)
 		start, stop, contentOK := cellRange(raw, units, mark.ContentRange)
@@ -74,27 +130,40 @@ func decorate(text string, raw []Cell, runeCount int, horizontal bool) []Cell {
 		}
 		out = append(out, raw[pos:first]...)
 		written := len(out)
-		upright := mark.Content
-		if mark.Kind == notation.TCY {
-			upright = removeVariation.Replace(upright)
-		}
-		if mark.Kind == notation.TCY && !horizontal && utf8.RuneCountInString(upright) <= 4 {
-			out = append(out, Cell{Text: upright, Decoration: combined})
+		if mark.Kind == notation.FootnoteRef {
+			num := footnoteNumbers[mark.Content]
+			label := "?"
+			if num > 0 {
+				label = strconv.Itoa(num)
+			}
+			out = append(out, Cell{
+				Text:       label,
+				Width:      footnoteRefWidth(label, horizontal),
+				Decoration: &Decoration{FootnoteRef: &FootnoteRef{ID: mark.Content, Number: num}},
+			})
 		} else {
-			out = append(out, raw[start:stop]...)
-			cells := out[written:]
-			switch mark.Kind {
-			case notation.Ruby:
-				setRuby(cells, mark, units)
-			case notation.Bold, notation.Code, notation.Note:
-				style := map[notation.Kind]*Decoration{notation.Bold: bolded, notation.Code: coded, notation.Note: noted}[mark.Kind]
-				for i := range cells {
-					cells[i].Decoration = style
-				}
-			case notation.Emphasis:
-				style := &Decoration{Emphasis: mark.Style}
-				for i := range cells {
-					cells[i].Decoration = style
+			upright := mark.Content
+			if mark.Kind == notation.TCY {
+				upright = removeVariation.Replace(upright)
+			}
+			if mark.Kind == notation.TCY && !horizontal && utf8.RuneCountInString(upright) <= 4 {
+				out = append(out, Cell{Text: upright, Decoration: combined})
+			} else {
+				out = append(out, raw[start:stop]...)
+				cells := out[written:]
+				switch mark.Kind {
+				case notation.Ruby:
+					setRuby(cells, mark, units)
+				case notation.Bold, notation.Code, notation.Note:
+					style := map[notation.Kind]*Decoration{notation.Bold: bolded, notation.Code: coded, notation.Note: noted}[mark.Kind]
+					for i := range cells {
+						cells[i].Decoration = style
+					}
+				case notation.Emphasis:
+					style := &Decoration{Emphasis: mark.Style}
+					for i := range cells {
+						cells[i].Decoration = style
+					}
 				}
 			}
 		}

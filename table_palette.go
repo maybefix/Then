@@ -142,6 +142,10 @@ func (a *application) tablePaletteView() {
 				if a.settings.showComments {
 					comments = "コメントを非表示にする"
 				}
+				sidenoteLabel := "側注モードを有効にする"
+				if a.settings.sidenoteMode {
+					sidenoteLabel = "側注モードを無効にする"
+				}
 				hint := "列の配置"
 				if inTable {
 					hint = fmt.Sprintf("%d列目", column)
@@ -164,7 +168,24 @@ func (a *application) tablePaletteView() {
 					{label: "チェックポイントを開く", hint: "チェックポイント", app: func() { a.openCheckpointStudio("") }, reason: project},
 					{label: "ルビ…", hint: "[本文(rb,ルビ)]", run: (*editor.Editor).RequestRuby, reason: wrap},
 					{label: "縦中横", hint: "[本文(tcy)]", run: (*editor.Editor).ToggleTcy, reason: wrap},
+					{label: "脚注を挿入", hint: "[^1]", searchText: "footnote 脚注", run: (*editor.Editor).InsertFootnote},
+					{label: "脚注番号を振り直す", hint: "[^1], [^2]…", searchText: "footnote renumber 脚注 番号 振り直し", run: (*editor.Editor).RenumberFootnotes},
+					{label: sidenoteLabel, hint: "側注モード", searchText: "sidenote footnote 側注 脚注", app: func() {
+						a.settings.sidenoteMode = !a.settings.sidenoteMode
+						a.applyAllEditorSettings()
+						a.storeWritingSettings()
+						a.bumpApp()
+					}, stay: true},
 					{label: "改ページを挿入", hint: notation.PageBreakMark, run: (*editor.Editor).InsertPageBreak},
+				}
+				if fnID, isDef, ok := s.tab.editor.FootnoteAtCaret(); ok {
+					id := fnID
+					if isDef {
+						all = append(all, command{label: "脚注の参照位置へ移動", hint: "[^" + id + "]", run: func(e *editor.Editor) { e.JumpToFootnoteReference(id) }})
+					} else {
+						all = append(all, command{label: "対応する脚注へ移動", hint: "[^" + id + "]", run: func(e *editor.Editor) { e.JumpToFootnote(id) }})
+					}
+					all = append(all, command{label: "この脚注を削除", hint: "[^" + id + "]", searchText: "footnote delete 脚注 削除", run: func(e *editor.Editor) { e.DeleteFootnote(id) }})
 				}
 				for level := 1; level <= 6; level++ {
 					lvl := level
@@ -301,7 +322,9 @@ func (a *application) tablePaletteView() {
 					tab := s.tab
 					*s = tablePaletteState{}
 					cmd.run(tab.editor)
-					if !a.notation.open && !a.tidy.open {
+					if tab.editor.SidenoteFocusActive() {
+						tab.editor.RequestSidenoteFocus()
+					} else if !a.notation.open && !a.tidy.open {
 						tab.editor.Focus()
 					}
 					a.bumpModals()

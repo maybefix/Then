@@ -48,11 +48,12 @@ func (h BlockHint) Fence() bool { return h.openFence || h.closeFence }
 type Role uint8
 
 const (
-	TextRole      Role = iota
-	CodeRole           // inside a closed code block, fences included
-	CommentRole        // an HTML comment block or a // line
-	FenceRole          // the opener or closer of a closed code block
-	PageBreakRole      // a standalone page break outside literal blocks
+	TextRole        Role = iota
+	CodeRole             // inside a closed code block, fences included
+	CommentRole          // an HTML comment block or a // line
+	FenceRole            // the opener or closer of a closed code block
+	PageBreakRole        // a standalone page break outside literal blocks
+	FootnoteDefRole      // a standalone footnote definition [^id]: content
 )
 
 // Roles classifies lines as LiteralLines does, telling code from comments.
@@ -91,6 +92,8 @@ func BlockRoles(lines []string) []Role {
 		case ordinaryLine:
 			if IsPageBreakLine(lines[i]) {
 				out[i] = PageBreakRole
+			} else if IsFootnoteDefLine(lines[i]) {
+				out[i] = FootnoteDefRole
 			}
 		}
 	}

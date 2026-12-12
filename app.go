@@ -44,6 +44,9 @@ type writingSettings struct {
 	showComments, colorizeQuotes         bool
 	highlightLine, breakMarks, lineRules bool
 	adjacentLinks                        bool
+	// Sidenote mode displays footnote definitions in an adjacent gutter.
+	sidenoteMode                  bool
+	sidenoteWidth, sidenoteHeight float64
 	// Then's manuscript paper (ManuscriptSettings, same defaults).
 	countWhitespace, countCode bool // 文字数の集計 (both on in Then)
 	manuscript                 bool
@@ -58,6 +61,7 @@ func defaultWritingSettings() writingSettings {
 		family: defaultFontLabel, headingFamily: "Noto Sans JP", size: 15, lineHeight: 1.82,
 		verticalWidth: 75, horizontalWidth: 75, typewriterPosition: 46,
 		typewriter: true, guide: true, showComments: true, adjacentLinks: true,
+		sidenoteWidth: float64(editor.DefaultSidenoteWidth), sidenoteHeight: float64(editor.DefaultSidenoteHeight),
 		msChars: 20, msLines: 20, msSize: 21, msGrid: true, msBoundaries: true,
 		countWhitespace: true, countCode: true,
 	}
@@ -152,6 +156,9 @@ func applyEditorSettings(ed *editor.Editor, applied *writingSettings, appliedZoo
 		BlockInset: float32(48 / zoom), HideComments: !s.showComments, ColorizeQuotes: s.colorizeQuotes,
 		HighlightLine: s.highlightLine, LineBreakMarks: s.breakMarks, LineRules: s.lineRules, Manuscript: manuscript,
 		Paged: s.paged, VerticalPageFlow: s.verticalPageFlow,
+		SidenoteMode:   s.sidenoteMode,
+		SidenoteWidth:  float32(s.sidenoteWidth / zoom),
+		SidenoteHeight: float32(s.sidenoteHeight / zoom),
 	})
 }
 

@@ -201,6 +201,7 @@ func (a *application) applyAllEditorSettings() {
 	if beside := a.besideTab(); beside != nil && beside.editor != nil {
 		a.applyTabSettings(beside)
 	}
+	a.applyMirrorSettings(a.active)
 }
 
 // scheduleWake runs autosaves/toasts/background timers on the UI thread after d.

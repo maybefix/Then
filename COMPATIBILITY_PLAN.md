@@ -1256,3 +1256,7 @@ MyGo Tester で、別タブで離す・操作を取り消す・背景タブを�
 2026年12月11日、選択中の行の再クリックと「選択解除」ボタンでプレビューを閉じられるようにした。プレビューは最大96 DIPで、長い文章は枠内でスクロールできる。パネルの残りの高さは一覧に使う。プレビューの高さ、両方の入口からの解除、選び直して挿入する操作を `TestTextTemplatePanelAndPalette` と PNG で確認した。 [選択中](.tmp/text-templates-preview-20261211/text-template-panel.png) · [選択解除後](.tmp/text-templates-preview-20261211/text-template-list-only.png)
 
 文章テンプレートのフォルダー順をライブラリごとに保存できるようにした。並べ替えモーダルの上下ボタンは「未分類」にも使える。順番を保存していないライブラリでは従来の表示順を使う。保存後はフォルダー名を変えても位置を保ち、新しいフォルダーを末尾に追加する。旧データの読み込み、保存とキャンセル、プルダウンへの反映は `TestTextTemplateFolderOrderStorage` と `TestTextTemplateFolderOrder` で確認した。 [並べ替え](.tmp/text-template-folder-order-20261211/text-template-folder-order.png)
+
+## 脚注と側注（2026年12月12日）
+
+固定版 `6b8766b` に脚注記法はなく、Go 独自の機能として追加した。脚注のない原稿では、投稿用テキスト・DOCX・Vivliostyle HTML の出力が固定版とバイト単位で一致することを既存の照合テストで確かめた。記法の解析・採番は `internal/notation/footnotes_test.go`、組版は `internal/vertical/footnotes_test.go`、側注の編集は `internal/editor/sidenote_windows_test.go`・`sidenote_app_windows_test.go`、出力は `internal/export/footnotes_test.go` で確かめた。PNG は `.tmp/sidenote-20261212/` と `.tmp/vivliostyle-footnotes-20261212/`。Windows 実機での側注の日本語 IME と WebView2 からの PDF 出力は未確認。

@@ -122,6 +122,7 @@ func (e *Editor) syncShared() {
 	e.syncedText = current
 	e.layout.Reset(current)
 	e.showSourceLine()
+	e.syncSidenoteSignals()
 	if e.geometry.Width > 0 {
 		if e.geometry.Paged {
 			e.sizePage()

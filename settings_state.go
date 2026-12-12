@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"thennative/internal/editor"
 	"thennative/internal/proofread"
 )
 
@@ -96,6 +97,9 @@ func (a *application) loadWritingSettings() {
 	s.highlightLine = st.settingBool("highlightCurrentLine", s.highlightLine)
 	s.colorizeQuotes = st.settingBool("colorizeJapaneseQuotes", s.colorizeQuotes)
 	s.showComments = st.settingBool("showComments", s.showComments)
+	s.sidenoteMode = st.settingBool("sidenoteMode", s.sidenoteMode)
+	s.sidenoteWidth = st.settingNumber("sidenoteWidth", s.sidenoteWidth, float64(editor.MinSidenoteWidth), float64(editor.MaxSidenoteWidth))
+	s.sidenoteHeight = st.settingNumber("sidenoteHeight", s.sidenoteHeight, float64(editor.MinSidenoteHeight), float64(editor.MaxSidenoteHeight))
 	s.adjacentLinks = st.settingBool("showAdjacentManuscriptLinks", s.adjacentLinks)
 	s.countWhitespace = st.settingBool("countWhitespace", s.countWhitespace)
 	s.countCode = st.settingBool("countCode", s.countCode)
@@ -188,7 +192,8 @@ func (a *application) storeWritingSettings() {
 		"smoothTypewriterScroll": s.smoothTypewriter,
 		"showTypewriterGuide":    s.guide, "showLineNumbers": s.numbers, "showLineRules": s.lineRules, "showLineBreakMarks": s.breakMarks,
 		"highlightCurrentLine": s.highlightLine, "colorizeJapaneseQuotes": s.colorizeQuotes,
-		"showComments": s.showComments, "showAdjacentManuscriptLinks": s.adjacentLinks, "countWhitespace": s.countWhitespace, "countCode": s.countCode,
+		"showComments": s.showComments, "sidenoteMode": s.sidenoteMode, "sidenoteWidth": s.sidenoteWidth, "sidenoteHeight": s.sidenoteHeight,
+		"showAdjacentManuscriptLinks": s.adjacentLinks, "countWhitespace": s.countWhitespace, "countCode": s.countCode,
 		"showStatusFilePath": a.showPath,
 	} {
 		st.setSetting(key, value)

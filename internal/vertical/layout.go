@@ -82,6 +82,12 @@ type paragraph struct {
 	table         *TableRow
 	ruleCandidate bool
 	pageBreak     bool
+	footnoteDef   *notation.FootnoteDefMatch
+	footnoteRefs  []notation.FootnoteRefSpan
+}
+
+func (p paragraph) hasFootnote() bool {
+	return p.footnoteDef != nil || len(p.footnoteRefs) > 0
 }
 
 // lineStyle is how Then's editor sets a paragraph within its line
@@ -153,7 +159,13 @@ type Layout struct {
 	// measures with, so a new font lays the text out again.
 	// HideComments folds comment lines away except the group at the caret.
 	HideComments bool
-	Measure      func(cluster string) float32
+	// HideFootnotes folds footnote definition lines out of the body flow (sidenote mode).
+	HideFootnotes   bool
+	footnotes       notation.FootnoteIndex
+	footnoteNumbers map[string]int
+	footnoteLines   int
+	openFootnote    int // One-based source line kept open in body while being typed there.
+	Measure         func(cluster string) float32
 	// MeasureStyled measures narrow cells in a heading or a bold span.
 	MeasureStyled func(cluster string, heading int, bold bool) float32
 	hadTables     bool
@@ -207,18 +219,24 @@ func (l *Layout) Reset(text ui.TextSnapshot) Work {
 	}
 	l.paragraphs = make([]paragraph, text.LineCount())
 	l.hints = 0
+	l.footnoteLines = 0
+	l.footnotes = notation.FootnoteIndex{}
+	l.footnoteNumbers = nil
 	l.prefix = make([]lineMetrics, text.LineCount()+1)
 	l.sourceFirst = min(l.sourceFirst, len(l.paragraphs))
 	l.sourceLast = min(l.sourceLast, len(l.paragraphs))
 	l.active = min(l.active, len(l.paragraphs))
-	return l.rebuild(text, 0, len(l.paragraphs), false, 0)
+	l.openFootnote = min(l.openFootnote, len(l.paragraphs))
+	return l.rebuild(text, 0, len(l.paragraphs), false, 0, true)
 }
 
 func (l *Layout) Update(text ui.TextSnapshot, change document.Change) Work {
 	first, oldEnd, newEnd := change.First, change.First+change.Old, change.First+change.New
 	rescan := false
 	changedAt := len(l.paragraphs)
-	if change.Old != change.New {
+	lineCountChanged := change.Old != change.New
+	hadFootnotes := l.footnoteLines > 0
+	if lineCountChanged {
 		changedAt = first
 		l.lineRevision++
 		old := l.paragraphs
@@ -226,6 +244,9 @@ func (l *Layout) Update(text ui.TextSnapshot, change document.Change) Work {
 		for _, p := range old[first:oldEnd] {
 			if p.hint.Relevant() {
 				l.hints--
+			}
+			if p.hasFootnote() {
+				l.footnoteLines--
 			}
 		}
 		l.paragraphs = make([]paragraph, text.LineCount())
@@ -245,12 +266,18 @@ func (l *Layout) Update(text ui.TextSnapshot, change document.Change) Work {
 		}
 		l.sourceFirst, l.sourceLast = moveSource(l.sourceFirst), moveSource(l.sourceLast)
 		l.active = moveSource(l.active)
+		if l.openFootnote > 0 {
+			l.openFootnote = moveSource(l.openFootnote)
+		}
 	}
-	return l.rebuild(text, first, newEnd, rescan, changedAt)
+	return l.rebuild(text, first, newEnd, rescan, changedAt, lineCountChanged && hadFootnotes)
 }
 
-func (l *Layout) rebuild(text ui.TextSnapshot, first, end int, rescan bool, changedAt int) Work {
+func (l *Layout) rebuild(text ui.TextSnapshot, first, end int, rescan bool, changedAt int, footnotesDirty bool) Work {
 	work := Work{Paragraphs: end - first}
+	if rescan {
+		footnotesDirty = true
+	}
 	for i := first; i < end; i++ {
 		before := l.lineMetrics(i)
 		old := l.paragraphs[i]
@@ -264,6 +291,17 @@ func (l *Layout) rebuild(text ui.TextSnapshot, first, end int, rescan bool, chan
 			if p.hint.Relevant() {
 				l.hints++
 			}
+		}
+		if old.hasFootnote() != p.hasFootnote() {
+			if old.hasFootnote() {
+				l.footnoteLines--
+			}
+			if p.hasFootnote() {
+				l.footnoteLines++
+			}
+			footnotesDirty = true
+		} else if p.hasFootnote() {
+			footnotesDirty = true
 		}
 		l.paragraphs[i] = p
 		if before != l.lineMetrics(i) {
@@ -288,9 +326,21 @@ func (l *Layout) rebuild(text ui.TextSnapshot, first, end int, rescan bool, chan
 				p.role = roles[i]
 			}
 			p.literal = p.role != notation.TextRole
+			if p.hasFootnote() {
+				footnotesDirty = true
+			}
 			if before != l.lineMetrics(i) {
 				changedAt = min(changedAt, i)
 			}
+		}
+	}
+	if footnotesDirty {
+		changedAt = min(changedAt, l.refreshFootnotes(text, first, end))
+	}
+	if l.openFootnote > 0 {
+		if l.openFootnote > len(l.paragraphs) || !l.isFootnoteDef(l.openFootnote-1) {
+			changedAt = min(changedAt, max(0, l.openFootnote-1))
+			l.openFootnote = 0
 		}
 	}
 	changedAt = min(changedAt, l.updateCommentGroup())
@@ -299,6 +349,101 @@ func (l *Layout) rebuild(text ui.TextSnapshot, first, end int, rescan bool, chan
 	}
 	l.updatePrefix(changedAt)
 	return work
+}
+
+func (l *Layout) refreshFootnotes(text ui.TextSnapshot, touchedFirst, touchedEnd int) int {
+	changedAt := len(l.paragraphs)
+	if l.footnoteLines <= 0 {
+		l.footnotes = notation.FootnoteIndex{}
+		l.footnoteNumbers = nil
+		return changedAt
+	}
+	oldNums := l.footnoteNumbers
+	l.footnotes = notation.BuildFootnoteIndex(len(l.paragraphs), func(line int) (*notation.FootnoteDefMatch, []notation.FootnoteRefSpan, bool) {
+		p := &l.paragraphs[line]
+		if p.literal || p.hint.SlashComment() || p.pageBreak {
+			return nil, nil, true
+		}
+		return p.footnoteDef, p.footnoteRefs, false
+	})
+	var newNums map[string]int
+	for _, entry := range l.footnotes.Ordered {
+		if entry.Number > 0 {
+			if newNums == nil {
+				newNums = make(map[string]int)
+			}
+			newNums[entry.ID] = entry.Number
+		}
+	}
+	l.footnoteNumbers = newNums
+	for i := range l.paragraphs {
+		p := &l.paragraphs[i]
+		if !p.hasFootnote() || p.literal || p.hint.SlashComment() {
+			continue
+		}
+		needsRedecorate := false
+		if p.footnoteDef != nil {
+			id := p.footnoteDef.ID
+			if oldNums[id] != newNums[id] || (i >= touchedFirst && i < touchedEnd && newNums[id] != oldNums[id]) {
+				needsRedecorate = true
+			}
+			// A freshly laid out definition line might have had stale/zero number before BuildFootnoteIndex.
+			if i >= touchedFirst && i < touchedEnd && newNums[id] > 0 {
+				needsRedecorate = true
+			}
+		}
+		for _, ref := range p.footnoteRefs {
+			if oldNums[ref.ID] != newNums[ref.ID] || (i >= touchedFirst && i < touchedEnd && newNums[ref.ID] != oldNums[ref.ID]) {
+				needsRedecorate = true
+				break
+			}
+			if i >= touchedFirst && i < touchedEnd && newNums[ref.ID] > 0 {
+				needsRedecorate = true
+				break
+			}
+		}
+		if needsRedecorate {
+			before := l.lineMetrics(i)
+			l.redecorate(text.Line(i), i)
+			if before != l.lineMetrics(i) {
+				changedAt = min(changedAt, i)
+			}
+		}
+	}
+	return changedAt
+}
+
+func (l *Layout) redecorate(text string, index int) {
+	p := &l.paragraphs[index]
+	source := p.raw.cells
+	if p.headingSource != nil {
+		source = p.headingSource.cells
+	}
+	cells := decorate(text, source, p.runes, l.horizontal, l.footnoteNumbers)
+	if l.MeasureStyled != nil {
+		for i := range cells {
+			cell := &cells[i]
+			if cell.Width > 0 && cell.Decoration != nil && cell.Decoration.Bold {
+				cell.Width = l.MeasureStyled(cell.Text, l.headingFace(p.heading), true)
+			}
+		}
+	}
+	var hiddenPrefix int
+	if p.heading != 0 {
+		_, prefix, _ := notation.ParseHeadingLine(text)
+		cells, hiddenPrefix = hideHeadingPrefix(source, cells, prefix)
+	} else if p.style.prefix != 0 {
+		cells, hiddenPrefix = hideHeadingPrefix(p.raw.cells, cells, p.style.prefix)
+	}
+	if cells != nil && l.Manuscript {
+		latinCells(cells)
+	}
+	if cells != nil {
+		first, rest := p.style.capacity(l.rows[p.heading])
+		p.formatted = &lineLayout{cells, wrap(cells, first, rest, l.Manuscript), hiddenPrefix}
+	} else {
+		p.formatted = nil
+	}
 }
 
 func (l *Layout) updatePrefix(first int) {
@@ -374,9 +519,87 @@ func (l *Layout) visibleLine(index int) lineLayout {
 	return p.sourceLine()
 }
 
+func (l *Layout) isFootnoteDef(index int) bool {
+	if index < 0 || index >= len(l.paragraphs) {
+		return false
+	}
+	p := &l.paragraphs[index]
+	return p.footnoteDef != nil && !p.literal && !p.hint.SlashComment()
+}
+
+// Footnotes returns the resolved document-level footnote AST.
+func (l *Layout) Footnotes() *notation.FootnoteIndex { return &l.footnotes }
+
+// HasFootnotes reports whether the document contains any footnote references or definitions.
+func (l *Layout) HasFootnotes() bool { return l.footnotes.HasFootnotes() }
+
+// IsFootnoteDefLine reports whether the 0-based source line is a footnote definition.
+func (l *Layout) IsFootnoteDefLine(line int) bool { return l.isFootnoteDef(line) }
+
+// OpenFootnoteLine returns the 0-based source line kept unfolded while typed directly in the body, or -1.
+func (l *Layout) OpenFootnoteLine() int { return l.openFootnote - 1 }
+
+// SetOpenFootnote keeps one footnote definition line unfolded while the user types it directly in the body.
+// Pass -1 to clear.
+func (l *Layout) SetOpenFootnote(line int) {
+	next := 0
+	if line >= 0 && line < len(l.paragraphs) && l.isFootnoteDef(line) {
+		next = line + 1
+	}
+	if l.openFootnote == next {
+		return
+	}
+	first := len(l.paragraphs)
+	if l.openFootnote > 0 {
+		first = min(first, l.openFootnote-1)
+	}
+	if next > 0 {
+		first = min(first, next-1)
+	}
+	l.openFootnote = next
+	if len(l.paragraphs) != 0 && first < len(l.paragraphs) {
+		l.updatePrefix(first)
+	}
+}
+
+// FootnoteDefGroup returns contiguous folded footnote definition lines around line,
+// as a zero-based half-open range.
+func (l *Layout) FootnoteDefGroup(line int) (from, to int) {
+	if !l.HideFootnotes || line < 0 || line >= len(l.paragraphs) || !l.isFootnoteDef(line) || line+1 == l.openFootnote {
+		return 0, 0
+	}
+	from, to = line, line+1
+	for from > 0 && l.isFootnoteDef(from-1) && from != l.openFootnote {
+		from--
+	}
+	for to < len(l.paragraphs) && l.isFootnoteDef(to) && to+1 != l.openFootnote {
+		to++
+	}
+	return from, to
+}
+
+// SetHideFootnotes folds or unfolds footnote definitions in the body flow (sidenote mode).
+func (l *Layout) SetHideFootnotes(hide bool) {
+	if l.HideFootnotes != hide {
+		l.HideFootnotes = hide
+		if !hide {
+			l.openFootnote = 0
+		}
+		if len(l.paragraphs) != 0 {
+			l.updatePrefix(0)
+		}
+	}
+}
+
 func (l *Layout) folded(index int) bool {
-	return l.HideComments && l.role(index) == "comment" &&
-		(index < l.openComments[0] || index >= l.openComments[1])
+	if l.HideComments && l.role(index) == "comment" &&
+		(index < l.openComments[0] || index >= l.openComments[1]) {
+		return true
+	}
+	if l.HideFootnotes && l.isFootnoteDef(index) && index+1 != l.openFootnote {
+		return true
+	}
+	return false
 }
 
 // CommentGroup returns the contiguous comment lines around line, as a
@@ -463,6 +686,11 @@ func (p paragraph) sourceLine() lineLayout {
 func (l *Layout) lay(text string) paragraph {
 	rows, horizontal, manuscript, measure := l.rows, l.horizontal, l.Manuscript, l.Measure
 	p := paragraph{hint: notation.Hint(text), pageBreak: notation.IsPageBreakLine(text)}
+	if def, ok := notation.ParseFootnoteDef(text); ok {
+		p.footnoteDef = &def
+	} else if !p.pageBreak {
+		p.footnoteRefs = notation.FootnoteRefsInLine(text)
+	}
 	var s string
 	for rest, state := text, -1; rest != ""; {
 		s, rest, _, state = uniseg.FirstGraphemeClusterInString(rest, state)
@@ -513,7 +741,7 @@ func (l *Layout) lay(text string) paragraph {
 		first, rest := p.style.capacity(rows[level])
 		p.headingSource = &lineLayout{cells: source, columns: wrap(source, first, rest, manuscript)}
 	}
-	cells := decorate(text, source, p.runes, horizontal)
+	cells := decorate(text, source, p.runes, horizontal, l.footnoteNumbers)
 	if l.MeasureStyled != nil {
 		for i := range cells {
 			cell := &cells[i]
@@ -614,6 +842,9 @@ func (l *Layout) ClusterStart(text ui.TextSnapshot, index int) int {
 }
 
 func allowed(before, after Cell) bool {
+	if after.Decoration != nil && after.Decoration.FootnoteRef != nil {
+		return false
+	}
 	left, _ := utf8.DecodeRuneInString(before.Text)
 	right, _ := utf8.DecodeRuneInString(after.Text)
 	// A Latin word or a number stays on one line where it fits.
@@ -895,8 +1126,27 @@ func (l *Layout) LocateStart(text ui.TextSnapshot, index int) (column, row int) 
 }
 
 func (l *Layout) locate(text ui.TextSnapshot, pos Position, nearest bool) (column, row int) {
+	if l.Columns() == 0 {
+		return 0, 0
+	}
 	index := max(0, min(pos.Index, text.Len()))
 	line := text.LineAt(index)
+	if l.folded(line) {
+		for next := line + 1; next < len(l.paragraphs); next++ {
+			if !l.folded(next) {
+				return l.prefix[next].count, 0
+			}
+		}
+		for prev := line - 1; prev >= 0; prev-- {
+			if !l.folded(prev) {
+				p := l.visibleLine(prev)
+				lastCol := len(p.columns) - 1
+				which := p.columns[lastCol]
+				return l.prefix[prev].count + lastCol, which.end - which.start
+			}
+		}
+		return 0, 0
+	}
 	a, _ := text.LineRange(line)
 	p := l.visibleLine(line)
 	local := index - a
@@ -934,11 +1184,33 @@ func (l *Layout) Boundary(text ui.TextSnapshot, index, direction int) int {
 		if i < len(cells) && local > 0 {
 			return a + cells[i].Start
 		}
+		if l.HideFootnotes && line > 0 && l.isFootnoteDef(line-1) && line != l.openFootnote {
+			prev := line - 1
+			for prev >= 0 && l.isFootnoteDef(prev) && prev+1 != l.openFootnote {
+				prev--
+			}
+			if prev < 0 {
+				return a
+			}
+			_, prevEnd := text.LineRange(prev)
+			return prevEnd
+		}
 		return max(0, index-1)
 	}
 	i := sort.Search(len(cells), func(i int) bool { return cells[i].End > local })
 	if index < z && i < len(cells) {
 		return a + cells[i].End
+	}
+	if l.HideFootnotes && line+1 < len(l.paragraphs) && l.isFootnoteDef(line+1) && line+2 != l.openFootnote {
+		next := line + 1
+		for next < len(l.paragraphs) && l.isFootnoteDef(next) && next+1 != l.openFootnote {
+			next++
+		}
+		if next >= len(l.paragraphs) {
+			return z
+		}
+		nextStart, _ := text.LineRange(next)
+		return nextStart
 	}
 	return min(text.Len(), index+1)
 }

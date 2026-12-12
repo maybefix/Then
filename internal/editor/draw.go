@@ -33,6 +33,11 @@ func (e *Editor) draw(p *ui.Painter, bounds ui.Rect, focused bool, theme *ui.The
 		}
 		p.Fill(guide, theme.Accent.Alpha(.10), 0)
 	}
+	if e.layout.Columns() == 0 {
+		e.stats.Draw, e.stats.DrawOK = start.Elapsed()
+		e.stats.DrawCells = 0
+		return
+	}
 	first, end := g.Visible(clip, e.layout.Columns())
 	if g.Paged {
 		first, end = e.pages.lineRange()
@@ -48,6 +53,8 @@ func (e *Editor) draw(p *ui.Painter, bounds ui.Rect, focused bool, theme *ui.The
 	var links []paintedLink
 	var quotes [][2]int
 	var images []notation.ImageSpan
+	var lineFootnoteRefs []notation.FootnoteRefSpan
+	var lineFootnoteDef *notation.FootnoteDefNode
 	caretColumn := -1
 	highlight := e.highlightLine && (!e.continuousMode || focused)
 	if focused || highlight {
@@ -82,6 +89,18 @@ func (e *Editor) draw(p *ui.Painter, bounds ui.Rect, focused bool, theme *ui.The
 			links = links[:0]
 			for _, link := range e.linksOnLine(snapshot, sourceStart) {
 				links = append(links, paintedLink{link, e.links.index != nil && e.links.index.CandidateCount(link) != 1})
+			}
+			lineFootnoteRefs = lineFootnoteRefs[:0]
+			lineFootnoteDef = nil
+			if e.layout.HasFootnotes() {
+				lineIdx := snapshot.LineAt(sourceStart)
+				idx := e.layout.Footnotes()
+				lineFootnoteDef = idx.DefByLine[lineIdx]
+				for _, ref := range idx.Refs {
+					if ref.Line == lineIdx {
+						lineFootnoteRefs = append(lineFootnoteRefs, notation.FootnoteRefSpan{ID: ref.ID, Start: ref.Start, End: ref.End})
+					}
+				}
 			}
 		}
 		glyphs := &e.glyphs
@@ -201,12 +220,24 @@ func (e *Editor) draw(p *ui.Painter, bounds ui.Rect, focused bool, theme *ui.The
 				}
 				p.Fill(ground, ink.Alpha(.06), 0)
 			}
+			if deco != nil && deco.FootnoteRef != nil {
+				e.drawFootnoteRefCell(p, rect, size, cell.Text, deco.FootnoteRef.ID, accent, theme)
+				count++
+				continue
+			}
+			if deco != nil && deco.FootnoteDef != nil {
+				e.drawFootnoteDefCell(p, rect, size, cell.Text, deco.FootnoteDef.ID, deco.FootnoteDef.Number, accent, theme)
+				count++
+				continue
+			}
 			if strings.TrimSpace(cell.Text) != "" {
 				color := ink
 				switch {
 				case column.Role == "comment" || column.Role == "fence" || column.PageBreak:
 					color = theme.TextMuted
 				case deco != nil && deco.Note:
+					color = accent
+				case inFootnoteSource(lineFootnoteRefs, lineFootnoteDef, cell.Start):
 					color = accent
 				case inImage(images, start):
 					// .mk-image: muted with a dotted underline, kept as typed.
@@ -530,4 +561,72 @@ func (e *Editor) drawLineNumber(p *ui.Painter, bounds, r ui.Rect, line int, colo
 		x, y = inlineStart-width-10, r.Y+r.H/2+3
 	}
 	p.Glyphs(glyphs, x+bounds.X, y+bounds.Y, color)
+}
+
+func inFootnoteSource(refs []notation.FootnoteRefSpan, def *notation.FootnoteDefNode, local int) bool {
+	if def != nil && local < def.PrefixRunes {
+		return true
+	}
+	for _, r := range refs {
+		if local >= r.Start && local < r.End {
+			return true
+		}
+	}
+	return false
+}
+
+func (e *Editor) drawFootnoteRefCell(p *ui.Painter, rect ui.Rect, baseSize float32, label, id string, accent s.Color, theme *ui.Theme) {
+	highlighted := e.isHighlightedFootnote(id)
+	numSize := max(8.5, baseSize*.62)
+	font := ui.Font{Family: e.glyphs.font.Family, Size: numSize, Weight: 650}
+	glyphs := ui.Shape(label, font)
+	w := float32(0)
+	for _, g := range glyphs {
+		w = max(w, g.X+g.Advance)
+	}
+	if e.geometry.Horizontal {
+		// Superscript raised toward the top of the base character em.
+		top := rect.Y + (rect.H-baseSize)/2 - numSize*.14
+		cx := rect.X + rect.W/2
+		if highlighted {
+			pill := ui.Rect{X: cx - w/2 - 3, Y: top - 1, W: w + 6, H: numSize + 3}
+			p.Fill(pill, accent.Alpha(.18), 3)
+		}
+		p.Glyphs(glyphs, cx-w/2, top+numSize*.86, accent)
+		return
+	}
+	// Vertical writing: upright small superscript shifted slightly toward the right edge of the column.
+	cx := rect.X + rect.W/2 + baseSize*.24
+	cy := rect.Y + rect.H/2
+	if highlighted {
+		pill := ui.Rect{X: cx - w/2 - 3, Y: cy - numSize/2 - 1, W: w + 6, H: numSize + 3}
+		p.Fill(pill, accent.Alpha(.18), 3)
+	}
+	p.Glyphs(glyphs, cx-w/2, cy+numSize*.36, accent)
+}
+
+func (e *Editor) drawFootnoteDefCell(p *ui.Painter, rect ui.Rect, baseSize float32, label, id string, number int, accent s.Color, theme *ui.Theme) {
+	highlighted := e.isHighlightedFootnote(id)
+	numSize := max(9, baseSize*.72)
+	font := ui.Font{Family: e.glyphs.font.Family, Size: numSize, Weight: 650}
+	glyphs := ui.Shape(label, font)
+	w := float32(0)
+	for _, g := range glyphs {
+		w = max(w, g.X+g.Advance)
+	}
+	color := theme.TextMuted
+	bg := theme.TextMuted.Alpha(.10)
+	if number > 0 {
+		color = accent
+		bg = accent.Alpha(.10)
+	}
+	if highlighted {
+		bg = accent.Alpha(.20)
+	}
+	pillW := max(w+6, numSize*1.25)
+	pillH := numSize + 4
+	cx := rect.X + rect.W/2
+	cy := rect.Y + rect.H/2
+	p.Fill(ui.Rect{X: cx - pillW/2, Y: cy - pillH/2, W: pillW, H: pillH}, bg, 3)
+	p.Glyphs(glyphs, cx-w/2, cy+numSize*.36, color)
 }

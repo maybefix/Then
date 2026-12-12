@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"thennative/internal/editor"
 	"thennative/internal/platform"
 )
 
@@ -662,6 +663,26 @@ func (a *application) writingSupportSettings() {
 	ui.Text("鉤括弧を含む会話文を落ち着いた色で表示します").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 	ui.Checkbox(bindField(&s.showComments, applySupport), "コメントを表示")
 	ui.Text("行頭が // の行と <!-- --> で囲んだ行。オフにすると畳みます（Ctrl+Shift+/）").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
+	sidenoteSig := bindField(&s.sidenoteMode, applySupport)
+	ui.Checkbox(sidenoteSig, "側注モード")
+	ui.Show(func() bool { return sidenoteSig.Get() }, func() {
+		snWidthSig := bindField(&s.sidenoteWidth, applySupport)
+		ui.Column().Key("sidenote-width").Style(style.Width(style.Fill), style.Gap(4), style.Padding(0, 0, 0, 26)).Children(func() {
+			ui.Text(func() string {
+				return fmt.Sprintf("側注ガターの幅（横書き） %.0fpx", snWidthSig.Get())
+			})
+			ui.StepSlider(snWidthSig, float64(editor.MinSidenoteWidth), float64(editor.MaxSidenoteWidth), 10).
+				Style(style.Width(style.Fill)).Label("側注ガターの幅（横書き）")
+		})
+		snHeightSig := bindField(&s.sidenoteHeight, applySupport)
+		ui.Column().Key("sidenote-height").Style(style.Width(style.Fill), style.Gap(4), style.Padding(0, 0, 0, 26)).Children(func() {
+			ui.Text(func() string {
+				return fmt.Sprintf("側注ガターの高さ（縦書き） %.0fpx", snHeightSig.Get())
+			})
+			ui.StepSlider(snHeightSig, float64(editor.MinSidenoteHeight), float64(editor.MaxSidenoteHeight), 10).
+				Style(style.Width(style.Fill)).Label("側注ガターの高さ（縦書き）")
+		})
+	})
 	ui.Checkbox(bindField(&s.adjacentLinks, applySupport), "前後の原稿へのリンクを表示")
 	ui.Text("本文の先頭・末尾に同じ作品の前後ファイルへの移動リンクを表示します").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 	ui.Box().Style(style.Height(1), style.Width(style.Fill), style.Background(style.Palette.Border))

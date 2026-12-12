@@ -104,6 +104,10 @@
 
 ## 現在地（2026年12月12日）
 
+- Vivliostyle（PDF）出力の脚注組版を実装した（`internal/export/types.go`・`internal/export/vivliostyle.go`・`internal/export/footnotes_test.go`・`export_screen.go`・`export_windows_test.go`）。出力設定の「本文」に「脚注の配置（ページ脚注／章末注／巻末注、既定はページ脚注）」を追加。ページ脚注は CSS GCPM の `float: footnote` / `@footnote` で横書きはページ下端・縦書きはページ左端へ区切り線・ぶら下げインデント付きで自動配置し、縦書き参照記号は縦中横の上付き、行頭禁則（`&#x2060;`）および複数回参照の重複防止に対応。脚注なし原稿の Tauri バイト一致は維持。実 Vivliostyle＋pdfium の PNG（`.tmp/vivliostyle-footnotes-20261212/`）で確認。
+
+- 脚注記法（`[^識別子]`・`[^識別子]: 内容`）および側注モードを実装した（`internal/notation/footnotes.go`・`internal/vertical/layout.go`・`internal/vertical/notation.go`・`internal/editor/sidenote.go`・`settings.go`・`settings_state.go`・`table_palette.go`・`internal/export/`）。参照順の自動採番（数字 ID の出現順自動振り直し＋末尾定義行ソート、カット＆ペースト途中の保護）・孤立定義行の安全な削除・側注モード ON 時の脚注挿入で本文スクロールを保持したままガターへフォーカス移動・複数箇所参照・任意位置定義・ルビ／傍点／縦中横との併用・行頭禁則・ガター内直接編集＋日本語 IME＋本文と共通の Undo/Redo・脚注番号⇔側注の双方向ジャンプ・ドラッグおよび設定からのガター寸法変更・コマンドパレットおよび設定「執筆サポート」からの切替・既存エクスポート（投稿用テキスト／DOCX／Vivliostyle HTML）との整合性を実装。Go テストおよび PNG 8 枚（`.tmp/sidenote-20261212/`）で確認。最新の Windows x64 EXE・インストーラーは `dist/sidenote-20261212/`。
+
 - Ivory を白い原稿面と無彩色の操作面に変更し、表示名を Monochrome に改めた。保存済みのテーマ ID は `tui-ivory-light`。選択中のタブとフォーカス中の原稿・パネルをチャコールの枠で示す。
 
 - ファイルツリーは案1を採用し、字数を右揃え、進捗アイコンを同じ大きさで配置した。未着手のファイルの○はホバー・フォーカス時に出す。行メニューは操作中の行の名前欄の後ろに出す。設定「ファイルと起動」で、ファイルの字数をホバー・選択・フォーカス中だけの表示に切り替えられる（既定オフ）。
@@ -121,6 +125,8 @@
 - TUI風の Ivory（ライト）と Plum（ダーク）をテーマ一覧に追加した。小さい角丸と細い枠を使い、選択中のタブとフォーカス中の原稿・パネルをアクセント色で囲む。Windows Tester の PNG は `.tmp/tui-themes-20261212/`。
 
 - 独立行の `[(pb)]` と `［＃改ページ］` を実装した。縦書き・横書きのページ表示、スクロール表示の区切り線、文字数、コマンドパレットと右クリックからの挿入、Vivliostyle・PDF・DOCX・推定ページ数・目次に反映する。連続命令とファイル境界の改ページはまとめる。見開きオフの DOCX で目次後に空白ページが入る問題を修正した。Word 実機で縦書き・横書き、複数ページの目次、奇偶別の柱とノンブルを確認した。見開きオフでは目次の次に本文が1ページから始まり、本文の空白は奇偶調整が必要な場合だけ入る。確認記録は `.tmp/word-facing-fix-20261212/`。
+
+- 校正パネルのスクロールが極端に重くなる不具合を修正した（`proofread_panel.go`・`proofread_windows_test.go`）。`proofreadPanelView` が `ui.Dynamic` 内で `p.bodyScroll.Y()`（リアクティブ読取り）と `p.bodyScroll.ScrollTo(...)` を呼んでいたため、スクロールのたびに `ui.Dynamic` が発火して全指摘カードの再生成・再計測が走り、さらに `ScrollTo` でスクロール進行が阻害されていた。MyGo 1.0 では `TrackScroll(p.bodyScroll)` が `Peek()` で位置を自動復元するため冗長な読取り・復元コードを削除。48件指摘の 8 ステップスクロールで `Made=7376 → 0`・`Measured=18472 → 0`・`Arranged=3800 → 0`、および `bumpPanels()` 後のスクロール位置維持を `TestProofreadPanelScrollRetainedWorkBudget` と PNG（`.tmp/proofread-scroll-20261211/proofread-scroll.png`）で確認。最新の Windows x64 セットアップ EXE（全プラットフォームビルド含む）は `dist/proofread-scroll-fix-20261211/`。
 
 - 全 66 テーマ（大角丸ピル型・直角・暖色・ダーク・グラデーション・Fluent/Acrylic）で文章テンプレートパネルおよびアイデア返信カードのデザインが破綻しないよう統一修正した（`text_templates.go`・`ideas.go`・`text_templates_windows_test.go`）。カードに `radiusCard`、内側プレビュー・入力枠に同心角丸 `min(radiusControl, card-4)`、全ボタン・ダイアログに `radiusBtn` / `radiusControl` / `shadowModal` を適用し、固定の青グレー（`panelTheme().secondary`/`faint`）を `s.Palette.TextMuted` 系へ置換して暖色・モノクロ・ダークに完全追従。さらに `actionGrad` 付きテーマのプライマリボタン（挿入・保存・作成）にグラデーション＋`actionText` を適用し、展開カードの左縦棒をアクセント色アイコンへ変更。アイデア返信カードの縦ガイド線もカード外側のインデント領域へ移動して大角丸からのはみ出しを解消した。全パッケージテストおよび代表 8 テーマ（`default`・`standard`・`coral-light`・`drive-light`・`blue-sky-dark`・`promise-light`・`rose-dark`・`fluent-dark`）の PNG（`.tmp/theme-matrix-20261211/`）で確認。最新の Windows x64 セットアップ EXE は `dist/text-template-all-themes-20261211/`。
 
@@ -263,3 +269,4 @@
 7. タブを最上段にした試作版を Windows 実機で確認する。既存テーマのタブとパンくず、タブの切替、狭いウィンドウでのパネル操作と原稿保存・保存点の表示を確認する。
 8. 同じ試作版で、アイデアパネルを狭くしたときのタブの収まりと、開いた検索欄への日本語 IME 入力を確認する。
 9. 実際の作品で、狭いファイルツリーの原稿名と、字数表示の設定を切り替えた際の見やすさを確認する。
+10. 脚注・側注を作品で確認する。Windows で側注の日本語 IME と、WebView2 プレビューからの縦書き・横書き PDF 出力を試す。脚注・側注の作業ツリー差分は別途コミットする。
