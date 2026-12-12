@@ -156,6 +156,8 @@ func (a *application) hidePanel(panel *panelWindow, status panelStatus) {
 }
 
 func (a *application) panelTaskbar() {
+	const iconWidth, taskGap, padding = float32(30), float32(4), float32(4)
+	const glyphWidth, glyphGap, labelSize = float32(14), float32(5), float32(11)
 	c := ui.Current()
 	p := &a.panels
 	t, colors := c.Theme(), panelTheme()
@@ -163,13 +165,18 @@ func (a *application) panelTaskbar() {
 	if p.taskScroll == nil {
 		p.taskScroll = ui.NewScrollState()
 	}
-	items := a.taskPanelItems()
-	taskWidth := float32(0)
-	for _, item := range items {
-		if item.panel.status != panelClosed {
-			taskWidth += item.taskWidth + 4
-		}
+	items := slices.DeleteFunc(a.taskPanelItems(), func(item panelItem) bool { return item.panel.status == panelClosed })
+	widthAvailable := func() float32 { return c.Size().Get().Width * .43 }
+	labelWidths := make([]float32, len(items))
+	gaps := float32(max(0, len(items)-1)) * taskGap
+	labelStripWidth := gaps
+	labelStyle := s.Of(s.Font(t.Font), s.FontSize(labelSize))
+	for i, item := range items {
+		textWidth := float32(math.Ceil(float64(ui.ShapeText(item.title, labelStyle, 0).Width)))
+		labelWidths[i] = max(iconWidth, textWidth+glyphWidth+glyphGap+2*padding+3)
+		labelStripWidth += labelWidths[i]
 	}
+	showLabels := ui.NewMemo(func() bool { return a.showPanelTaskbarLabels() && labelStripWidth <= widthAvailable() })
 	taskbar := ui.Row().Key("panel switches").Style(s.MinWidth(0), s.Height(s.Fill), s.Gap(4), s.Align(s.Center))
 	taskbar.Children(func() {
 		const launcherLabel = "パネル一覧"
@@ -248,8 +255,12 @@ func (a *application) panelTaskbar() {
 				}
 			})
 		}, ui.Placement{Side: ui.SideTop, Align: s.Start, Offset: 5})
-		scroller := ui.ScrollView().Key("panel switch scroller").Style(s.Direction(s.Horizontal), s.Width(s.Px(taskWidth)),
-			s.MaxWidth(func() s.Length { return s.Px(c.Size().Get().Width * .43) }), s.Height(s.Fill), s.Overflow(s.ScrollX)).
+		scroller := ui.ScrollView().Key("panel switch scroller").Style(s.Direction(s.Horizontal), s.Width(func() s.Length {
+			if showLabels.Get() {
+				return s.Px(labelStripWidth)
+			}
+			return s.Px(float32(len(items))*iconWidth + gaps)
+		}), s.MaxWidth(func() s.Length { return s.Px(widthAvailable()) }), s.Height(s.Fill), s.Overflow(s.ScrollX)).
 			ScrollbarAxes(false, false).TrackScroll(p.taskScroll)
 		scroller.OnScroll(func(ev ui.ScrollEvent) bool {
 			if ev.Mods&(ui.Ctrl|ui.Shift) != 0 || abs32(ev.DX) >= abs32(ev.DY) || p.taskScroll.MaxX() == 0 {
@@ -259,19 +270,15 @@ func (a *application) panelTaskbar() {
 			return true
 		})
 		scroller.Children(func() {
-			ui.Row().Style(s.Height(s.Fill), s.Gap(4), s.Align(s.Center)).Children(func() {
-				for _, item := range items {
-					item := item
+			ui.Row().Style(s.Height(s.Fill), s.Gap(taskGap), s.Align(s.Center)).Children(func() {
+				for i, item := range items {
 					panel := item.panel
-					if panel.status == panelClosed {
-						continue
-					}
 					shown := panel.status == panelOpen
 					state, ink := "（最小化中）", s.Palette.TextMuted
 					if shown {
 						state, ink = "（表示中）", s.Palette.Text
 					}
-					taskAttrs := []s.Attr{s.Gap(5)}
+					taskAttrs := []s.Attr{s.Gap(glyphGap), s.Padding(0, padding)}
 					switch {
 					case a.palette.defaultFolio:
 						taskAttrs = append(taskAttrs, s.Radius(5), s.Padding(0, 4), s.BorderWidth(1))
@@ -291,8 +298,14 @@ func (a *application) panelTaskbar() {
 					if a.palette.defaultFolio || a.palette.fluent {
 						taskH = 21
 					}
-					task := panelButton(item.title+state, item.taskWidth, taskH, disabled).Key(panel).
+					task := panelButton(item.title+state, 0, taskH, disabled).Key(panel).
 						Expanded(shown).Style(taskAttrs...)
+					task.Style(s.Width(func() s.Length {
+						if showLabels.Get() {
+							return s.Px(labelWidths[i])
+						}
+						return s.Px(iconWidth)
+					}))
 					if a.palette.defaultFolio && shown {
 						accent := s.Palette.Accent
 						task.Draw(func(p *ui.Painter, r ui.Rect) { defaultFolioPill(p, r, accent, true) })
@@ -313,10 +326,9 @@ func (a *application) panelTaskbar() {
 						} else {
 							panelIcon(item.icon, 14, ink)
 						}
-						ui.Text(item.title).Style(s.FontSize(11), s.TextColor(ink), s.SingleLine(true), s.Ellipsis("…"), s.Shrink(1), s.MinWidth(0)).Role(ui.RoleNone)
-						if !shown {
-							panelIcon("minus", 9, ink)
-						}
+						ui.Show(showLabels.Get, func() {
+							ui.Text(item.title).Style(s.FontSize(labelSize), s.TextColor(ink), s.SingleLine(true), s.NoShrink(true)).Role(ui.RoleNone)
+						})
 						if shown && a.palette.topbarAccentGrad != nil {
 							ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0), s.Height(2), ui.GradientFill(*a.palette.topbarAccentGrad))
 						}
@@ -330,35 +342,41 @@ func (a *application) panelTaskbar() {
 				}
 			})
 		})
-		var anyOpen, canRestore bool
+	})
+}
+
+func (a *application) panelToggleAll() {
+	items := a.taskPanelItems()
+	p := &a.panels
+	disabled := a.navigationDisabled()
+	var anyOpen, canRestore bool
+	for _, item := range items {
+		anyOpen = anyOpen || item.panel.status == panelOpen
+		canRestore = canRestore || item.panel.restore
+	}
+	label, symbol := "パネルを一括最小化", "collapse"
+	if canRestore {
+		label, symbol = "パネルを一括復元", "restore"
+	}
+	panelIconButton(symbol, label, 24, 23, 0, disabled || !anyOpen && !canRestore, false).OnClick(func() {
+		front := p.front()
 		for _, item := range items {
-			anyOpen = anyOpen || item.panel.status == panelOpen
-			canRestore = canRestore || item.panel.restore
-		}
-		label, symbol := "パネルを一括最小化", "collapse"
-		if canRestore {
-			label, symbol = "パネルを一括復元", "restore"
-		}
-		panelIconButton(symbol, label, 24, 23, 0, disabled || !anyOpen && !canRestore, false).OnClick(func() {
-			front := p.front()
-			for _, item := range items {
-				panel := item.panel
-				if canRestore {
-					if panel.restore {
-						panel.status, panel.restore = panelOpen, false
-						p.raise(panel)
-					}
-				} else if panel.status == panelOpen {
-					a.hidePanel(panel, panelMinimized)
-					panel.restore = true
+			panel := item.panel
+			if canRestore {
+				if panel.restore {
+					panel.status, panel.restore = panelOpen, false
+					p.raise(panel)
 				}
+			} else if panel.status == panelOpen {
+				a.hidePanel(panel, panelMinimized)
+				panel.restore = true
 			}
-			if front != nil && front.status == panelOpen {
-				p.raise(front)
-			}
-			a.bumpDock()
-			a.bumpPanels()
-		})
+		}
+		if front != nil && front.status == panelOpen {
+			p.raise(front)
+		}
+		a.bumpDock()
+		a.bumpPanels()
 	})
 }
 
@@ -367,16 +385,15 @@ type panelItem struct {
 	title, icon     string
 	customIcon      *ui.SVG
 	fallbackInitial string
-	taskWidth       float32
 }
 
 // panelItems follows the order of the available Then panels.
 func (a *application) panelItems() []panelItem {
-	items := []panelItem{{panel: &a.panels.outline, title: outlinePanelTitle, icon: "files", taskWidth: 121}, {panel: &a.panels.search, title: searchPanelTitle, icon: "search", taskWidth: 55},
-		{panel: &a.panels.scene, title: scenePanelTitle, icon: "scene", taskWidth: 77}, {panel: &a.panels.connections, title: connectionsPanelTitle, icon: "connections", taskWidth: 77},
-		{panel: &a.panels.ideas, title: ideaPanelTitle, icon: "idea", taskWidth: 77}, {panel: &a.panels.proofread, title: proofreadPanelTitle, icon: "proof", taskWidth: 55},
-		{panel: &a.panels.properties, title: propertiesPanelTitle, icon: "properties", taskWidth: 87},
-		{panel: &a.panels.textTemplates, title: textTemplatesTitle, icon: "textTemplate", taskWidth: 123}}
+	items := []panelItem{{panel: &a.panels.outline, title: outlinePanelTitle, icon: "files"}, {panel: &a.panels.search, title: searchPanelTitle, icon: "search"},
+		{panel: &a.panels.scene, title: scenePanelTitle, icon: "scene"}, {panel: &a.panels.connections, title: connectionsPanelTitle, icon: "connections"},
+		{panel: &a.panels.ideas, title: ideaPanelTitle, icon: "idea"}, {panel: &a.panels.proofread, title: proofreadPanelTitle, icon: "proof"},
+		{panel: &a.panels.properties, title: propertiesPanelTitle, icon: "properties"},
+		{panel: &a.panels.textTemplates, title: textTemplatesTitle, icon: "textTemplate"}}
 	for _, rv := range a.plugins.views {
 		v := rv.view
 		pw := a.pluginPanelWindow(pluginPanelID(v.PluginID, v.ID))
@@ -395,7 +412,6 @@ func (a *application) panelItems() []panelItem {
 			title:           v.Title,
 			customIcon:      svg,
 			fallbackInitial: initial,
-			taskWidth:       96,
 		})
 	}
 	return items
@@ -404,7 +420,7 @@ func (a *application) panelItems() []panelItem {
 func (a *application) taskPanelItems() []panelItem {
 	items := a.panelItems()
 	if a.treeReference.panel.status != panelClosed {
-		return append(items, panelItem{panel: &a.treeReference.panel, title: "資料", icon: "file", taskWidth: 60})
+		return append(items, panelItem{panel: &a.treeReference.panel, title: "資料", icon: "file"})
 	}
 	return items
 }

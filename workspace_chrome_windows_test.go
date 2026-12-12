@@ -54,6 +54,10 @@ func TestTabsFirstWorkspace(t *testing.T) {
 				if saved.Y < panel.Y || count.Y+count.H > panel.Y+panel.H || panel.X+panel.W > saved.X || saved.X+saved.W > count.X {
 					t.Fatalf("panel, save state and character count are not aligned in the footer: %+v, %+v, %+v", panel, saved, count)
 				}
+				bulk, checkpoint := h.box("パネルを一括最小化"), h.box("保存点なし")
+				if panel.X+panel.W > bulk.X || bulk.X+bulk.W > checkpoint.X || checkpoint.X+checkpoint.W > saved.X || saved.X-bulk.X > 180 {
+					t.Fatalf("bulk and checkpoint should be grouped beside the save state: panel=%+v bulk=%+v checkpoint=%+v saved=%+v", panel, bulk, checkpoint, saved)
+				}
 			}
 			checkFooter()
 			saveAppearancePNG(t, v, "workspace-"+theme+".png")
@@ -72,8 +76,11 @@ func TestTabsFirstWorkspace(t *testing.T) {
 			if got := a.panels.taskScroll.MaxX(); got != 0 {
 				t.Fatalf("two panel switches should fit at minimum width, got %v DIP overflow", got)
 			}
-			a.openPanel(&a.panels.search)
-			a.openPanel(&a.panels.properties)
+			for _, item := range a.panelItems() {
+				if item.panel.status == panelClosed {
+					a.hidePanel(item.panel, panelMinimized)
+				}
+			}
 			v.Frame()
 			checkFooter()
 			if a.panels.taskScroll.MaxX() <= 0 {
@@ -86,5 +93,58 @@ func TestTabsFirstWorkspace(t *testing.T) {
 				t.Fatal("the panel switches did not scroll horizontally")
 			}
 		})
+	}
+}
+
+func TestPanelTaskbarLabelModes(t *testing.T) {
+	fixture := newSessionFixture(t)
+	h := startSessionWork(t, portalModes[0], fixture)
+	a, v := h.app, h.view
+	v.Resize(1660, 720)
+	for _, item := range a.panelItems() {
+		a.hidePanel(item.panel, panelMinimized)
+	}
+	v.Frame()
+	checkNames := func(show bool) {
+		t.Helper()
+		for _, name := range []string{searchPanelTitle, proofreadPanelTitle, textTemplatesTitle} {
+			button := h.box(name + "（最小化中）")
+			text, ok := v.Find(name)
+			if show && (!ok || text.W < 20 || text.X < button.X || text.X+text.W > button.X+button.W) {
+				t.Fatalf("label %q does not fit the switch: text=%+v switch=%+v", name, text, button)
+			}
+			if !show && ok {
+				t.Fatalf("label %q is visible in icon mode", name)
+			}
+		}
+	}
+	checkNames(true)
+	saveAppearancePNG(t, v, "panel-bar-names.png")
+	v.Resize(480, 460)
+	v.Frame()
+	if _, ok := v.Find(searchPanelTitle); ok {
+		t.Fatal("panel bar did not switch to icons at the minimum width")
+	}
+	v.Resize(1660, 720)
+	v.Frame()
+	checkNames(true)
+	h.click("設定")
+	for _, node := range v.AccessAll() {
+		if node.Name == "パネルバーの表示" && node.Value == "名前を表示" {
+			v.ClickAt(ui.Point{X: node.Bounds.X + node.Bounds.W/2, Y: node.Bounds.Y + node.Bounds.H/2})
+			break
+		}
+	}
+	h.click("アイコンのみ")
+	h.click("閉じる")
+	checkNames(false)
+	saveAppearancePNG(t, v, "panel-bar-icons.png")
+	state, err := loadAppState(fixture.statePath)
+	if err != nil || state.settingBool("showPanelTaskbarLabels", true) {
+		t.Fatalf("icon-only setting did not persist: %v", err)
+	}
+	h.click(searchPanelTitle + "（最小化中）")
+	if a.panels.search.status != panelOpen {
+		t.Fatal("icon-only switch did not restore the panel")
 	}
 }

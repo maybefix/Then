@@ -1133,7 +1133,7 @@ func (a *application) checkpointItem(cp document.Checkpoint, disabled bool) {
 }
 
 // checkpointStatus is the status bar's CheckpointStatus.
-func (a *application) checkpointStatus() {
+func (a *application) checkpointStatus(joined bool) {
 	if !a.showCheckpointStatus() {
 		return
 	}
@@ -1153,12 +1153,15 @@ func (a *application) checkpointStatus() {
 			style.Height(20), style.Padding(0, 6), style.Radius(4), style.NoShrink(true),
 			style.Hover(style.Background(style.Palette.SurfaceHover)),
 		)
+	if joined {
+		b.Style(style.NoShrink(false), style.Shrink(1), style.MinWidth(0), style.Overflow(style.Clip))
+	}
 	b.Children(func() {
 		ui.Text(func() string {
 			_ = a.ui.status.Get()
 			label, _, _ := a.checkpointStatusLabel()
 			return label
-		}).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.SingleLine(true)).Role(ui.RoleNone)
+		}).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0)).Role(ui.RoleNone)
 	}).OnClick(func() {
 		_, _, latest := a.checkpointStatusLabel()
 		if latest == nil {

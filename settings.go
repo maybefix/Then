@@ -297,6 +297,20 @@ func (a *application) appearanceSettings() {
 
 	ui.Box().Style(style.Height(1), style.Width(style.Fill), style.Background(style.Palette.Border))
 	ui.Text("画面の表示").Style(style.FontWeight(600))
+	ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+		const names, icons = "名前を表示", "アイコンのみ"
+		selected := names
+		if !a.showPanelTaskbarLabels() {
+			selected = icons
+		}
+		value := ui.NewSignal(selected)
+		ui.Text("パネルバーの表示").Style(style.Width(204))
+		ui.Select(value, []string{names, icons}).Label("パネルバーの表示").Style(style.Grow(1), style.MinWidth(0)).OnChange(func() {
+			a.state.setSettingBool("showPanelTaskbarLabels", value.Peek() == names)
+			a.syncSession()
+			a.bumpTaskbar()
+		})
+	})
 	ui.Column().Style(style.Gap(2)).Children(func() {
 		ui.Checkbox(bindField(&a.focusNativeFullscreen, func() {
 			a.applyAllEditorSettings()
@@ -304,6 +318,10 @@ func (a *application) appearanceSettings() {
 		}), "集中表示で完全フルスクリーンを使用")
 		ui.Text("タイトルバーとWindowsのタスクバーも隠します").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.Padding(0, 0, 0, 26))
 	})
+}
+
+func (a *application) showPanelTaskbarLabels() bool {
+	return a.state.settingBool("showPanelTaskbarLabels", true)
 }
 
 const (

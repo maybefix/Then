@@ -343,41 +343,43 @@ type statusDetailsKey struct {
 	pluginItems    int
 }
 
-func (a *application) syncAppearance(c *ui.Context) {
+func (a *application) syncAppearance(c *ui.Context, updatePalette bool) {
 	c.SetZoom(float32(a.uiScale()))
-	var colors writingPalette
-	if a.theme == "" || a.theme == "システム" {
-		lightColors := writingColorsForTheme("default", a.uiFontFamily())
-		darkColors := writingColorsForTheme("dark", a.uiFontFamily())
-		c.SetThemes(lightColors.theme, darkColors.theme)
-		if c.Theme().Dark {
-			colors = darkColors
+	if updatePalette {
+		var colors writingPalette
+		if a.theme == "" || a.theme == "システム" {
+			lightColors := writingColorsForTheme("default", a.uiFontFamily())
+			darkColors := writingColorsForTheme("dark", a.uiFontFamily())
+			c.SetThemes(lightColors.theme, darkColors.theme)
+			if c.Theme().Dark {
+				colors = darkColors
+			} else {
+				colors = lightColors
+			}
 		} else {
-			colors = lightColors
+			colors = writingColorsForTheme(a.resolvedThemeID(c.Theme().Dark), a.uiFontFamily())
+			c.SetTheme(colors.theme)
 		}
-	} else {
-		colors = writingColorsForTheme(a.resolvedThemeID(c.Theme().Dark), a.uiFontFamily())
-		c.SetTheme(colors.theme)
-	}
-	a.syncWindowMaterial(colors.def.material)
-	colors.applyBackdrop(c.Vibrancy().Peek() || a.testBackdrop)
-	a.palette = colors
-	a.editorTheme = colors.editor
-	if colors.backdrop {
-		c.Root().Style(style.Background(style.Transparent))
-	} else {
-		c.Root().Style(style.Background(style.Palette.Background))
+		a.syncWindowMaterial(colors.def.material)
+		colors.applyBackdrop(c.Vibrancy().Peek() || a.testBackdrop)
+		a.palette = colors
+		a.editorTheme = colors.editor
+		if colors.backdrop {
+			c.Root().Style(style.Background(style.Transparent))
+		} else {
+			c.Root().Style(style.Background(style.Palette.Background))
+		}
 	}
 
 	if !a.inWriteMode() {
 		a.focusMode = false
 	}
 	a.syncNativeFullscreen()
-	captionDark := colors.captionDark
+	captionDark := a.palette.captionDark
 	if a.focusMode && !a.nativeFullscreen {
-		captionDark = colors.editorDark
+		captionDark = a.palette.editorDark
 	}
-	a.syncWindowChrome(colors.def.dark, captionDark)
+	a.syncWindowChrome(a.palette.def.dark, captionDark)
 	if !a.portalOpen() {
 		a.applyAllEditorSettings()
 		a.trackEdits()
@@ -477,21 +479,24 @@ func (a *application) view() {
 	c := ui.Current()
 	a.ui.ctx = c
 
+	type paletteKey struct {
+		theme, font string
+		vibrancy    bool
+		dark        bool
+	}
 	type appearanceKey struct {
-		appRev   uint64
-		vibrancy bool
-		dark     bool
+		appRev  uint64
+		palette paletteKey
 	}
 	firstAppearance := true
 	ui.Watch(func() appearanceKey {
 		return appearanceKey{
-			appRev:   a.ui.app.Get(),
-			vibrancy: c.Vibrancy().Get(),
-			dark:     c.Theme().Dark,
+			appRev:  a.ui.app.Get(),
+			palette: paletteKey{a.theme, a.uiFontFamily(), c.Vibrancy().Get() || a.testBackdrop, c.Theme().Dark},
 		}
 	}, func(cur, prev appearanceKey) {
 		prevID := a.palette.def.id
-		a.syncAppearance(c)
+		a.syncAppearance(c, firstAppearance || cur.palette != prev.palette)
 		if firstAppearance {
 			firstAppearance = false
 			return
@@ -599,12 +604,21 @@ func (a *application) view() {
 				return
 			}
 
-			ui.Dynamic(func() {
+			type headerKey struct {
+				pinned, backdrop, acrylic bool
+				theme, font               string
+				height                    float32
+				caption                   ui.TitleBar
+			}
+			ui.DynamicOn(func() headerKey {
 				_ = a.ui.app.Get()
+				_ = c.Vibrancy().Get()
 				showTabs, hoverTabs, _ := a.showTabsInWriteMode()
 				pinned := showTabs && !hoverTabs && !sk.exportStudio && !sk.checkpointStudio && !sk.pluginScreen
-				a.topbar(pinned)
-				if pinned {
+				return headerKey{pinned, a.palette.backdrop, a.palette.acrylicOn(), a.palette.def.id, a.uiFontFamily(), a.documentTabsHeight(), c.TitleBar().Get()}
+			}, func(k headerKey) {
+				a.topbar(k.pinned, k.caption)
+				if k.pinned {
 					a.workspaceBreadcrumbBar()
 				}
 			})
@@ -817,11 +831,17 @@ func (a *application) view() {
 			})
 
 			a.workspaceFooter()
-			ui.Dynamic(func() {
-				_ = a.ui.tabs.Get()
+			type hoverTabsKey struct {
+				enabled     bool
+				height      float32
+				theme, font string
+			}
+			ui.DynamicOn(func() hoverTabsKey {
 				_ = a.ui.app.Get()
 				_, hoverTabs, _ := a.showTabsInWriteMode()
-				if hoverTabs {
+				return hoverTabsKey{hoverTabs, a.documentTabsHeight(), a.palette.def.id, a.uiFontFamily()}
+			}, func(k hoverTabsKey) {
+				if k.enabled {
 					a.hoverTabbar(a.palette.tabs)
 				}
 			})
@@ -938,9 +958,7 @@ func (a *application) registerPluginShortcuts() {
 	}
 }
 
-func (a *application) topbar(pinnedTabs bool) {
-	c := ui.Current()
-	title := c.TitleBar().Get()
+func (a *application) topbar(pinnedTabs bool, title ui.TitleBar) {
 	pal := a.palette
 	drawRow := func() {
 		col := ui.Column().Style(style.Width(style.Fill), style.NoShrink(true))
@@ -978,6 +996,7 @@ func (a *application) topbar(pinnedTabs bool) {
 			}
 			row.Children(func() {
 				chromeButton("menu", "ファイルメニュー", 24, 24, a.busy).
+					Disabled(func() bool { _ = a.ui.app.Get(); return a.busy }).
 					PopoverMenuButton(a.fileMenu)
 				if pinnedTabs {
 					a.tabbar(pal.tabs, false, true)
@@ -1111,8 +1130,10 @@ func (a *application) hoverTabbar(background style.Color) {
 
 func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 	barH := a.documentTabsHeight()
+	pal := a.palette
 	roundedTabs := a.palette.floatingCard && !a.focusMode && !overlay
 	connectedTabs := inHeader && roundedTabs && a.palette.defaultFolio
+	coloredHeader := inHeader && (pal.topbarGrad != nil || pal.def.topbarText != pal.def.text || pal.def.topbarCaptionDark != pal.def.dark)
 	topPad := float32(5)
 	if barH <= 28 {
 		topPad = 3
@@ -1163,6 +1184,34 @@ func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 			scroller.Style(style.AlignSelf(style.End))
 		}
 		viewport := scroller.Size()
+		visible := func() []*manuscriptTab { _ = a.ui.tabs.Get(); return a.visibleTabs() }
+		count := ui.NewMemo(func() int { return len(visible()) })
+		width := func() float32 { return viewport.Get().Width }
+		type tabReveal struct {
+			tab          *manuscriptTab
+			width        float32
+			index, count int
+			revision     uint64
+		}
+		ui.Watch(func() tabReveal {
+			tabs := visible()
+			return tabReveal{a.revealTab, width(), slices.Index(tabs, a.revealTab), len(tabs), a.ui.tabs.Get()}
+		}, func(reveal, _ tabReveal) {
+			if reveal.width <= 0 || reveal.index < 0 || a.revealTab != reveal.tab {
+				return
+			}
+			a.revealTab = nil
+			tabWidth := tabStripItemWidth(reveal.width, reveal.count, roundedTabs)
+			gap, lead := float32(0), float32(4)
+			if roundedTabs {
+				gap, lead = 4, 0
+			}
+			left := lead + float32(reveal.index)*(tabWidth+gap)
+			cur := a.tabScroll.X()
+			if next := min(left, max(cur, left+tabWidth-reveal.width)); next != cur {
+				a.tabScroll.ScrollTo(next, 0)
+			}
+		})
 		scroller.Children(func() {
 			strip := ui.Row().Style(style.Height(innerH), style.Align(style.Center))
 			if roundedTabs {
@@ -1171,209 +1220,171 @@ func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 				strip.Style(style.Padding(0, 4))
 			}
 			strip.Children(func() {
-				ui.Dynamic(func() {
-					_ = a.ui.tabs.Get()
-					a.dropStaleSplit()
-					reveal := a.revealTab
-					visible := a.visibleTabs()
-					if len(visible) == 0 {
-						ui.Text("開いている文書はありません").Style(style.FontSize(tabFontSize), style.TextColor(style.Palette.TextMuted), style.Padding(0, 14))
+				ui.Show(func() bool { return count.Get() == 0 }, func() {
+					ui.Text("開いている文書はありません").Style(style.FontSize(tabFontSize), style.TextColor(style.Palette.TextMuted), style.Padding(0, 14))
+				})
+				ui.For(visible, func(tab *manuscriptTab) *manuscriptTab { return tab }, func(tab *manuscriptTab) {
+					active := ui.NewMemo(func() bool { _ = a.ui.tabs.Get(); return tab == a.active })
+					barHovered := ui.NewSignal(false)
+					closeFocused := ui.NewSignal(false)
+					bar := ui.Column().Key(tab).Style(
+						style.Width(func() style.Length {
+							w := width()
+							if w <= 0 && a.ui.ctx != nil {
+								w = max(0, a.ui.ctx.Size().Get().Width-34)
+							}
+							return style.Px(tabStripItemWidth(w, count.Get(), roundedTabs))
+						}),
+						style.Height(innerH),
+						style.NoShrink(true),
+						style.Overflow(style.Clip),
+					)
+					bar.OnHover(func(in bool) { barHovered.Set(in) })
+					base := pal.theme
+					activeStyle := style.Background(base.Background)
+					if roundedTabs {
+						bar.Style(style.Radius(tabRadius))
+						activeStyle = style.Of(style.Background(base.Surface), style.BorderWidth(1), style.BorderColor(base.Border))
+					} else {
+						bar.Style(style.BorderColor(style.Palette.Border), style.BorderWidth(0, 1, 0, 0))
 					}
-					for idx, tab := range visible {
-						tab := tab
-						active := tab == a.active
-						barHovered := ui.NewSignal(false)
-						closeFocused := ui.NewSignal(false)
-						bar := ui.Column().Key(tab).Style(
-							style.Width(func() style.Length {
-								w := viewport.Get().Width
-								if w <= 0 && a.ui.ctx != nil {
-									w = max(0, a.ui.ctx.Size().Get().Width-34)
-								}
-								return style.Px(tabStripItemWidth(w, len(visible), roundedTabs))
-							}),
-							style.Height(innerH),
-							style.NoShrink(true),
-							style.Overflow(style.Clip),
-						)
-						bar.OnHover(func(in bool) { barHovered.Set(in) })
-						ink := style.Palette.TextMuted
-						if roundedTabs {
-							bar.Style(style.Radius(tabRadius))
-							switch {
-							case a.palette.def.tui && active:
-								bar.Style(style.Background(style.Palette.Surface), style.BorderWidth(1), style.BorderColor(style.Palette.Accent))
-								ink = style.Palette.Text
-							case a.palette.def.tui:
-								bar.Style(style.Hover(style.Background(style.Palette.SurfaceHover)))
-							case a.palette.defaultFolio:
-								// Leave the bottom open so the selected tab joins the breadcrumb band.
-								bar.Style(style.Radius(8, 8, 0, 0))
-								if active {
-									bar.Style(style.Background(a.palette.canvasBg), style.BorderWidth(1, 1, 0, 1), style.BorderColor(style.Palette.Border))
-									ink = style.Palette.Text
-								} else {
-									bar.Style(style.Hover(style.Background(style.Palette.SurfaceHover)))
-								}
-							case inHeader && active:
-								bar.Style(style.Background(style.Palette.Surface), style.BorderWidth(1), style.BorderColor(style.Palette.Border))
-								ink = style.Palette.Text
-							case inHeader:
-								bar.Style(style.Hover(style.Background(style.Palette.SurfaceHover)))
-							case a.palette.fluent && a.palette.backdrop:
-								// WinUI TabView: the selected tab is the top of the content
-								// layer, rounded at its top corners, and the others are clear.
-								bar.Style(style.Radius(8, 8, 0, 0))
-								if active {
-									bar.Style(style.Background(a.palette.card))
-									ink = style.Palette.Text
-								} else {
-									bar.Style(style.Hover(style.Background(style.Palette.SurfaceHover)))
-								}
-							case active && a.palette.backdrop:
-								bar.Style(style.Background(a.palette.card))
-								a.palette.liquidGlass(bar, tabRadius)
-								applyThemeShadow(bar, a.palette.def.shadowCard)
-								ink = style.Palette.Text
-							case active && a.palette.acrylicOn():
-								bar.Material(a.palette.cardMaterial()).Style(style.BorderWidth(1), style.BorderColor(a.palette.rimColor()))
-								ink = style.Palette.Text
-							case active:
-								bar.Style(style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(style.Palette.Border))
-								applyThemeShadow(bar, a.palette.def.shadowCard)
-								ink = style.Palette.Text
-							default:
-								bar.Style(style.Hover(style.Background(style.Palette.Background.Alpha(.55))))
+					switch {
+					case connectedTabs:
+						bar.Style(style.Radius(8, 8, 0, 0))
+						activeStyle = style.Of(style.Background(pal.canvasBg), style.BorderWidth(1, 1, 0, 1), style.BorderColor(base.Border))
+					case coloredHeader || (roundedTabs && pal.def.tui):
+						activeStyle = style.Of(style.Background(base.Surface), style.BorderWidth(1), style.BorderColor(base.Accent))
+					}
+					bar.Style(style.Dynamic(func() style.Attr {
+						if active.Get() {
+							return activeStyle
+						}
+						return style.Hover(style.Background(style.Palette.SurfaceHover))
+					}))
+					ink := func() style.Color {
+						if active.Get() {
+							return base.Text
+						}
+						return style.Palette.TextMuted
+					}
+					bar.ObserveInput(func(ev ui.InputEvent) {
+						if ev.Button != 2 {
+							return
+						}
+						switch ev.Kind {
+						case ui.InputPointerDown:
+							if !a.busy {
+								a.middlePressedTab = tab
 							}
-						} else {
-							bar.Style(style.BorderColor(style.Palette.Border), style.BorderWidth(0, 1, 0, 0))
-							if active {
-								bar.Style(style.Background(style.Palette.Background))
-								ink = style.Palette.Text
-							} else {
-								bar.Style(style.Hover(style.Background(style.Palette.SurfaceHover)))
+						case ui.InputPointerUp:
+							pressed := a.middlePressedTab
+							a.middlePressedTab = nil
+							if pressed == tab && !ev.Canceled {
+								a.closeTab(tab)
 							}
 						}
-						if tab == reveal {
-							ui.Watch(func() float32 { return viewport.Get().Width }, func(width, _ float32) {
-								if width <= 0 || a.revealTab != tab {
-									return
-								}
-								a.revealTab = nil
-								tabWidth := tabStripItemWidth(width, len(visible), roundedTabs)
-								gap, lead := float32(0), float32(4)
-								if roundedTabs {
-									gap, lead = 4, 0
-								}
-								left := lead + float32(idx)*(tabWidth+gap)
-								cur := a.tabScroll.X()
-								if next := min(left, max(cur, left+tabWidth-width)); next != cur {
-									a.tabScroll.ScrollTo(next, 0)
-								}
-							})
-						}
-						bar.ObserveInput(func(ev ui.InputEvent) {
-							if ev.Button != 2 {
-								return
-							}
-							switch ev.Kind {
-							case ui.InputPointerDown:
-								if !a.busy {
-									a.middlePressedTab = tab
-								}
-							case ui.InputPointerUp:
-								pressed := a.middlePressedTab
-								a.middlePressedTab = nil
-								if pressed == tab && !ev.Canceled {
-									a.closeTab(tab)
-								}
-							}
-						})
-						bar.Children(func() {
-							ui.Row().Style(style.Grow(1), style.MinHeight(0), style.Padding(0, 3, 0, 0), style.Align(style.Center)).Children(func() {
-								name := tab.name()
-								selectButton := ui.ButtonBase().Role(ui.RoleTab).AccessSelected(active).Label(name).
-									Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Height(style.Fill), style.Padding(0, 3, 0, 10), style.Gap(8), style.Align(style.Center), style.Justify(style.Start), style.Overflow(style.Clip)).FocusRingOffset(-2).
-									Tooltip(name).Disabled(a.busy)
-								selectButton.Children(func() {
-									panelIcon("file", min(14, max(12, innerH-12)), ink)
-									ui.Text(name).Style(style.FontSize(tabFontSize), style.FontWeight(650), style.TextColor(ink), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
-									if tab.editor.Dirty() || tab.saveError != "" {
-										dot := style.Palette.Warning
+					})
+					bar.Children(func() {
+						ui.Row().Style(style.Grow(1), style.MinHeight(0), style.Padding(0, 3, 0, 0), style.Align(style.Center)).Children(func() {
+							name := ui.NewMemo(func() string { _ = a.ui.tabs.Get(); return tab.name() })
+							selectButton := ui.ButtonBase().Role(ui.RoleTab).AccessSelected(active.Get).Label(name.Get).
+								Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Height(style.Fill), style.Padding(0, 3, 0, 10), style.Gap(8), style.Align(style.Center), style.Justify(style.Start), style.Overflow(style.Clip)).FocusRingOffset(-2).
+								Tooltip(name.Get).Disabled(func() bool { _ = a.ui.tabs.Get(); return a.busy })
+							selectButton.Children(func() {
+								iconSize := min(14, max(12, innerH-12))
+								ui.Icon(writingIcons["file"]).Style(style.Width(iconSize), style.Height(iconSize), style.NoShrink(true), style.TextColor(ink))
+								ui.Text(name.Get).Style(style.FontSize(tabFontSize), style.FontWeight(650), style.TextColor(ink), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
+								ui.Show(func() bool { _ = a.ui.tabs.Get(); return tab.editor.Dirty() || tab.saveError != "" }, func() {
+									ui.Box().Style(style.Width(6), style.Height(6), style.NoShrink(true), style.Radius(3), style.Background(func() style.Color {
+										_ = a.ui.tabs.Get()
 										if tab.saveError != "" {
-											dot = style.Palette.Danger
+											return base.Danger
 										}
-										ui.Box().Style(style.Width(6), style.Height(6), style.NoShrink(true), style.Radius(3), style.Background(dot))
-									}
-								})
-								selectButton.OnClick(func() {
-									a.selectTab(tab)
-								})
-								closeButton := chromeButton("×", name+"を閉じる", closeSize, closeSize, a.busy)
-								closeButton.OnFocus(func(in bool) { closeFocused.Set(in) })
-								if !active {
-									closeButton.Style(style.Opacity(func() float32 {
-										if barHovered.Get() || closeFocused.Get() {
-											return 1
-										}
-										return 0
+										return base.Warning
 									}))
-								}
-								closeButton.OnClick(func() {
-									a.closeTab(tab)
 								})
 							})
-							if active && a.palette.topbarAccentGrad != nil {
-								ui.Box().Style(style.Height(2), style.Width(style.Fill), style.NoShrink(true), ui.GradientFill(*a.palette.topbarAccentGrad))
-							}
-						})
-						if active && !roundedTabs && a.palette.topbarAccentGrad == nil {
-							accent := style.Palette.Accent
-							bar.Draw(func(p *ui.Painter, r ui.Rect) {
-								p.Fill(ui.Rect{X: r.X, Y: r.Y + r.H - 1, W: r.W, H: 1}, accent, 0)
+							selectButton.OnClick(func() {
+								a.selectTab(tab)
 							})
-						}
-						bar.ContextMenu(func(m *ui.Menu) {
-							hasSplitMenu := false
-							if a.canSplit(tab) {
-								hasSplitMenu = true
-								label := "隣のペインで開く"
-								if tab == a.active {
-									label = "左右に分割"
+							closeLabel := func() string { return name.Get() + "を閉じる" }
+							closeButton := chromeButton("×", name.Peek()+"を閉じる", closeSize, closeSize, a.busy)
+							closeButton.Label(closeLabel).Tooltip(closeLabel).Disabled(func() bool { _ = a.ui.tabs.Get(); return a.busy })
+							closeButton.Style(style.Dynamic(func() style.Attr {
+								if !active.Get() {
+									return style.TextColor(style.Palette.TextMuted)
 								}
-								m.Item(label).Disabled(a.busy).OnClick(func() {
-									a.openTabBeside(tab)
-								})
-							}
-							if !a.blankUntitled(tab) {
-								hasSplitMenu = true
-								if tab == a.active && a.sameFileSplit() {
-									m.Item("分割表示を解除").Disabled(a.busy).OnClick(func() {
-										a.closeDocumentSplit()
-									})
-								} else {
-									m.Item("同じファイルを並べて表示").Disabled(a.busy).OnClick(func() {
-										a.openSameFileSplit(tab)
-									})
+								return style.Of(style.TextColor(base.Text), style.Hover(style.Background(base.SurfaceHover), style.TextColor(base.Text)),
+									style.Pressed(style.Background(base.SurfaceHover), style.TextColor(base.Text)))
+							}))
+							closeButton.OnFocus(func(in bool) { closeFocused.Set(in) })
+							closeButton.Style(style.Opacity(func() float32 {
+								if active.Get() || barHovered.Get() || closeFocused.Get() {
+									return 1
 								}
-							}
-							if hasSplitMenu {
-								m.Separator()
-							}
-							m.Item("閉じる").Shortcut(ui.Cmd, ui.KeyW).Disabled(a.busy).OnClick(func() {
+								return 0
+							}))
+							closeButton.OnClick(func() {
 								a.closeTab(tab)
 							})
-							m.Item("閉じたタブを開き直す").Shortcut(ui.Cmd|ui.Shift, ui.KeyT).
-								Disabled(a.busy || len(a.closed) == 0).OnClick(func() {
-								a.reopenTab()
-							})
+						})
+					})
+					if coloredHeader || !roundedTabs || pal.topbarAccentGrad != nil {
+						indicator := style.Background(base.Accent)
+						if pal.topbarAccentGrad != nil && !coloredHeader {
+							indicator = ui.GradientFill(*pal.topbarAccentGrad)
+						}
+						// Overlaying the indicator keeps all tab labels at the same height.
+						bar.Children(func() {
+							ui.Box().Style(style.Position(style.Absolute), style.Left(1), style.Right(1), style.Bottom(0), style.Height(2), indicator,
+								style.Opacity(func() float32 {
+									if active.Get() {
+										return 1
+									}
+									return 0
+								}))
 						})
 					}
+					bar.ContextMenu(func(m *ui.Menu) {
+						hasSplitMenu := false
+						if a.canSplit(tab) {
+							hasSplitMenu = true
+							label := "隣のペインで開く"
+							if tab == a.active {
+								label = "左右に分割"
+							}
+							m.Item(label).Disabled(a.busy).OnClick(func() {
+								a.openTabBeside(tab)
+							})
+						}
+						if !a.blankUntitled(tab) {
+							hasSplitMenu = true
+							if tab == a.active && a.sameFileSplit() {
+								m.Item("分割表示を解除").Disabled(a.busy).OnClick(func() {
+									a.closeDocumentSplit()
+								})
+							} else {
+								m.Item("同じファイルを並べて表示").Disabled(a.busy).OnClick(func() {
+									a.openSameFileSplit(tab)
+								})
+							}
+						}
+						if hasSplitMenu {
+							m.Separator()
+						}
+						m.Item("閉じる").Shortcut(ui.Cmd, ui.KeyW).Disabled(a.busy).OnClick(func() {
+							a.closeTab(tab)
+						})
+						m.Item("閉じたタブを開き直す").Shortcut(ui.Cmd|ui.Shift, ui.KeyT).
+							Disabled(a.busy || len(a.closed) == 0).OnClick(func() {
+							a.reopenTab()
+						})
+					})
 				})
 			})
 		})
 		plusH := min(float32(26), max(18, innerH-4))
-		plusBtn := chromeButton("plus", "新しいタブ", 34, plusH, a.busy)
+		plusBtn := chromeButton("plus", "新しいタブ", 34, plusH, a.busy).Disabled(func() bool { _ = a.ui.tabs.Get(); return a.busy })
 		if roundedTabs {
 			plusBtn.Style(style.Radius(tabRadius))
 		}
@@ -1713,7 +1724,9 @@ func (a *application) statusbarContent(joined bool) {
 				if k.message != "" {
 					ui.Text(k.message).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.Shrink(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
 				}
-				a.checkpointStatus()
+				if !joined {
+					a.checkpointStatus(false)
+				}
 				return
 			}
 			if k.showPath {
@@ -1730,7 +1743,9 @@ func (a *application) statusbarContent(joined bool) {
 				}
 				ui.Text(k.message).Style(style.FontSize(11), style.TextColor(ink), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0)).Tooltip(k.message)
 			}
-			a.checkpointStatus()
+			if !joined {
+				a.checkpointStatus(false)
+			}
 		})
 	})
 
@@ -1746,6 +1761,14 @@ func (a *application) statusbarContent(joined bool) {
 		}
 	})
 	if joined {
+		ui.Dynamic(func() {
+			_ = a.ui.taskbar.Get()
+			a.panelToggleAll()
+		})
+		ui.Show(func() bool {
+			_ = a.ui.status.Get()
+			return a.showCheckpointStatus()
+		}, func() { a.checkpointStatus(true) })
 		saveState()
 	}
 
