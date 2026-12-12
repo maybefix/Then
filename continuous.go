@@ -605,6 +605,9 @@ func (a *application) continuousView(width float32) {
 					if a.palette.cardBorderWidth > 0 {
 						cardShell.Style(style.BorderWidth(a.palette.cardBorderWidth), style.BorderColor(style.Palette.Border))
 					}
+					if a.palette.def.tui {
+						cardShell.Style(style.FocusWithin(style.BorderColor(style.Palette.Accent)))
+					}
 					cardShell.Children(func() {
 						ui.Column().Key("continuous card").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill), style.Radius(cardRadius), style.Overflow(style.Clip)).Children(func() {
 							if a.editorTheme != nil {

@@ -51,6 +51,7 @@ type themeAcrylicSpec struct {
 type themeDefinition struct {
 	id, label, description               string
 	dark                                 bool
+	tui                                  bool
 	bg, surface, surfaceHover            string
 	border, scrollbar                    string
 	text, textMuted                      string
@@ -152,6 +153,30 @@ var themeCatalog = []themeDefinition{
 	{id: "blossom-dark", label: "Blossom", description: "チャコールの操作部と明るい原稿面", dark: true, bg: "#41414c", surface: "#41414c", surfaceHover: "#50505e", border: "#595966", scrollbar: "#7d7889", text: "#faf8fa", textMuted: "#bcb8c5", accent: "#f477a4", onAccent: "#302531", success: "#a4d2b6", warning: "#e6c782", danger: "#ffaaa7", tabs: "#3c3c47", status: "#41414c", radiusControl: 6, radiusCard: 8, radiusBtn: 6, shadowPopover: themeShadowSpec{none: false, x: 0, y: 12, blur: 32, spread: 0, color: "#17171f", alpha: 0.333}, shadowModal: themeShadowSpec{none: false, x: 0, y: 24, blur: 60, spread: 0, color: "#17171f", alpha: 0.467}, shadowCard: themeShadowSpec{none: false, x: 0, y: 3, blur: 12, spread: 0, color: "#15151d", alpha: 0.141}, topbarBg: "#3e3e49", topbarGrad: nil, topbarText: "#faf8fa", topbarTextMuted: "#bcb8c5", topbarCaptionDark: true, sidebarBg: "#3e3e49", sidebarGrad: nil, actionGrad: nil, actionText: "#302531", editorBg: "#fffcfd", editorText: "#45434b", editorAccent: "#c72b68", editorDark: false, editorGrad: nil, editorRadial: nil, swatch: themeSwatch{bg: "#fffcfd", side: "#3e3e49", border: "#e5dce1", bar1: "#45434b", bar2: "#c72b68", bar2Grad: nil, radius: 7}},
 	{id: "fluent-dark", label: "Fluent", description: "Fluent 2 のダークマイカ", dark: true, bg: "#2b2b2b", surface: "#2b2b2b", surfaceHover: "#383838", border: "#3d3d3d", scrollbar: "#9f9f9f", text: "#ffffff", textMuted: "#cfcfcf", accent: "#60cdff", onAccent: "#000000", success: "#6ccb5f", warning: "#fce100", danger: "#ff99a4", tabs: "#202020", status: "#202020", radiusControl: 4, radiusCard: 8, radiusBtn: 4, shadowPopover: themeShadowSpec{none: false, x: 0, y: 8, blur: 16, spread: 0, color: "#000000", alpha: 0.26}, shadowModal: themeShadowSpec{none: false, x: 0, y: 32, blur: 64, spread: 0, color: "#000000", alpha: 0.37}, shadowCard: themeShadowSpec{none: false, x: 0, y: 2, blur: 4, spread: 0, color: "#000000", alpha: 0.13}, topbarBg: "#202020", topbarGrad: nil, topbarText: "#ffffff", topbarTextMuted: "#cfcfcf", topbarCaptionDark: true, sidebarBg: "#272727", sidebarGrad: nil, actionGrad: nil, actionText: "#000000", editorBg: "", editorText: "", editorAccent: "", editorDark: false, editorGrad: nil, editorRadial: nil, swatch: themeSwatch{bg: "#2b2b2b", side: "#202020", border: "#3d3d3d", bar1: "#ffffff", bar2: "#60cdff", bar2Grad: nil, radius: 7}, material: "mica", layer: "#3a3a3a4d", card: "#3a3a3a73", stroke: "#ffffff14"},
 	{id: "acrylic-glass-dark", label: "Acrylic", description: "夜のオーロラとすりガラス", dark: true, bg: "#181c2e", surface: "#1d2236", surfaceHover: "#2b3150", border: "#343b5c", scrollbar: "#7d86ad", text: "#f3f5ff", textMuted: "#b4bcda", accent: "#9aa8ff", onAccent: "#0d1124", success: "#74d3a0", warning: "#f0c766", danger: "#ff8fa3", tabs: "#151a2c", status: "#151a2c", radiusControl: 8, radiusCard: 16, radiusBtn: 8, shadowPopover: themeShadowSpec{none: false, x: 0, y: 14, blur: 36, spread: 0, color: "#000000", alpha: 0.4}, shadowModal: themeShadowSpec{none: false, x: 0, y: 24, blur: 64, spread: 0, color: "#000000", alpha: 0.5}, shadowCard: themeShadowSpec{none: false, x: 0, y: 8, blur: 24, spread: 0, color: "#000000", alpha: 0.3}, topbarBg: "#151a2c", topbarGrad: nil, topbarText: "#f3f5ff", topbarTextMuted: "#b4bcda", topbarCaptionDark: true, sidebarBg: "#1a1f33", sidebarGrad: nil, actionGrad: &themeLinearGrad{angle: 135, stops: []themeGradStop{{"#5b6cff", 1, 0}, {"#a855f7", 1, 1}}}, actionText: "#ffffff", editorBg: "", editorText: "", editorAccent: "", editorDark: false, editorGrad: nil, editorRadial: nil, swatch: themeSwatch{bg: "#1b2036", side: "#12162a", border: "#343b5c", bar1: "#f3f5ff", bar2: "#9aa8ff", bar2Grad: &themeLinearGrad{angle: 90, stops: []themeGradStop{{"#3a5bff", 1, 0}, {"#a43bff", 1, 0.55}, {"#ff5e7a", 1, 1}}}, radius: 7}, acrylic: &themeAcrylicSpec{wallpaper: themeLinearGrad{angle: 135, stops: []themeGradStop{{"#0c1230", 1, 0}, {"#1c1038", 1, 0.5}, {"#2c1026", 1, 1}}}, blobs: []themeRadialGrad{{cx: 0.12, cy: 0.18, radiusFrac: 0.62, color: "#3159ff", alpha: 0.55}, {cx: 0.88, cy: 0.22, radiusFrac: 0.55, color: "#9b35ff", alpha: 0.45}, {cx: 0.62, cy: 0.96, radiusFrac: 0.6, color: "#ff4f74", alpha: 0.36}, {cx: 0.04, cy: 0.92, radiusFrac: 0.5, color: "#00b8ae", alpha: 0.32}}, tint: "#0d1124", barTint: 0.38, cardTint: 0.6, rim: "#ffffff", rimAlpha: 0.14}, material: "acrylic", layer: "#141a3066", card: "#11162ab8", stroke: "#ffffff33"},
+	{
+		id: "tui-ivory-light", label: "Ivory", description: "TUI風の生成りと深い青緑", tui: true,
+		bg: "#eae6db", surface: "#f2eee2", surfaceHover: "#e4dfd2",
+		border: "#a69e8e", scrollbar: "#797264", text: "#403c33", textMuted: "#5d584b",
+		accent: "#37645b", onAccent: "#fcfaf2", actionText: "#fcfaf2",
+		success: "#3f6145", warning: "#745122", danger: "#8c403e",
+		tabs: "#e4e0d4", status: "#e4e0d4", topbarBg: "#e4e0d4", sidebarBg: "#eae6db",
+		topbarText: "#403c33", topbarTextMuted: "#5d584b",
+		radiusControl: 2, radiusCard: 2, radiusBtn: 2,
+		shadowPopover: themeShadowSpec{none: true}, shadowModal: themeShadowSpec{none: true}, shadowCard: themeShadowSpec{none: true},
+		swatch: themeSwatch{bg: "#f2eee2", side: "#eae6db", border: "#a69e8e", bar1: "#403c33", bar2: "#37645b", radius: 2},
+	},
+	{
+		id: "tui-plum-dark", label: "Plum", description: "TUI風の紫灰とくすみピンク", dark: true, tui: true,
+		bg: "#332a38", surface: "#3a303f", surfaceHover: "#443748",
+		border: "#735e76", scrollbar: "#9d809f", text: "#f1e7ee", textMuted: "#c4afc1",
+		accent: "#db9ac9", onAccent: "#311d30", actionText: "#311d30",
+		success: "#a8c598", warning: "#e9c28b", danger: "#f0a6af",
+		tabs: "#2d2632", status: "#2d2632", topbarBg: "#2d2632", sidebarBg: "#332a38",
+		topbarText: "#f1e7ee", topbarTextMuted: "#c4afc1", topbarCaptionDark: true,
+		radiusControl: 2, radiusCard: 2, radiusBtn: 2,
+		shadowPopover: themeShadowSpec{none: true}, shadowModal: themeShadowSpec{none: true}, shadowCard: themeShadowSpec{none: true},
+		swatch: themeSwatch{bg: "#3a303f", side: "#332a38", border: "#735e76", bar1: "#f1e7ee", bar2: "#db9ac9", radius: 2},
+	},
 }
 
 var legacyThemeAliases = map[string]string{

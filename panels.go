@@ -170,7 +170,7 @@ func (a *application) panelTaskbar() {
 		}
 	}
 	switch {
-	case a.palette.defaultFolio:
+	case a.palette.defaultFolio || a.palette.def.tui:
 		taskbarAttrs = append(taskbarAttrs, s.Background(a.palette.status), s.BorderColor(s.Palette.Border))
 	case a.palette.backdrop:
 		taskbarAttrs = append(taskbarAttrs, s.Background(s.Transparent), s.BorderColor(a.palette.stroke))
@@ -289,6 +289,14 @@ func (a *application) panelTaskbar() {
 					}
 				case a.palette.fluent:
 					taskAttrs = append(taskAttrs, fluentTaskbarChipStyle(shown, a.palette)...)
+				case a.palette.def.tui:
+					ink = s.Palette.TextMuted
+					if shown {
+						ink = s.Palette.Text
+						taskAttrs = append(taskAttrs, s.Background(s.Palette.Background))
+					} else {
+						taskAttrs = append(taskAttrs, s.Hover(s.Background(s.Palette.SurfaceHover)))
+					}
 				case shown:
 					taskAttrs = append(taskAttrs, s.Background(colors.strong))
 				default:
@@ -695,6 +703,9 @@ func (a *application) floatingPanel(panel *panelWindow, dock dockLayout, title, 
 		boxAttrs = append(boxAttrs, s.BorderColor(s.Palette.Border), s.BorderWidth(topB, rightB, bottomB, leftB), s.Radius(0))
 	} else {
 		boxAttrs = append(boxAttrs, s.BorderWidth(1), s.BorderColor(colors.border), s.Radius(panelRadius))
+	}
+	if a.palette.def.tui {
+		boxAttrs = append(boxAttrs, s.BorderColor(s.Palette.Border), s.FocusWithin(s.BorderColor(s.Palette.Accent)))
 	}
 	var applyAcrylic, applyLiquidGlass bool
 	switch {

@@ -764,6 +764,9 @@ func (a *application) view() {
 										if colors.cardBorderWidth > 0 && !colors.backdrop {
 											cardShell.Style(style.BorderWidth(colors.cardBorderWidth), style.BorderColor(style.Palette.Border))
 										}
+										if colors.def.tui && ck.mode == 4 {
+											cardShell.Style(style.FocusWithin(style.BorderColor(style.Palette.Accent)))
+										}
 										cardShell.Children(func() {
 											ui.Column().Key("editor card").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill), style.Radius(cardRadius), style.Overflow(style.Clip)).Children(func() {
 												renderDocumentOrHome(16)
@@ -1151,6 +1154,9 @@ func (a *application) tabbar(background style.Color, overlay bool) {
 		innerH = max(20, barH-topPad)
 	}
 	tabRadius := min(float32(10), min(max(a.palette.def.radiusControl, 6), innerH/2))
+	if a.palette.def.tui {
+		tabRadius = a.palette.def.radiusControl
+	}
 	tabFontSize := float32(12)
 	if innerH < 26 {
 		tabFontSize = 11
@@ -1219,6 +1225,11 @@ func (a *application) tabbar(background style.Color, overlay bool) {
 						if roundedTabs {
 							bar.Style(style.Radius(tabRadius))
 							switch {
+							case a.palette.def.tui && active:
+								bar.Style(style.Background(style.Palette.Surface), style.BorderWidth(1), style.BorderColor(style.Palette.Accent))
+								ink = style.Palette.Text
+							case a.palette.def.tui:
+								bar.Style(style.Hover(style.Background(style.Palette.SurfaceHover)))
 							case a.palette.defaultFolio:
 								// Seamless Folio: the active tab rises out of the outer shell
 								// and connects seamlessly into the workspace layer below.

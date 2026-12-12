@@ -250,6 +250,9 @@ func writingColorsForTheme(themeID, uiFont string) writingPalette {
 	}
 
 	canvasBgHex, cardBorderWidth, floatingCard := floatingCardThemeSpec(def.id)
+	if def.tui {
+		canvasBgHex, cardBorderWidth, floatingCard = def.topbarBg, 1, true
+	}
 	canvasBg := t.Background
 	if floatingCard && canvasBgHex != "" {
 		canvasBg = style.Hex(canvasBgHex)

@@ -104,6 +104,8 @@
 
 ## 現在地（2026年12月12日）
 
+- TUI風の Ivory（ライト）と Plum（ダーク）をテーマ一覧に追加した。小さい角丸と細い枠を使い、選択中のタブとフォーカス中の原稿・パネルをアクセント色で囲む。Windows Tester の PNG は `.tmp/tui-themes-20261212/`。
+
 - 独立行の `[(pb)]` と `［＃改ページ］` を実装した。縦書き・横書きのページ表示、スクロール表示の区切り線、文字数、コマンドパレットと右クリックからの挿入、Vivliostyle・PDF・DOCX・推定ページ数・目次に反映する。連続命令とファイル境界の改ページはまとめる。見開きオフの DOCX で目次後に空白ページが入る問題を修正した。Word 実機で縦書き・横書き、複数ページの目次、奇偶別の柱とノンブルを確認した。見開きオフでは目次の次に本文が1ページから始まり、本文の空白は奇偶調整が必要な場合だけ入る。確認記録は `.tmp/word-facing-fix-20261212/`。
 
 - 全 66 テーマ（大角丸ピル型・直角・暖色・ダーク・グラデーション・Fluent/Acrylic）で文章テンプレートパネルおよびアイデア返信カードのデザインが破綻しないよう統一修正した（`text_templates.go`・`ideas.go`・`text_templates_windows_test.go`）。カードに `radiusCard`、内側プレビュー・入力枠に同心角丸 `min(radiusControl, card-4)`、全ボタン・ダイアログに `radiusBtn` / `radiusControl` / `shadowModal` を適用し、固定の青グレー（`panelTheme().secondary`/`faint`）を `s.Palette.TextMuted` 系へ置換して暖色・モノクロ・ダークに完全追従。さらに `actionGrad` 付きテーマのプライマリボタン（挿入・保存・作成）にグラデーション＋`actionText` を適用し、展開カードの左縦棒をアクセント色アイコンへ変更。アイデア返信カードの縦ガイド線もカード外側のインデント領域へ移動して大角丸からのはみ出しを解消した。全パッケージテストおよび代表 8 テーマ（`default`・`standard`・`coral-light`・`drive-light`・`blue-sky-dark`・`promise-light`・`rose-dark`・`fluent-dark`）の PNG（`.tmp/theme-matrix-20261211/`）で確認。最新の Windows x64 セットアップ EXE は `dist/text-template-all-themes-20261211/`。
@@ -243,3 +245,4 @@
 3. 次の Windows の節目の QA で、Canvas のネイティブウィンドウ間ドラッグ、コメント折り畳み連続表示の補正、エクスポート画面の WebView2 埋め込みプレビュー、プラグインの実機操作、Windows ユーザー領域インストーラの実機導入・更新・共存確認、および固定版 Tauri の Microsoft IME 再変換時間を確認する。IME は選択語の左に出る候補を含む範囲で測る。
 4. macOS arm64 と Linux amd64 の実機環境で起動・日本語 IME・描画・保存を確認する。タイプライター追従では、補間と IME 候補の位置も確認する。確認できた組み合わせから公開対象へ加える。
 5. タブのドラッグ並べ替えを移植するときに、固定版と同様にタブ列の端で自動スクロールさせる。
+6. 次の Windows 実機確認で、Ivory と Plum のフォーカス枠が本文・パネル間の移動に追従することを確認する。

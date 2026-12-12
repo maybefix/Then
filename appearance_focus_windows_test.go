@@ -118,7 +118,7 @@ func TestBodySettingsMeasurePx(t *testing.T) {
 }
 
 func TestAppearanceSettingsAndThemePicker(t *testing.T) {
-	// Verify exact catalog counts (34 light + 29 dark = 63 after retiring sen-light, education-light, newsroom-dark).
+	// Verify both theme picker group counts.
 	lightCount, darkCount := 0, 0
 	for _, def := range themeCatalog {
 		if def.dark {
@@ -127,8 +127,8 @@ func TestAppearanceSettingsAndThemePicker(t *testing.T) {
 			lightCount++
 		}
 	}
-	if len(themeCatalog) != 67 || lightCount != 36 || darkCount != 31 {
-		t.Fatalf("themeCatalog counts = %d (%d light, %d dark), want 67 (36 light, 31 dark)", len(themeCatalog), lightCount, darkCount)
+	if len(themeCatalog) != 69 || lightCount != 37 || darkCount != 32 {
+		t.Fatalf("themeCatalog counts = %d (%d light, %d dark), want 69 (37 light, 32 dark)", len(themeCatalog), lightCount, darkCount)
 	}
 
 	app := &application{
@@ -165,8 +165,8 @@ func TestAppearanceSettingsAndThemePicker(t *testing.T) {
 	for _, want := range []string{
 		"テーマを選択",
 		"選択内容はすぐにプレビューされ、自動的に保存されます。",
-		"ライト", "36テーマ",
-		"ダーク", "31テーマ",
+		"ライト", "37テーマ", "Ivory",
+		"ダーク", "32テーマ", "Plum",
 	} {
 		if _, ok := view.Find(want); !ok {
 			t.Fatalf("theme picker missing %q", want)
@@ -716,6 +716,87 @@ func hexContrastRatio(a, b string) float64 {
 		l1, l2 = l2, l1
 	}
 	return (l1 + 0.05) / (l2 + 0.05)
+}
+
+func TestTUIThemesEditorFrame(t *testing.T) {
+	for _, tc := range []struct {
+		id, pickerLabel string
+		horizontal      bool
+	}{
+		{id: "tui-plum-dark", pickerLabel: "Plum（ダーク）"},
+		{id: "tui-ivory-light", pickerLabel: "Ivory", horizontal: true},
+	} {
+		t.Run(tc.id, func(t *testing.T) {
+			def := getThemeDefinition(tc.id)
+			for _, check := range []struct {
+				fg, bg string
+				min    float64
+			}{
+				{def.text, def.surface, 9}, {def.textMuted, def.bg, 4.5},
+				{def.textMuted, def.surfaceHover, 4.5}, {def.accent, def.surface, 4.25},
+				{def.scrollbar, def.surface, 3}, {def.onAccent, def.accent, 4.5},
+			} {
+				if got := hexContrastRatio(check.fg, check.bg); got < check.min {
+					t.Fatalf("%s on %s contrast %.2f < %.2f", check.fg, check.bg, got, check.min)
+				}
+			}
+
+			fx := newSessionFixture(t)
+			const draft = "---\ntitle: 海辺の記録\n---\n# 灯台の朝\n\n岬の先で、灯台の明かりが消えた。夜と朝の境目には、海だけがまだ眠っているように見える。\n\n「今日は船が出るよ」と、父は港の方を指さした。風はゆるく、波は石段のいちばん下の段を静かに洗っていた。\n\n私は手帳を開いて、昨日の続きを書いた。遠くで汽笛が一度だけ鳴った。\n"
+			if err := os.WriteFile(fx.first, []byte(draft), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			h := startSessionWork(t, portalModes[0], fx)
+			h.view.Resize(1200, 720)
+			h.open(fx.third)
+			h.open(fx.first)
+			h.app.openPanel(&h.app.panels.outline)
+			h.app.snapPanel(&h.app.panels.outline, snapLeft)
+			h.app.settings.adjacentLinks = false
+			h.app.settings.horizontal = tc.horizontal
+			h.app.refreshUI()
+			h.settle()
+			h.click("設定")
+			h.click("テーマを選ぶ")
+			for y := float32(0); y <= 2400 && h.app.theme != tc.id; y += 160 {
+				h.app.themePickerScroll.ScrollTo(0, y)
+				h.view.Frame()
+				if err := h.view.Click(tc.pickerLabel); err == nil {
+					break
+				}
+			}
+			if h.app.theme != tc.id {
+				t.Fatalf("theme picker selected %q, want %q", h.app.theme, tc.id)
+			}
+			h.click("閉じる")
+			h.click("閉じる")
+			fieldName := "縦書き本文"
+			if tc.horizontal {
+				fieldName = "横書き本文"
+			}
+			field, ok := h.view.AccessByRole(ui.RoleTextField, fieldName)
+			if !ok {
+				t.Fatalf("editor %q not found", fieldName)
+			}
+			checkFrame := func(want string) {
+				t.Helper()
+				h.view.Frame()
+				px := h.view.Image().RGBAAt(int(field.Bounds.X)-1, int(field.Bounds.Y+field.Bounds.H/2))
+				if got := fmt.Sprintf("#%02x%02x%02x", px.R, px.G, px.B); got != want {
+					t.Fatalf("editor frame = %s, want %s at %+v", got, want, field.Bounds)
+				}
+			}
+			if err := h.view.Focus("設定"); err != nil {
+				t.Fatal(err)
+			}
+			checkFrame(def.border)
+			if err := h.view.Focus(fieldName); err != nil {
+				t.Fatal(err)
+			}
+			checkFrame(def.accent)
+			saveAppearancePNG(t, h.view, tc.id+".png")
+		})
+	}
 }
 
 func TestThemeRevisionsContrastGradientsAndRetirements(t *testing.T) {
