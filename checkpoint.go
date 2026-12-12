@@ -885,11 +885,11 @@ func signedCount(n int) string {
 func (a *application) checkpointStatusLabel() (string, string, *document.Checkpoint) {
 	latest := latestManual(a.checkpoints.list)
 	if latest == nil {
-		return "保存点なし", "今の状態を保存点にする（Ctrl+Shift+S）", nil
+		return "保存点なし", "現在の原稿の状態を手動の保存点として記録する（Ctrl+Shift+S）", nil
 	}
 	label := "保存点 " + a.checkpointAge(latest.CreatedAt)
 	if total, ok := a.projectVisibleLength(); ok {
 		label += " · " + signedCount(total-latest.TotalVisibleTextLength) + "字"
 	}
-	return label, "最後の保存点「" + latest.Label + "」との差分を見る", latest
+	return label, "手動で作った保存点「" + latest.Label + "」との差分を見る", latest
 }

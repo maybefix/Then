@@ -197,11 +197,21 @@ func TestRestoredTabsAutosave(t *testing.T) {
 			h.view.Advance(500 * time.Millisecond)
 			assertFileBytes(t, fx.third, original)
 			h.view.Advance(200 * time.Millisecond)
-			h.find("保存中")
+			h.find("自動保存中")
 			h.waitAutosave(tab)
 			h.find("保存済み")
 			assertFileBytes(t, fx.third, original+"追記")
 			h.captureSession("autosave-saved")
+			h.find("保存点なし")
+			h.app.quickCheckpoint()
+			h.view.Frame()
+			label, _, checkpoint := h.app.checkpointStatusLabel()
+			if checkpoint == nil || checkpoint.Reason != document.CheckpointManual {
+				t.Fatal("expected a manual checkpoint")
+			}
+			h.find(label)
+			h.find("保存済み")
+			saveAppearancePNG(t, h.view, "save-status-"+mode.name+".png")
 		})
 	}
 }

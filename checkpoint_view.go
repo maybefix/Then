@@ -1150,13 +1150,14 @@ func (a *application) checkpointStatus(joined bool) {
 			return tooltip
 		}).
 		Style(
-			style.Height(20), style.Padding(0, 6), style.Radius(4), style.NoShrink(true),
+			style.Height(20), style.Padding(0, 5), style.Gap(4), style.Align(style.Center), style.Radius(4), style.NoShrink(true),
 			style.Hover(style.Background(style.Palette.SurfaceHover)),
 		)
 	if joined {
 		b.Style(style.NoShrink(false), style.Shrink(1), style.MinWidth(0), style.Overflow(style.Clip))
 	}
 	b.Children(func() {
+		panelIcon("checkpoint", 13, style.Palette.TextMuted)
 		ui.Text(func() string {
 			_ = a.ui.status.Get()
 			label, _, _ := a.checkpointStatusLabel()

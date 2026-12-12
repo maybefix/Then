@@ -55,7 +55,7 @@ func TestTabsFirstWorkspace(t *testing.T) {
 					t.Fatalf("panel, save state and character count are not aligned in the footer: %+v, %+v, %+v", panel, saved, count)
 				}
 				bulk, checkpoint := h.box("パネルを一括最小化"), h.box("保存点なし")
-				if panel.X+panel.W > bulk.X || bulk.X+bulk.W > checkpoint.X || checkpoint.X+checkpoint.W > saved.X || saved.X-bulk.X > 180 {
+				if panel.X+panel.W > bulk.X || bulk.X+bulk.W > saved.X || saved.X+saved.W > checkpoint.X || checkpoint.X+checkpoint.W > count.X || saved.X-bulk.X > 180 {
 					t.Fatalf("bulk and checkpoint should be grouped beside the save state: panel=%+v bulk=%+v checkpoint=%+v saved=%+v", panel, bulk, checkpoint, saved)
 				}
 			}

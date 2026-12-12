@@ -1591,8 +1591,10 @@ func (a *application) saveStatusInfo() (state, icon string, color style.Color) {
 		return "", "", style.Palette.TextMuted
 	}
 	switch {
-	case a.saving == tab || tab.save.autosaving:
+	case a.saving == tab:
 		return "保存中", "↻", style.Palette.Warning
+	case tab.save.autosaving:
+		return "自動保存中", "↻", style.Palette.Warning
 	case tab.saveError != "":
 		return "保存失敗", "!", style.Palette.Danger
 	case tab.editor.Dirty() || tab.file.Path == "":
@@ -1672,25 +1674,30 @@ func (a *application) statusbarContent(joined bool) {
 			_ = a.ui.status.Get()
 			return a.currentEditingTab() != nil
 		}, func() {
-			ui.Text(func() string {
-				_ = a.ui.status.Get()
-				_, icon, _ := a.saveStatusInfo()
-				return icon
-			}).Style(
-				style.FontSize(12),
-				style.TextColor(func() style.Color {
+			group := ui.Row().Style(style.Gap(4), style.Align(style.Center), style.NoShrink(true)).
+				Role(ui.RoleGroup).Label("原稿ファイルの保存状態").Tooltip("原稿ファイルへの自動保存・手動保存の状態")
+			group.Children(func() {
+				ui.Text(func() string {
 					_ = a.ui.status.Get()
-					_, _, color := a.saveStatusInfo()
-					return color
-				}),
-				style.Width(12),
-				style.NoShrink(true),
-			).Role(ui.RoleNone)
-			ui.Text(func() string {
-				_ = a.ui.status.Get()
-				state, _, _ := a.saveStatusInfo()
-				return state
-			}).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.NoShrink(true))
+					_, icon, _ := a.saveStatusInfo()
+					return icon
+				}).Style(
+					style.FontSize(12),
+					style.TextColor(func() style.Color {
+						_ = a.ui.status.Get()
+						_, _, color := a.saveStatusInfo()
+						return color
+					}),
+					style.Width(12),
+					style.NoShrink(true),
+				).Role(ui.RoleNone)
+				ui.Text("原稿").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.NoShrink(true)).Role(ui.RoleNone)
+				ui.Text(func() string {
+					_ = a.ui.status.Get()
+					state, _, _ := a.saveStatusInfo()
+					return state
+				}).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.NoShrink(true))
+			})
 		})
 	}
 	if !joined {
@@ -1765,11 +1772,19 @@ func (a *application) statusbarContent(joined bool) {
 			_ = a.ui.taskbar.Get()
 			a.panelToggleAll()
 		})
+		saveState()
 		ui.Show(func() bool {
 			_ = a.ui.status.Get()
 			return a.showCheckpointStatus()
-		}, func() { a.checkpointStatus(true) })
-		saveState()
+		}, func() {
+			ui.Show(func() bool {
+				_ = a.ui.status.Get()
+				return a.currentEditingTab() != nil
+			}, func() {
+				ui.Box().Style(style.Width(1), style.Height(12), style.NoShrink(true), style.Background(style.Palette.Border))
+			})
+			a.checkpointStatus(true)
+		})
 	}
 
 	ui.Show(func() bool {
