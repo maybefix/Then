@@ -560,8 +560,8 @@ func (a *application) ideaPanel(disabled bool) {
 		}
 		querySig := bindFieldSynced(&i.query, a.ui.panels)
 		ui.Column().Style(s.Padding(10, 14, 12), s.Gap(10), s.NoShrink(true), s.BorderColor(s.Palette.Border), s.BorderWidth(0, 0, 1, 0)).Children(func() {
-			a.ideaCapture(disabled)
 			a.ideaListControls(disabled, querySig)
+			a.ideaCapture(disabled)
 		})
 		ground, _, _, _ := a.ideaSurfaces()
 		faintInk := s.Palette.TextMuted.Alpha(.78)

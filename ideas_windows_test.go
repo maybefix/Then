@@ -55,7 +55,7 @@ func TestIdeasQuickPostAndThreadNote(t *testing.T) {
 	toggle, toggleOK := h.view.AccessByRole(ui.RoleButton, "投稿検索を開く")
 	_, searchOK := h.view.AccessByRole(ui.RoleTextField, "投稿を検索")
 	if !ok || !inboxOK || !workOK || !allOK || !toggleOK || searchOK || composer.Bounds.H != 22 ||
-		composer.Bounds.Y >= inbox.Bounds.Y || inbox.Bounds.X >= work.Bounds.X ||
+		composer.Bounds.Y < inbox.Bounds.Y+inbox.Bounds.H || inbox.Bounds.X >= work.Bounds.X ||
 		work.Bounds.X >= all.Bounds.X || all.Bounds.X >= toggle.Bounds.X || inbox.Bounds.Y != toggle.Bounds.Y {
 		t.Fatalf("idle composer and controls: %+v %+v %+v %+v %+v", composer, inbox, work, all, toggle)
 	}
@@ -111,6 +111,11 @@ func TestIdeasQuickPostAndThreadNote(t *testing.T) {
 	}
 	if h.app.ideas.query != "封筒" {
 		t.Fatalf("search field did not take focus: %q", h.app.ideas.query)
+	}
+	search, searchOK := h.view.AccessByRole(ui.RoleTextField, "投稿を検索")
+	composer, ok = h.view.AccessByRole(ui.RoleTextField, "投稿")
+	if !searchOK || !ok || search.Bounds.Y+search.Bounds.H > composer.Bounds.Y {
+		t.Fatalf("open search should be above the composer: search=%+v composer=%+v", search.Bounds, composer.Bounds)
 	}
 	writeTaskShot(t, "idea-folder-tabs-search", h.view.Image())
 	h.view.Key(0, ui.KeyEscape)
