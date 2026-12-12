@@ -127,7 +127,7 @@ func (a *application) focusOverlay(colors writingPalette) {
 					s.Background(s.Palette.Surface.Alpha(.92)),
 					s.BorderColor(s.Palette.Border), s.Align(s.Center), s.BorderWidth(0, 0, 1, 0),
 				).Children(func() {
-					a.breadcrumbs(title.Left + ri + 42)
+					a.breadcrumbs(title.Left+ri+42, false)
 				})
 			})
 		})

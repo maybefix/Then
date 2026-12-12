@@ -594,6 +594,10 @@ func TestIMECompositionDoesNotDimChrome(t *testing.T) {
 
 	// Snapshot topbar and file-tree panel header pixels before composition.
 	before := h.view.Image()
+	chrome := []ui.Rect{
+		h.box("ファイルメニュー"), h.box("画面モード：本文"), h.box("パンくず"),
+		h.box("ファイル・見出しパネルを移動"),
+	}
 
 	// Enter IME composition.
 	h.view.Compose("てきとうなへんかん", 9)
@@ -616,19 +620,14 @@ func TestIMECompositionDoesNotDimChrome(t *testing.T) {
 	}
 
 	after := h.view.Image()
-	// Topbar (y in 0..35) and file-tree titlebar (x in 16..376, y in 87..120) must not dim.
+	// The manuscript tab may show a dirty indicator during composition.
 	diffCount := 0
-	for y := 0; y < 35; y++ {
-		for x := 0; x < 960; x++ {
-			if before.At(x, y) != after.At(x, y) {
-				diffCount++
-			}
-		}
-	}
-	for y := 87; y < 120; y++ {
-		for x := 16; x < 376; x++ {
-			if before.At(x, y) != after.At(x, y) {
-				diffCount++
+	for _, r := range chrome {
+		for y := int(r.Y); y < int(r.Y+r.H); y++ {
+			for x := int(r.X); x < int(r.X+r.W); x++ {
+				if before.At(x, y) != after.At(x, y) {
+					diffCount++
+				}
 			}
 		}
 	}

@@ -75,7 +75,7 @@ func TestPanelSnapAndDockWorkflow(t *testing.T) {
 		t.Fatalf("expected full-width body initially, got %+v", fullBody)
 	}
 	areaTop := fullBody.Y
-	areaHeight := float32(720) - areaTop - taskbarHeight - statusbarHeight
+	areaHeight := float32(720) - areaTop - workspaceFooterHeight
 
 	// 1. Open outline floating, then drag its title bar to the left edge to snap full left.
 	launchPanel(t, v, outlinePanelTitle)

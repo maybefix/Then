@@ -426,7 +426,7 @@ func (a *application) canvasViewport(pal canvasColors) {
 	} else if v.width <= 0 || v.height <= 0 {
 		if sz := c.Size().Peek(); sz.Width > 0 && sz.Height > 0 {
 			v.width = sz.Width
-			v.height = max(1, sz.Height-topbarHeight-taskbarHeight-statusbarHeight-58)
+			v.height = max(1, sz.Height-topbarHeight-workspaceFooterHeight-58)
 		}
 	}
 	if v.pendingFit && v.width > 0 && v.height > 0 {

@@ -54,6 +54,7 @@ type writingPanels struct {
 	pointerX, pointerY  float32
 	hasPointer          bool
 	dragRev             *ui.Signal[uint64]
+	taskScroll          *ui.ScrollState
 }
 
 func (p *writingPanels) ensureDragSig() *ui.Signal[uint64] {
@@ -159,30 +160,17 @@ func (a *application) panelTaskbar() {
 	p := &a.panels
 	t, colors := c.Theme(), panelTheme()
 	disabled := a.navigationDisabled()
-	taskbarAttrs := []s.Attr{
-		s.Height(taskbarHeight), s.NoShrink(true), s.Padding(0, 5), s.Gap(4), s.Align(s.Stretch),
-		s.BorderWidth(1, 0, 0, 0),
+	if p.taskScroll == nil {
+		p.taskScroll = ui.NewScrollState()
 	}
-	if a.palette.defaultFolio || a.palette.fluent {
-		taskbarAttrs = []s.Attr{
-			s.Height(taskbarHeight), s.NoShrink(true), s.Padding(2, 8), s.Gap(4), s.Align(s.Center),
-			s.BorderWidth(1, 0, 0, 0),
+	items := a.taskPanelItems()
+	taskWidth := float32(0)
+	for _, item := range items {
+		if item.panel.status != panelClosed {
+			taskWidth += item.taskWidth + 4
 		}
 	}
-	switch {
-	case a.palette.defaultFolio || a.palette.def.tui:
-		taskbarAttrs = append(taskbarAttrs, s.Background(a.palette.status), s.BorderColor(s.Palette.Border))
-	case a.palette.backdrop:
-		taskbarAttrs = append(taskbarAttrs, s.Background(s.Transparent), s.BorderColor(a.palette.stroke))
-	case a.palette.acrylicOn():
-		taskbarAttrs = append(taskbarAttrs, s.BorderColor(a.palette.rimColor()))
-	default:
-		taskbarAttrs = append(taskbarAttrs, s.Background(colors.sidebar), s.BorderColor(s.Palette.Border))
-	}
-	taskbar := ui.Row().Style(taskbarAttrs...)
-	if !a.palette.backdrop && a.palette.acrylicOn() {
-		taskbar.Material(a.palette.barMaterial())
-	}
+	taskbar := ui.Row().Key("panel switches").Style(s.MinWidth(0), s.Height(s.Fill), s.Gap(4), s.Align(s.Center))
 	taskbar.Children(func() {
 		const launcherLabel = "パネル一覧"
 		launcherOpen := bindField(&p.launcher)
@@ -260,89 +248,88 @@ func (a *application) panelTaskbar() {
 				}
 			})
 		}, ui.Placement{Side: ui.SideTop, Align: s.Start, Offset: 5})
-		taskGap := float32(1)
-		if a.palette.defaultFolio {
-			taskGap = 5
-		} else if a.palette.fluent {
-			taskGap = 4
-		}
-		ui.Row().Style(s.Gap(taskGap)).Children(func() {
-			for _, item := range a.taskPanelItems() {
-				item := item
-				panel := item.panel
-				if panel.status == panelClosed {
-					continue
-				}
-				shown := panel.status == panelOpen
-				state, line, ink, lineHeight := "（最小化中）", s.Palette.TextMuted, colors.secondary, float32(1)
-				if shown {
-					state, line, ink, lineHeight = "（表示中）", s.Palette.Accent, s.Palette.Text, 2
-				}
-				taskAttrs := []s.Attr{s.Gap(5)}
-				switch {
-				case a.palette.defaultFolio:
-					taskAttrs = append(taskAttrs, s.Radius(5), s.Padding(0, 4), s.BorderWidth(1))
-					if shown {
-						taskAttrs = append(taskAttrs, s.Background(a.palette.canvasBg), s.BorderColor(s.Palette.Border))
-					} else {
-						taskAttrs = append(taskAttrs, s.BorderColor(s.Palette.Border.Alpha(.7)), s.Hover(s.Background(s.Palette.SurfaceHover)))
+		scroller := ui.ScrollView().Key("panel switch scroller").Style(s.Direction(s.Horizontal), s.Width(s.Px(taskWidth)),
+			s.MaxWidth(func() s.Length { return s.Px(c.Size().Get().Width * .43) }), s.Height(s.Fill), s.Overflow(s.ScrollX)).
+			ScrollbarAxes(false, false).TrackScroll(p.taskScroll)
+		scroller.OnScroll(func(ev ui.ScrollEvent) bool {
+			if ev.Mods&(ui.Ctrl|ui.Shift) != 0 || abs32(ev.DX) >= abs32(ev.DY) || p.taskScroll.MaxX() == 0 {
+				return false
+			}
+			p.taskScroll.ScrollTo(p.taskScroll.X()+ev.DY, 0)
+			return true
+		})
+		scroller.Children(func() {
+			ui.Row().Style(s.Height(s.Fill), s.Gap(4), s.Align(s.Center)).Children(func() {
+				for _, item := range items {
+					item := item
+					panel := item.panel
+					if panel.status == panelClosed {
+						continue
 					}
-				case a.palette.fluent:
-					taskAttrs = append(taskAttrs, fluentTaskbarChipStyle(shown, a.palette)...)
-				case a.palette.def.tui:
-					ink = s.Palette.TextMuted
+					shown := panel.status == panelOpen
+					state, ink := "（最小化中）", s.Palette.TextMuted
 					if shown {
-						ink = s.Palette.Text
-						taskAttrs = append(taskAttrs, s.Background(s.Palette.Background))
-					} else {
+						state, ink = "（表示中）", s.Palette.Text
+					}
+					taskAttrs := []s.Attr{s.Gap(5)}
+					switch {
+					case a.palette.defaultFolio:
+						taskAttrs = append(taskAttrs, s.Radius(5), s.Padding(0, 4), s.BorderWidth(1))
+						if shown {
+							taskAttrs = append(taskAttrs, s.Background(a.palette.canvasBg), s.BorderColor(s.Palette.Border))
+						} else {
+							taskAttrs = append(taskAttrs, s.BorderColor(s.Palette.Border.Alpha(.7)), s.Hover(s.Background(s.Palette.SurfaceHover)))
+						}
+					case a.palette.fluent:
+						taskAttrs = append(taskAttrs, fluentTaskbarChipStyle(shown, a.palette)...)
+					case shown:
+						taskAttrs = append(taskAttrs, s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Border))
+					default:
 						taskAttrs = append(taskAttrs, s.Hover(s.Background(s.Palette.SurfaceHover)))
 					}
-				case shown:
-					taskAttrs = append(taskAttrs, s.Background(colors.strong))
-				default:
-					taskAttrs = append(taskAttrs, s.Hover(s.Background(colors.strong)))
-				}
-				taskH := float32(23)
-				if a.palette.defaultFolio || a.palette.fluent {
-					taskH = 21
-				}
-				task := panelButton(item.title+state, item.taskWidth, taskH, disabled).Key(panel).
-					Expanded(shown).Style(taskAttrs...)
-				if a.palette.defaultFolio && shown {
-					accent := s.Palette.Accent
-					task.Draw(func(p *ui.Painter, r ui.Rect) { defaultFolioPill(p, r, accent, true) })
-				} else if a.palette.fluent && shown {
-					accent := s.Palette.Accent
-					task.Draw(func(p *ui.Painter, r ui.Rect) { fluentPill(p, r, accent, true) })
-				}
-				if !a.palette.defaultFolio && !a.palette.fluent && (!shown || a.palette.topbarAccentGrad == nil) {
-					task.Draw(func(p *ui.Painter, r ui.Rect) {
-						p.Fill(ui.Rect{X: r.X, Y: r.Y + r.H - lineHeight, W: r.W, H: lineHeight}, line, 0)
+					taskH := float32(23)
+					if a.palette.defaultFolio || a.palette.fluent {
+						taskH = 21
+					}
+					task := panelButton(item.title+state, item.taskWidth, taskH, disabled).Key(panel).
+						Expanded(shown).Style(taskAttrs...)
+					if a.palette.defaultFolio && shown {
+						accent := s.Palette.Accent
+						task.Draw(func(p *ui.Painter, r ui.Rect) { defaultFolioPill(p, r, accent, true) })
+					} else if a.palette.fluent && shown {
+						accent := s.Palette.Accent
+						task.Draw(func(p *ui.Painter, r ui.Rect) { fluentPill(p, r, accent, true) })
+					}
+					if shown && !a.palette.defaultFolio && !a.palette.fluent && a.palette.topbarAccentGrad == nil {
+						task.Draw(func(p *ui.Painter, r ui.Rect) {
+							p.Fill(ui.Rect{X: r.X + 1, Y: r.Y + r.H - 1, W: r.W - 2, H: 1}, s.Palette.Accent, 0)
+						})
+					}
+					task.Children(func() {
+						if item.customIcon != nil {
+							ui.Icon(item.customIcon).Style(s.Width(14), s.Height(14), s.NoShrink(true), s.TextColor(ink))
+						} else if item.fallbackInitial != "" {
+							ui.Text(item.fallbackInitial).Style(s.FontSize(11), s.FontWeight(700), s.TextColor(ink)).Role(ui.RoleNone)
+						} else {
+							panelIcon(item.icon, 14, ink)
+						}
+						ui.Text(item.title).Style(s.FontSize(11), s.TextColor(ink), s.SingleLine(true), s.Ellipsis("…"), s.Shrink(1), s.MinWidth(0)).Role(ui.RoleNone)
+						if !shown {
+							panelIcon("minus", 9, ink)
+						}
+						if shown && a.palette.topbarAccentGrad != nil {
+							ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0), s.Height(2), ui.GradientFill(*a.palette.topbarAccentGrad))
+						}
+					}).OnClick(func() {
+						if shown {
+							a.hidePanel(panel, panelMinimized)
+						} else {
+							a.openPanel(panel)
+						}
 					})
 				}
-				task.Children(func() {
-					if item.customIcon != nil {
-						ui.Icon(item.customIcon).Style(s.Width(14), s.Height(14), s.NoShrink(true), s.TextColor(ink))
-					} else if item.fallbackInitial != "" {
-						ui.Text(item.fallbackInitial).Style(s.FontSize(11), s.FontWeight(700), s.TextColor(ink)).Role(ui.RoleNone)
-					} else {
-						panelIcon(item.icon, 14, ink)
-					}
-					ui.Text(item.title).Style(s.FontSize(11), s.TextColor(ink), s.SingleLine(true), s.Ellipsis("…"), s.Shrink(1), s.MinWidth(0)).Role(ui.RoleNone)
-					if shown && a.palette.topbarAccentGrad != nil {
-						ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0), s.Height(2), ui.GradientFill(*a.palette.topbarAccentGrad))
-					}
-				}).OnClick(func() {
-					if shown {
-						a.hidePanel(panel, panelMinimized)
-					} else {
-						a.openPanel(panel)
-					}
-				})
-			}
+			})
 		})
-		ui.Box().Style(s.Grow(1))
-		items := a.taskPanelItems()
 		var anyOpen, canRestore bool
 		for _, item := range items {
 			anyOpen = anyOpen || item.panel.status == panelOpen

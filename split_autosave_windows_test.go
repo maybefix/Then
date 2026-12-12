@@ -79,6 +79,8 @@ func (h *portalHarness) tabMenu(name string) []string {
 	for _, tab := range h.app.tabs {
 		if tab.name() == name {
 			h.app.revealTab = tab
+			h.app.bumpTabs()
+			break
 		}
 	}
 	h.view.Frame()
@@ -177,11 +179,11 @@ func TestDocumentSplit(t *testing.T) {
 			h.open(fx.second)
 			h.open(fx.third)
 			third := h.app.active
-			if got := h.tabMenu("03-港.md"); !reflect.DeepEqual(got[:1], []string{"左右に分割"}) {
+			if got := h.tabMenu("03-港.md"); len(got) == 0 || got[0] != "左右に分割" {
 				t.Fatalf("active tab menu %v", got)
 			}
 			h.view.CloseMenu()
-			if got := h.tabMenu("海辺の記録.md"); !reflect.DeepEqual(got[:1], []string{"隣のペインで開く"}) {
+			if got := h.tabMenu("海辺の記録.md"); len(got) == 0 || got[0] != "隣のペインで開く" {
 				t.Fatalf("other tab menu %v", got)
 			}
 			h.view.CloseMenu()
