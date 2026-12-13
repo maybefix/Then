@@ -23,7 +23,7 @@
 
 ## TUI風テーマの整理とタブのアイコン（2026年12月13日）
 
-- Fluent（ライト・ダーク）の常時表示のタブを Default（ライト）と同じ形にした。選択中のタブは上だけ角丸で、下の枠線を外してパンくずの面につなぐ。OS の Mica がある環境ではタブとパンくずを同じレイヤー色（`layer`）で塗る。`TestTabsFirstWorkspace` で選択タブとパンくずの色の一致を確かめ、PNG は `.tmp/fluent-tabs-20261213/`。Mica 上の実機の見え方は未確認。
+- Fluent（ライト・ダーク）の常時表示のタブを Default（ライト）と同じ形にした。選択中のタブは上だけ角丸で、下の枠線を外してパンくずの面につなぐ。タブ列は Mica の色（ライト `#f3f3f3`、ダーク `#202020`）のまま、選択タブ・パンくず・作業面を Fluent の三段目の塗り（ライト `#f9f9f9`、ダーク `#282828`）にそろえる。OS の Mica がある環境ではタブとパンくずを同じレイヤー色（`layer`）で塗る。`TestTabsFirstWorkspace` で選択タブとパンくずの色の一致を確かめ、PNG は `.tmp/fluent-tabs-20261213/`。Mica 上の実機の見え方は未確認。
 
 - Mono Press（`mono-press-light`）の配色と名前を Monochrome に置き換え、Monochrome の旧 ID `tui-ivory-light` は `legacyThemeAliases` で `mono-press-light` へ読み替える。保存済みの設定はどちらの ID でも同じ Monochrome で開く。
 - 新しいライトテーマとして Islands（`islands-light`）、Modus（`modus-light`、Emacs の Modus Operandi を参考）、Console（`console-light`、Vim の PaperColor Light を参考。既存の Paper と名前が重なるため改名）を追加し、全71テーマ（ライト39・ダーク32）とした。固定版 Tauri にはない Go 独自のテーマ。その後、Modus（`modus-dark`、Modus Vivendi を参考）と Console（`console-dark`、PaperColor Dark を参考）のダーク版を足し、全73テーマ（ライト39・ダーク34）とした。

@@ -157,10 +157,12 @@ func floatingCardThemeSpec(themeID string) (canvasBg string, borderWidth float32
 		return "#f7f4f5", 0, true
 	case "rose-dark":
 		return "#1c181a", 0, true
+	// Fluent's tertiary solid fill: one step above the tab strip, as the
+	// selected tab and the work area below it.
 	case "fluent-light":
-		return "#f3f3f3", 1, true
+		return "#f9f9f9", 1, true
 	case "fluent-dark":
-		return "#202020", 1, true
+		return "#282828", 1, true
 	case "acrylic-glass-light", "acrylic-glass-dark":
 		return "", 0, true
 	case "aplil-light", "blossom-light":
