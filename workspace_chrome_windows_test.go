@@ -9,7 +9,7 @@ import (
 )
 
 func TestTabsFirstWorkspace(t *testing.T) {
-	for _, theme := range []string{"tui-plum-dark", "mono-press-light", "default", "dark", "standard", "nagoya-light"} {
+	for _, theme := range []string{"tui-plum-dark", "mono-press-light", "default", "dark", "standard", "nagoya-light", "fluent-light", "fluent-dark"} {
 		t.Run(theme, func(t *testing.T) {
 			fixture := newSessionFixture(t)
 			const manuscript = "# 灯台の朝\n\n岬の先で、灯台の明かりが消えた。夜と朝の境目には、海だけがまだ眠っているように見える。\n\n「今日は船が出るよ」と、父は港の方を指さした。波は石段のいちばん下の段を静かに洗っていた。\n\n私は手帳を開いた。遠くで汽笛が一度だけ鳴った。\n"
@@ -37,6 +37,15 @@ func TestTabsFirstWorkspace(t *testing.T) {
 			crumbs, body := h.box("パンくず"), h.box("縦書き本文")
 			if tab.Bounds.Y+tab.Bounds.H > crumbs.Y || crumbs.Y+crumbs.H > body.Y {
 				t.Fatalf("tab, breadcrumb, editor are out of order: %+v, %+v, %+v", tab.Bounds, crumbs, body)
+			}
+			if theme == "default" || theme == "fluent-light" || theme == "fluent-dark" {
+				// The selected tab is filled with the breadcrumb surface it joins.
+				img := v.Image()
+				joined := img.RGBAAt(int(tab.Bounds.X+5), int(tab.Bounds.Y+tab.Bounds.H)-2)
+				trail := img.RGBAAt(int(crumbs.X+crumbs.W*.65), int(crumbs.Y+crumbs.H/2))
+				if joined != trail {
+					t.Fatalf("%s: selected tab %v does not join the breadcrumb surface %v", theme, joined, trail)
+				}
 			}
 			if theme == "standard" {
 				img := v.Image()

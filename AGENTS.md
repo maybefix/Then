@@ -105,6 +105,7 @@
 
 ## 現在地（2026年12月13日）
 
+- Fluent のタブを Default（ライト）と同じく、選択中のタブがパンくずの面につながる形にした（ の 、）。Mica 上の実機確認は未実施。
 - Mono Press の配色と名前を Monochrome に置き換えた（ID は `mono-press-light`、旧 `tui-ivory-light` は別名で読み替え）。端末風の Modus（`modus-light`）と Console（`console-light`）、Islands（`islands-light`）を追加し、全73テーマとした（Modus・Console はライトとダーク）。端末風の描画は `themeDefinition.tuiFrame` と `statusText`。文書タブの種類アイコンを設定「タブにファイルの種類のアイコンを表示」（`showDocumentTabIcons`、既定オフ）で出せるようにした。PNG は `.tmp/tui-themes-final-20261213/`・`.tmp/tab-icons-setting-20261213/`。
 
 - Vivliostyle（PDF）出力の脚注組版を実装した（`internal/export/types.go`・`internal/export/vivliostyle.go`・`internal/export/footnotes_test.go`・`export_screen.go`・`export_windows_test.go`）。出力設定の「本文」に「脚注の配置（ページ脚注／章末注／巻末注、既定はページ脚注）」を追加。ページ脚注は CSS GCPM の `float: footnote` / `@footnote` で横書きはページ下端・縦書きはページ左端へ区切り線・ぶら下げインデント付きで自動配置し、縦書き参照記号は縦中横の上付き、行頭禁則（`&#x2060;`）および複数回参照の重複防止に対応。脚注なし原稿の Tauri バイト一致は維持。実 Vivliostyle＋pdfium の PNG（`.tmp/vivliostyle-footnotes-20261212/`）で確認。

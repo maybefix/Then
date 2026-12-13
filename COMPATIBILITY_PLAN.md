@@ -23,6 +23,8 @@
 
 ## TUI風テーマの整理とタブのアイコン（2026年12月13日）
 
+- Fluent（ライト・ダーク）の常時表示のタブを Default（ライト）と同じ形にした。選択中のタブは上だけ角丸で、下の枠線を外してパンくずの面につなぐ。OS の Mica がある環境ではタブとパンくずを同じレイヤー色（`layer`）で塗る。`TestTabsFirstWorkspace` で選択タブとパンくずの色の一致を確かめ、PNG は `.tmp/fluent-tabs-20261213/`。Mica 上の実機の見え方は未確認。
+
 - Mono Press（`mono-press-light`）の配色と名前を Monochrome に置き換え、Monochrome の旧 ID `tui-ivory-light` は `legacyThemeAliases` で `mono-press-light` へ読み替える。保存済みの設定はどちらの ID でも同じ Monochrome で開く。
 - 新しいライトテーマとして Islands（`islands-light`）、Modus（`modus-light`、Emacs の Modus Operandi を参考）、Console（`console-light`、Vim の PaperColor Light を参考。既存の Paper と名前が重なるため改名）を追加し、全71テーマ（ライト39・ダーク32）とした。固定版 Tauri にはない Go 独自のテーマ。その後、Modus（`modus-dark`、Modus Vivendi を参考）と Console（`console-dark`、PaperColor Dark を参考）のダーク版を足し、全73テーマ（ライト39・ダーク34）とした。
 - Modus と Console は `tuiFrame` で、パネルの見出しを枠線の上に重ね（原稿のファイル名は重ねない）、フォーカス中は二重線と反転で示す。ファイルツリーの選択行・選択タブ・パネルバーの表示中チップを反転し、画面下端を `statusText` のステータス行として塗る。パネルバーの表示中チップはアクセント色で塗り、アクセント色がステータス行と見分けにくい Console ではステータス行の配色を反転する（`hexContrast` が2未満のとき）。画面切り替えボタンは角丸なしの不透明な面にする。背景面（トップバー・タブ列・パネル・原稿面）は1色にそろえ、境目は罫線で示す。PNG は `.tmp/tui-fixes-20261213/`。アイデアの絞り込みは `[受信箱]` のような角括弧表記。

@@ -981,7 +981,7 @@ func (a *application) topbar(pinnedTabs bool, title ui.TitleBar) {
 			bottomBorder := float32(1)
 			if pinnedTabs {
 				rowH = max(26, a.documentTabsHeight())
-				if pal.defaultFolio {
+				if pal.defaultFolio || pal.fluent {
 					bottomBorder = 0
 				}
 			}
@@ -1146,7 +1146,8 @@ func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 	barH := a.documentTabsHeight()
 	pal := a.palette
 	roundedTabs := a.palette.floatingCard && !a.focusMode && !overlay
-	connectedTabs := inHeader && roundedTabs && a.palette.defaultFolio
+	// Default (light) and Fluent join the selected tab to the breadcrumb surface below.
+	connectedTabs := inHeader && roundedTabs && (a.palette.defaultFolio || a.palette.fluent)
 	coloredHeader := inHeader && (pal.topbarGrad != nil || pal.def.topbarText != pal.def.text || pal.def.topbarCaptionDark != pal.def.dark)
 	topPad := float32(5)
 	if barH <= 28 {
@@ -1265,7 +1266,11 @@ func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 					switch {
 					case connectedTabs:
 						bar.Style(style.Radius(8, 8, 0, 0))
-						activeStyle = style.Of(style.Background(pal.canvasBg), style.BorderWidth(1, 1, 0, 1), style.BorderColor(base.Border))
+						fill, edge := pal.canvasBg, base.Border
+						if pal.fluent && pal.backdrop {
+							fill, edge = pal.layer, pal.stroke
+						}
+						activeStyle = style.Of(style.Background(fill), style.BorderWidth(1, 1, 0, 1), style.BorderColor(edge))
 					case coloredHeader || (roundedTabs && pal.def.tui):
 						activeStyle = style.Of(style.Background(base.Surface), style.BorderWidth(1), style.BorderColor(base.Accent))
 					}
