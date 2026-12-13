@@ -106,6 +106,7 @@
 
 ## 現在地（2026年12月13日）
 
+- 文章テンプレート・フォルダーの削除確認で、キャンセルボタンが空白になっていた不具合を修正した。`deleteTextTemplateItem` が `secondLabel` を渡していなかったため。確認ダイアログ（`autosave.go`）側でも空なら「キャンセル」を出す。テーマとは無関係。`TestTextTemplatePanelAndPalette` と PNG（`.tmp/template-delete-cancel-20261213/`）で確認。
 - Modus・Console で本文がホイールでスクロールしなかった不具合を修正した。本文カードに重ねた端末風の枠線（`app.go` の `tuiFocusLine`）がホイールを受け取っていたため、パネルの枠と合わせて `PassThrough(true)` にした。脚注・側注の有無とは関係なく起きていた。`TestTUIFrameThemesKeepBodyWheel` で4テーマ×縦横×側注の有無を確認。
 - Fluent のタブを Default（ライト）と同じく、選択中のタブがパンくずの面につながる形にした（`app.go` の `connectedTabs`、`breadcrumbs.go`）。タブ列は Mica 色、選択タブ・パンくず・作業面は一段明るい面（ライト `#f9f9f9`、ダーク `#282828`）。Mica 上の実機確認は未実施。
 - Mono Press の配色と名前を Monochrome に置き換えた（ID は `mono-press-light`、旧 `tui-ivory-light` は別名で読み替え）。端末風の Modus（`modus-light`）と Console（`console-light`）、Islands（`islands-light`）を追加し、全73テーマとした（Modus・Console はライトとダーク）。端末風の描画は `themeDefinition.tuiFrame` と `statusText`。文書タブの種類アイコンを設定「タブにファイルの種類のアイコンを表示」（`showDocumentTabIcons`、既定オフ）で出せるようにした。PNG は `.tmp/tui-themes-final-20261213/`・`.tmp/tab-icons-setting-20261213/`。

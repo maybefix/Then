@@ -379,6 +379,14 @@ func TestTextTemplatePanelAndPalette(t *testing.T) {
 	h.clickRole(ui.RoleButton, "保存")
 	h.click("「海辺シリーズ」の操作")
 	h.click("フォルダーを削除…")
+	view.Frame()
+	writeTaskShot(t, "text-template-delete-confirm", view.Image())
+	h.clickRole(ui.RoleButton, "キャンセル")
+	if a.prompt.open || len(read().Folders) != 1 {
+		t.Fatalf("cancel did not close the delete prompt: open=%v", a.prompt.open)
+	}
+	h.click("「海辺シリーズ」の操作")
+	h.click("フォルダーを削除…")
 	h.clickRole(ui.RoleButton, "削除")
 	data = read()
 	if len(data.Folders) != 0 || len(data.Entries) != 2 {

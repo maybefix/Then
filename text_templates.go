@@ -530,7 +530,7 @@ func (a *application) deleteTextTemplateItem(root, folder string, entry document
 		name, title, detail = folder, "フォルダーを削除", "フォルダー内の文章テンプレートは「未分類」に移動します。"
 	}
 	a.prompt = choicePrompt{open: true, kind: "confirm", title: title, message: "「" + name + "」を削除しますか？", detail: detail,
-		primaryLabel: "削除", danger: true, confirm: func() {
+		primaryLabel: "削除", secondLabel: "キャンセル", danger: true, confirm: func() {
 			err := a.editTextTemplates(root, func(data *document.TextTemplates) error {
 				if folder != "" {
 					i := slices.Index(data.Folders, folder)
