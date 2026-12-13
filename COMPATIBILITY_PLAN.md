@@ -21,6 +21,13 @@
 - 固定版 Tauri の `PostStreamPane.tsx` は検索欄を常時表示する。Go の試作は「受信箱・この作品・すべて」と虫眼鏡を上段、記入欄をその下に置く。検索欄は開いたときだけ切替と記入欄の間に表示し、閉じると検索を解除する。選択した一覧内で検索する動作は固定版と同じ。
 - `TestIdeasQuickPostAndThreadNote` は入力欄とタブの順、検索欄の初期状態、開いた検索欄への入力と絞り込み、Escape での解除と一覧の復帰を検証する。描画 PNG は `.tmp/idea-controls-first-20261212/`。
 
+## TUI風テーマの整理とタブのアイコン（2026年12月13日）
+
+- Mono Press（`mono-press-light`）の配色と名前を Monochrome に置き換え、Monochrome の旧 ID `tui-ivory-light` は `legacyThemeAliases` で `mono-press-light` へ読み替える。保存済みの設定はどちらの ID でも同じ Monochrome で開く。
+- 新しいライトテーマとして Islands（`islands-light`）、Modus（`modus-light`、Emacs の Modus Operandi を参考）、Console（`console-light`、Vim の PaperColor Light を参考。既存の Paper と名前が重なるため改名）を追加し、全71テーマ（ライト39・ダーク32）とした。固定版 Tauri にはない Go 独自のテーマ。
+- Modus と Console は `tuiFrame` で、パネルの見出しと原稿のファイル名を枠線の上に重ね、フォーカス中は二重線と反転で示す。ファイルツリーの選択行・選択タブ・パネルバーの表示中チップを反転し、画面下端を `statusText` のステータス行として塗る。アイデアの絞り込みは `[受信箱]` のような角括弧表記。
+- 固定版の `documentTabKind`（原稿は角の折れた紙、資料ノートは罫線の紙、不透明度 0.6・選択中 0.85）を移植し、設定「ファイルと起動」の「タブにファイルの種類のアイコンを表示」（`showDocumentTabIcons`、既定オフ）で表示する。既定ではタブにアイコンを出さない点が固定版との違い。固定版にある進捗の色分けと下書きの破線は未移植。`TestDocumentTabIconsSetting`、PNG は `.tmp/tab-icons-setting-20261213/`・`.tmp/tui-themes-final-20261213/`。
+
 ## TUI風テーマ（2026年12月12日）
 
 - Go 版のテーマ一覧に Ivory（ライト）と Plum（ダーク）を追加した。固定版 Tauri `6b8766b` のテーマ一覧にこの2案はない。既存のフローティングカードを使い、選択タブとフォーカス中のカードを 1 DIP のアクセント色の枠で示す。

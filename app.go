@@ -769,10 +769,18 @@ func (a *application) view() {
 										if colors.def.tui && ck.mode == 4 {
 											cardShell.Style(style.FocusWithin(style.BorderColor(style.Palette.Accent)))
 										}
+										tuiTitle := colors.def.tuiFrame && ck.mode == 4
+										if tuiTitle {
+											cardShell.Group()
+										}
 										cardShell.Children(func() {
 											ui.Column().Key("editor card").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill), style.Radius(cardRadius), style.Overflow(style.Clip)).Children(func() {
 												renderDocumentOrHome(16)
 											})
+											if tuiTitle {
+												tuiFocusLine(-3)
+												a.tuiFrameTitle(colors.canvasBg)
+											}
 										})
 									})
 								} else {
@@ -1262,6 +1270,9 @@ func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 					case coloredHeader || (roundedTabs && pal.def.tui):
 						activeStyle = style.Of(style.Background(base.Surface), style.BorderWidth(1), style.BorderColor(base.Accent))
 					}
+					if pal.def.tuiFrame {
+						activeStyle = style.Of(style.Background(base.Accent), style.BorderWidth(1), style.BorderColor(base.Accent))
+					}
 					bar.Style(style.Dynamic(func() style.Attr {
 						if active.Get() {
 							return activeStyle
@@ -1269,6 +1280,9 @@ func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 						return style.Hover(style.Background(style.Palette.SurfaceHover))
 					}))
 					ink := func() style.Color {
+						if active.Get() && pal.def.tuiFrame {
+							return base.AccentText
+						}
 						if active.Get() {
 							return base.Text
 						}
@@ -1298,8 +1312,21 @@ func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 								Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Height(style.Fill), style.Padding(0, 3, 0, 10), style.Gap(8), style.Align(style.Center), style.Justify(style.Start), style.Overflow(style.Clip)).FocusRingOffset(-2).
 								Tooltip(name.Get).Disabled(func() bool { _ = a.ui.tabs.Get(); return a.busy })
 							selectButton.Children(func() {
-								iconSize := min(14, max(12, innerH-12))
-								ui.Icon(writingIcons["file"]).Style(style.Width(iconSize), style.Height(iconSize), style.NoShrink(true), style.TextColor(ink))
+								// Tauri's documentTabKind: a note's ruled sheet, a manuscript's
+								// folded one, at 0.6 opacity (0.85 on the active tab). Off by default.
+								ui.Show(func() bool { _ = a.ui.app.Get(); return a.showDocumentTabIcons() }, func() {
+									icon := writingIcons["tabFile"]
+									if a.isNoteTab(tab) {
+										icon = writingIcons["tabNote"]
+									}
+									ui.Icon(icon).Style(style.Width(14), style.Height(14), style.NoShrink(true), style.TextColor(ink),
+										style.Opacity(func() float32 {
+											if active.Get() {
+												return .85
+											}
+											return .6
+										}))
+								})
 								ui.Text(name.Get).Style(style.FontSize(tabFontSize), style.FontWeight(650), style.TextColor(ink), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
 								ui.Show(func() bool { _ = a.ui.tabs.Get(); return tab.editor.Dirty() || tab.saveError != "" }, func() {
 									ui.Box().Style(style.Width(6), style.Height(6), style.NoShrink(true), style.Radius(3), style.Background(func() style.Color {
@@ -1320,6 +1347,10 @@ func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 							closeButton.Style(style.Dynamic(func() style.Attr {
 								if !active.Get() {
 									return style.TextColor(style.Palette.TextMuted)
+								}
+								if pal.def.tuiFrame {
+									return style.Of(style.TextColor(base.AccentText), style.Hover(style.Background(base.AccentText.Alpha(.2)), style.TextColor(base.AccentText)),
+										style.Pressed(style.Background(base.AccentText.Alpha(.3)), style.TextColor(base.AccentText)))
 								}
 								return style.Of(style.TextColor(base.Text), style.Hover(style.Background(base.SurfaceHover), style.TextColor(base.Text)),
 									style.Pressed(style.Background(base.SurfaceHover), style.TextColor(base.Text)))
@@ -1629,19 +1660,69 @@ func (a *application) statusCharacterCountText() string {
 	return length + "文字"
 }
 
+// tuiFocusLine draws the inner line that turns a frame into a double line
+// (╔═╗) while the focus is inside its group, as terminal windows mark the
+// active one. inset is its distance from the group's edge; a negative one
+// sits outside a frame whose own border is the group's.
+func tuiFocusLine(inset float32) {
+	ui.Box().Key("tui focus line").Style(style.Position(style.Absolute),
+		style.Left(-inset), style.Right(-inset), style.Top(-inset), style.Bottom(-inset),
+		style.BorderWidth(1), style.BorderColor(style.Transparent),
+		style.GroupFocusWithin(style.BorderColor(style.Palette.Accent))).Role(ui.RoleNone)
+}
+
+// tuiFrameTitle sets the open manuscript's name on the editor frame's top
+// line, as a terminal pane shows its title in its box.
+func (a *application) tuiFrameTitle(bg style.Color) {
+	ui.Dynamic(func() {
+		_ = a.ui.tabs.Get()
+		tab := a.currentEditingTab()
+		if tab == nil {
+			return
+		}
+		ui.Row().Key("tui frame title").Style(style.Position(style.Absolute), style.Left(14), style.Top(-8), style.Height(16), style.Padding(0, 6),
+			style.Align(style.Center), style.Background(bg), style.GroupFocusWithin(style.Background(style.Palette.Accent))).Children(func() {
+			ui.Text(tab.name()).Style(style.FontSize(12), style.FontWeight(700), style.TextColor(style.Palette.Text),
+				style.GroupFocusWithin(style.TextColor(style.Palette.AccentText)), style.SingleLine(true))
+		})
+	})
+}
+
 func (a *application) statusbar() {
-	a.statusbarRow(statusbarHeight).Style(style.Padding(0, 14)).Children(func() { a.statusbarContent(false) })
+	a.statusbarRow(statusbarHeight).Style(style.Padding(0, 14)).Children(func() {
+		a.statusLineThemed(func() { a.statusbarContent(false) })
+	})
 }
 
 func (a *application) workspaceFooter() {
 	a.statusbarRow(workspaceFooterHeight).Key("workspace footer").Children(func() {
-		ui.Dynamic(func() {
-			_ = a.ui.taskbar.Get()
-			_ = a.ui.app.Get()
-			a.panelTaskbar()
+		a.statusLineThemed(func() {
+			ui.Dynamic(func() {
+				_ = a.ui.taskbar.Get()
+				_ = a.ui.app.Get()
+				a.panelTaskbar()
+			})
+			ui.Row().Style(style.Grow(1), style.MinWidth(0), style.Gap(6), style.Align(style.Center)).Children(func() {
+				a.statusbarContent(true)
+			})
 		})
-		ui.Row().Style(style.Grow(1), style.MinWidth(0), style.Gap(6), style.Align(style.Center)).Children(func() {
-			a.statusbarContent(true)
+	})
+}
+
+// statusLineThemed draws the footer in the theme's inverted status-line
+// colors, the way terminal multiplexers and editors mark their bottom row.
+func (a *application) statusLineThemed(children func()) {
+	ui.Dynamic(func() {
+		_ = a.ui.app.Get()
+		if a.palette.statusLine == nil {
+			children()
+			return
+		}
+		ui.Themed(a.palette.statusLine).Key("status line").Style(
+			style.Grow(1), style.MinWidth(0), style.Height(style.Fill),
+			style.Background(style.Transparent),
+		).Children(func() {
+			ui.Row().Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill), style.Gap(8), style.Align(style.Center)).Children(children)
 		})
 	})
 }

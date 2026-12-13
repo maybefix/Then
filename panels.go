@@ -280,6 +280,14 @@ func (a *application) panelTaskbar() {
 					}
 					taskAttrs := []s.Attr{s.Gap(glyphGap), s.Padding(0, padding)}
 					switch {
+					case a.palette.def.tuiFrame:
+						taskAttrs = append(taskAttrs, s.Radius(0), s.BorderWidth(0))
+						if shown {
+							taskAttrs = append(taskAttrs, s.Background(s.Palette.Text))
+							ink = s.Palette.Background
+						} else {
+							taskAttrs = append(taskAttrs, s.Hover(s.Background(s.Palette.SurfaceHover)))
+						}
 					case a.palette.defaultFolio:
 						taskAttrs = append(taskAttrs, s.Radius(5), s.Padding(0, 4), s.BorderWidth(1))
 						if shown {
@@ -313,7 +321,7 @@ func (a *application) panelTaskbar() {
 						accent := s.Palette.Accent
 						task.Draw(func(p *ui.Painter, r ui.Rect) { fluentPill(p, r, accent, true) })
 					}
-					if shown && !a.palette.defaultFolio && !a.palette.fluent && a.palette.topbarAccentGrad == nil {
+					if shown && !a.palette.defaultFolio && !a.palette.fluent && !a.palette.def.tuiFrame && a.palette.topbarAccentGrad == nil {
 						task.Draw(func(p *ui.Painter, r ui.Rect) {
 							p.Fill(ui.Rect{X: r.X + 1, Y: r.Y + r.H - 1, W: r.W - 2, H: 1}, s.Palette.Accent, 0)
 						})
@@ -710,6 +718,11 @@ func (a *application) floatingPanel(panel *panelWindow, dock dockLayout, title, 
 	if a.palette.def.tui {
 		boxAttrs = append(boxAttrs, s.BorderColor(s.Palette.Border), s.FocusWithin(s.BorderColor(s.Palette.Accent)))
 	}
+	tuiFrame := a.palette.def.tuiFrame
+	if tuiFrame {
+		// The frame is drawn inside, so the title can sit on its top line.
+		boxAttrs = append(boxAttrs, s.BorderWidth(0), s.Padding(0, 1, 1, 1))
+	}
 	var applyAcrylic, applyLiquidGlass bool
 	switch {
 	case a.palette.backdrop && isDocked && dockPushed:
@@ -731,7 +744,7 @@ func (a *application) floatingPanel(panel *panelWindow, dock dockLayout, title, 
 		boxAttrs = append(boxAttrs, ui.GradientFill(*a.palette.sidebarGrad))
 	case a.palette.defaultFolio && isDocked && a.palette.def.sidebarBg != "":
 		boxAttrs = append(boxAttrs, s.Background(s.Hex(a.palette.def.sidebarBg)))
-	case a.palette.def.id == "tui-ivory-light":
+	case a.palette.def.tui && !a.palette.def.dark:
 		boxAttrs = append(boxAttrs, s.Background(s.Hex(a.palette.def.sidebarBg)))
 	default:
 		boxAttrs = append(boxAttrs, s.Background(s.Palette.Background))
@@ -739,6 +752,9 @@ func (a *application) floatingPanel(panel *panelWindow, dock dockLayout, title, 
 	box := ui.Column().Key(panel).Style(boxAttrs...).
 		Role(ui.RoleGroup).Label(title + "パネル").
 		Focusable().TabStop(false)
+	if tuiFrame {
+		box.Group()
+	}
 	if applyAcrylic {
 		box.Material(a.palette.barMaterial())
 	}
@@ -825,11 +841,33 @@ func (a *application) floatingPanel(panel *panelWindow, dock dockLayout, title, 
 		if dockCard && dockRadius >= 12 {
 			headerRightPad, headerLeftPad = 8, 4
 		}
+		chipBg := s.Hex(a.palette.def.sidebarBg)
+		if tuiFrame {
+			headerHeight, headerBackground, separator = 26, s.Transparent, 0
+			ui.Box().Key("tui frame").Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Top(headerHeight/2), s.Bottom(0),
+				s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.GroupFocusWithin(s.BorderColor(s.Palette.Accent))).Role(ui.RoleNone)
+			ui.Box().Key("tui focus line").Style(s.Position(s.Absolute), s.Left(3), s.Right(3), s.Top(headerHeight/2+3), s.Bottom(3),
+				s.BorderWidth(1), s.BorderColor(s.Transparent), s.GroupFocusWithin(s.BorderColor(s.Palette.Accent))).Role(ui.RoleNone)
+		}
 		ui.Row().Style(s.Height(headerHeight), s.NoShrink(true), s.Padding(0, headerRightPad, 0, headerLeftPad), s.Gap(2), s.Align(s.Center), s.Background(headerBackground), s.BorderColor(s.Palette.
 			Border), s.BorderWidth(0, 0, separator, 0)).Children(func() {
 			grip := ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Padding(0, 3, 0, 9), s.Gap(7), s.Align(s.Center), s.Cursor(s.CursorGrab)).Label(title + "パネルを移動").KeepFocus().Disabled(disabled)
 			grip.ContextMenu(func(m *ui.Menu) { a.populateSnapMenu(m, panel) })
 			grip.Children(func() {
+				if tuiFrame {
+					chip := ui.Row().Style(s.Height(20), s.Padding(0, 6), s.Gap(4), s.Align(s.Center), s.MinWidth(0), s.Shrink(1), s.Background(chipBg))
+					if panel != &a.panels.outline {
+						chip.Style(s.GroupFocusWithin(s.Background(s.Palette.Accent)))
+					}
+					chip.Children(func() {
+						if panel == &a.panels.outline {
+							a.filePanelScope(disabled)
+							return
+						}
+						ui.Text(heading).Style(s.FontSize(12), s.TextColor(ink), s.GroupFocusWithin(s.TextColor(s.Palette.AccentText)), s.FontWeight(700), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
+					})
+					return
+				}
 				if panel == &a.panels.outline {
 					a.filePanelScope(disabled)
 					return
@@ -851,19 +889,25 @@ func (a *application) floatingPanel(panel *panelWindow, dock dockLayout, title, 
 				ui.Text(heading).Style(s.FontSize(12), s.TextColor(ink), s.FontWeight(650), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
 			})
 			a.panelGesture(panel, box, grip, initial, width, height, false, isDocked)
-			if panel == &a.panels.ideas {
-				panelIconButton("canvas", "Idea Board を開く", 25, 25, 4, disabled || a.project == nil, false).
-					OnClick(a.openCanvas)
+			buttons := ui.Row().Style(s.Height(s.Fill), s.Gap(2), s.Align(s.Center), s.NoShrink(true))
+			if tuiFrame {
+				buttons.Style(s.Height(22), s.Padding(0, 3), s.Background(chipBg))
 			}
-			snapOpen := bindField(&panel.snapMenuOpen)
-			snapBtn := panelIconButton("snap", title+"パネルを配置", 22, 25, 4, disabled, panel.snapMenuOpen).
-				Expanded(snapOpen.Get)
-			snapBtn.OnClick(func() { snapOpen.Set(!snapOpen.Peek()) })
-			a.panelSnapPopover(panel, snapBtn, snapOpen, disabled)
-			panelIconButton("minimize", title+"パネルを最小化", 25, 25, 4, disabled, false).
-				OnClick(func() { a.hidePanel(panel, panelMinimized) })
-			closeButton = panelIconButton("close", closeLabel, 25, 25, 4, disabled, false).
-				OnClick(func() { a.hidePanel(panel, panelClosed) })
+			buttons.Children(func() {
+				if panel == &a.panels.ideas {
+					panelIconButton("canvas", "Idea Board を開く", 25, 25, 4, disabled || a.project == nil, false).
+						OnClick(a.openCanvas)
+				}
+				snapOpen := bindField(&panel.snapMenuOpen)
+				snapBtn := panelIconButton("snap", title+"パネルを配置", 22, 25, 4, disabled, panel.snapMenuOpen).
+					Expanded(snapOpen.Get)
+				snapBtn.OnClick(func() { snapOpen.Set(!snapOpen.Peek()) })
+				a.panelSnapPopover(panel, snapBtn, snapOpen, disabled)
+				panelIconButton("minimize", title+"パネルを最小化", 25, 25, 4, disabled, false).
+					OnClick(func() { a.hidePanel(panel, panelMinimized) })
+				closeButton = panelIconButton("close", closeLabel, 25, 25, 4, disabled, false).
+					OnClick(func() { a.hidePanel(panel, panelClosed) })
+			})
 		})
 		content(closeButton, actual.H)
 		if !isDocked {

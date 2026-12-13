@@ -49,15 +49,19 @@ type themeAcrylicSpec struct {
 }
 
 type themeDefinition struct {
-	id, label, description               string
-	dark                                 bool
-	tui                                  bool
-	bg, surface, surfaceHover            string
-	border, scrollbar                    string
-	text, textMuted                      string
-	accent, onAccent, accentPressed      string
-	success, warning, danger             string
-	tabs, status                         string
+	id, label, description string
+	dark                   bool
+	tui                    bool
+	// tuiFrame draws panes as terminal boxes whose titles sit on the frame line.
+	tuiFrame                        bool
+	bg, surface, surfaceHover       string
+	border, scrollbar               string
+	text, textMuted                 string
+	accent, onAccent, accentPressed string
+	success, warning, danger        string
+	tabs, status                    string
+	// statusText inverts the footer into a terminal-style status line.
+	statusText, statusTextMuted          string
 	radiusControl, radiusCard, radiusBtn float32
 	shadowPopover, shadowModal           themeShadowSpec
 	shadowCard                           themeShadowSpec
@@ -108,7 +112,18 @@ var themeCatalog = []themeDefinition{
 	{id: "promise-light", label: "Promise", description: "白緑と深緑のグラデーション", dark: false, bg: "#ffffff", surface: "#ffffff", surfaceHover: "#eef4f0", border: "#dde7e2", scrollbar: "#b6c7bf", text: "#13241c", textMuted: "#576960", accent: "#006b3f", onAccent: "#ffffff", success: "#207b4c", warning: "#8b6500", danger: "#bd3f45", tabs: "#f3f7f5", status: "#eef3f0", radiusControl: 14, radiusCard: 20, radiusBtn: 999, shadowPopover: themeShadowSpec{none: false, x: 0, y: 14, blur: 34, spread: 0, color: "#004a2c", alpha: 0.12}, shadowModal: themeShadowSpec{none: false, x: 0, y: 24, blur: 60, spread: 0, color: "#004a2c", alpha: 0.16}, shadowCard: themeShadowSpec{none: false, x: 0, y: 4, blur: 14, spread: 0, color: "#004a2c", alpha: 0.08}, topbarBg: "#005f38", topbarGrad: &themeLinearGrad{angle: 135, stops: []themeGradStop{{"#005f38", 1, 0}, {"#00834f", 1, 0.48}, {"#58bd7c", 1, 1}}}, topbarText: "#ffffff", topbarTextMuted: "#d8f2e2", topbarCaptionDark: false, sidebarBg: "#ffffff", sidebarGrad: &themeLinearGrad{angle: 180, stops: []themeGradStop{{"#ffffff", 1, 0}, {"#f2f6f4", 1, 1}}}, actionGrad: &themeLinearGrad{angle: 135, stops: []themeGradStop{{"#006b3f", 1, 0}, {"#00834f", 1, 0.58}, {"#34a865", 1, 1}}}, actionText: "#ffffff", editorBg: "", editorText: "", editorAccent: "", editorDark: false, editorGrad: &themeLinearGrad{angle: 135, stops: []themeGradStop{{"#ffffff", 1, 0}, {"#fcfdfc", 1, 0.6}, {"#f3f6f4", 1, 1}}}, editorRadial: &themeRadialGrad{cx: 0.82, cy: 0.12, radiusFrac: 0.34, color: "#4d9469", alpha: 0.055}, swatch: themeSwatch{bg: "#ffffff", side: "#eef3f0", border: "#d8e0dc", bar1: "#13241c", bar2: "#006b3f", bar2Grad: &themeLinearGrad{angle: 135, stops: []themeGradStop{{"#006b3f", 1, 0}, {"#58bd7c", 1, 1}}}, radius: 7}},
 	{id: "flat-light", label: "Flat", description: "ブルーグレーのグレースケール", dark: false, bg: "#fcfcfd", surface: "#fcfcfd", surfaceHover: "#f1f2f4", border: "#eaeaec", scrollbar: "#d7d8db", text: "#20262c", textMuted: "#6e757d", accent: "#5a616a", onAccent: "#ffffff", success: "#4f7c66", warning: "#8a6f3c", danger: "#b0565b", tabs: "#f5f6f8", status: "#e6e8eb", radiusControl: 14, radiusCard: 20, radiusBtn: 999, shadowPopover: themeShadowSpec{none: false, x: 0, y: 14, blur: 34, spread: 0, color: "#30363e", alpha: 0.13}, shadowModal: themeShadowSpec{none: false, x: 0, y: 24, blur: 60, spread: 0, color: "#30363e", alpha: 0.17}, shadowCard: themeShadowSpec{none: false, x: 0, y: 4, blur: 14, spread: 0, color: "#30363e", alpha: 0.08}, topbarBg: "#e3e5e8", topbarGrad: nil, topbarText: "#20262c", topbarTextMuted: "#6e757d", topbarCaptionDark: false, sidebarBg: "#fdfdfe", sidebarGrad: &themeLinearGrad{angle: 180, stops: []themeGradStop{{"#fdfdfe", 1, 0}, {"#ebedef", 1, 1}}}, actionGrad: &themeLinearGrad{angle: 135, stops: []themeGradStop{{"#5f666e", 1, 0}, {"#767d86", 1, 0.58}, {"#939aa2", 1, 1}}}, actionText: "#ffffff", editorBg: "", editorText: "", editorAccent: "", editorDark: false, editorGrad: &themeLinearGrad{angle: 135, stops: []themeGradStop{{"#ffffff", 1, 0}, {"#fafbfb", 1, 0.5}, {"#eaeced", 1, 1}}}, editorRadial: &themeRadialGrad{cx: 0.82, cy: 0.12, radiusFrac: 0.36, color: "#78808c", alpha: 0.1}, swatch: themeSwatch{bg: "#fcfcfd", side: "#eaeced", border: "#d8dbe0", bar1: "#20262c", bar2: "#5a616a", bar2Grad: &themeLinearGrad{angle: 135, stops: []themeGradStop{{"#5a616a", 1, 0}, {"#939aa1", 1, 1}}}, radius: 7}},
 	{id: "signal-red-light", label: "Red", description: "軽快な白とシグナルレッド", dark: false, bg: "#ffffff", surface: "#ffffff", surfaceHover: "#f8f7f6", border: "#dedede", scrollbar: "#b7b7b7", text: "#252525", textMuted: "#696969", accent: "#e60012", onAccent: "#ffffff", success: "#237a48", warning: "#8a6200", danger: "#c92d3a", tabs: "#f8f7f6", status: "#eeeeee", radiusControl: 14, radiusCard: 20, radiusBtn: 999, shadowPopover: themeShadowSpec{none: false, x: 0, y: 14, blur: 34, spread: 0, color: "#252525", alpha: 0.14}, shadowModal: themeShadowSpec{none: false, x: 0, y: 22, blur: 58, spread: 0, color: "#252525", alpha: 0.18}, shadowCard: themeShadowSpec{none: true, x: 0, y: 0, blur: 0, spread: 0, color: "#000000", alpha: 0}, topbarBg: "#eeeeee", topbarGrad: nil, topbarText: "#252525", topbarTextMuted: "#696969", topbarCaptionDark: false, sidebarBg: "#ffffff", sidebarGrad: nil, actionGrad: nil, actionText: "#ffffff", editorBg: "", editorText: "", editorAccent: "", editorDark: false, editorGrad: nil, editorRadial: nil, swatch: themeSwatch{bg: "#ffffff", side: "#eeeeee", border: "#d8dbe0", bar1: "#252525", bar2: "#e60012", bar2Grad: nil, radius: 7}},
-	{id: "mono-press-light", label: "Mono Press", description: "活字と罫線のモノクローム", dark: false, bg: "#ffffff", surface: "#ffffff", surfaceHover: "#ededed", border: "#b8b8b8", scrollbar: "#000000", text: "#000000", textMuted: "#555555", accent: "#000000", onAccent: "#ffffff", success: "#28623d", warning: "#775900", danger: "#a51f2d", tabs: "#f4f4f4", status: "#f0f0f0", radiusControl: 0, radiusCard: 0, radiusBtn: 0, shadowPopover: themeShadowSpec{none: false, x: 4, y: 4, blur: 0, spread: 0, color: "#000000", alpha: 0.2}, shadowModal: themeShadowSpec{none: false, x: 8, y: 8, blur: 0, spread: 0, color: "#000000", alpha: 0.2}, shadowCard: themeShadowSpec{none: true, x: 0, y: 0, blur: 0, spread: 0, color: "#000000", alpha: 0}, topbarBg: "#ffffff", topbarGrad: nil, topbarText: "#000000", topbarTextMuted: "#555555", topbarCaptionDark: false, sidebarBg: "#ffffff", sidebarGrad: nil, actionGrad: nil, actionText: "#ffffff", editorBg: "", editorText: "", editorAccent: "", editorDark: false, editorGrad: nil, editorRadial: nil, swatch: themeSwatch{bg: "#ffffff", side: "#000000", border: "#000000", bar1: "#000000", bar2: "#ffffff", bar2Grad: nil, radius: 7}},
+	{
+		id: "mono-press-light", label: "Monochrome", description: "白い原稿面と無彩色の操作面", tui: true,
+		bg: "#ececec", surface: "#f6f6f6", surfaceHover: "#e3e3e3",
+		border: "#7f7f7f", scrollbar: "#737373", text: "#242424", textMuted: "#555555",
+		accent: "#303030", onAccent: "#ffffff", accentPressed: "#171717", actionText: "#ffffff",
+		success: "#286045", warning: "#795000", danger: "#a12f3c",
+		tabs: "#ececec", status: "#ececec", topbarBg: "#ececec", sidebarBg: "#f6f6f6",
+		topbarText: "#242424", topbarTextMuted: "#555555", editorBg: "#ffffff",
+		radiusControl: 2, radiusCard: 2, radiusBtn: 2,
+		shadowPopover: themeShadowSpec{none: true}, shadowModal: themeShadowSpec{none: true}, shadowCard: themeShadowSpec{none: true},
+		swatch: themeSwatch{bg: "#ffffff", side: "#ececec", border: "#7f7f7f", bar1: "#242424", bar2: "#303030", radius: 2},
+	},
 	{id: "air-light", label: "Air", description: "空色と深いブルーのグラデーション", dark: false, bg: "#ffffff", surface: "#ffffff", surfaceHover: "#eaf8ff", border: "#c7e5f3", scrollbar: "#7dbbd8", text: "#060523", textMuted: "#577087", accent: "#0062b1", onAccent: "#ffffff", success: "#168442", warning: "#8b6b00", danger: "#c83f45", tabs: "#f4fbff", status: "#eaf8ff", radiusControl: 8, radiusCard: 14, radiusBtn: 999, shadowPopover: themeShadowSpec{none: false, x: 0, y: 12, blur: 32, spread: 0, color: "#141920", alpha: 0.14}, shadowModal: themeShadowSpec{none: false, x: 0, y: 18, blur: 54, spread: 0, color: "#141920", alpha: 0.18}, shadowCard: themeShadowSpec{none: true, x: 0, y: 0, blur: 0, spread: 0, color: "#000000", alpha: 0}, topbarBg: "#0077c5", topbarGrad: &themeLinearGrad{angle: 90, stops: []themeGradStop{{"#0077c5", 1, 0}, {"#0057ad", 1, 0.48}, {"#003bb1", 1, 1}}}, topbarText: "#ffffff", topbarTextMuted: "#d5effb", topbarCaptionDark: true, sidebarBg: "#eaf8ff", sidebarGrad: nil, actionGrad: &themeLinearGrad{angle: 90, stops: []themeGradStop{{"#0077c5", 1, 0}, {"#0057ad", 1, 0.48}, {"#003bb1", 1, 1}}}, actionText: "#ffffff", editorBg: "", editorText: "", editorAccent: "", editorDark: false, editorGrad: nil, editorRadial: nil, swatch: themeSwatch{bg: "#ffffff", side: "#eaf8ff", border: "#d8dbe0", bar1: "#060523", bar2: "#00b7ff", bar2Grad: &themeLinearGrad{angle: 90, stops: []themeGradStop{{"#00b7ff", 1, 0}, {"#003bb1", 1, 1}}}, radius: 7}},
 	{id: "passion-light", label: "Passion", description: "深紅とコーラルのグラデーション", dark: false, bg: "#ffffff", surface: "#ffffff", surfaceHover: "#fff1f1", border: "#ead5d7", scrollbar: "#c99ca1", text: "#2d333d", textMuted: "#717688", accent: "#c02537", onAccent: "#ffffff", success: "#287c50", warning: "#9b6500", danger: "#b52232", tabs: "#fff8f4", status: "#fff1f1", radiusControl: 4, radiusCard: 8, radiusBtn: 4, shadowPopover: themeShadowSpec{none: false, x: 0, y: 12, blur: 32, spread: 0, color: "#141920", alpha: 0.14}, shadowModal: themeShadowSpec{none: false, x: 0, y: 18, blur: 54, spread: 0, color: "#141920", alpha: 0.18}, shadowCard: themeShadowSpec{none: true, x: 0, y: 0, blur: 0, spread: 0, color: "#000000", alpha: 0}, topbarBg: "#a91f31", topbarGrad: &themeLinearGrad{angle: 145, stops: []themeGradStop{{"#a91f31", 1, 0}, {"#c02537", 1, 0.52}, {"#c83c45", 1, 1}}}, topbarText: "#ffffff", topbarTextMuted: "#f6d9dc", topbarCaptionDark: true, sidebarBg: "#fff1f1", sidebarGrad: nil, actionGrad: &themeLinearGrad{angle: 145, stops: []themeGradStop{{"#a91f31", 1, 0}, {"#c02537", 1, 0.52}, {"#c83c45", 1, 1}}}, actionText: "#ffffff", editorBg: "", editorText: "", editorAccent: "", editorDark: false, editorGrad: nil, editorRadial: nil, swatch: themeSwatch{bg: "#ffffff", side: "#fff1f1", border: "#d8dbe0", bar1: "#2d333d", bar2: "#c02537", bar2Grad: &themeLinearGrad{angle: 145, stops: []themeGradStop{{"#c02537", 1, 0}, {"#e95353", 1, 1}}}, radius: 7}},
 	{id: "tech-light", label: "Tech", description: "濃紺とスチールブルー", dark: false, bg: "#ffffff", surface: "#ffffff", surfaceHover: "#edf2f7", border: "#d8dee6", scrollbar: "#9caec2", text: "#000220", textMuted: "#656b79", accent: "#466f9f", onAccent: "#ffffff", success: "#207c51", warning: "#926400", danger: "#c43d45", tabs: "#f7f7f7", status: "#f2f2f2", radiusControl: 0, radiusCard: 2, radiusBtn: 0, shadowPopover: themeShadowSpec{none: false, x: 0, y: 12, blur: 32, spread: 0, color: "#141920", alpha: 0.14}, shadowModal: themeShadowSpec{none: false, x: 0, y: 18, blur: 54, spread: 0, color: "#141920", alpha: 0.18}, shadowCard: themeShadowSpec{none: true, x: 0, y: 0, blur: 0, spread: 0, color: "#000000", alpha: 0}, topbarBg: "#000220", topbarGrad: nil, topbarText: "#ffffff", topbarTextMuted: "#c6d4e4", topbarCaptionDark: true, sidebarBg: "#f2f2f2", sidebarGrad: nil, actionGrad: nil, actionText: "#ffffff", editorBg: "", editorText: "", editorAccent: "", editorDark: false, editorGrad: nil, editorRadial: nil, swatch: themeSwatch{bg: "#ffffff", side: "#f2f2f2", border: "#d8dbe0", bar1: "#000220", bar2: "#7499c7", bar2Grad: nil, radius: 7}},
@@ -154,16 +169,40 @@ var themeCatalog = []themeDefinition{
 	{id: "fluent-dark", label: "Fluent", description: "Fluent 2 のダークマイカ", dark: true, bg: "#2b2b2b", surface: "#2b2b2b", surfaceHover: "#383838", border: "#3d3d3d", scrollbar: "#9f9f9f", text: "#ffffff", textMuted: "#cfcfcf", accent: "#60cdff", onAccent: "#000000", success: "#6ccb5f", warning: "#fce100", danger: "#ff99a4", tabs: "#202020", status: "#202020", radiusControl: 4, radiusCard: 8, radiusBtn: 4, shadowPopover: themeShadowSpec{none: false, x: 0, y: 8, blur: 16, spread: 0, color: "#000000", alpha: 0.26}, shadowModal: themeShadowSpec{none: false, x: 0, y: 32, blur: 64, spread: 0, color: "#000000", alpha: 0.37}, shadowCard: themeShadowSpec{none: false, x: 0, y: 2, blur: 4, spread: 0, color: "#000000", alpha: 0.13}, topbarBg: "#202020", topbarGrad: nil, topbarText: "#ffffff", topbarTextMuted: "#cfcfcf", topbarCaptionDark: true, sidebarBg: "#272727", sidebarGrad: nil, actionGrad: nil, actionText: "#000000", editorBg: "", editorText: "", editorAccent: "", editorDark: false, editorGrad: nil, editorRadial: nil, swatch: themeSwatch{bg: "#2b2b2b", side: "#202020", border: "#3d3d3d", bar1: "#ffffff", bar2: "#60cdff", bar2Grad: nil, radius: 7}, material: "mica", layer: "#3a3a3a4d", card: "#3a3a3a73", stroke: "#ffffff14"},
 	{id: "acrylic-glass-dark", label: "Acrylic", description: "夜のオーロラとすりガラス", dark: true, bg: "#181c2e", surface: "#1d2236", surfaceHover: "#2b3150", border: "#343b5c", scrollbar: "#7d86ad", text: "#f3f5ff", textMuted: "#b4bcda", accent: "#9aa8ff", onAccent: "#0d1124", success: "#74d3a0", warning: "#f0c766", danger: "#ff8fa3", tabs: "#151a2c", status: "#151a2c", radiusControl: 8, radiusCard: 16, radiusBtn: 8, shadowPopover: themeShadowSpec{none: false, x: 0, y: 14, blur: 36, spread: 0, color: "#000000", alpha: 0.4}, shadowModal: themeShadowSpec{none: false, x: 0, y: 24, blur: 64, spread: 0, color: "#000000", alpha: 0.5}, shadowCard: themeShadowSpec{none: false, x: 0, y: 8, blur: 24, spread: 0, color: "#000000", alpha: 0.3}, topbarBg: "#151a2c", topbarGrad: nil, topbarText: "#f3f5ff", topbarTextMuted: "#b4bcda", topbarCaptionDark: true, sidebarBg: "#1a1f33", sidebarGrad: nil, actionGrad: &themeLinearGrad{angle: 135, stops: []themeGradStop{{"#5b6cff", 1, 0}, {"#a855f7", 1, 1}}}, actionText: "#ffffff", editorBg: "", editorText: "", editorAccent: "", editorDark: false, editorGrad: nil, editorRadial: nil, swatch: themeSwatch{bg: "#1b2036", side: "#12162a", border: "#343b5c", bar1: "#f3f5ff", bar2: "#9aa8ff", bar2Grad: &themeLinearGrad{angle: 90, stops: []themeGradStop{{"#3a5bff", 1, 0}, {"#a43bff", 1, 0.55}, {"#ff5e7a", 1, 1}}}, radius: 7}, acrylic: &themeAcrylicSpec{wallpaper: themeLinearGrad{angle: 135, stops: []themeGradStop{{"#0c1230", 1, 0}, {"#1c1038", 1, 0.5}, {"#2c1026", 1, 1}}}, blobs: []themeRadialGrad{{cx: 0.12, cy: 0.18, radiusFrac: 0.62, color: "#3159ff", alpha: 0.55}, {cx: 0.88, cy: 0.22, radiusFrac: 0.55, color: "#9b35ff", alpha: 0.45}, {cx: 0.62, cy: 0.96, radiusFrac: 0.6, color: "#ff4f74", alpha: 0.36}, {cx: 0.04, cy: 0.92, radiusFrac: 0.5, color: "#00b8ae", alpha: 0.32}}, tint: "#0d1124", barTint: 0.38, cardTint: 0.6, rim: "#ffffff", rimAlpha: 0.14}, material: "acrylic", layer: "#141a3066", card: "#11162ab8", stroke: "#ffffff33"},
 	{
-		id: "tui-ivory-light", label: "Monochrome", description: "白い原稿面と無彩色の操作面", tui: true,
-		bg: "#ececec", surface: "#f6f6f6", surfaceHover: "#e3e3e3",
-		border: "#7f7f7f", scrollbar: "#737373", text: "#242424", textMuted: "#555555",
-		accent: "#303030", onAccent: "#ffffff", accentPressed: "#171717", actionText: "#ffffff",
-		success: "#286045", warning: "#795000", danger: "#a12f3c",
-		tabs: "#ececec", status: "#ececec", topbarBg: "#ececec", sidebarBg: "#f6f6f6",
-		topbarText: "#242424", topbarTextMuted: "#555555", editorBg: "#ffffff",
+		tuiFrame: true, id: "modus-light", label: "Modus", description: "白黒の本文と灰色のモードライン", tui: true,
+		bg: "#f2f2f2", surface: "#ffffff", surfaceHover: "#e0e0e0",
+		border: "#9f9f9f", scrollbar: "#9f9f9f", text: "#000000", textMuted: "#595959",
+		accent: "#0031a9", onAccent: "#ffffff", accentPressed: "#00268a", actionText: "#ffffff",
+		success: "#006800", warning: "#6f5500", danger: "#a60000",
+		tabs: "#f2f2f2", status: "#c8c8c8", statusText: "#000000", statusTextMuted: "#3f3f3f", topbarBg: "#f2f2f2", sidebarBg: "#ffffff",
+		topbarText: "#000000", topbarTextMuted: "#595959", editorBg: "#ffffff",
+		radiusControl: 0, radiusCard: 0, radiusBtn: 0,
+		shadowPopover: themeShadowSpec{none: true}, shadowModal: themeShadowSpec{none: true}, shadowCard: themeShadowSpec{none: true},
+		swatch: themeSwatch{bg: "#ffffff", side: "#c8c8c8", border: "#9f9f9f", bar1: "#000000", bar2: "#0031a9", radius: 0},
+	},
+	{
+		tuiFrame: true, id: "console-light", label: "Console", description: "灰色の紙と紺のステータス行", tui: true,
+		bg: "#e4e4e4", surface: "#eeeeee", surfaceHover: "#dadada",
+		border: "#8a8a8a", scrollbar: "#b2b2b2", text: "#444444", textMuted: "#5f5f5f",
+		accent: "#005f87", onAccent: "#eeeeee", accentPressed: "#004b6b", actionText: "#eeeeee",
+		success: "#008700", warning: "#875f00", danger: "#af0000",
+		tabs: "#e4e4e4", status: "#005f87", statusText: "#e4e4e4", statusTextMuted: "#b2d8e8", topbarBg: "#e4e4e4", sidebarBg: "#eeeeee",
+		topbarText: "#444444", topbarTextMuted: "#5f5f5f", editorBg: "#eeeeee",
+		radiusControl: 0, radiusCard: 0, radiusBtn: 0,
+		shadowPopover: themeShadowSpec{none: true}, shadowModal: themeShadowSpec{none: true}, shadowCard: themeShadowSpec{none: true},
+		swatch: themeSwatch{bg: "#eeeeee", side: "#005f87", border: "#8a8a8a", bar1: "#444444", bar2: "#005f87", radius: 0},
+	},
+	{
+		id: "islands-light", label: "Islands", description: "青みのある白と白いパネル", tui: true,
+		bg: "#f7f8fa", surface: "#ffffff", surfaceHover: "#eef0f4",
+		border: "#d3d5db", scrollbar: "#a8adbd", text: "#1e1f22", textMuted: "#6c707e",
+		accent: "#2f68d8", onAccent: "#ffffff", accentPressed: "#2557ba", actionText: "#ffffff",
+		success: "#208a3c", warning: "#8f5b00", danger: "#c4314b",
+		tabs: "#f7f8fa", status: "#f7f8fa", topbarBg: "#f7f8fa", sidebarBg: "#ffffff",
+		topbarText: "#1e1f22", topbarTextMuted: "#6c707e", editorBg: "#ffffff",
 		radiusControl: 2, radiusCard: 2, radiusBtn: 2,
 		shadowPopover: themeShadowSpec{none: true}, shadowModal: themeShadowSpec{none: true}, shadowCard: themeShadowSpec{none: true},
-		swatch: themeSwatch{bg: "#ffffff", side: "#ececec", border: "#7f7f7f", bar1: "#242424", bar2: "#303030", radius: 2},
+		swatch: themeSwatch{bg: "#ffffff", side: "#f7f8fa", border: "#d3d5db", bar1: "#1e1f22", bar2: "#2f68d8", radius: 2},
 	},
 	{
 		id: "tui-plum-dark", label: "Plum", description: "TUI風の紫灰とくすみピンク", dark: true, tui: true,
@@ -180,6 +219,7 @@ var themeCatalog = []themeDefinition{
 }
 
 var legacyThemeAliases = map[string]string{
+	"tui-ivory-light":   "mono-press-light",
 	"notion":            "worker-light",
 	"note-light":        "worker-light",
 	"acrylic-light":     "workbench-light",

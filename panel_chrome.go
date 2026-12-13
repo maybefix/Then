@@ -10,7 +10,7 @@ type panelColors struct {
 }
 
 func (a *application) workspacePanelColors() panelColors {
-	if a.palette.def.id == "tui-ivory-light" {
+	if a.palette.def.tui && !a.palette.def.dark {
 		t := ui.Current().Theme()
 		return panelColors{t.Surface, t.SurfaceHover, t.Border, t.Text, t.TextMuted, t.Accent}
 	}

@@ -128,8 +128,8 @@ func TestAppearanceSettingsAndThemePicker(t *testing.T) {
 			lightCount++
 		}
 	}
-	if len(themeCatalog) != 69 || lightCount != 37 || darkCount != 32 {
-		t.Fatalf("themeCatalog counts = %d (%d light, %d dark), want 69 (37 light, 32 dark)", len(themeCatalog), lightCount, darkCount)
+	if len(themeCatalog) != 71 || lightCount != 39 || darkCount != 32 {
+		t.Fatalf("themeCatalog counts = %d (%d light, %d dark), want 71 (39 light, 32 dark)", len(themeCatalog), lightCount, darkCount)
 	}
 
 	app := &application{
@@ -166,7 +166,7 @@ func TestAppearanceSettingsAndThemePicker(t *testing.T) {
 	for _, want := range []string{
 		"テーマを選択",
 		"選択内容はすぐにプレビューされ、自動的に保存されます。",
-		"ライト", "37テーマ", "Monochrome",
+		"ライト", "39テーマ", "Monochrome",
 		"ダーク", "32テーマ", "Plum",
 	} {
 		if _, ok := view.Find(want); !ok {
@@ -725,7 +725,7 @@ func TestTUIThemesEditorFrame(t *testing.T) {
 		manuscriptBg    string
 	}{
 		{id: "tui-plum-dark", pickerLabel: "Plum（ダーク）", manuscriptBg: "#3a303f"},
-		{id: "tui-ivory-light", pickerLabel: "Monochrome", horizontal: true, manuscriptBg: "#ffffff"},
+		{id: "mono-press-light", pickerLabel: "Monochrome", horizontal: true, manuscriptBg: "#ffffff"},
 	} {
 		t.Run(tc.id, func(t *testing.T) {
 			def := getThemeDefinition(tc.id)
@@ -795,7 +795,7 @@ func TestTUIThemesEditorFrame(t *testing.T) {
 				t.Fatal(err)
 			}
 			checkFrame(def.accent)
-			if tc.id == "tui-ivory-light" {
+			if tc.id == "mono-press-light" {
 				pal := h.app.palette
 				if pal.theme.AccentPressed != style.Hex("#171717") {
 					t.Fatalf("%s pressed accent = %v", tc.pickerLabel, pal.theme.AccentPressed)

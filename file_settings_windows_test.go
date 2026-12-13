@@ -363,3 +363,57 @@ func imagesEqualInRect(a, b image.Image, rect image.Rectangle) bool {
 	}
 	return true
 }
+
+// TestDocumentTabIconsSetting checks the optional note/manuscript icons in
+// the document tabs: off by default, stored, and drawn only when on.
+func TestDocumentTabIconsSetting(t *testing.T) {
+	fx := newSessionFixture(t)
+	config := `{"schemaVersion":1,"materialsFolder":"資料","order":{".":["海辺の記録.md","10-本文"]}}`
+	if err := os.WriteFile(filepath.Join(fx.work, ".then", "project.json"), []byte(config), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	h := startSessionWork(t, portalModes[0], fx)
+	h.view.Resize(1000, 900)
+	h.open(fx.third)
+	h.open(filepath.Join(fx.work, "資料", "メモ.txt"))
+	h.open(fx.first)
+	if !h.app.isNoteTab(h.app.tabs[1]) && !h.app.isNoteTab(h.app.tabs[2]) {
+		t.Fatal("the memo did not open as a note")
+	}
+	if h.app.showDocumentTabIcons() {
+		t.Fatal("showDocumentTabIcons should be off by default")
+	}
+	tabsRect := image.Rect(0, 0, 1000, 90)
+	h.view.MoveTo(ui.Point{X: 500, Y: 600})
+	h.view.Frame()
+	offImg := h.view.Image()
+	saveSettingsPNG(t, h.view, "tab-icons-off.png")
+
+	h.click("設定")
+	h.click("ファイルと起動")
+	h.click("タブにファイルの種類のアイコンを表示")
+	if !h.app.showDocumentTabIcons() {
+		t.Fatal("showDocumentTabIcons did not turn on")
+	}
+	h.view.Key(0, ui.KeyEscape)
+	h.view.MoveTo(ui.Point{X: 500, Y: 600})
+	h.view.Frame()
+	onImg := h.view.Image()
+	saveSettingsPNG(t, h.view, "tab-icons-on.png")
+	if imagesEqualInRect(offImg, onImg, tabsRect) {
+		t.Fatal("turning the tab icons on did not change the tab strip")
+	}
+	if settings, _ := rawState(t, fx.statePath)["settings"].(map[string]any); settings["showDocumentTabIcons"] != true {
+		t.Fatalf("stored showDocumentTabIcons = %v", settings["showDocumentTabIcons"])
+	}
+
+	h.click("設定")
+	h.click("ファイルと起動")
+	h.click("タブにファイルの種類のアイコンを表示")
+	h.view.Key(0, ui.KeyEscape)
+	h.view.MoveTo(ui.Point{X: 500, Y: 600})
+	h.view.Frame()
+	if !imagesEqualInRect(offImg, h.view.Image(), tabsRect) {
+		t.Fatal("turning the tab icons back off did not restore the tab strip")
+	}
+}

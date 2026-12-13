@@ -103,7 +103,9 @@
   - 中身は `writingSettings`（app.go）、画面は settings.go です。
   - 保存は settings_state.go で、Tauri の `EditorSettings` と同じキー名を使います。設定を足したら、ここにも足してください。
 
-## 現在地（2026年12月12日）
+## 現在地（2026年12月13日）
+
+- Mono Press の配色と名前を Monochrome に置き換えた（ID は `mono-press-light`、旧 `tui-ivory-light` は別名で読み替え）。端末風の Modus（`modus-light`）と Console（`console-light`）、Islands（`islands-light`）を追加し、全71テーマとした。端末風の描画は `themeDefinition.tuiFrame` と `statusText`。文書タブの種類アイコンを設定「タブにファイルの種類のアイコンを表示」（`showDocumentTabIcons`、既定オフ）で出せるようにした。PNG は `.tmp/tui-themes-final-20261213/`・`.tmp/tab-icons-setting-20261213/`。
 
 - Vivliostyle（PDF）出力の脚注組版を実装した（`internal/export/types.go`・`internal/export/vivliostyle.go`・`internal/export/footnotes_test.go`・`export_screen.go`・`export_windows_test.go`）。出力設定の「本文」に「脚注の配置（ページ脚注／章末注／巻末注、既定はページ脚注）」を追加。ページ脚注は CSS GCPM の `float: footnote` / `@footnote` で横書きはページ下端・縦書きはページ左端へ区切り線・ぶら下げインデント付きで自動配置し、縦書き参照記号は縦中横の上付き、行頭禁則（`&#x2060;`）および複数回参照の重複防止に対応。脚注なし原稿の Tauri バイト一致は維持。実 Vivliostyle＋pdfium の PNG（`.tmp/vivliostyle-footnotes-20261212/`）で確認。
 
@@ -266,7 +268,7 @@
 3. 次の Windows の節目の QA で、Canvas のネイティブウィンドウ間ドラッグ、コメント折り畳み連続表示の補正、エクスポート画面の WebView2 埋め込みプレビュー、プラグインの実機操作、Windows ユーザー領域インストーラの実機導入・更新・共存確認、および固定版 Tauri の Microsoft IME 再変換時間を確認する。IME は選択語の左に出る候補を含む範囲で測る。
 4. macOS arm64 と Linux amd64 の実機環境で起動・日本語 IME・描画・保存を確認する。タイプライター追従では、補間と IME 候補の位置も確認する。確認できた組み合わせから公開対象へ加える。
 5. タブのドラッグ並べ替えを移植するときに、固定版と同様にタブ列の端で自動スクロールさせる。
-6. 次の Windows 実機確認で、Monochrome と Plum のフォーカス枠が本文・パネル間の移動に追従することを確認する。
+6. 次の Windows 実機確認で、Monochrome・Plum・Modus・Console のフォーカス枠が本文・パネル間の移動に追従することを確認する。
 7. タブを最上段にした試作版を Windows 実機で確認する。既存テーマのタブとパンくず、タブの切替、狭いウィンドウでのパネル操作と原稿保存・保存点の表示を確認する。
 8. 同じ試作版で、アイデアパネルを狭くしたときのタブの収まりと、開いた検索欄への日本語 IME 入力を確認する。
 9. 実際の作品で、狭いファイルツリーの原稿名と、字数表示の設定を切り替えた際の見やすさを確認する。

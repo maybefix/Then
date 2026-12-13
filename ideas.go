@@ -431,8 +431,23 @@ func (a *application) ideaListControls(disabled bool, querySig *ui.Signal[string
 					} else {
 						btnStyle = append(btnStyle, s.Hover(s.BorderColor(strongBorder)))
 					}
+					tuiFrame := a.palette.def.tuiFrame
+					if tuiFrame {
+						btnStyle = []s.Attr{s.Radius(0), s.Padding(0, 3), s.BorderWidth(0), s.TextColor(s.Palette.TextMuted), s.Hover(s.TextColor(s.Palette.Text))}
+						if i.filter == filter {
+							btnStyle = append(btnStyle, s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText))
+						}
+					}
 					button := panelButton(filter, 0, 26, disabled).Key("filter-" + filter).Style(btnStyle...)
 					button.AccessSelected(i.filter == filter).Children(func() {
+						if tuiFrame {
+							text := "[" + filter
+							if detail != "" {
+								text += " " + detail
+							}
+							ui.Text(text + "]").Style(s.FontSize(12)).Role(ui.RoleNone)
+							return
+						}
 						ui.Text(filter).Style(s.FontSize(12)).Role(ui.RoleNone)
 						if detail != "" {
 							ui.Text(detail).Style(s.FontSize(12)).Role(ui.RoleNone)

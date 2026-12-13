@@ -318,6 +318,8 @@ func (a *application) projectTreeRows(entries []treeRow, depth int, tab *manuscr
 				} else {
 					line.Style(s.Radius(4), s.Hover(s.Background(t.SurfaceHover)))
 				}
+			case a.palette.def.tuiFrame && (current && !currentHeading || chosen):
+				line.Style(s.Background(t.Accent), s.TextColor(t.AccentText))
 			case current && !currentHeading:
 				line.Style(s.Background(t.Accent.Alpha(.1).Over(t.Background))).
 					Draw(func(p *ui.Painter, r ui.Rect) { p.Fill(ui.Rect{X: r.X, Y: r.Y, W: 2, H: r.H}, s.Palette.Accent, 0) })
@@ -359,6 +361,9 @@ func (a *application) projectTreeRows(entries []treeRow, depth int, tab *manuscr
 				}
 				if !data.reference && (data.file.readable || entry.Folder && a.treeData.indexed) {
 					count := treeCount(data.count).Style(s.Margin(0, 5, 0, 0))
+					if a.palette.def.tuiFrame && (current && !currentHeading || chosen) {
+						count.Style(s.TextColor(t.AccentText))
+					}
 					if countsOnInteraction && !entry.Folder && !current && !chosen {
 						count.Hidden(func() bool { return !rowEngaged() })
 					}

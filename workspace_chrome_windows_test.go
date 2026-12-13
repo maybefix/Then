@@ -9,7 +9,7 @@ import (
 )
 
 func TestTabsFirstWorkspace(t *testing.T) {
-	for _, theme := range []string{"tui-plum-dark", "tui-ivory-light", "default", "dark", "standard", "nagoya-light"} {
+	for _, theme := range []string{"tui-plum-dark", "mono-press-light", "default", "dark", "standard", "nagoya-light"} {
 		t.Run(theme, func(t *testing.T) {
 			fixture := newSessionFixture(t)
 			const manuscript = "# 灯台の朝\n\n岬の先で、灯台の明かりが消えた。夜と朝の境目には、海だけがまだ眠っているように見える。\n\n「今日は船が出るよ」と、父は港の方を指さした。波は石段のいちばん下の段を静かに洗っていた。\n\n私は手帳を開いた。遠くで汽笛が一度だけ鳴った。\n"

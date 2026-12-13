@@ -101,7 +101,7 @@ func TestSidenoteSettingsPersistenceThemesAndSplit(t *testing.T) {
 	saveShot(h, "05-app-plum-dark-vertical.png")
 
 	// Verify light theme (Ivory) + horizontal same-file split with sidenote mode ON.
-	h.app.theme = "tui-ivory-light"
+	h.app.theme = "mono-press-light"
 	h.app.settings.horizontal = true
 	h.app.applyAllEditorSettings()
 	h.app.openSameFileSplit(h.app.active)

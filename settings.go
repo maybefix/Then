@@ -384,6 +384,11 @@ func (a *application) fileSettings() {
 		ui.Text("開いている文書をパンくずの下に表示します").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.Padding(0, 0, 0, 26))
 	})
 	tabsDisabled := func() bool { return !showTabsSig.Get() }
+	tabIconsSig := ui.NewSignal(a.showDocumentTabIcons())
+	ui.Checkbox(tabIconsSig, "タブにファイルの種類のアイコンを表示").Disabled(tabsDisabled).OnChange(func() {
+		a.state.setSettingBool("showDocumentTabIcons", tabIconsSig.Peek())
+		a.bumpApp()
+	})
 	ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 		const alwaysLabel, hoverLabel = "常に表示", "上端にカーソルを寄せたときだけ表示"
 		displayMode := alwaysLabel
@@ -449,6 +454,12 @@ func (a *application) showOutlineGuides() bool {
 // progress status; off by default.
 func (a *application) colorizeFileTreeNames() bool {
 	return a.state.settingBool("colorizeFileTreeNames", false)
+}
+
+// showDocumentTabIcons draws Tauri's note/manuscript icon before each tab's
+// name; off by default.
+func (a *application) showDocumentTabIcons() bool {
+	return a.state.settingBool("showDocumentTabIcons", false)
 }
 
 func (a *application) showFileTreeCountsOnInteraction() bool {

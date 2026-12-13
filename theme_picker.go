@@ -137,8 +137,6 @@ func floatingCardThemeSpec(themeID string) (canvasBg string, borderWidth float32
 		return "#0a0e12", 0, true
 	case "signal-red-light":
 		return "#eeeeee", 0, true
-	case "mono-press-light":
-		return "#f0f0f0", 2, true
 	case "bronze-light":
 		return "#f7f5f2", 0, true
 	case "bronze-dark":
@@ -252,6 +250,19 @@ func writingColorsForTheme(themeID, uiFont string) writingPalette {
 		topbarTheme = &tb
 	}
 
+	var statusLine *ui.Theme
+	if def.statusText != "" {
+		st := *t
+		st.Background = style.Hex(def.status)
+		st.Surface = st.Background
+		st.Text = style.Hex(def.statusText)
+		st.TextMuted = style.Hex(def.statusTextMuted)
+		st.Border = st.Text.Alpha(.45)
+		st.SurfaceHover = st.Text.Alpha(.16)
+		st.Accent = st.Text
+		statusLine = &st
+	}
+
 	canvasBgHex, cardBorderWidth, floatingCard := floatingCardThemeSpec(def.id)
 	if def.tui {
 		canvasBgHex, cardBorderWidth, floatingCard = def.topbarBg, 1, true
@@ -272,6 +283,7 @@ func writingColorsForTheme(themeID, uiFont string) writingPalette {
 		theme:            t,
 		editor:           editorTheme,
 		topbar:           topbarTheme,
+		statusLine:       statusLine,
 		tabs:             style.Hex(def.tabs),
 		status:           style.Hex(def.status),
 		topbarBg:         topbarBg,
