@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"thennative/internal/editor"
 	"thennative/internal/platform"
 )
 
@@ -297,6 +298,20 @@ func (a *application) appearanceSettings() {
 
 	ui.Box().Style(style.Height(1), style.Width(style.Fill), style.Background(style.Palette.Border))
 	ui.Text("画面の表示").Style(style.FontWeight(600))
+	ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+		const names, icons = "名前を表示", "アイコンのみ"
+		selected := names
+		if !a.showPanelTaskbarLabels() {
+			selected = icons
+		}
+		value := ui.NewSignal(selected)
+		ui.Text("パネルバーの表示").Style(style.Width(204))
+		ui.Select(value, []string{names, icons}).Label("パネルバーの表示").Style(style.Grow(1), style.MinWidth(0)).OnChange(func() {
+			a.state.setSettingBool("showPanelTaskbarLabels", value.Peek() == names)
+			a.syncSession()
+			a.bumpTaskbar()
+		})
+	})
 	ui.Column().Style(style.Gap(2)).Children(func() {
 		ui.Checkbox(bindField(&a.focusNativeFullscreen, func() {
 			a.applyAllEditorSettings()
@@ -304,6 +319,10 @@ func (a *application) appearanceSettings() {
 		}), "集中表示で完全フルスクリーンを使用")
 		ui.Text("タイトルバーとWindowsのタスクバーも隠します").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.Padding(0, 0, 0, 26))
 	})
+}
+
+func (a *application) showPanelTaskbarLabels() bool {
+	return a.state.settingBool("showPanelTaskbarLabels", true)
 }
 
 const (
@@ -323,6 +342,15 @@ func (a *application) fileSettings() {
 	ui.Checkbox(treeColorsSig, "ファイルツリーのファイル名を進捗の色で表示").OnChange(func() {
 		a.state.setSettingBool("colorizeFileTreeNames", treeColorsSig.Peek())
 		a.bumpApp()
+	})
+	treeCountsSig := ui.NewSignal(a.showFileTreeCountsOnInteraction())
+	ui.Column().Style(style.Gap(2)).Children(func() {
+		ui.Checkbox(treeCountsSig, "ファイルツリーの文字数を操作中のファイルにだけ表示").OnChange(func() {
+			a.state.setSettingBool("showFileTreeCountsOnInteraction", treeCountsSig.Peek())
+			a.bumpApp()
+		})
+		ui.Text("ポインターを合わせたとき、選択したとき、キーボードでフォーカスしたときに表示します").
+			Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.Padding(0, 0, 0, 26))
 	})
 	pathsSig := ui.NewSignal(a.showWorkspacePaths())
 	ui.Checkbox(pathsSig, "プロジェクト切替にパスを表示").OnChange(func() {
@@ -356,6 +384,11 @@ func (a *application) fileSettings() {
 		ui.Text("開いている文書をパンくずの下に表示します").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.Padding(0, 0, 0, 26))
 	})
 	tabsDisabled := func() bool { return !showTabsSig.Get() }
+	tabIconsSig := ui.NewSignal(a.showDocumentTabIcons())
+	ui.Checkbox(tabIconsSig, "タブにファイルの種類のアイコンを表示").Disabled(tabsDisabled).OnChange(func() {
+		a.state.setSettingBool("showDocumentTabIcons", tabIconsSig.Peek())
+		a.bumpApp()
+	})
 	ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 		const alwaysLabel, hoverLabel = "常に表示", "上端にカーソルを寄せたときだけ表示"
 		displayMode := alwaysLabel
@@ -421,6 +454,16 @@ func (a *application) showOutlineGuides() bool {
 // progress status; off by default.
 func (a *application) colorizeFileTreeNames() bool {
 	return a.state.settingBool("colorizeFileTreeNames", false)
+}
+
+// showDocumentTabIcons draws Tauri's note/manuscript icon before each tab's
+// name; off by default.
+func (a *application) showDocumentTabIcons() bool {
+	return a.state.settingBool("showDocumentTabIcons", false)
+}
+
+func (a *application) showFileTreeCountsOnInteraction() bool {
+	return a.state.settingBool("showFileTreeCountsOnInteraction", false)
 }
 
 // showWorkspacePaths is Then's showWorkspacePaths, on by default: the
@@ -631,6 +674,26 @@ func (a *application) writingSupportSettings() {
 	ui.Text("鉤括弧を含む会話文を落ち着いた色で表示します").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 	ui.Checkbox(bindField(&s.showComments, applySupport), "コメントを表示")
 	ui.Text("行頭が // の行と <!-- --> で囲んだ行。オフにすると畳みます（Ctrl+Shift+/）").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
+	sidenoteSig := bindField(&s.sidenoteMode, applySupport)
+	ui.Checkbox(sidenoteSig, "側注モード")
+	ui.Show(func() bool { return sidenoteSig.Get() }, func() {
+		snWidthSig := bindField(&s.sidenoteWidth, applySupport)
+		ui.Column().Key("sidenote-width").Style(style.Width(style.Fill), style.Gap(4), style.Padding(0, 0, 0, 26)).Children(func() {
+			ui.Text(func() string {
+				return fmt.Sprintf("側注ガターの幅（横書き） %.0fpx", snWidthSig.Get())
+			})
+			ui.StepSlider(snWidthSig, float64(editor.MinSidenoteWidth), float64(editor.MaxSidenoteWidth), 10).
+				Style(style.Width(style.Fill)).Label("側注ガターの幅（横書き）")
+		})
+		snHeightSig := bindField(&s.sidenoteHeight, applySupport)
+		ui.Column().Key("sidenote-height").Style(style.Width(style.Fill), style.Gap(4), style.Padding(0, 0, 0, 26)).Children(func() {
+			ui.Text(func() string {
+				return fmt.Sprintf("側注ガターの高さ（縦書き） %.0fpx", snHeightSig.Get())
+			})
+			ui.StepSlider(snHeightSig, float64(editor.MinSidenoteHeight), float64(editor.MaxSidenoteHeight), 10).
+				Style(style.Width(style.Fill)).Label("側注ガターの高さ（縦書き）")
+		})
+	})
 	ui.Checkbox(bindField(&s.adjacentLinks, applySupport), "前後の原稿へのリンクを表示")
 	ui.Text("本文の先頭・末尾に同じ作品の前後ファイルへの移動リンクを表示します").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 	ui.Box().Style(style.Height(1), style.Width(style.Fill), style.Background(style.Palette.Border))

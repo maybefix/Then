@@ -8,8 +8,79 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"thennative/internal/document"
 )
+
+func TestTabSwitchRetainsStrip(t *testing.T) {
+	measure := func(count int) int {
+		t.Helper()
+		a := &application{theme: "promise-light", settings: defaultWritingSettings()}
+		for i := range count {
+			a.addTab("灯台。", document.File{Path: fmt.Sprintf("原稿%d.md", i)})
+		}
+		a.selectTab(a.tabs[0])
+		v := ui.NewTester(a.view, 1200, 720)
+		for range 3 {
+			v.Frame()
+		}
+		before := v.Stats().Made
+		for i := range 4 {
+			tab := a.tabs[1-i%2]
+			a.selectTab(tab)
+			v.Frame()
+			selected, ok := v.AccessByRole(ui.RoleTab, tab.name())
+			if !ok || !selected.Selected {
+				t.Fatalf("selected tab %q did not update", tab.name())
+			}
+		}
+		return v.Stats().Made - before
+	}
+	if few, many := measure(2), measure(14); many > few {
+		t.Fatalf("switching tabs rebuilt additional UI for the longer strip: two tabs %d, fourteen tabs %d", few, many)
+	}
+}
+
+func TestSelectedTabOnColoredHeader(t *testing.T) {
+	for _, id := range []string{"promise-light", "promise-dark", "workbench-light", "air-light"} {
+		t.Run(id, func(t *testing.T) {
+			a := &application{theme: id, settings: defaultWritingSettings()}
+			a.addTab("港。", document.File{Path: "岬.md"})
+			tab := a.addTab("灯台。", document.File{Path: "灯台の朝.md"})
+			v := ui.NewTester(a.view, 1050, 640)
+			v.Frame()
+			selected, ok := v.AccessByRole(ui.RoleTab, tab.name())
+			if !ok || !selected.Selected {
+				t.Fatal("selected tab not found")
+			}
+			def := getThemeDefinition(id)
+			if contrast := hexContrastRatio(def.text, def.surface); contrast < 4.5 {
+				t.Fatalf("selected tab contrast %.2f is below 4.5", contrast)
+			}
+			im := v.Image()
+			r := selected.Bounds
+			bg := im.RGBAAt(int(r.X+r.W*.78), int(r.Y+r.H/2))
+			if expect := style.Hex(def.surface); bg.R != expect.R || bg.G != expect.G || bg.B != expect.B {
+				t.Fatalf("selected tab rendered on %v, want theme surface %s", bg, def.surface)
+			}
+			fg := style.Hex(def.text)
+			visibleInk := 0
+			for y := int(r.Y + 3); y < int(r.Y+r.H-3); y++ {
+				for x := int(r.X + 31); x < int(r.X+100); x++ {
+					pixel := im.RGBAAt(x, y)
+					if abs32(float32(pixel.R)-float32(fg.R))+abs32(float32(pixel.G)-float32(fg.G))+abs32(float32(pixel.B)-float32(fg.B)) < 18 {
+						visibleInk++
+					}
+				}
+			}
+			if visibleInk < 4 {
+				t.Fatalf("selected tab text did not render in %s: %d matching pixels", def.text, visibleInk)
+			}
+			saveAppearancePNG(t, v, "selected-tab-"+id+".png")
+		})
+	}
+}
 
 // Then's DocumentTabs: tabs shrink from 210 to 116 DIP to share the strip,
 // then overflow into a horizontal scroll without a scrollbar that a vertical

@@ -119,6 +119,8 @@ func docxInlineXML(font string, baseHalfPoints int, in Inline, writingMode Writi
 			alt = "画像"
 		}
 		return docxNormalRun(font, "［"+alt+"］", "")
+	case "footnoteRef":
+		return docxNormalRun(font, in.Text, `<w:vertAlign w:val="superscript"/>`)
 	default:
 		return ""
 	}
@@ -162,6 +164,13 @@ func docxParagraphXML(font string, baseHalfPoints int, b Block, writingMode Writ
 	}
 	align := `<w:jc w:val="` + b.Align + `"/>`
 	var runs strings.Builder
+	if b.Kind == "footnoteDef" {
+		prefix := "[^" + b.FootnoteID + "]: "
+		if b.FootnoteNumber > 0 {
+			prefix = strconv.Itoa(b.FootnoteNumber) + ". "
+		}
+		runs.WriteString(docxNormalRun(font, prefix, ""))
+	}
 	for _, in := range b.Inlines {
 		runs.WriteString(docxInlineXML(font, baseHalfPoints, in, writingMode))
 	}

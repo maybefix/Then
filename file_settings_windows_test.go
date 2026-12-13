@@ -4,6 +4,7 @@ import (
 	"image"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -253,6 +254,92 @@ func TestFileSettingsColorizeFileTreeNames(t *testing.T) {
 	}
 }
 
+func TestFileSettingsTreeCountsOnInteraction(t *testing.T) {
+	fx := newSessionFixture(t)
+	h := startSessionWork(t, portalModes[0], fx)
+	h.open(fx.first)
+	if h.app.panels.outline.status != panelOpen {
+		launchPanel(t, h.view, outlinePanelTitle)
+	}
+	h.settle()
+	outside := ui.Point{X: 0, Y: 0}
+	h.view.MoveTo(outside)
+	const label = "ファイルツリーの文字数を操作中のファイルにだけ表示"
+	countIsVisible := func(path string, want bool) {
+		t.Helper()
+		h.view.Frame()
+		row := h.treeRow(path).Bounds
+		got := false
+		for _, item := range h.view.AccessAll() {
+			if strings.HasSuffix(item.Name, "字") && item.Bounds.W > 0 && item.Bounds.Y >= row.Y && item.Bounds.Y+item.Bounds.H <= row.Y+row.H {
+				got = true
+				break
+			}
+		}
+		if got != want {
+			t.Fatalf("%s: count visible = %v, want %v", filepath.Base(path), got, want)
+		}
+	}
+	countIsVisible(fx.second, true)
+	saveSettingsPNG(t, h.view, "file-tree-counts-always.png")
+	setConditional := func() {
+		t.Helper()
+		h.click("設定")
+		h.click("ファイルと起動")
+		h.click(label)
+		saveSettingsPNG(t, h.view, "file-tree-count-settings.png")
+		h.view.Key(0, ui.KeyEscape)
+		h.view.MoveTo(outside)
+	}
+	setConditional()
+	if !h.app.showFileTreeCountsOnInteraction() {
+		t.Fatal("setting was not enabled")
+	}
+	if settings, _ := rawState(t, fx.statePath)["settings"].(map[string]any); settings["showFileTreeCountsOnInteraction"] != true {
+		t.Fatalf("conditional counts setting was not saved: %v", settings)
+	}
+	countIsVisible(fx.first, true)
+	countIsVisible(fx.second, false)
+	countIsVisible(filepath.Dir(fx.second), true)
+	saveSettingsPNG(t, h.view, "file-tree-counts-idle.png")
+
+	row := h.treeRow(fx.third)
+	if err := h.view.Focus(row.Name); err != nil {
+		t.Fatal(err)
+	}
+	if !h.view.Focused(row.Name) {
+		t.Fatalf("tree row did not receive keyboard focus: %q", row.Name)
+	}
+	saveSettingsPNG(t, h.view, "file-tree-counts-focus.png")
+	countIsVisible(fx.third, true)
+	h.view.Key(0, ui.KeyEnter)
+	h.settle()
+	countIsVisible(fx.third, true)
+	countIsVisible(fx.first, false)
+
+	row = h.treeRow(fx.first)
+	h.view.MoveTo(ui.Point{X: row.Bounds.X + row.Bounds.W/2, Y: row.Bounds.Y + row.Bounds.H/2})
+	countIsVisible(fx.first, true)
+	countIsVisible(fx.third, true)
+	countIsVisible(fx.second, false)
+	saveSettingsPNG(t, h.view, "file-tree-counts-hover.png")
+	menu, ok := h.view.AccessNamed(filepath.Base(fx.first) + fileTreeRowMenu)
+	if !ok {
+		t.Fatal("hovered file has no row menu")
+	}
+	h.view.ClickAt(ui.Point{X: menu.Bounds.X + menu.Bounds.W/2, Y: menu.Bounds.Y + menu.Bounds.H/2})
+	h.view.MoveTo(outside)
+	h.find("隣のペインで開く")
+	saveSettingsPNG(t, h.view, "file-tree-row-menu.png")
+	h.view.Key(0, ui.KeyEscape)
+	countIsVisible(fx.first, false)
+	setConditional()
+	if h.app.showFileTreeCountsOnInteraction() {
+		t.Fatal("setting was not disabled")
+	}
+	countIsVisible(fx.first, true)
+}
+
 func imagesEqual(a, b image.Image) bool {
 	if a.Bounds() != b.Bounds() {
 		return false
@@ -275,4 +362,58 @@ func imagesEqualInRect(a, b image.Image, rect image.Rectangle) bool {
 		}
 	}
 	return true
+}
+
+// TestDocumentTabIconsSetting checks the optional note/manuscript icons in
+// the document tabs: off by default, stored, and drawn only when on.
+func TestDocumentTabIconsSetting(t *testing.T) {
+	fx := newSessionFixture(t)
+	config := `{"schemaVersion":1,"materialsFolder":"資料","order":{".":["海辺の記録.md","10-本文"]}}`
+	if err := os.WriteFile(filepath.Join(fx.work, ".then", "project.json"), []byte(config), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	h := startSessionWork(t, portalModes[0], fx)
+	h.view.Resize(1000, 900)
+	h.open(fx.third)
+	h.open(filepath.Join(fx.work, "資料", "メモ.txt"))
+	h.open(fx.first)
+	if !h.app.isNoteTab(h.app.tabs[1]) && !h.app.isNoteTab(h.app.tabs[2]) {
+		t.Fatal("the memo did not open as a note")
+	}
+	if h.app.showDocumentTabIcons() {
+		t.Fatal("showDocumentTabIcons should be off by default")
+	}
+	tabsRect := image.Rect(0, 0, 1000, 90)
+	h.view.MoveTo(ui.Point{X: 500, Y: 600})
+	h.view.Frame()
+	offImg := h.view.Image()
+	saveSettingsPNG(t, h.view, "tab-icons-off.png")
+
+	h.click("設定")
+	h.click("ファイルと起動")
+	h.click("タブにファイルの種類のアイコンを表示")
+	if !h.app.showDocumentTabIcons() {
+		t.Fatal("showDocumentTabIcons did not turn on")
+	}
+	h.view.Key(0, ui.KeyEscape)
+	h.view.MoveTo(ui.Point{X: 500, Y: 600})
+	h.view.Frame()
+	onImg := h.view.Image()
+	saveSettingsPNG(t, h.view, "tab-icons-on.png")
+	if imagesEqualInRect(offImg, onImg, tabsRect) {
+		t.Fatal("turning the tab icons on did not change the tab strip")
+	}
+	if settings, _ := rawState(t, fx.statePath)["settings"].(map[string]any); settings["showDocumentTabIcons"] != true {
+		t.Fatalf("stored showDocumentTabIcons = %v", settings["showDocumentTabIcons"])
+	}
+
+	h.click("設定")
+	h.click("ファイルと起動")
+	h.click("タブにファイルの種類のアイコンを表示")
+	h.view.Key(0, ui.KeyEscape)
+	h.view.MoveTo(ui.Point{X: 500, Y: 600})
+	h.view.Frame()
+	if !imagesEqualInRect(offImg, h.view.Image(), tabsRect) {
+		t.Fatal("turning the tab icons back off did not restore the tab strip")
+	}
 }

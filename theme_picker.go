@@ -1,6 +1,10 @@
 package main
 
 import (
+	"math"
+	"strconv"
+	"strings"
+
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -137,8 +141,6 @@ func floatingCardThemeSpec(themeID string) (canvasBg string, borderWidth float32
 		return "#0a0e12", 0, true
 	case "signal-red-light":
 		return "#eeeeee", 0, true
-	case "mono-press-light":
-		return "#f0f0f0", 2, true
 	case "bronze-light":
 		return "#f7f5f2", 0, true
 	case "bronze-dark":
@@ -155,10 +157,12 @@ func floatingCardThemeSpec(themeID string) (canvasBg string, borderWidth float32
 		return "#f7f4f5", 0, true
 	case "rose-dark":
 		return "#1c181a", 0, true
+	// Fluent's tertiary solid fill: one step above the tab strip, as the
+	// selected tab and the work area below it.
 	case "fluent-light":
-		return "#f3f3f3", 1, true
+		return "#f9f9f9", 1, true
 	case "fluent-dark":
-		return "#202020", 1, true
+		return "#282828", 1, true
 	case "acrylic-glass-light", "acrylic-glass-dark":
 		return "", 0, true
 	case "aplil-light", "blossom-light":
@@ -182,6 +186,9 @@ func writingColorsForTheme(themeID, uiFont string) writingPalette {
 	t.Border, t.Scrollbar = style.Hex(def.border), style.Hex(def.scrollbar)
 	t.Accent, t.AccentText = style.Hex(def.accent), style.Hex(def.onAccent)
 	t.AccentHover, t.AccentPressed = t.Accent, t.Accent
+	if def.accentPressed != "" {
+		t.AccentPressed = style.Hex(def.accentPressed)
+	}
 	t.Success, t.Warning, t.Danger = style.Hex(def.success), style.Hex(def.warning), style.Hex(def.danger)
 	t.Selection, t.Focus = t.Accent.Alpha(.26), t.Accent
 	t.Radius = def.radiusControl
@@ -249,6 +256,24 @@ func writingColorsForTheme(themeID, uiFont string) writingPalette {
 		topbarTheme = &tb
 	}
 
+	var statusLine *ui.Theme
+	if def.statusText != "" {
+		st := *t
+		st.Background = style.Hex(def.status)
+		st.Surface = st.Background
+		st.Text = style.Hex(def.statusText)
+		st.TextMuted = style.Hex(def.statusTextMuted)
+		st.Border = st.Text.Alpha(.45)
+		st.SurfaceHover = st.Text.Alpha(.16)
+		// Selected chips keep the theme's accent where it stands out from the
+		// status line; otherwise they invert the line, as tmux does.
+		st.Accent, st.AccentText = st.Text, st.Background
+		if hexContrast(def.accent, def.status) >= 2 {
+			st.Accent, st.AccentText = t.Accent, t.AccentText
+		}
+		statusLine = &st
+	}
+
 	canvasBgHex, cardBorderWidth, floatingCard := floatingCardThemeSpec(def.id)
 	if def.tui {
 		canvasBgHex, cardBorderWidth, floatingCard = def.topbarBg, 1, true
@@ -269,6 +294,7 @@ func writingColorsForTheme(themeID, uiFont string) writingPalette {
 		theme:            t,
 		editor:           editorTheme,
 		topbar:           topbarTheme,
+		statusLine:       statusLine,
 		tabs:             style.Hex(def.tabs),
 		status:           style.Hex(def.status),
 		topbarBg:         topbarBg,
@@ -522,4 +548,29 @@ func (a *application) themePickerView() {
 			})
 		})
 	})
+}
+
+// hexContrast is the WCAG contrast ratio between two #rrggbb colours.
+func hexContrast(a, b string) float64 {
+	lum := func(h string) float64 {
+		var rgb [3]float64
+		for i := range rgb {
+			v, err := strconv.ParseUint(strings.TrimPrefix(h, "#")[i*2:i*2+2], 16, 8)
+			if err != nil {
+				return 0
+			}
+			c := float64(v) / 255
+			if c <= 0.03928 {
+				rgb[i] = c / 12.92
+			} else {
+				rgb[i] = math.Pow((c+0.055)/1.055, 2.4)
+			}
+		}
+		return 0.2126*rgb[0] + 0.7152*rgb[1] + 0.0722*rgb[2]
+	}
+	x, y := lum(a), lum(b)
+	if x < y {
+		x, y = y, x
+	}
+	return (x + 0.05) / (y + 0.05)
 }

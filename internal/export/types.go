@@ -55,6 +55,14 @@ const (
 	WritingHorizontal WritingMode = "horizontal-tb"
 )
 
+type FootnotePlacement string
+
+const (
+	FootnotePage     FootnotePlacement = "page"
+	FootnoteSection  FootnotePlacement = "section"
+	FootnoteDocument FootnotePlacement = "document"
+)
+
 type SourceFile struct {
 	ID               string    `json:"id"`
 	Path             string    `json:"path"`
@@ -164,18 +172,28 @@ type PageLayout struct {
 }
 
 type BodyLayout struct {
-	WritingMode    WritingMode `json:"writingMode"`
-	Columns        int         `json:"columns"` // 1 or 2
-	ColumnGapMm    float64     `json:"columnGapMm"`
-	FontFamily     string      `json:"fontFamily"` // FontNotoSerif or FontNotoSans
-	FontSize       float64     `json:"fontSize"`
-	FontSizeUnit   string      `json:"fontSizeUnit"` // "Q" | "pt"
-	LineHeight     float64     `json:"lineHeight"`
-	FigureCaptions *bool       `json:"figureCaptions,omitempty"` // nil means true
+	WritingMode       WritingMode       `json:"writingMode"`
+	Columns           int               `json:"columns"` // 1 or 2
+	ColumnGapMm       float64           `json:"columnGapMm"`
+	FontFamily        string            `json:"fontFamily"` // FontNotoSerif or FontNotoSans
+	FontSize          float64           `json:"fontSize"`
+	FontSizeUnit      string            `json:"fontSizeUnit"` // "Q" | "pt"
+	LineHeight        float64           `json:"lineHeight"`
+	FigureCaptions    *bool             `json:"figureCaptions,omitempty"`    // nil means true
+	FootnotePlacement FootnotePlacement `json:"footnotePlacement,omitempty"` // "" (= page) | "page" | "section" | "document"
 }
 
 func (b BodyLayout) ShowFigureCaptions() bool {
 	return b.FigureCaptions == nil || *b.FigureCaptions
+}
+
+func (b BodyLayout) EffectiveFootnotePlacement() FootnotePlacement {
+	switch b.FootnotePlacement {
+	case FootnoteSection, FootnoteDocument:
+		return b.FootnotePlacement
+	default:
+		return FootnotePage
+	}
 }
 
 type HeaderLayout struct {
@@ -224,25 +242,29 @@ type Job struct {
 }
 
 type Inline struct {
-	Kind    string `json:"kind"` // "text" | "bold" | "ruby" | "emphasis" | "tcy" | "code" | "image" | "break"
-	Text    string `json:"text"`
-	Reading string `json:"reading,omitempty"`
-	Mode    string `json:"mode,omitempty"`  // ruby: "group" | "mono"
-	Style   string `json:"style,omitempty"` // emphasis: "auto" | "goma" | "dot"
-	Alt     string `json:"alt,omitempty"`
-	Src     string `json:"src,omitempty"`
-	URL     string `json:"url,omitempty"`
-	HasURL  bool   `json:"-"`
+	Kind           string `json:"kind"` // "text" | "bold" | "ruby" | "emphasis" | "tcy" | "code" | "image" | "break" | "footnoteRef"
+	Text           string `json:"text"`
+	Reading        string `json:"reading,omitempty"`
+	Mode           string `json:"mode,omitempty"`  // ruby: "group" | "mono"
+	Style          string `json:"style,omitempty"` // emphasis: "auto" | "goma" | "dot"
+	Alt            string `json:"alt,omitempty"`
+	Src            string `json:"src,omitempty"`
+	URL            string `json:"url,omitempty"`
+	HasURL         bool   `json:"-"`
+	FootnoteID     string `json:"footnoteId,omitempty"`
+	FootnoteNumber int    `json:"footnoteNumber,omitempty"`
 }
 
 type Block struct {
-	Kind            string   `json:"kind"` // "blank" | "paragraph" | "heading" | "list" | "code" | "figure" | "pageBreak"
+	Kind            string   `json:"kind"` // "blank" | "paragraph" | "heading" | "list" | "code" | "figure" | "pageBreak" | "footnoteDef"
 	Level           int      `json:"level"`
 	Align           string   `json:"align"` // "start" | "center" | "end"
 	Inlines         []Inline `json:"inlines"`
 	AnchorID        string   `json:"anchorId,omitempty"`
 	Caption         string   `json:"caption,omitempty"`
 	PageBreakBefore bool     `json:"pageBreakBefore,omitempty"`
+	FootnoteID      string   `json:"footnoteId,omitempty"`
+	FootnoteNumber  int      `json:"footnoteNumber,omitempty"`
 }
 
 type Section struct {
@@ -402,6 +424,11 @@ func WithFrontMatterDefaults(layout LayoutProfile) LayoutProfile {
 	}
 	if layout.Body.WritingMode != WritingHorizontal {
 		layout.Body.WritingMode = WritingVertical
+	}
+	switch layout.Body.FootnotePlacement {
+	case "", FootnotePage, FootnoteSection, FootnoteDocument:
+	default:
+		layout.Body.FootnotePlacement = ""
 	}
 	if layout.Footer.StartPageNumber < 1 {
 		layout.Footer.StartPageNumber = 1

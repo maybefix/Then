@@ -374,3 +374,101 @@ func TestProofreadIgnoredRetargetOnRenameAndDelete(t *testing.T) {
 		t.Fatalf("disk proofreadIgnored not cleaned on delete: %+v", diskIgnored)
 	}
 }
+
+func TestProofreadPanelScrollRetainedWorkBudget(t *testing.T) {
+	fx := newSessionFixture(t)
+	if err := os.RemoveAll(fx.work); err != nil {
+		t.Fatal(err)
+	}
+
+	var lines []string
+	lines = append(lines, "# 校正スクロール性能試料")
+	for i := 0; i < 12; i++ {
+		lines = append(lines, "映画が見れた。まず最初に確認する。暑いスープを飲み、品質保障を確かめた。")
+	}
+	writePortalTree(t, fx.work, map[string]string{
+		".then/project.json": `{"schemaVersion": 1, "order": {".": ["01-スクロール試料.md"]}}`,
+		"01-スクロール試料.md":      strings.Join(lines, "\n") + "\n",
+	})
+
+	fx.first = filepath.Join(fx.work, "01-スクロール試料.md")
+	h := startSessionWork(t, portalModes[0], fx)
+	h.view.Frame()
+	if _, ok := h.view.AccessNamed("ファイル・見出しパネルを閉じる"); ok {
+		h.click("ファイル・見出しパネルを閉じる")
+	}
+
+	h.click("パネル一覧")
+	h.click("校正を開く")
+	h.view.Frame()
+	h.view.Advance(350 * time.Millisecond)
+	h.view.Frame()
+	h.view.Frame()
+
+	issueCount := len(h.app.proofread.result.Issues)
+	if issueCount < 36 {
+		t.Fatalf("expected >= 36 issues, got %d", issueCount)
+	}
+
+	panelBox := h.panelBox("校正")
+	cx, cy := panelBox.X+panelBox.W/2, panelBox.Y+panelBox.H/2
+	pt := ui.Point{X: cx, Y: cy}
+
+	before := h.view.Stats()
+	start := time.Now()
+	for i := 0; i < 8; i++ {
+		h.view.MoveTo(ui.Point{X: cx, Y: cy + float32(i%3)*12})
+		h.view.Scroll(pt, 0, 120)
+		h.view.Frame()
+	}
+	elapsed := time.Since(start)
+	after := h.view.Stats()
+
+	made := after.Made - before.Made
+	scrollY := h.app.proofread.bodyScroll.Y()
+	t.Logf("proofread scroll (%d issues, 8 steps): Made=%d Measured=%d Arranged=%d Painted=%d Reused=%d scrollY=%.1f elapsed=%v",
+		issueCount,
+		made,
+		after.Measured-before.Measured,
+		after.Arranged-before.Arranged,
+		after.Painted-before.Painted,
+		after.Reused-before.Reused,
+		scrollY,
+		elapsed,
+	)
+
+	if scrollY <= 0 {
+		t.Fatalf("expected proofread panel to scroll down, got scrollY=%.1f", scrollY)
+	}
+	if made != 0 {
+		t.Fatalf("scrolling proofread panel rebuilt %d UI nodes (want 0)", made)
+	}
+
+	// Verify scroll position is preserved across panel rebuilds (e.g. bumpPanels / selection change).
+	h.app.bumpPanels()
+	h.view.Frame()
+	if got := h.app.proofread.bodyScroll.Y(); got != scrollY {
+		t.Fatalf("scrollY after bumpPanels = %.1f, want %.1f", got, scrollY)
+	}
+	shotDir := filepath.Join(".tmp", "proofread-scroll-20261211")
+	if err := os.MkdirAll(shotDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var shotBuf bytes.Buffer
+	if err := png.Encode(&shotBuf, h.view.Image()); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(shotDir, "proofread-scroll.png"), shotBuf.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if u := h.view.Untracked(); len(u) != 0 {
+		t.Errorf("untracked signal reads: %v", u)
+	}
+	if se := h.view.StaticEffects(); len(se) != 0 {
+		t.Errorf("static effects: %v", se)
+	}
+	if ow := h.view.OwnedWrites(); len(ow) != 0 {
+		t.Errorf("owned signal writes: %v", ow)
+	}
+}

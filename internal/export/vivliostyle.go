@@ -144,6 +144,10 @@ func exportImageHTML(in Inline, className string) string {
 }
 
 func exportInlineHTML(in Inline) string {
+	return exportInlineHTMLWith(in, nil)
+}
+
+func exportInlineHTMLWith(in Inline, fnRef func(Inline) string) string {
 	text := escapeHTML(in.Text)
 	switch in.Kind {
 	case "text":
@@ -162,12 +166,21 @@ func exportInlineHTML(in Inline) string {
 		return "<br>"
 	case "image":
 		return exportImageHTML(in, "then-image-inline")
+	case "footnoteRef":
+		if fnRef != nil {
+			return fnRef(in)
+		}
+		return `<sup class="then-footnote-ref">` + text + `</sup>`
 	default:
 		return ""
 	}
 }
 
 func exportBlockHTML(b Block) string {
+	return exportBlockHTMLWith(b, nil)
+}
+
+func exportBlockHTMLWith(b Block, fnRef func(Inline) string) string {
 	if b.Kind == "blank" {
 		return `<p class="then-blank" aria-hidden="true">&#x3000;</p>`
 	}
@@ -195,8 +208,15 @@ func exportBlockHTML(b Block) string {
 		tag = "h" + strconv.Itoa(max(1, min(6, b.Level)))
 	}
 	var sb strings.Builder
+	if b.Kind == "footnoteDef" {
+		numLabel := "[^" + b.FootnoteID + "]"
+		if b.FootnoteNumber > 0 {
+			numLabel = strconv.Itoa(b.FootnoteNumber)
+		}
+		sb.WriteString(`<span class="then-footnote-num">` + escapeHTML(numLabel) + `</span> `)
+	}
 	for _, in := range b.Inlines {
-		sb.WriteString(exportInlineHTML(in))
+		sb.WriteString(exportInlineHTMLWith(in, fnRef))
 	}
 	return `<` + tag + id + breakBefore + ` class="then-block then-` + b.Kind + ` then-align-` + b.Align + `">` + sb.String() + `</` + tag + `>`
 }
@@ -404,7 +424,368 @@ func vivSplitColumns(doc LinkedDocument) bool {
 	return false
 }
 
-func vivSectionsHTML(doc LinkedDocument, sideBreak, groupColumns string) string {
+type vivFootnoteEntry struct {
+	id         string
+	anchorID   string
+	number     int
+	label      string
+	inlines    []Inline
+	hasDef     bool
+	referenced bool
+}
+
+type vivSectionFootnotes struct {
+	title   string
+	blocks  []Block
+	byID    map[string]*vivFootnoteEntry
+	ordered []*vivFootnoteEntry
+	orphans []*vivFootnoteEntry
+	emitted map[string]bool
+}
+
+type vivFootnotePlan struct {
+	enabled   bool
+	placement FootnotePlacement
+	sections  []vivSectionFootnotes
+}
+
+func vivHasFootnotes(doc LinkedDocument) bool {
+	for _, sec := range doc.Sections {
+		for _, b := range sec.Blocks {
+			if b.Kind == "footnoteDef" {
+				return true
+			}
+			for _, in := range b.Inlines {
+				if in.Kind == "footnoteRef" {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+func buildVivFootnotePlan(doc LinkedDocument) vivFootnotePlan {
+	if !vivHasFootnotes(doc) {
+		return vivFootnotePlan{}
+	}
+	placement := doc.Layout.Body.EffectiveFootnotePlacement()
+	plan := vivFootnotePlan{
+		enabled:   true,
+		placement: placement,
+		sections:  make([]vivSectionFootnotes, len(doc.Sections)),
+	}
+	globalNum := 0
+
+	for si, sec := range doc.Sections {
+		title := strings.TrimSpace(sec.ChapterTitle)
+		if title == "" {
+			title = StripManuscriptExt(sec.Source.DisplayName)
+		}
+		sf := vivSectionFootnotes{
+			title:   title,
+			byID:    make(map[string]*vivFootnoteEntry),
+			emitted: make(map[string]bool),
+		}
+		// 1. Collect definitions and filter them out of body blocks cleanly.
+		var defOrder []string
+		body := make([]Block, 0, len(sec.Blocks))
+		carryPageBreak := false
+		removedSinceLastBody := false
+		for _, b := range sec.Blocks {
+			if b.Kind == "footnoteDef" {
+				if b.PageBreakBefore {
+					carryPageBreak = true
+				}
+				removedSinceLastBody = true
+				if _, exists := sf.byID[b.FootnoteID]; !exists {
+					sf.byID[b.FootnoteID] = &vivFootnoteEntry{
+						id:      b.FootnoteID,
+						inlines: b.Inlines,
+						hasDef:  true,
+					}
+					defOrder = append(defOrder, b.FootnoteID)
+				}
+				continue
+			}
+			if b.Kind == "blank" && removedSinceLastBody && len(body) > 0 && body[len(body)-1].Kind == "blank" {
+				// Collapse duplicate blank lines created by extracting a mid-document footnoteDef.
+				continue
+			}
+			if carryPageBreak && b.Kind != "blank" {
+				b.PageBreakBefore = true
+				carryPageBreak = false
+			}
+			if b.Kind != "blank" {
+				removedSinceLastBody = false
+			}
+			body = append(body, b)
+		}
+		// Strip trailing blank lines left behind exclusively by extracted trailing footnoteDefs.
+		if removedSinceLastBody {
+			for len(body) > 0 && body[len(body)-1].Kind == "blank" {
+				body = body[:len(body)-1]
+			}
+		}
+		sf.blocks = body
+
+		// 2. Discover references in appearance order and assign numbers + anchors.
+		localNum := 0
+		anchorSeq := 0
+		for _, b := range body {
+			for _, in := range b.Inlines {
+				if in.Kind != "footnoteRef" {
+					continue
+				}
+				entry := sf.byID[in.FootnoteID]
+				if entry == nil {
+					entry = &vivFootnoteEntry{id: in.FootnoteID}
+					sf.byID[in.FootnoteID] = entry
+				}
+				if !entry.referenced {
+					entry.referenced = true
+					anchorSeq++
+					entry.anchorID = fmt.Sprintf("then-fn-s%d-%d", si+1, anchorSeq)
+					if placement == FootnoteDocument {
+						globalNum++
+						entry.number = globalNum
+					} else {
+						localNum++
+						entry.number = localNum
+					}
+					entry.label = strconv.Itoa(entry.number)
+					sf.ordered = append(sf.ordered, entry)
+				}
+			}
+		}
+		for _, id := range defOrder {
+			entry := sf.byID[id]
+			if entry != nil && !entry.referenced {
+				anchorSeq++
+				entry.anchorID = fmt.Sprintf("then-fn-s%d-%d", si+1, anchorSeq)
+				entry.label = "[^" + entry.id + "]"
+				sf.orphans = append(sf.orphans, entry)
+			}
+		}
+		plan.sections[si] = sf
+	}
+	return plan
+}
+
+func vivRenderInlineList(inlines []Inline) string {
+	var sb strings.Builder
+	for _, in := range inlines {
+		sb.WriteString(exportInlineHTML(in))
+	}
+	return sb.String()
+}
+
+func vivEndnotesListHTML(entries []*vivFootnoteEntry) string {
+	var sb strings.Builder
+	sb.WriteString(`<ol class="then-endnotes-list">`)
+	for _, entry := range entries {
+		if !entry.hasDef {
+			continue
+		}
+		sb.WriteString(`<li class="then-endnote-item" id="` + escapeHTML(entry.anchorID) + `">` +
+			`<span class="then-endnote-num">` + escapeHTML(entry.label) + `</span>` +
+			`<span class="then-endnote-body">` + vivRenderInlineList(entry.inlines) + `</span>` +
+			`</li>`)
+	}
+	sb.WriteString(`</ol>`)
+	return sb.String()
+}
+
+func vivSectionEndnotesHTML(sf *vivSectionFootnotes, orphansOnly bool) string {
+	var entries []*vivFootnoteEntry
+	if !orphansOnly {
+		for _, e := range sf.ordered {
+			if e.hasDef {
+				entries = append(entries, e)
+			}
+		}
+	}
+	entries = append(entries, sf.orphans...)
+	if len(entries) == 0 {
+		return ""
+	}
+	return `<aside class="then-endnotes" aria-label="脚注">` + vivEndnotesListHTML(entries) + `</aside>`
+}
+
+func vivDocumentEndnotesHTML(plan vivFootnotePlan) string {
+	if !plan.enabled || plan.placement != FootnoteDocument {
+		return ""
+	}
+	type group struct {
+		title   string
+		entries []*vivFootnoteEntry
+	}
+	var groups []group
+	for i := range plan.sections {
+		sf := &plan.sections[i]
+		var entries []*vivFootnoteEntry
+		for _, e := range sf.ordered {
+			if e.hasDef {
+				entries = append(entries, e)
+			}
+		}
+		entries = append(entries, sf.orphans...)
+		if len(entries) > 0 {
+			groups = append(groups, group{title: sf.title, entries: entries})
+		}
+	}
+	if len(groups) == 0 {
+		return ""
+	}
+	var sb strings.Builder
+	sb.WriteString(`<section class="then-viv-section then-doc-endnotes" style="break-before: page;" aria-label="注">`)
+	sb.WriteString(`<h2 class="then-endnotes-title">注</h2>`)
+	multi := len(groups) > 1
+	for _, g := range groups {
+		if multi && g.title != "" {
+			sb.WriteString(`<h3 class="then-endnotes-group-title">` + escapeHTML(g.title) + `</h3>`)
+		}
+		sb.WriteString(vivEndnotesListHTML(g.entries))
+	}
+	sb.WriteString(`</section>`)
+	return sb.String()
+}
+
+func vivFootnoteCSS(layout LayoutProfile, plan vivFootnotePlan) string {
+	if !plan.enabled {
+		return ""
+	}
+	isHoriz := layout.Body.WritingMode == WritingHorizontal
+	if isHoriz {
+		return `
+@page {
+  @footnote {
+    margin-block-start: 0.9em;
+    padding-block-start: 0.45em;
+  }
+  @footnote ::before {
+    border-block-start: 0.5pt solid #666;
+    margin-block-end: 0.65em;
+    margin-inline-start: 0;
+    margin-inline-end: 65%;
+  }
+}
+.then-viv-section { counter-reset: footnote; }
+.then-footnote {
+  float: footnote;
+  footnote-display: block;
+  footnote-policy: line;
+  font-size: 0.78em;
+  line-height: 1.5;
+  font-weight: 400;
+  font-style: normal;
+  padding-inline-start: 1.5em;
+  text-indent: -1.5em;
+  text-align: start;
+  margin-block: 0 0.28em;
+}
+.then-footnote::footnote-call {
+  content: counter(footnote);
+  font-size: 0.68em;
+  line-height: 0;
+  vertical-align: super;
+  padding-inline-start: 0.08em;
+}
+.then-footnote::footnote-marker {
+  content: counter(footnote) ". ";
+  font-size: 0.9em;
+  color: #333;
+  padding-inline-end: 0.2em;
+}
+sup.then-footnote-ref {
+  font-size: 0.68em;
+  line-height: 0;
+  vertical-align: super;
+  padding-inline-start: 0.08em;
+}
+.then-footnote-link { color: inherit; text-decoration: none; }
+.then-endnotes {
+  border-block-start: 0.5pt solid #777;
+  margin-block-start: 1.5em;
+  padding-block-start: 0.65em;
+  font-size: 0.8em;
+  line-height: 1.5;
+}
+.then-doc-endnotes { font-size: 0.84em; line-height: 1.55; }
+.then-endnotes-title { font-size: 1.25em; font-weight: 700; margin-block: 0 1em; }
+.then-endnotes-group-title { font-size: 1.05em; font-weight: 700; margin-block: 1em 0.5em; break-after: avoid-page; }
+.then-endnotes-list { list-style: none; margin: 0; padding: 0; }
+.then-endnote-item { display: flex; align-items: baseline; gap: 0.45em; margin-block: 0 0.35em; break-inside: avoid; }
+.then-endnote-num { flex: none; min-inline-size: 1.4em; text-align: end; color: #333; }
+.then-endnote-body { flex: 1 1 auto; min-inline-size: 0; }`
+	}
+	return `
+@page {
+  @footnote {
+    margin-block-start: 0.9em;
+    padding-block-start: 0.45em;
+  }
+  @footnote ::before {
+    border-block-start: 0.5pt solid #666;
+    margin-block-end: 0.65em;
+    margin-inline-start: 0;
+    margin-inline-end: 65%;
+  }
+}
+.then-viv-section { counter-reset: footnote; }
+.then-footnote {
+  float: footnote;
+  footnote-display: block;
+  footnote-policy: line;
+  font-size: 0.78em;
+  line-height: 1.5;
+  font-weight: 400;
+  font-style: normal;
+  padding-inline-start: 1.35em;
+  text-indent: -1.35em;
+  text-align: start;
+  margin-block: 0 0.28em;
+}
+.then-footnote::footnote-call {
+  content: counter(footnote);
+  font-size: 0.65em;
+  line-height: 0;
+  text-combine-upright: all;
+  vertical-align: super;
+  padding-inline-start: 0.1em;
+}
+.then-footnote::footnote-marker {
+  content: counter(footnote);
+  text-combine-upright: all;
+  font-size: 0.9em;
+  color: #333;
+  padding-inline-end: 0.35em;
+}
+sup.then-footnote-ref {
+  font-size: 0.65em;
+  line-height: 0;
+  text-combine-upright: all;
+  vertical-align: super;
+  padding-inline-start: 0.1em;
+}
+.then-footnote-link { color: inherit; text-decoration: none; }
+.then-endnotes {
+  border-block-start: 0.5pt solid #777;
+  margin-block-start: 1.5em;
+  padding-block-start: 0.65em;
+  font-size: 0.8em;
+  line-height: 1.5;
+}
+.then-doc-endnotes { font-size: 0.84em; line-height: 1.55; }
+.then-endnotes-title { font-size: 1.25em; font-weight: 700; margin-block: 0 1em; }
+.then-endnotes-group-title { font-size: 1.05em; font-weight: 700; margin-block: 1em 0.5em; break-after: avoid-page; }
+.then-endnotes-list { list-style: none; margin: 0; padding: 0; }
+.then-endnote-item { display: flex; align-items: baseline; gap: 0.4em; margin-block: 0 0.35em; break-inside: avoid; }
+.then-endnote-num { flex: none; min-inline-size: 1.2em; text-align: center; text-combine-upright: all; color: #333; }
+.then-endnote-body { flex: 1 1 auto; min-inline-size: 0; }`
+}
+
+func vivSectionsHTML(doc LinkedDocument, sideBreak, groupColumns string, fnPlan vivFootnotePlan) string {
 	var sections, groups []string
 	groupBreak := "auto"
 	flushGroup := func() {
@@ -432,12 +813,37 @@ func vivSectionsHTML(doc LinkedDocument, sideBreak, groupColumns string) string 
 		if sec.AnchorID != "" {
 			id = ` id="` + escapeHTML(sec.AnchorID) + `"`
 		}
-		blocks := make([]string, 0, len(sec.Blocks))
+		srcBlocks := sec.Blocks
+		var fnRef func(Inline) string
+		var sf *vivSectionFootnotes
+		if fnPlan.enabled {
+			sf = &fnPlan.sections[i]
+			srcBlocks = sf.blocks
+			fnRef = func(in Inline) string {
+				entry := sf.byID[in.FootnoteID]
+				label := in.Text
+				if entry != nil && entry.label != "" {
+					label = entry.label
+				}
+				if fnPlan.placement == FootnotePage {
+					if entry != nil && entry.hasDef && !sf.emitted[entry.id] {
+						sf.emitted[entry.id] = true
+						return `&#x2060;<span class="then-footnote" data-fn-num="` + escapeHTML(label) + `">` + vivRenderInlineList(entry.inlines) + `</span>`
+					}
+					return `&#x2060;<sup class="then-footnote-ref">` + escapeHTML(label) + `</sup>`
+				}
+				if entry != nil && entry.hasDef && entry.anchorID != "" {
+					return `&#x2060;<sup class="then-footnote-ref"><a class="then-footnote-link" href="#` + escapeHTML(entry.anchorID) + `">` + escapeHTML(label) + `</a></sup>`
+				}
+				return `&#x2060;<sup class="then-footnote-ref">` + escapeHTML(label) + `</sup>`
+			}
+		}
+		blocks := make([]string, 0, len(srcBlocks)+1)
 		appendSection := func() {
 			sections = append(sections, fmt.Sprintf(`<section%s class="then-viv-section" style="break-before: %s;">%s%s</section>`,
 				id, brk, marker, strings.Join(blocks, "\n")))
 		}
-		for _, b := range sec.Blocks {
+		for _, b := range srcBlocks {
 			if groupColumns != "" && b.PageBreakBefore {
 				appendSection()
 				flushGroup()
@@ -445,9 +851,28 @@ func vivSectionsHTML(doc LinkedDocument, sideBreak, groupColumns string) string 
 				blocks = blocks[:0]
 				b.PageBreakBefore = false
 			}
-			blocks = append(blocks, exportBlockHTML(b))
+			blocks = append(blocks, exportBlockHTMLWith(b, fnRef))
+		}
+		if sf != nil {
+			switch fnPlan.placement {
+			case FootnotePage:
+				if tail := vivSectionEndnotesHTML(sf, true); tail != "" {
+					blocks = append(blocks, tail)
+				}
+			case FootnoteSection:
+				if tail := vivSectionEndnotesHTML(sf, false); tail != "" {
+					blocks = append(blocks, tail)
+				}
+			}
 		}
 		appendSection()
+	}
+	if docEnd := vivDocumentEndnotesHTML(fnPlan); docEnd != "" {
+		if groupColumns != "" {
+			flushGroup()
+			groupBreak = "page"
+		}
+		sections = append(sections, docEnd)
 	}
 	if groupColumns != "" {
 		flushGroup()
@@ -500,7 +925,8 @@ func BuildVivliostyleHTML(doc LinkedDocument, baseURL string, opts ...Vivliostyl
 	if vivSplitColumns(doc) {
 		groupColumns, columnsCSS = columnsCSS, ""
 	}
-	sectionsHTML := vivSectionsHTML(doc, sideBreak, groupColumns)
+	fnPlan := buildVivFootnotePlan(doc)
+	sectionsHTML := vivSectionsHTML(doc, sideBreak, groupColumns, fnPlan)
 	docHTML := sectionsHTML
 	if doc.FrontMatter != nil {
 		docHTML = vivFrontMatterHTML(*doc.FrontMatter) + `<div class="then-main">` + sectionsHTML + `</div>`
@@ -617,7 +1043,7 @@ strong { font-weight: 700; }
 		emphasisPos,
 		tcyStyle,
 		codeFontFace,
-		exportImageCSS(layout),
+		exportImageCSS(layout)+vivFootnoteCSS(layout, fnPlan),
 		docHTML,
 	)
 }

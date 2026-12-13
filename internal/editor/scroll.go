@@ -33,9 +33,15 @@ const (
 func (e *Editor) scrollLimits() (float32, float32) {
 	g := e.geometry
 	columns := e.layout.Columns()
+	if columns == 0 {
+		return 0, 0
+	}
 	content := g.LineStart(columns) - g.LineStart(0)
-	extent := g.BlockExtent()
 	padding := g.BlockPadding()
+	if e.sidenoteVisible() && e.sidenote.maxDocEnd > padding {
+		content = max(content, e.sidenote.maxDocEnd-padding)
+	}
+	extent := g.BlockExtent()
 	if e.scroll.center {
 		target := e.typewriterTarget()
 		return padding + g.LinePitch(0)/2 - target,

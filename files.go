@@ -380,7 +380,13 @@ func (a *application) detachTab(tab *manuscriptTab, index int) {
 		}
 	}
 	if tab != a.active {
-		a.bumpTabs()
+		split := a.split
+		a.dropStaleSplit()
+		if split != a.split {
+			a.bumpApp()
+		} else {
+			a.bumpTabs()
+		}
 		return
 	}
 	a.active, a.revealTab = nil, nil

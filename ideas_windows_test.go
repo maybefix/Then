@@ -49,10 +49,17 @@ func TestIdeasQuickPostAndThreadNote(t *testing.T) {
 		t.Fatalf("idea panel frame: %v", panel)
 	}
 	composer, ok := h.view.AccessByRole(ui.RoleTextField, "投稿")
-	search, searchOK := h.view.AccessByRole(ui.RoleTextField, "投稿を検索")
-	if !ok || !searchOK || composer.Bounds.H != 22 || search.Bounds.Y < composer.Bounds.Y+60 {
-		t.Fatalf("idle composer and filters: %+v %+v", composer.Bounds, search.Bounds)
+	inbox, inboxOK := h.view.AccessByRole(ui.RoleButton, ideaInbox)
+	work, workOK := h.view.AccessByRole(ui.RoleButton, ideaWork)
+	all, allOK := h.view.AccessByRole(ui.RoleButton, ideaAll)
+	toggle, toggleOK := h.view.AccessByRole(ui.RoleButton, "投稿検索を開く")
+	_, searchOK := h.view.AccessByRole(ui.RoleTextField, "投稿を検索")
+	if !ok || !inboxOK || !workOK || !allOK || !toggleOK || searchOK || composer.Bounds.H != 22 ||
+		composer.Bounds.Y < inbox.Bounds.Y+inbox.Bounds.H || inbox.Bounds.X >= work.Bounds.X ||
+		work.Bounds.X >= all.Bounds.X || all.Bounds.X >= toggle.Bounds.X || inbox.Bounds.Y != toggle.Bounds.Y {
+		t.Fatalf("idle composer and controls: %+v %+v %+v %+v %+v", composer, inbox, work, all, toggle)
 	}
+	writeTaskShot(t, "idea-folder-tabs-closed", h.view.Image())
 	h.clickRole(ui.RoleTextField, "投稿")
 	h.view.Type("灯台の階段")
 	h.view.MoveTo(ui.Point{X: 0, Y: 0})
@@ -93,7 +100,7 @@ func TestIdeasQuickPostAndThreadNote(t *testing.T) {
 	h.clickRole(ui.RoleButton, "港で手紙を拾う")
 	h.view.Key(ui.Cmd, ui.KeyA)
 	h.view.Type("港で青い封筒を拾う")
-	h.clickRole(ui.RoleTextField, "投稿を検索")
+	h.clickRole(ui.RoleButton, "投稿検索を開く")
 	if got := h.app.ideas.posts[0].Body; got != "港で青い封筒を拾う" {
 		t.Fatalf("inline edit on blur: %q", got)
 	}
@@ -101,6 +108,20 @@ func TestIdeasQuickPostAndThreadNote(t *testing.T) {
 	h.view.Frame()
 	if rows := ideaRows(h.app.ideas.posts, h.app.ideas.work, h.app.ideas.filter, h.app.ideas.query); len(rows) != 1 {
 		t.Fatalf("post search: %+v", rows)
+	}
+	if h.app.ideas.query != "封筒" {
+		t.Fatalf("search field did not take focus: %q", h.app.ideas.query)
+	}
+	search, searchOK := h.view.AccessByRole(ui.RoleTextField, "投稿を検索")
+	composer, ok = h.view.AccessByRole(ui.RoleTextField, "投稿")
+	if !searchOK || !ok || search.Bounds.Y+search.Bounds.H > composer.Bounds.Y {
+		t.Fatalf("open search should be above the composer: search=%+v composer=%+v", search.Bounds, composer.Bounds)
+	}
+	writeTaskShot(t, "idea-folder-tabs-search", h.view.Image())
+	h.view.Key(0, ui.KeyEscape)
+	h.view.Frame()
+	if _, visible := h.view.AccessByRole(ui.RoleTextField, "投稿を検索"); visible || h.app.ideas.query != "" || h.app.ideas.filter != ideaAll {
+		t.Fatalf("closing search: visible=%v query=%q scope=%q", visible, h.app.ideas.query, h.app.ideas.filter)
 	}
 }
 
@@ -182,7 +203,7 @@ func TestIdeaEditorGrowsWithWrappedText(t *testing.T) {
 		t.Fatalf("wrapped draft did not grow at the same width: initial %v, wrapped %v", short, wrapped)
 	}
 	writeTaskShot(t, "go-idea-edit-wrapped", h.view.Image())
-	h.clickRole(ui.RoleTextField, "投稿を検索")
+	h.clickRole(ui.RoleButton, "投稿検索を開く")
 	if got := h.app.ideas.posts[0].Body; got != initial+continuation {
 		t.Fatalf("wrapped edit on blur: %q", got)
 	}

@@ -16,15 +16,17 @@ import (
 
 // astLine represents one parsed manuscript line matching Tauri's LineNode.
 type astLine struct {
-	lineIndex     int
-	source        string
-	kind          string // "blank" | "paragraph" | "heading" | "list" | "comment" | "code"
-	level         int
-	marker        string
-	jitsuki       bool
-	align         string // "" | "start" | "center" | "end"
-	codeFence     bool
-	inlineMarkups []astMarkup
+	lineIndex      int
+	source         string
+	kind           string // "blank" | "paragraph" | "heading" | "list" | "comment" | "code"
+	level          int
+	marker         string
+	jitsuki        bool
+	align          string // "" | "start" | "center" | "end"
+	codeFence      bool
+	footnoteID     string
+	footnoteNumber int
+	inlineMarkups  []astMarkup
 }
 
 type astRubyItem struct {
@@ -33,17 +35,18 @@ type astRubyItem struct {
 }
 
 type astMarkup struct {
-	kind        string // "ruby" | "emphasis" | "tcy" | "bold" | "code" | "image" | "layoutAlign" | "aozoraAnnotation"
-	fullStart   int    // byte offset within line.source
-	fullEnd     int    // byte offset within line.source
-	fullText    string
-	contentText string
-	rubyText    string
-	rubyMode    string // "" | "group" | "mono"
-	rubyItems   []astRubyItem
-	emStyle     string // "" | "auto" | "goma" | "dot"
-	imageSrc    string
-	align       string
+	kind           string // "ruby" | "emphasis" | "tcy" | "bold" | "code" | "image" | "layoutAlign" | "aozoraAnnotation"
+	fullStart      int    // byte offset within line.source
+	fullEnd        int    // byte offset within line.source
+	fullText       string
+	contentText    string
+	rubyText       string
+	rubyMode       string // "" | "group" | "mono"
+	rubyItems      []astRubyItem
+	emStyle        string // "" | "auto" | "goma" | "dot"
+	imageSrc       string
+	align          string
+	footnoteNumber int
 }
 
 var (
@@ -59,6 +62,7 @@ var (
 	reLegacyEmphasis = regexp.MustCompile(`《《([^《》]+)》》`)
 	reImageMarkup    = regexp.MustCompile(`!\[([^\[\]\n]*)\]\(([^()\s]+)(?:\s+"[^"\n]*")?\)`)
 	reBoldMarkup     = regexp.MustCompile(`\*\*([^*]+)\*\*`)
+	reFootnoteRef    = regexp.MustCompile(`\[\^([^\s\[\]]+)\]`)
 	reBacktickRun    = regexp.MustCompile("`+")
 	reCRNormalize    = regexp.MustCompile(`\r\n?`)
 )
@@ -335,6 +339,25 @@ func parseInlines(text string, baseOffset int) []astMarkup {
 		})
 	}
 
+	for _, m := range reFootnoteRef.FindAllStringSubmatchIndex(text, -1) {
+		if inCode(m[0], m[1]) {
+			continue
+		}
+		if baseOffset == 0 && m[0] <= 3 && strings.TrimLeft(text[:m[0]], " ") == "" && m[1] < len(text) && text[m[1]] == ':' {
+			continue
+		}
+		raw = append(raw, rawCandidate{
+			start: m[0], end: m[1], valid: true,
+			markup: astMarkup{
+				kind:        "footnoteRef",
+				fullStart:   baseOffset + m[0],
+				fullEnd:     baseOffset + m[1],
+				fullText:    text[m[0]:m[1]],
+				contentText: text[m[2]:m[3]],
+			},
+		})
+	}
+
 	sort.SliceStable(raw, func(i, j int) bool {
 		if raw[i].start != raw[j].start {
 			return raw[i].start < raw[j].start
@@ -375,6 +398,13 @@ func parseDocumentLines(text string) []astLine {
 			node.codeFence = role == notation.FenceRole
 		} else if role == notation.PageBreakRole {
 			node.kind = notation.PageBreakKind
+		} else if role == notation.FootnoteDefRole {
+			if def, ok := notation.ParseFootnoteDef(line); ok {
+				node.kind = notation.FootnoteDefKind
+				node.marker = line[:def.PrefixBytes]
+				node.footnoteID = def.ID
+				node.inlineMarkups = parseInlines(line[def.PrefixBytes:], def.PrefixBytes)
+			}
 		} else if line == "" {
 			node.kind = "blank"
 		} else {
@@ -418,6 +448,36 @@ func parseDocumentLines(text string) []astLine {
 		}
 		out[i] = node
 	}
+	// Resolve footnote display numbers across the document in reference order.
+	hasFootnotes := false
+	for _, n := range out {
+		if n.kind == notation.FootnoteDefKind {
+			hasFootnotes = true
+			break
+		}
+		for _, mk := range n.inlineMarkups {
+			if mk.kind == "footnoteRef" {
+				hasFootnotes = true
+				break
+			}
+		}
+		if hasFootnotes {
+			break
+		}
+	}
+	if hasFootnotes {
+		fnIdx := notation.ParseFootnotes(normalized)
+		for i := range out {
+			if out[i].kind == notation.FootnoteDefKind {
+				out[i].footnoteNumber = fnIdx.NumberFor(out[i].footnoteID)
+			}
+			for j := range out[i].inlineMarkups {
+				if out[i].inlineMarkups[j].kind == "footnoteRef" {
+					out[i].inlineMarkups[j].footnoteNumber = fnIdx.NumberFor(out[i].inlineMarkups[j].contentText)
+				}
+			}
+		}
+	}
 	return out
 }
 
@@ -451,6 +511,12 @@ func markupToExportInlines(mk astMarkup) []Inline {
 		return []Inline{{Kind: "tcy", Text: mk.contentText}}
 	case "image":
 		return []Inline{{Kind: "image", Alt: mk.contentText, Src: mk.imageSrc}}
+	case "footnoteRef":
+		label := "?"
+		if mk.footnoteNumber > 0 {
+			label = strconv.Itoa(mk.footnoteNumber)
+		}
+		return []Inline{{Kind: "footnoteRef", Text: label, FootnoteID: mk.contentText, FootnoteNumber: mk.footnoteNumber}}
 	default:
 		return []Inline{{Kind: "bold", Text: mk.contentText}}
 	}
@@ -461,7 +527,7 @@ func lineToExportBlock(line astLine) Block {
 		return Block{Kind: notation.PageBreakKind}
 	}
 	cursor := 0
-	if line.kind == "heading" || line.jitsuki {
+	if line.kind == "heading" || line.jitsuki || line.kind == notation.FootnoteDefKind {
 		cursor = len(line.marker)
 	}
 	var inlines []Inline
@@ -499,10 +565,12 @@ func lineToExportBlock(line astLine) Block {
 		}
 	}
 	return Block{
-		Kind:    kind,
-		Level:   line.level,
-		Align:   align,
-		Inlines: inlines,
+		Kind:           kind,
+		Level:          line.level,
+		Align:          align,
+		Inlines:        inlines,
+		FootnoteID:     line.footnoteID,
+		FootnoteNumber: line.footnoteNumber,
 	}
 }
 
@@ -553,7 +621,7 @@ func mergeSoftBreaks(blocks []Block) []Block {
 			flush()
 			continue
 		}
-		if b.Kind == "heading" || b.Kind == "code" || b.Kind == "figure" || b.Kind == notation.PageBreakKind {
+		if b.Kind == "heading" || b.Kind == "code" || b.Kind == "figure" || b.Kind == notation.PageBreakKind || b.Kind == notation.FootnoteDefKind {
 			flush()
 			out = append(out, b)
 			continue

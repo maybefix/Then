@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
 )
@@ -127,8 +128,8 @@ func TestAppearanceSettingsAndThemePicker(t *testing.T) {
 			lightCount++
 		}
 	}
-	if len(themeCatalog) != 69 || lightCount != 37 || darkCount != 32 {
-		t.Fatalf("themeCatalog counts = %d (%d light, %d dark), want 69 (37 light, 32 dark)", len(themeCatalog), lightCount, darkCount)
+	if len(themeCatalog) != 73 || lightCount != 39 || darkCount != 34 {
+		t.Fatalf("themeCatalog counts = %d (%d light, %d dark), want 73 (39 light, 34 dark)", len(themeCatalog), lightCount, darkCount)
 	}
 
 	app := &application{
@@ -165,8 +166,8 @@ func TestAppearanceSettingsAndThemePicker(t *testing.T) {
 	for _, want := range []string{
 		"テーマを選択",
 		"選択内容はすぐにプレビューされ、自動的に保存されます。",
-		"ライト", "37テーマ", "Ivory",
-		"ダーク", "32テーマ", "Plum",
+		"ライト", "39テーマ", "Monochrome",
+		"ダーク", "34テーマ", "Plum",
 	} {
 		if _, ok := view.Find(want); !ok {
 			t.Fatalf("theme picker missing %q", want)
@@ -594,6 +595,10 @@ func TestIMECompositionDoesNotDimChrome(t *testing.T) {
 
 	// Snapshot topbar and file-tree panel header pixels before composition.
 	before := h.view.Image()
+	chrome := []ui.Rect{
+		h.box("ファイルメニュー"), h.box("画面モード：本文"), h.box("パンくず"),
+		h.box("ファイル・見出しパネルを移動"),
+	}
 
 	// Enter IME composition.
 	h.view.Compose("てきとうなへんかん", 9)
@@ -616,19 +621,14 @@ func TestIMECompositionDoesNotDimChrome(t *testing.T) {
 	}
 
 	after := h.view.Image()
-	// Topbar (y in 0..35) and file-tree titlebar (x in 16..376, y in 87..120) must not dim.
+	// The manuscript tab may show a dirty indicator during composition.
 	diffCount := 0
-	for y := 0; y < 35; y++ {
-		for x := 0; x < 960; x++ {
-			if before.At(x, y) != after.At(x, y) {
-				diffCount++
-			}
-		}
-	}
-	for y := 87; y < 120; y++ {
-		for x := 16; x < 376; x++ {
-			if before.At(x, y) != after.At(x, y) {
-				diffCount++
+	for _, r := range chrome {
+		for y := int(r.Y); y < int(r.Y+r.H); y++ {
+			for x := int(r.X); x < int(r.X+r.W); x++ {
+				if before.At(x, y) != after.At(x, y) {
+					diffCount++
+				}
 			}
 		}
 	}
@@ -722,9 +722,10 @@ func TestTUIThemesEditorFrame(t *testing.T) {
 	for _, tc := range []struct {
 		id, pickerLabel string
 		horizontal      bool
+		manuscriptBg    string
 	}{
-		{id: "tui-plum-dark", pickerLabel: "Plum（ダーク）"},
-		{id: "tui-ivory-light", pickerLabel: "Ivory", horizontal: true},
+		{id: "tui-plum-dark", pickerLabel: "Plum（ダーク）", manuscriptBg: "#3a303f"},
+		{id: "mono-press-light", pickerLabel: "Monochrome", horizontal: true, manuscriptBg: "#ffffff"},
 	} {
 		t.Run(tc.id, func(t *testing.T) {
 			def := getThemeDefinition(tc.id)
@@ -732,7 +733,7 @@ func TestTUIThemesEditorFrame(t *testing.T) {
 				fg, bg string
 				min    float64
 			}{
-				{def.text, def.surface, 9}, {def.textMuted, def.bg, 4.5},
+				{def.text, tc.manuscriptBg, 9}, {def.textMuted, def.bg, 4.5},
 				{def.textMuted, def.surfaceHover, 4.5}, {def.accent, def.surface, 4.25},
 				{def.scrollbar, def.surface, 3}, {def.onAccent, def.accent, 4.5},
 			} {
@@ -794,6 +795,16 @@ func TestTUIThemesEditorFrame(t *testing.T) {
 				t.Fatal(err)
 			}
 			checkFrame(def.accent)
+			if tc.id == "mono-press-light" {
+				pal := h.app.palette
+				if pal.theme.AccentPressed != style.Hex("#171717") {
+					t.Fatalf("%s pressed accent = %v", tc.pickerLabel, pal.theme.AccentPressed)
+				}
+				px := h.view.Image().RGBAAt(int(field.Bounds.X+field.Bounds.W)-24, int(field.Bounds.Y+field.Bounds.H)-24)
+				if got := fmt.Sprintf("#%02x%02x%02x", px.R, px.G, px.B); got != tc.manuscriptBg {
+					t.Fatalf("%s manuscript background = %s, want %s", tc.pickerLabel, got, tc.manuscriptBg)
+				}
+			}
 			saveAppearancePNG(t, h.view, tc.id+".png")
 		})
 	}

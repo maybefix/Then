@@ -41,18 +41,30 @@ func (e *Editor) writingView(staticDisabled bool, disabled func() bool) {
 }
 
 func (e *Editor) viewInner(staticDisabled bool, disabled func() bool, mode editorViewMode) {
-	if mode.paged {
-		ui.Box().Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0), s.Overflow(s.Clip)).Children(func() {
-			e.canvasView(staticDisabled, disabled)
-			if disabled != nil {
-				e.pageButtons(disabled)
-			} else {
-				e.pageButtons(func() bool { return staticDisabled })
-			}
-		})
-		return
+	dir := s.Vertical
+	if mode.horizontal {
+		dir = s.Horizontal
 	}
-	e.canvasView(staticDisabled, disabled)
+	ui.Box().Key("editor content").Style(
+		s.Direction(dir), s.Grow(1), s.MinWidth(0), s.MinHeight(0),
+		s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch),
+	).Children(func() {
+		if mode.paged {
+			ui.Box().Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0), s.Overflow(s.Clip)).Children(func() {
+				e.canvasView(staticDisabled, disabled)
+				if disabled != nil {
+					e.pageButtons(disabled)
+				} else {
+					e.pageButtons(func() bool { return staticDisabled })
+				}
+			})
+		} else {
+			e.canvasView(staticDisabled, disabled)
+		}
+		ui.Show(func() bool { return e.sidenoteVisibleSig.Get() }, func() {
+			e.sidenoteGutterView(staticDisabled, disabled, mode)
+		})
+	})
 }
 
 func (e *Editor) scrollbar(bounds ui.Rect, style ui.ScrollbarStyle) ui.Scrollbar {

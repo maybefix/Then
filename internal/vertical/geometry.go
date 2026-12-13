@@ -20,7 +20,9 @@ type Geometry struct {
 	Paged                                        bool
 	PageInlineStart, PageMeasure, PageBlockInset float32
 	Horizontal, LineNumbers                      bool
-	Layout                                       *Layout
+	// NoPadding removes the outer Padding/margins for compact embedded layouts (e.g. sidenotes).
+	NoPadding bool
+	Layout    *Layout
 	// Chars is the manuscript paper's characters per line; zero is off.
 	Chars int
 }
@@ -55,6 +57,12 @@ func (g Geometry) BlockPoint(x, y float32) float32 {
 }
 
 func (g Geometry) inlineArea() (start, length float32) {
+	if g.NoPadding {
+		if g.Horizontal {
+			return 0, max(0, g.Width)
+		}
+		return 0, max(0, g.Height)
+	}
 	if g.Paged {
 		return g.PageInlineStart, g.PageMeasure
 	}
@@ -83,6 +91,9 @@ func (g Geometry) inlineArea() (start, length float32) {
 func (g Geometry) InlineStart() (start, length float32) { return g.inlineArea() }
 
 func (g Geometry) BlockPadding() float32 {
+	if g.NoPadding {
+		return 0
+	}
 	if g.Paged {
 		return g.PageBlockInset
 	}

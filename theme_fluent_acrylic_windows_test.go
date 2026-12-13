@@ -168,10 +168,9 @@ func TestFluentWorkspaceAlignsWithDockedPanels(t *testing.T) {
 			if !ok {
 				t.Fatal("selected tab is missing")
 			}
-			x = int(selected.Bounds.X + selected.Bounds.W/2)
-			y := int(selected.Bounds.Y + selected.Bounds.H)
-			if img.At(x, y-1) != img.At(x, y) {
-				t.Error("selected tab and workspace have different fills at their seam")
+			crumbs := find("パンくず")
+			if selected.Bounds.Y+selected.Bounds.H > crumbs.Y || crumbs.Y+crumbs.H > left.Y {
+				t.Fatalf("expected tab, breadcrumb and dock in order: tab=%+v breadcrumb=%+v dock=%+v", selected.Bounds, crumbs, left)
 			}
 			saveMaterialShot(t, img, id+"-workspace-docks", true, a.palette.def.dark)
 		})

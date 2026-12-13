@@ -7,14 +7,22 @@ import (
 )
 
 var writingIcons = map[string]*ui.SVG{
-	"menu":       writingIcon("1.8", `<path d="M4 6h16M4 12h16M4 18h16"/>`),
-	"vertical":   writingIcon("1.6", `<path d="M7 4v16M12 4v16M17 4v10"/>`),
-	"horizontal": writingIcon("1.6", `<path d="M4 7h16M4 12h16M4 17h10"/>`),
+	"menu":                   writingIcon("1.8", `<path d="M4 6h16M4 12h16M4 18h16"/>`),
+	"tree-progress-folder":   writingIcon("2", `<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5" fill="black" stroke="none"/>`),
+	"tree-progress-todo":     writingIcon("2", `<circle cx="12" cy="12" r="9"/>`),
+	"tree-progress-writing":  writingIcon("2", `<path d="m15 4 5 5-11 11H4v-5L15 4zm-2 2 5 5"/>`),
+	"tree-progress-revising": writingIcon("2", `<path d="M12 3H5v18h10v-5m2-11 4 4-7 7h-4v-4l7-7z"/>`),
+	"tree-progress-done":     writingIcon("2", `<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>`),
+	"tree-progress-archived": writingIcon("2", `<path d="M5 9v11h14V9M3 4h18v5H3zm7 9h4"/>`),
+	"vertical":               writingIcon("1.6", `<path d="M7 4v16M12 4v16M17 4v10"/>`),
+	"horizontal":             writingIcon("1.6", `<path d="M4 7h16M4 12h16M4 17h10"/>`),
 	"theme": writingIcon("1.6", `<circle cx="13.5" cy="6.5" r="2.5"/><circle cx="7.5" cy="10.5" r="2.5"/><circle cx="16.5" cy="14.5" r="2.5"/>
 		<path d="M12 22a9 9 0 1 1 8.8-10.9 2.4 2.4 0 0 1-2.35 2.9H17a2 2 0 0 0 0 4h.35A2.4 2.4 0 0 1 19.7 21 9.1 9.1 0 0 1 12 22z"/>`),
 	"settings": writingIcon("1.6", `<circle cx="12" cy="12" r="3.5"/>
 		<path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.04.04a2 2 0 1 1-2.83 2.83l-.04-.04a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.06A1.7 1.7 0 0 0 8.97 19.4a1.7 1.7 0 0 0-1.88.34l-.04.04a2 2 0 1 1-2.83-2.83l.04-.04A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.06A1.7 1.7 0 0 0 4.6 8.97a1.7 1.7 0 0 0-.34-1.88l-.04-.04a2 2 0 1 1 2.83-2.83l.04.04A1.7 1.7 0 0 0 8.97 4.6 1.7 1.7 0 0 0 10 3.06V3a2 2 0 1 1 4 0v.06a1.7 1.7 0 0 0 1.03 1.54 1.7 1.7 0 0 0 1.88-.34l.04-.04a2 2 0 1 1 2.83 2.83l-.04.04a1.7 1.7 0 0 0-.34 1.88A1.7 1.7 0 0 0 20.94 10H21a2 2 0 1 1 0 4h-.06A1.7 1.7 0 0 0 19.4 15z"/>`),
 	"book":           writingIcon("1.8", `<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>`),
+	"tabFile":        writingIcon("1.7", `<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>`),
+	"tabNote":        writingIcon("1.7", `<path d="M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4.5"/>`),
 	"file":           writingIcon("1.65", `<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7zM14 2v6h6"/>`),
 	"folder":         writingIcon("1.65", `<path d="M3 6.5A2.5 2.5 0 0 1 5.5 4H10l2 2h6.5A2.5 2.5 0 0 1 21 8.5v8A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/>`),
 	"plus":           writingIcon("1.8", `<path d="M12 5v14M5 12h14"/>`),
@@ -26,6 +34,7 @@ var writingIcons = map[string]*ui.SVG{
 	"fullscreen":     writingIcon("1.6", `<path d="M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5"/>`),
 	"fullscreenExit": writingIcon("1.7", `<path d="M3 9h6V3M21 9h-6V3M15 21v-6h6M9 21v-6H3"/>`),
 	"checkpointAdd":  writingIcon("1.65", `<path d="M6.5 3.5h11v17l-5.5-4-5.5 4z"/><path d="M12 7.5v5M9.5 10h5"/>`),
+	"checkpoint":     writingIcon("1.65", `<path d="M6.5 3.5h11v17l-5.5-4-5.5 4z"/>`),
 	"write":          writingIcon("1.8", `<path d="M6 3h9l4 4v14H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M15 3v5h4"/><path d="M8 12h8M8 16h6"/>`),
 	"continuous":     writingIcon("1.8", `<rect x="4" y="3" width="16" height="7.5" rx="1.5"/><rect x="4" y="13.5" width="16" height="7.5" rx="1.5"/><path d="M8 6.8h8M8 17.3h8"/>`),
 	"corkboard":      writingIcon("1.8", `<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>`),
@@ -68,6 +77,7 @@ func writingIcon(width, shapes string) *ui.SVG {
 type writingPalette struct {
 	def                     themeDefinition
 	theme, editor, topbar   *ui.Theme
+	statusLine              *ui.Theme
 	tabs, status, topbarBg  s.Color
 	topbarGrad, sidebarGrad *ui.LinearGradient
 	topbarAccentGrad        *ui.LinearGradient

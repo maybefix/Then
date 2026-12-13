@@ -2,6 +2,7 @@ package editor
 
 import (
 	"math"
+	"strings"
 
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
@@ -31,11 +32,16 @@ func (e *Editor) JumpToLine(line int) {
 }
 
 func (e *Editor) move(to vertical.Position, extend, reveal bool) {
+	prevLine := e.CaretLine()
 	if !extend {
 		e.doc.Anchor = to.Index
 	}
 	e.doc.Caret, e.upstream = to.Index, to.Upstream
 	e.tableColumn = to.TableColumn
+	e.syncOpenFootnote()
+	if !e.dragging && e.CaretLine() != prevLine {
+		e.autoRenumberFootnotes(false)
+	}
 	if !e.dragging {
 		e.showSourceLine()
 	}
@@ -54,8 +60,11 @@ func (e *Editor) handlePointer(ev ui.PointerEvent) {
 		if ev.Button != 0 {
 			return
 		}
+		e.sidenote.focusRequested = false
 		e.claimSelection()
+		e.sidenoteUnmarkText()
 		e.beginLinkPress(ev)
+		e.beginFootnotePress(ev)
 		e.beginLinePress(ev)
 		e.scroll.follow = caretFollow{}
 		e.clearSuggest()
@@ -68,6 +77,7 @@ func (e *Editor) handlePointer(ev ui.PointerEvent) {
 	case ui.PointerMove:
 		if e.dragging {
 			e.updateLinkPress(ev)
+			e.updateFootnotePress(ev)
 			point := e.geometry.BlockPoint(ev.X, ev.Y)
 			e.setScroll(e.scroll.offset + (min(0, point)+max(0, point-e.geometry.BlockExtent()))*.35)
 			e.move(e.positionAt(ev.X, ev.Y), true, false)
@@ -82,6 +92,7 @@ func (e *Editor) handlePointer(ev ui.PointerEvent) {
 				e.move(e.positionAt(ev.X, ev.Y), true, false)
 			}
 			e.updateLinkPress(ev)
+			e.updateFootnotePress(ev)
 			e.finishLinePress(ev, canceled)
 			e.dragging = false
 			before, _ := e.caret()
@@ -93,6 +104,9 @@ func (e *Editor) handlePointer(ev ui.PointerEvent) {
 				e.setScroll(e.scroll.offset)
 			}
 			e.finishLinkPress(ev, canceled)
+			if e.SelectedLength() == 0 {
+				e.finishFootnotePress(ev, canceled)
+			}
 			e.repaint()
 		}
 	}
@@ -127,6 +141,35 @@ func (e *Editor) SetTextSelection(r ui.TextInputRange) {
 
 // Command handles Edit menu commands while the editor has focus.
 func (e *Editor) Command(name string, run bool) bool {
+	if e.sidenote.hadFocus {
+		switch name {
+		case "selectAll", "paste", "pasteAndMatchStyle", "delete":
+			if !run {
+				return e.activeSidenoteItem() != nil
+			}
+		case "copy", "cut":
+			a, b := e.sidenote.sel.Range()
+			if !run {
+				return e.activeSidenoteItem() != nil && a < b
+			}
+		case "undo":
+			if !run {
+				return e.doc.CanUndo()
+			}
+		case "redo":
+			if !run {
+				return e.doc.CanRedo()
+			}
+		default:
+			return false
+		}
+		e.claimSelection()
+		ok := e.sidenoteCommand(name)
+		if ok {
+			e.repaint()
+		}
+		return ok
+	}
 	switch name {
 	case "selectAll", "paste", "pasteAndMatchStyle", "delete":
 		if !run {
@@ -299,7 +342,7 @@ func (e *Editor) key(ev ui.KeyEvent) bool {
 		e.move(to, extend, true)
 	case ui.KeyBackspace, ui.KeyDelete:
 		backward := ev.Key == ui.KeyBackspace
-		if ev.Mods&ui.Cmd == 0 && e.joinAcrossFoldedComments(backward) {
+		if ev.Mods&ui.Cmd == 0 && (e.joinAcrossFoldedComments(backward) || e.joinAcrossFoldedFootnotes(backward)) {
 			return true
 		}
 		e.delete(backward)
@@ -350,6 +393,9 @@ func (e *Editor) command(name string) bool {
 		if e.ctx != nil {
 			if text := e.ctx.Clipboard().Text(); text != "" {
 				e.ReplaceText(nil, text)
+				if strings.Contains(text, "[^") {
+					e.autoRenumberFootnotes(true)
+				}
 			}
 		}
 	case "delete":
@@ -362,7 +408,10 @@ func (e *Editor) command(name string) bool {
 		}
 		if change, changed := apply(); changed {
 			e.tableColumn = 0
+			e.sidenote.inUndoRedo = true
 			e.changed(begin, change, true)
+			e.sidenote.inUndoRedo = false
+			e.syncAfterUndoRedo()
 		}
 	default:
 		return false
@@ -409,11 +458,30 @@ func (e *Editor) contextMenu(m *ui.Menu) {
 		m.Item("圏点").Disabled(!wrap).Tooltip("[本文(em,goma)]").OnClick(func() {
 			e.ToggleEmphasis(true)
 		})
+		m.Item("脚注を挿入").Tooltip("[^1]").OnClick(func() {
+			e.InsertFootnote()
+			if e.SidenoteFocusActive() {
+				e.RequestSidenoteFocus()
+			}
+		})
 		m.Item("改ページを挿入").Tooltip(notation.PageBreakMark).OnClick(e.InsertPageBreak)
 		m.Item("記法をクリア").Tooltip("選択範囲または行の独自記法を外します").OnClick(func() {
 			e.ClearNotation()
 		})
 	})
+	if fnID, isDef, ok := e.FootnoteAtCaret(); ok {
+		id := fnID
+		if isDef {
+			m.Item("脚注の参照位置へ移動").OnClick(func() { e.JumpToFootnoteReference(id) })
+		} else {
+			m.Item("対応する脚注へ移動").OnClick(func() {
+				e.JumpToFootnote(id)
+				if e.SidenoteFocusActive() {
+					e.RequestSidenoteFocus()
+				}
+			})
+		}
+	}
 	m.Submenu("行の操作", func(m *ui.Menu) {
 		m.Item("文章方向...").Tooltip("[(al:start|center|end)]").OnClick(func() {
 			e.RequestDirection()

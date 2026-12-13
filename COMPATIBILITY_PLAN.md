@@ -1,9 +1,44 @@
 # Then Go版の全面互換計画
 
+## 執筆画面の統合（2026年12月13日）
+
+- タブをパンくずの上に置く配置と側注モードは Go 版の追加仕様。今回の統合では固定版 Tauri との実機比較は行っていない。Fluent の Mica 上での表示と側注の日本語 IME は Windows 実機での確認が残る。
+
+## ファイルツリーの表示（2026年12月12日）
+
+- 固定版 `6b8766b` の `fileTree.css` で桁揃えと行メニューの表示条件を確認した。Go 版は、行メニューを名前欄の後ろに置き、字数と進捗記号を右揃えにする。フォルダー集約と原稿の進捗を同じ 12 DIP のアイコンで表し、進捗の絞り込みメニューに記号とラベルを並べる。
+- Go 版の設定 `showFileTreeCountsOnInteraction` は既定オフ。オンのときは、ホバー・選択・フォーカス中のファイルに字数を表示する。フォルダーの小計とツリー全体の合計は常時表示する。未着手のファイルの進捗アイコンはホバー・フォーカス時に表示し、未着手だけのフォルダーの進捗欄は空ける。
+- `TestFileSettingsTreeCountsOnInteraction` で字数表示の設定保存と切り替え、行メニューの開閉を確認した。常時表示・ホバー・フォーカス時の描画は `.tmp/file-tree-layout-20261212/`。
+
+## 文書タブを最上段に置く試作（2026年12月12日）
+
+- 固定版 Tauri `6b8766b` の `DocumentTabs.tsx` と `base.css` を参照し、タブの選択・横スクロール・パンくずの省略からの移動を踏襲する。試作ブランチでは常時表示の文書タブを最上段に移し、パンくずをその下の細い行に移した。先祖フォルダーや見出しの一部は「…」からたどれる。ホバー表示・集中表示の操作は従来どおり。
+- パネル切替とステータスを 32 DIP の一段に統合した。狭いウィンドウではパネル切替の部分を横にスクロールできる。表示中と最小化中を枠線と記号で区別し、一括最小化・復元を同じ段に置く。
+- Windows Tester でタブ・パンくず・原稿の上下順、保存状態と文字数の位置、最小幅でのパネル切替・復元と横スクロールを確認した。Ivory、Plum、Default（ライト・ダーク）、Standard、Nagoya の描画 PNG は `.tmp/tabs-first-20261212/`。
+- 試作で崩れた Default ライトの選択タブを、既存の上角丸と下辺を開いた描画に戻した。選択タブとパンくずは同じ作業面色。Standard はタブ列とパンくずを同じ白に揃え、細い区切り線を使う。境目のピクセルを確認した PNG は `.tmp/tabs-first-theme-refine-20261212/`。
+- パネルバーは Go 版の「外観」で名前表示・アイコンのみを切り替える。名前を表示する場合は UI フォントで測った全文が収まる幅を使い、足りなければアイコン表示とする。パネルの一括最小化・復元と保存点は右寄せにした。
+- 選択中の文書を変えたときはタブバーと既存のタブを保持し、選択状態を更新する。色付きヘッダーの選択タブはテーマの本文側の面色・文字色とアクセントの選択線を使う。Promise（ライト・ダーク）、Workbench、Air の描画とタブ切替の作業量、パネル名の表示・保存・復元は `.tmp/panel-tabs-fixes-20261212/` の PNG と Windows Tester で確認した。
+- 右端は「ファイルの保存状態 → 文字数 ｜ 保存点 → パネルの一括最小化・復元」の順とした。原稿の自動保存処理中は「自動保存中」と表示し、手動の保存点は区切り線で区別する。Tauri 固定版と同じく、保存点の経過時間と差分は最後に手動で作ったチェックポイントから計算する。描画 PNG は `.tmp/footer-order-20261212/`。
+
+## アイデアパネルの絞り込みと検索（2026年12月12日）
+
+- 固定版 Tauri の `PostStreamPane.tsx` は検索欄を常時表示する。Go の試作は「受信箱・この作品・すべて」と虫眼鏡を上段、記入欄をその下に置く。検索欄は開いたときだけ切替と記入欄の間に表示し、閉じると検索を解除する。選択した一覧内で検索する動作は固定版と同じ。
+- `TestIdeasQuickPostAndThreadNote` は入力欄とタブの順、検索欄の初期状態、開いた検索欄への入力と絞り込み、Escape での解除と一覧の復帰を検証する。描画 PNG は `.tmp/idea-controls-first-20261212/`。
+
+## TUI風テーマの整理とタブのアイコン（2026年12月13日）
+
+- Fluent（ライト・ダーク）の常時表示のタブを Default（ライト）と同じ形にした。選択中のタブは上だけ角丸で、下の枠線を外してパンくずの面につなぐ。タブ列は Mica の色（ライト `#f3f3f3`、ダーク `#202020`）のまま、選択タブ・パンくず・作業面を Fluent の三段目の塗り（ライト `#f9f9f9`、ダーク `#282828`）にそろえる。OS の Mica がある環境ではタブとパンくずを同じレイヤー色（`layer`）で塗る。`TestTabsFirstWorkspace` で選択タブとパンくずの色の一致を確かめ、PNG は `.tmp/fluent-tabs-20261213/`。Mica 上の実機の見え方は未確認。
+
+- Mono Press（`mono-press-light`）の配色と名前を Monochrome に置き換え、Monochrome の旧 ID `tui-ivory-light` は `legacyThemeAliases` で `mono-press-light` へ読み替える。保存済みの設定はどちらの ID でも同じ Monochrome で開く。
+- 新しいライトテーマとして Islands（`islands-light`）、Modus（`modus-light`、Emacs の Modus Operandi を参考）、Console（`console-light`、Vim の PaperColor Light を参考。既存の Paper と名前が重なるため改名）を追加し、全71テーマ（ライト39・ダーク32）とした。固定版 Tauri にはない Go 独自のテーマ。その後、Modus（`modus-dark`、Modus Vivendi を参考）と Console（`console-dark`、PaperColor Dark を参考）のダーク版を足し、全73テーマ（ライト39・ダーク34）とした。
+- Modus と Console は `tuiFrame` で、パネルの見出しを枠線の上に重ね（原稿のファイル名は重ねない）、フォーカス中は二重線と反転で示す。ファイルツリーの選択行・選択タブ・パネルバーの表示中チップを反転し、画面下端を `statusText` のステータス行として塗る。パネルバーの表示中チップはアクセント色で塗り、アクセント色がステータス行と見分けにくい Console ではステータス行の配色を反転する（`hexContrast` が2未満のとき）。画面切り替えボタンは角丸なしの不透明な面にする。背景面（トップバー・タブ列・パネル・原稿面）は1色にそろえ、境目は罫線で示す。PNG は `.tmp/tui-fixes-20261213/`。アイデアの絞り込みは `[受信箱]` のような角括弧表記。ファイルツリーの選択行は、名前・折りたたみ矢印・メニュー・字数・進捗アイコンをすべてアクセントの文字色で描く（`TestTerminalThemeSelectedTreeRow`、PNG は `.tmp/tree-invert-20261213/`）。
+- 固定版の `documentTabKind`（原稿は角の折れた紙、資料ノートは罫線の紙、不透明度 0.6・選択中 0.85）を移植し、設定「ファイルと起動」の「タブにファイルの種類のアイコンを表示」（`showDocumentTabIcons`、既定オフ）で表示する。既定ではタブにアイコンを出さない点が固定版との違い。固定版にある進捗の色分けと下書きの破線は未移植。`TestDocumentTabIconsSetting`、PNG は `.tmp/tab-icons-setting-20261213/`・`.tmp/tui-themes-final-20261213/`。
+
 ## TUI風テーマ（2026年12月12日）
 
 - Go 版のテーマ一覧に Ivory（ライト）と Plum（ダーク）を追加した。固定版 Tauri `6b8766b` のテーマ一覧にこの2案はない。既存のフローティングカードを使い、選択タブとフォーカス中のカードを 1 DIP のアクセント色の枠で示す。
-- 原稿面に対する本文色のコントラスト比は Ivory が 9.47:1、Plum が 10.39:1。Windows Tester でテーマ一覧からの選択と、縦書き・横書きの原稿枠がフォーカスに応じて変わることを確認する。描画 PNG は `.tmp/tui-themes-20261212/`。
+- Ivory は原稿面を白、操作面を白から明るいグレー、選択・フォーカス枠をチャコールに変更した。警告やエラーの色は残す。原稿面に対する本文色のコントラスト比は Ivory が 15.52:1、Plum が 10.39:1。Windows Tester の原稿面とフォーカス枠の描画は `.tmp/ivory-monochrome-20261212/`。
+- Ivory の表示名を Monochrome に変更した。保存済みのテーマ ID `tui-ivory-light` で引き続き同じテーマが開く。Windows Tester のテーマ選択と本文の描画は `.tmp/theme-monochrome-20261212/`。
 
 ## キャンバスの拡大・縮小（2026年12月10日）
 
@@ -1234,3 +1269,7 @@ MyGo Tester で、別タブで離す・操作を取り消す・背景タブを�
 2026年12月11日、選択中の行の再クリックと「選択解除」ボタンでプレビューを閉じられるようにした。プレビューは最大96 DIPで、長い文章は枠内でスクロールできる。パネルの残りの高さは一覧に使う。プレビューの高さ、両方の入口からの解除、選び直して挿入する操作を `TestTextTemplatePanelAndPalette` と PNG で確認した。 [選択中](.tmp/text-templates-preview-20261211/text-template-panel.png) · [選択解除後](.tmp/text-templates-preview-20261211/text-template-list-only.png)
 
 文章テンプレートのフォルダー順をライブラリごとに保存できるようにした。並べ替えモーダルの上下ボタンは「未分類」にも使える。順番を保存していないライブラリでは従来の表示順を使う。保存後はフォルダー名を変えても位置を保ち、新しいフォルダーを末尾に追加する。旧データの読み込み、保存とキャンセル、プルダウンへの反映は `TestTextTemplateFolderOrderStorage` と `TestTextTemplateFolderOrder` で確認した。 [並べ替え](.tmp/text-template-folder-order-20261211/text-template-folder-order.png)
+
+## 脚注と側注（2026年12月12日）
+
+固定版 `6b8766b` に脚注記法はなく、Go 独自の機能として追加した。脚注のない原稿では、投稿用テキスト・DOCX・Vivliostyle HTML の出力が固定版とバイト単位で一致することを既存の照合テストで確かめた。記法の解析・採番は `internal/notation/footnotes_test.go`、組版は `internal/vertical/footnotes_test.go`、側注の編集は `internal/editor/sidenote_windows_test.go`・`sidenote_app_windows_test.go`、出力は `internal/export/footnotes_test.go` で確かめた。PNG は `.tmp/sidenote-20261212/` と `.tmp/vivliostyle-footnotes-20261212/`。Windows 実機での側注の日本語 IME と WebView2 からの PDF 出力は未確認。
