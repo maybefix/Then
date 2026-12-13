@@ -62,6 +62,7 @@
   - 修飾キー付きのドラッグは、単体テストか editor パッケージ内で確かめます。
 - `Press` / `Release` は修飾キーを0として送ります（`HoldModifiers` の後でも、押した時点で上書きされる）。修飾キー付きの余白ドラッグ（Canvas の範囲選択など）は、確定処理を直接呼んで確かめます。
 - `Pressed()` はポインターが要素の外へ出ると false になります。ドラッグの継続は `PressedButton()` で判定します（Canvas の `canvasHeld`）。
+- 飾りとして `Position(Absolute)` で重ねる枠や線には `PassThrough(true)` を付けます。付けないと下の本文へホイールやクリックが届きません（Modus・Console の `tuiFocusLine` で、本文がスクロールしなくなった）。
 - `HandleInput` は押下を祖先の要素へ渡すので、子のボタンの押下まで奪います。ホイール専用にし、押下は要素ごとの `Pressed` で扱います。
 - `c.Key(...)` は入れ子になりません。同じ親の下に並ぶ要素には、ID を含む別々のキーを付けます。
 - MyGo の `Transform` の下の文字は画像として置かれ、平行移動が端数だとぼけます。倍率1倍なら変形をかけず、位置をデバイスピクセルに揃えます。
@@ -105,6 +106,7 @@
 
 ## 現在地（2026年12月13日）
 
+- Modus・Console で本文がホイールでスクロールしなかった不具合を修正した。本文カードに重ねた端末風の枠線（`app.go` の `tuiFocusLine`）がホイールを受け取っていたため、パネルの枠と合わせて `PassThrough(true)` にした。脚注・側注の有無とは関係なく起きていた。`TestTUIFrameThemesKeepBodyWheel` で4テーマ×縦横×側注の有無を確認。
 - Fluent のタブを Default（ライト）と同じく、選択中のタブがパンくずの面につながる形にした（`app.go` の `connectedTabs`、`breadcrumbs.go`）。タブ列は Mica 色、選択タブ・パンくず・作業面は一段明るい面（ライト `#f9f9f9`、ダーク `#282828`）。Mica 上の実機確認は未実施。
 - Mono Press の配色と名前を Monochrome に置き換えた（ID は `mono-press-light`、旧 `tui-ivory-light` は別名で読み替え）。端末風の Modus（`modus-light`）と Console（`console-light`）、Islands（`islands-light`）を追加し、全73テーマとした（Modus・Console はライトとダーク）。端末風の描画は `themeDefinition.tuiFrame` と `statusText`。文書タブの種類アイコンを設定「タブにファイルの種類のアイコンを表示」（`showDocumentTabIcons`、既定オフ）で出せるようにした。PNG は `.tmp/tui-themes-final-20261213/`・`.tmp/tab-icons-setting-20261213/`。
 

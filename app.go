@@ -1680,7 +1680,9 @@ func tuiFocusLine(inset float32) {
 	ui.Box().Key("tui focus line").Style(style.Position(style.Absolute),
 		style.Left(-inset), style.Right(-inset), style.Top(-inset), style.Bottom(-inset),
 		style.BorderWidth(1), style.BorderColor(style.Transparent),
-		style.GroupFocusWithin(style.BorderColor(style.Palette.Accent))).Role(ui.RoleNone)
+		style.GroupFocusWithin(style.BorderColor(style.Palette.Accent))).Role(ui.RoleNone).
+		// The line only draws; the manuscript under it keeps the wheel and clicks.
+		PassThrough(true)
 }
 
 func (a *application) statusbar() {

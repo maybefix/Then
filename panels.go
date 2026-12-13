@@ -845,9 +845,9 @@ func (a *application) floatingPanel(panel *panelWindow, dock dockLayout, title, 
 		if tuiFrame {
 			headerHeight, headerBackground, separator = 26, s.Transparent, 0
 			ui.Box().Key("tui frame").Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Top(headerHeight/2), s.Bottom(0),
-				s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.GroupFocusWithin(s.BorderColor(s.Palette.Accent))).Role(ui.RoleNone)
+				s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.GroupFocusWithin(s.BorderColor(s.Palette.Accent))).Role(ui.RoleNone).PassThrough(true)
 			ui.Box().Key("tui focus line").Style(s.Position(s.Absolute), s.Left(3), s.Right(3), s.Top(headerHeight/2+3), s.Bottom(3),
-				s.BorderWidth(1), s.BorderColor(s.Transparent), s.GroupFocusWithin(s.BorderColor(s.Palette.Accent))).Role(ui.RoleNone)
+				s.BorderWidth(1), s.BorderColor(s.Transparent), s.GroupFocusWithin(s.BorderColor(s.Palette.Accent))).Role(ui.RoleNone).PassThrough(true)
 		}
 		ui.Row().Style(s.Height(headerHeight), s.NoShrink(true), s.Padding(0, headerRightPad, 0, headerLeftPad), s.Gap(2), s.Align(s.Center), s.Background(headerBackground), s.BorderColor(s.Palette.
 			Border), s.BorderWidth(0, 0, separator, 0)).Children(func() {
