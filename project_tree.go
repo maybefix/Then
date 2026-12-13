@@ -211,7 +211,7 @@ func treeCount(count int) ui.Element {
 
 var treeProgressIcons = [...]string{"", "tree-progress-archived", "tree-progress-done", "tree-progress-todo", "tree-progress-revising", "tree-progress-writing"}
 
-func (a *application) treeStatusMark(data treeRow, disabled bool) {
+func (a *application) treeStatusMark(data treeRow, disabled, inverted bool) {
 	c := ui.Current()
 	status := data.status
 	if status == treeAll {
@@ -219,6 +219,9 @@ func (a *application) treeStatusMark(data treeRow, disabled bool) {
 		return
 	}
 	ink := progressInk(c.Theme().Dark, status)
+	if inverted {
+		ink = c.Theme().AccentText
+	}
 	if data.Folder {
 		label := treeProgressLabels[status] + "を含む"
 		ui.Box().Key("progress").Style(s.Width(24), s.Height(s.Fill), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center)).
@@ -333,12 +336,23 @@ func (a *application) projectTreeRows(entries []treeRow, depth int, tab *manuscr
 			rowEngaged := func() bool { return current || chosen || hovered.Get() || line.FocusWithin() }
 			var row ui.Element
 			line.Children(func() {
+				// Terminal-style themes invert the selected row, so everything on it
+				// takes the accent's text colour.
+				inverted := a.palette.def.tuiFrame && (current && !currentHeading || chosen)
+				onRow := s.Palette.TextMuted
+				if inverted {
+					onRow = t.AccentText
+				}
 				if !entry.Folder && len(outline) > 0 {
 					icon, label := "chevron-right", entry.Name+"の見出しを展開"
 					if showOutline {
 						icon, label = "chevron-down", entry.Name+"の見出しを折りたたむ"
 					}
-					panelIconButton(icon, label, 16, 28, 4, disabled, false).Key("disclosure").
+					var on s.Color
+					if inverted {
+						on = onRow
+					}
+					panelIconButtonOn(icon, label, 16, 28, 4, disabled, false, on).Key("disclosure").
 						Style(s.Margin(0, 5, 0, rowIndent)).Expanded(showOutline).OnClick(func() { a.toggleFileOutline(key) })
 				}
 				row = ui.ButtonBase().Role(ui.RoleTreeItem).Level(depth+1).
@@ -346,23 +360,28 @@ func (a *application) projectTreeRows(entries []treeRow, depth int, tab *manuscr
 					Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Start)).
 					Disabled(disabled).FocusRingOffset(-2)
 
-				a.treeRowBody(row, data, rowIndent, current, currentHeading)
+				a.treeRowBody(row, data, rowIndent, current, currentHeading, inverted)
 				row.OnClick(func() { a.activateTreeRow(data) })
 				if chosen {
 					row.AccessSelected(true)
 				}
 				if !data.reference {
 					menu := panelButton(entry.Name+fileTreeRowMenu, 24, 24, disabled).
-						Style(s.Radius(4), s.Align(s.Center), s.Justify(s.Center), s.Hover(s.Background(s.Palette.SurfaceHover))).
+						Style(s.Radius(4), s.Align(s.Center), s.Justify(s.Center), s.Hover(s.Background(func() s.Color {
+							if inverted {
+								return onRow.Alpha(.2)
+							}
+							return s.Palette.SurfaceHover
+						}()))).
 						Hidden(func() bool { return !menuOpen.Get() && !rowEngaged() }).
 						Tooltip("その他の操作")
-					menu.Children(func() { panelIcon("idea-more", 13, s.Palette.TextMuted) }).
+					menu.Children(func() { panelIcon("idea-more", 13, onRow) }).
 						PopoverMenuButton(func(m *ui.Menu) { a.entryMenu(m, entry) }, ui.PopoverMenuButtonOptions{Open: menuOpen})
 				}
 				if !data.reference && (data.file.readable || entry.Folder && a.treeData.indexed) {
 					count := treeCount(data.count).Style(s.Margin(0, 5, 0, 0))
-					if a.palette.def.tuiFrame && (current && !currentHeading || chosen) {
-						count.Style(s.TextColor(t.AccentText))
+					if inverted {
+						count.Style(s.TextColor(onRow))
 					}
 					if countsOnInteraction && !entry.Folder && !current && !chosen {
 						count.Hidden(func() bool { return !rowEngaged() })
@@ -372,7 +391,7 @@ func (a *application) projectTreeRows(entries []treeRow, depth int, tab *manuscr
 							ContextMenu(func(m *ui.Menu) { a.entryMenu(m, entry) })
 					}
 				}
-				a.treeStatusMark(data, disabled)
+				a.treeStatusMark(data, disabled, inverted)
 			})
 			if !disabled {
 				if data.reference {
@@ -408,7 +427,7 @@ func (a *application) projectTreeRows(entries []treeRow, depth int, tab *manuscr
 	}
 }
 
-func (a *application) treeRowBody(row ui.Element, data treeRow, indent float32, current, currentHeading bool) {
+func (a *application) treeRowBody(row ui.Element, data treeRow, indent float32, current, currentHeading, inverted bool) {
 	c := ui.Current()
 	t, colors := c.Theme(), a.workspacePanelColors()
 	entry := data.ProjectEntry
@@ -439,9 +458,13 @@ func (a *application) treeRowBody(row ui.Element, data treeRow, indent float32, 
 			weight = 580
 		}
 	}
+	folderInk := colors.faint
+	if inverted {
+		ink, folderInk = t.AccentText, t.AccentText
+	}
 	row.AccessSelected(current).Style(s.Padding(0, 5, 0, left), s.Gap(7)).Children(func() {
 		if entry.Folder {
-			panelIcon(icon, 14, colors.faint)
+			panelIcon(icon, 14, folderInk)
 		}
 		ui.Text(entry.Title()).Style(s.FontSize(size), s.FontWeight(s.Weight(weight)), s.TextColor(ink), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Grow(1)).Role(ui.RoleNone)
 	})
