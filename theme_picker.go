@@ -48,7 +48,7 @@ func getThemeDefinition(id string) themeDefinition {
 // resolvedThemeID maps Go's legacy labels ("システム", "ライト", "ダーク") and
 // saved Tauri theme IDs to one of themeCatalog's entries.
 func (a *application) resolvedThemeID(systemDark bool) string {
-	switch a.theme {
+	switch a.displayTheme() {
 	case "", "システム":
 		if systemDark {
 			return "dark"
@@ -59,7 +59,7 @@ func (a *application) resolvedThemeID(systemDark bool) string {
 	case "ダーク":
 		return "dark"
 	default:
-		return normalizeAppTheme(a.theme)
+		return normalizeAppTheme(a.displayTheme())
 	}
 }
 
@@ -103,6 +103,10 @@ func floatingCardThemeSpec(themeID string) (canvasBg string, borderWidth float32
 		return defaultFolioCanvasBg, 1, true
 	case "standard":
 		return "#eeeeee", 0, true
+	case "glass-light":
+		return "#ffffff", 0, true
+	case "glass-dark":
+		return "#18181a", 0, true
 	case "minimal-light":
 		return "#ececf0", 0, true
 	case "minimal-dark":
@@ -332,7 +336,7 @@ func (a *application) syncWindowChrome(darkApp, captionDark bool) {
 	if a.window == nil {
 		return
 	}
-	if a.theme == "" || a.theme == "システム" {
+	if a.displayTheme() == "" || a.displayTheme() == "システム" {
 		mygo.Theme.SetSource(mygo.ThemeSystem)
 	} else if darkApp {
 		mygo.Theme.SetSource(mygo.ThemeDark)
@@ -352,6 +356,7 @@ func (a *application) openThemePicker(returnToSettings bool) {
 	}
 	a.returnToSettingsAfterTheme = returnToSettings
 	a.themePickerScroll = nil
+	a.gallery = themeGallery{selected: a.palette.def.id, dark: a.palette.def.dark}
 	a.themePickerOpen = true
 	a.bumpModals()
 }
@@ -361,6 +366,11 @@ func (a *application) closeThemePicker() {
 		return
 	}
 	a.themePickerOpen = false
+	a.finishGallery()
+}
+func (a *application) finishGallery() {
+	a.gallery = themeGallery{}
+	a.bumpApp()
 	a.themePickerScroll = nil
 	if a.returnToSettingsAfterTheme {
 		a.returnToSettingsAfterTheme = false
@@ -395,158 +405,6 @@ func drawThemeSwatch(sw themeSwatch, size float32) {
 		}
 		// Overlay border inside the rounded clip so the border sits crisply above the sidebar strip.
 		ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Right(0), style.Bottom(0), style.Left(0), style.Radius(r), style.BorderWidth(1), style.BorderColor(style.Hex(sw.border)))
-	})
-}
-
-func (a *application) themePickerView() {
-	c := ui.Current()
-	if !a.themePickerOpen {
-		return
-	}
-	pal := a.palette
-	selectedID := a.resolvedThemeID(pal.def.dark)
-	size := c.Size()
-	panelW := func() float32 { return min(float32(900), max(280, size.Get().Width-48)) }
-	panelH := func() float32 { return min(float32(760), max(260, size.Get().Height-56)) }
-	colsMemo := ui.NewMemo(func() int {
-		w := panelW()
-		if w < 420 {
-			return 1
-		}
-		if w < 720 {
-			return 2
-		}
-		return 3
-	})
-	selectedSig := ui.NewSignal(selectedID)
-	openSig := bindDialogOpen(&a.themePickerOpen, func() {
-		a.themePickerScroll = nil
-		if a.returnToSettingsAfterTheme {
-			a.returnToSettingsAfterTheme = false
-			a.settingsTab = 0
-			a.settingsOpen = true
-		} else {
-			a.focusManuscript()
-		}
-		a.bumpModals()
-	})
-	ui.DialogBase(openSig, func(backdrop, panel ui.Element) {
-		backdrop.Style(style.Background(style.Hex("#000000").Alpha(.38)))
-		panel.Key("theme picker dialog").Label("テーマを選択").TabStop(false).FocusRing(false).AutoFocus().Style(
-			style.Width(panelW), style.Height(panelH),
-			style.Background(style.Palette.Background),
-			style.BorderWidth(1), style.BorderColor(style.Palette.Border),
-			style.Dynamic(func() style.Attr {
-				def := getThemeDefinition(selectedSig.Get())
-				return style.Radius(min(float32(16), max(def.radiusCard, 0)))
-			}),
-			style.Overflow(style.Clip),
-		)
-		applyThemeShadow(panel, pal.def.shadowModal)
-
-		// Header
-		ui.Row().Style(style.Width(style.Fill), style.MinHeight(64), style.NoShrink(true), style.Align(style.Center), style.Padding(10, 16), style.Gap(12), style.BorderColor(style.Palette.Border), style.BorderWidth(0, 0, 1, 0)).Children(func() {
-			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
-				ui.Text("テーマを選択").Role(ui.RoleHeading).Style(style.FontSize(18), style.FontWeight(650))
-				ui.Text("選択内容はすぐにプレビューされ、自動的に保存されます。").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
-			})
-			chromeButton("×", "テーマ選択を閉じる", 30, 30, false).OnClick(func() {
-				a.closeThemePicker()
-			})
-		})
-
-		// Body
-		if a.themePickerScroll == nil {
-			a.themePickerScroll = ui.NewScrollState()
-		}
-		body := ui.ScrollView().Key("theme picker body").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill)).ScrollbarAxes(false, true).TrackScroll(a.themePickerScroll)
-		body.Children(func() {
-			ui.Column().Style(style.Width(style.Fill), style.Padding(16), style.Gap(22)).Children(func() {
-				groups := [...]struct {
-					title string
-					dark  bool
-				}{
-					{"ライト", false},
-					{"ダーク", true},
-				}
-				for _, g := range groups {
-					var items []themeDefinition
-					for _, def := range themeCatalog {
-						if def.dark == g.dark {
-							items = append(items, def)
-						}
-					}
-					ui.Column().Key(g.title).Style(style.Width(style.Fill), style.Gap(9)).Children(func() {
-						ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Justify(style.SpaceBetween)).Children(func() {
-							ui.Text(g.title).Role(ui.RoleHeading).Style(style.FontSize(13), style.FontWeight(650))
-							ui.Textf("%dテーマ", len(items)).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted))
-						})
-						ui.Dynamic(func() {
-							cols := colsMemo.Get()
-							for i := 0; i < len(items); i += cols {
-								ui.Row().Style(style.Width(style.Fill), style.Gap(8)).Children(func() {
-									for j := 0; j < cols; j++ {
-										idx := i + j
-										if idx >= len(items) {
-											ui.Box().Style(style.Grow(1), style.MinWidth(0))
-											continue
-										}
-										def := items[idx]
-										id := def.id
-										cardLabel := def.label
-										if def.dark {
-											cardLabel = def.label + "（ダーク）"
-										}
-										card := ui.ButtonBase().Key(id).Role(ui.RoleRadio).Label(cardLabel).
-											AccessSelected(func() bool { return selectedSig.Get() == id }).
-											Style(
-												style.Grow(1), style.MinWidth(0), style.Padding(9), style.Gap(8),
-												style.Align(style.Center), style.Justify(style.Start),
-												style.Dynamic(func() style.Attr {
-													cur := selectedSig.Get()
-													r := min(float32(16), max(getThemeDefinition(cur).radiusCard, 0))
-													if cur == id {
-														return style.Of(
-															style.Radius(r),
-															style.Background(style.Palette.Accent.Alpha(.10)),
-															style.BorderWidth(2), style.BorderColor(style.Palette.Accent),
-														)
-													}
-													return style.Of(
-														style.Radius(r),
-														style.Background(style.Palette.Surface),
-														style.BorderWidth(1), style.BorderColor(style.Palette.Border),
-														style.Hover(style.Background(style.Palette.SurfaceHover)),
-													)
-												}),
-											)
-										card.Children(func() {
-											drawThemeSwatch(def.swatch, 32)
-											ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
-												ui.Text(def.label).Style(style.FontSize(12), style.FontWeight(650), style.SingleLine(true), style.Ellipsis("…"))
-												ui.Text(def.description).Style(style.FontSize(10), style.LineHeight(1.35), style.TextColor(style.Palette.TextMuted))
-											})
-										})
-										card.OnClick(func() {
-											a.theme = id
-											selectedSig.Set(id)
-											a.bumpApp()
-										})
-									}
-								})
-							}
-						})
-					})
-				}
-			})
-		})
-
-		// Footer
-		ui.Row().Style(style.Height(54), style.Width(style.Fill), style.NoShrink(true), style.Justify(style.End), style.Align(style.Center), style.Padding(0, 16), style.BorderColor(style.Palette.Border), style.BorderWidth(1, 0, 0, 0)).Children(func() {
-			ui.Button("閉じる").OnClick(func() {
-				a.closeThemePicker()
-			})
-		})
 	})
 }
 

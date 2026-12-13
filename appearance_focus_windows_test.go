@@ -128,8 +128,8 @@ func TestAppearanceSettingsAndThemePicker(t *testing.T) {
 			lightCount++
 		}
 	}
-	if len(themeCatalog) != 73 || lightCount != 39 || darkCount != 34 {
-		t.Fatalf("themeCatalog counts = %d (%d light, %d dark), want 73 (39 light, 34 dark)", len(themeCatalog), lightCount, darkCount)
+	if len(themeCatalog) != 75 || lightCount != 40 || darkCount != 35 {
+		t.Fatalf("themeCatalog counts = %d (%d light, %d dark), want 75 (40 light, 35 dark)", len(themeCatalog), lightCount, darkCount)
 	}
 
 	app := &application{
@@ -165,9 +165,9 @@ func TestAppearanceSettingsAndThemePicker(t *testing.T) {
 	}
 	for _, want := range []string{
 		"テーマを選択",
-		"選択内容はすぐにプレビューされ、自動的に保存されます。",
-		"ライト", "39テーマ", "Monochrome",
-		"ダーク", "34テーマ", "Plum",
+		"原稿で比較", "適用", "キャンセル",
+		"ライト", "お気に入り", "Monochrome",
+		"ダーク", "最近使用", "Plum",
 	} {
 		if _, ok := view.Find(want); !ok {
 			t.Fatalf("theme picker missing %q", want)
@@ -179,10 +179,10 @@ func TestAppearanceSettingsAndThemePicker(t *testing.T) {
 	if err := view.Click("Coral"); err != nil {
 		t.Fatal(err)
 	}
-	if app.theme != "coral-light" {
+	if app.displayTheme() != "coral-light" || app.theme != "default" {
 		t.Fatalf("theme = %q, want coral-light", app.theme)
 	}
-	if err := view.Click("閉じる"); err != nil {
+	if err := view.Click("適用"); err != nil {
 		t.Fatal(err)
 	}
 	if app.themePickerOpen || !app.settingsOpen || app.settingsTab != 0 {
@@ -238,7 +238,10 @@ func TestAppearanceSettingsAndThemePicker(t *testing.T) {
 	if !app.themePickerOpen {
 		t.Fatal("topbar theme button did not open ThemePickerModal")
 	}
-	// Scroll ThemePickerModal body until Night Library (dark section) is visible.
+	if err := view.Click("ダーク"); err != nil {
+		t.Fatal(err)
+	}
+	// Scroll to the requested family in the dark filter.
 	for range 20 {
 		if b, ok := view.Find("Night Library（ダーク）"); ok && b.Y >= 120 && b.Y+b.H <= 580 {
 			break
@@ -248,7 +251,7 @@ func TestAppearanceSettingsAndThemePicker(t *testing.T) {
 	if err := view.Click("Night Library（ダーク）"); err != nil {
 		t.Fatal(err)
 	}
-	if app.theme != "night-library-dark" || app.editorTheme == nil || app.editorTheme.Dark {
+	if app.displayTheme() != "night-library-dark" || app.editorTheme == nil || app.editorTheme.Dark {
 		t.Fatalf("night-library-dark split theme failed: theme=%q editorTheme=%+v", app.theme, app.editorTheme)
 	}
 	// Clicking a dark theme card keeps the dialog open without sticking a tooltip or resetting scroll.
@@ -267,7 +270,7 @@ func TestAppearanceSettingsAndThemePicker(t *testing.T) {
 	}
 	view.Advance(500 * time.Millisecond)
 	view.Frame()
-	if app.theme != "fluent-dark" {
+	if app.displayTheme() != "fluent-dark" {
 		t.Fatalf("theme = %q, want fluent-dark", app.theme)
 	}
 	if afterFluent, ok := view.Find("Fluent（ダーク）"); !ok || math.Abs(float64(afterFluent.Y-beforeFluent.Y)) > 4 {
@@ -289,7 +292,7 @@ func TestAppearanceSettingsAndThemePicker(t *testing.T) {
 	if err := view.Click("Night Library（ダーク）"); err != nil {
 		t.Fatal(err)
 	}
-	if err := view.Click("閉じる"); err != nil {
+	if err := view.Click("適用"); err != nil {
 		t.Fatal(err)
 	}
 	if app.themePickerOpen || app.settingsOpen {
@@ -302,7 +305,7 @@ func TestAppearanceSettingsAndThemePicker(t *testing.T) {
 	if err := narrowView.Click("テーマを選択"); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := narrowView.Find("閉じる"); !ok {
+	if _, ok := narrowView.Find("キャンセル"); !ok {
 		t.Fatal("narrow theme picker missing close button")
 	}
 	saveAppearancePNG(t, narrowView, "go-theme-picker-narrow.png")
@@ -759,17 +762,17 @@ func TestTUIThemesEditorFrame(t *testing.T) {
 			h.settle()
 			h.click("設定")
 			h.click("テーマを選ぶ")
-			for y := float32(0); y <= 2400 && h.app.theme != tc.id; y += 160 {
+			for y := float32(0); y <= 4200 && h.app.displayTheme() != tc.id; y += 160 {
 				h.app.themePickerScroll.ScrollTo(0, y)
 				h.view.Frame()
 				if err := h.view.Click(tc.pickerLabel); err == nil {
 					break
 				}
 			}
+			h.click("適用")
 			if h.app.theme != tc.id {
 				t.Fatalf("theme picker selected %q, want %q", h.app.theme, tc.id)
 			}
-			h.click("閉じる")
 			h.click("閉じる")
 			fieldName := "縦書き本文"
 			if tc.horizontal {

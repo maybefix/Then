@@ -321,6 +321,8 @@ func (a *application) projectTreeRows(entries []treeRow, depth int, tab *manuscr
 				} else {
 					line.Style(s.Radius(4), s.Hover(s.Background(t.SurfaceHover)))
 				}
+			case a.palette.def.glass && (current && !currentHeading || chosen):
+				line.Style(s.Background(t.Text.Alpha(.09)), s.Radius(14))
 			case a.palette.def.tuiFrame && (current && !currentHeading || chosen):
 				line.Style(s.Background(t.Accent), s.TextColor(t.AccentText))
 			case current && !currentHeading:

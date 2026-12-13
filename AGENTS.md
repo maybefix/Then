@@ -106,6 +106,8 @@
 
 ## 現在地（2026年12月13日）
 
+- Glass テーマ（`glass-light`・`glass-dark`、全75テーマ／48ファミリー）と、実画面プレビュー画像付きのテーマギャラリーを実装した（`theme_glass.go`・`theme_gallery.go`・`theme_gallery_ui.go`・`theme_gallery_windows_test.go`・`assets/theme-previews/*.png`・`theme_picker.go`・`themes_data.go`・`app.go`・`panels.go`・`breadcrumbs.go`・`panel_dock.go`・`project_tree.go`・`project_tree_outline.go`・`settings_state.go`・`quickstart_screenshots_windows_test.go`）。Glass は白い／チャコールの原稿面に透過ガラス素材のパネル・ピル型ツールバー・下端バーを重ねる Go 独自テーマ。テーマギャラリーは全75テーマ×2サイズ（2x ネイティブ描画から CatmullRom 縮小）の同梱 PNG を一覧・大きく表示で見比べ、スタイル分類（シンプル・モノクロ・ガラス・透明・端末風・紙・暖色・寒色・鮮やか）、明るさ絞り込み（両方／ライト／ダーク）、名前・色検索、お気に入り（`themeFavorites`）、最近使用（`themeRecent`）、原稿で比較（Space 切替・前後送り）、適用／キャンセル（Esc で復元）に対応する。全パッケージ `go test -count=1 ./...` および PNG（`.tmp/glass-prod/`）で確認。
+
 - `codex/tabs-first-workspace` の21件をローカルの `main` に統合した。GitHub の `673c986` 以降の差分には、先行する文章テンプレート・改ページなどの12件も含む。
 
 - 文章テンプレート・フォルダーの削除確認で、キャンセルボタンが空白になっていた不具合を修正した。`deleteTextTemplateItem` が `secondLabel` を渡していなかったため。確認ダイアログ（`autosave.go`）側でも空なら「キャンセル」を出す。テーマとは無関係。`TestTextTemplatePanelAndPalette` と PNG（`.tmp/template-delete-cancel-20261213/`）で確認。
@@ -279,3 +281,4 @@
 8. アイデアパネルを狭くしたときのタブの収まりと、開いた検索欄への日本語 IME 入力を確認する。
 9. 実際の作品で、狭いファイルツリーの原稿名と、字数表示の設定を切り替えた際の見やすさを確認する。
 10. 脚注・側注を作品で確認する。Windows で側注の日本語 IME と、WebView2 プレビューからの縦書き・横書き PDF 出力を試す。
+11. Glass（ライト・ダーク）の透過ガラス描画と、新しいテーマギャラリー（一覧／大きく表示・検索・原稿で比較・お気に入り・最近使用）を Windows 実機で確認する。

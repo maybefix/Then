@@ -51,6 +51,7 @@ type themeAcrylicSpec struct {
 type themeDefinition struct {
 	id, label, description string
 	dark                   bool
+	glass                  bool
 	tui                    bool
 	// tuiFrame draws panes as terminal boxes whose titles sit on the frame line.
 	tuiFrame                        bool
@@ -240,6 +241,7 @@ var themeCatalog = []themeDefinition{
 		shadowPopover: themeShadowSpec{none: true}, shadowModal: themeShadowSpec{none: true}, shadowCard: themeShadowSpec{none: true},
 		swatch: themeSwatch{bg: "#3a303f", side: "#332a38", border: "#735e76", bar1: "#f1e7ee", bar2: "#db9ac9", radius: 2},
 	},
+	glassTheme(false), glassTheme(true),
 }
 
 var legacyThemeAliases = map[string]string{

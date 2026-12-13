@@ -72,7 +72,9 @@ func (a *application) reactiveBreadcrumbs(captionWidth float32, belowTabs bool) 
 func (a *application) workspaceBreadcrumbBar() {
 	bar := ui.Row().Key("workspace breadcrumb bar").Style(s.Height(breadcrumbBarHeight), s.NoShrink(true), s.Align(s.Center),
 		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border), s.Background(a.palette.canvasBg))
-	if a.palette.backdrop && a.palette.fluent && a.palette.floatingCard {
+	if a.palette.def.glass {
+		bar.Style(s.BorderWidth(0))
+	} else if a.palette.backdrop && a.palette.fluent && a.palette.floatingCard {
 		// The selected tab joins this layer, as in Default (light).
 		bar.Style(s.Background(a.palette.layer), s.BorderColor(a.palette.stroke))
 	} else if a.palette.backdrop {

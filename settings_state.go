@@ -49,6 +49,7 @@ func firstFamily(value string) string {
 // loadWritingSettings applies the saved settings at startup.
 func (a *application) loadWritingSettings() {
 	st, s := &a.state, &a.settings
+	st.readGalleryLists(a)
 	var theme string
 	if raw, ok := st.settings["theme"]; ok && json.Unmarshal(raw, &theme) == nil && theme != "" {
 		a.theme = normalizeAppTheme(theme)
@@ -139,6 +140,8 @@ func (a *application) loadWritingSettings() {
 // object; keys of the other version stay as they are.
 func (a *application) storeWritingSettings() {
 	st, s := &a.state, a.settings
+	st.setSetting("themeFavorites", a.themeFavorites)
+	st.setSetting("themeRecent", a.themeRecent)
 	if isAppThemeID(a.theme) {
 		st.setSetting("theme", normalizeAppTheme(a.theme))
 	}

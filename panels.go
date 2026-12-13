@@ -156,7 +156,14 @@ func (a *application) hidePanel(panel *panelWindow, status panelStatus) {
 }
 
 func (a *application) panelTaskbar() {
-	const iconWidth, taskGap, padding = float32(30), float32(4), float32(4)
+	const iconWidth, taskGap = float32(30), float32(4)
+	padding := float32(4)
+	launcherW, buttonH := float32(28), float32(23)
+	if a.palette.def.glass {
+		padding = 8
+		launcherW = 26
+		buttonH = 22
+	}
 	const glyphWidth, glyphGap, labelSize = float32(14), float32(5), float32(11)
 	c := ui.Current()
 	p := &a.panels
@@ -181,7 +188,7 @@ func (a *application) panelTaskbar() {
 	taskbar.Children(func() {
 		const launcherLabel = "パネル一覧"
 		launcherOpen := bindField(&p.launcher)
-		launcher := panelIconButton("launcher", launcherLabel, 28, 23, 0, disabled, p.launcher).
+		launcher := panelIconButton("launcher", launcherLabel, launcherW, buttonH, 0, disabled, p.launcher).
 			Expanded(launcherOpen.Get)
 		launcher.OnClick(func() { launcherOpen.Set(!launcherOpen.Peek()) })
 		ui.PopoverBase(launcher, launcherOpen, func(popup ui.Element) {
@@ -191,7 +198,11 @@ func (a *application) panelTaskbar() {
 				s.BorderWidth(1), s.BorderColor(colors.border), s.Radius(8),
 			}
 			if !t.Dark {
-				popupAttrs = append(popupAttrs, s.Shadow(s.BoxShadow{Y: 12, Blur: 32, Color: s.Hex("#000000").Alpha(.22)}))
+				shadow := s.BoxShadow{Y: 12, Blur: 32, Color: s.Hex("#000000").Alpha(.22)}
+				if a.palette.def.glass {
+					shadow = s.BoxShadow{Y: 6, Blur: 24, Color: s.Hex("#14141c").Alpha(.085)}
+				}
+				popupAttrs = append(popupAttrs, s.Shadow(shadow))
 			}
 			popup.Key("panel launcher").Style(popupAttrs...)
 			ui.Row().Style(s.Gap(5), s.Wrap(true)).Children(func() {
@@ -280,6 +291,11 @@ func (a *application) panelTaskbar() {
 					}
 					taskAttrs := []s.Attr{s.Gap(glyphGap), s.Padding(0, padding)}
 					switch {
+					case a.palette.def.glass:
+						taskAttrs = append(taskAttrs, s.Radius(11), s.BorderWidth(0))
+						if shown {
+							taskAttrs = append(taskAttrs, s.Background(s.Transparent))
+						}
 					case a.palette.def.tuiFrame:
 						taskAttrs = append(taskAttrs, s.Radius(0), s.BorderWidth(0))
 						if shown {
@@ -302,7 +318,7 @@ func (a *application) panelTaskbar() {
 					default:
 						taskAttrs = append(taskAttrs, s.Hover(s.Background(s.Palette.SurfaceHover)))
 					}
-					taskH := float32(23)
+					taskH := buttonH
 					if a.palette.defaultFolio || a.palette.fluent {
 						taskH = 21
 					}
@@ -321,7 +337,12 @@ func (a *application) panelTaskbar() {
 						accent := s.Palette.Accent
 						task.Draw(func(p *ui.Painter, r ui.Rect) { fluentPill(p, r, accent, true) })
 					}
-					if shown && !a.palette.defaultFolio && !a.palette.fluent && !a.palette.def.tuiFrame && a.palette.topbarAccentGrad == nil {
+					if shown && a.palette.def.glass {
+						task.Draw(func(p *ui.Painter, r ui.Rect) {
+							p.Fill(ui.Rect{X: r.X + r.W/2 - 5, Y: r.Y + r.H - 1, W: 10, H: 2}, t.Text.Alpha(.8), 1)
+						})
+					}
+					if shown && !a.palette.def.glass && !a.palette.defaultFolio && !a.palette.fluent && !a.palette.def.tuiFrame && a.palette.topbarAccentGrad == nil {
 						task.Draw(func(p *ui.Painter, r ui.Rect) {
 							p.Fill(ui.Rect{X: r.X + 1, Y: r.Y + r.H - 1, W: r.W - 2, H: 1}, s.Palette.Accent, 0)
 						})
@@ -758,10 +779,22 @@ func (a *application) floatingPanel(panel *panelWindow, dock dockLayout, title, 
 	if applyAcrylic {
 		box.Material(a.palette.barMaterial())
 	}
+	if a.palette.def.glass {
+		a.palette.glassSurface(box, 20)
+	}
 	if applyLiquidGlass {
 		a.palette.liquidGlass(box, a.palette.def.radiusCard)
 	}
-	if dockCard {
+	if a.palette.def.glass {
+		shadow := s.BoxShadow{Y: 6, Blur: 24, Color: s.Hex("#14141c").Alpha(.085)}
+		if a.palette.def.dark {
+			shadow.Color = s.Hex("#000000").Alpha(.2)
+		}
+		if isDocked && dockPushed {
+			shadow = s.BoxShadow{Y: 2, Blur: 12, Color: s.Hex("#14141c").Alpha(.065)}
+		}
+		box.Style(s.Shadow(shadow))
+	} else if dockCard {
 		if !dockPushed {
 			applyThemeShadow(box, a.palette.def.shadowPopover)
 		} else {
