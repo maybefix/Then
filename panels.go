@@ -283,8 +283,8 @@ func (a *application) panelTaskbar() {
 					case a.palette.def.tuiFrame:
 						taskAttrs = append(taskAttrs, s.Radius(0), s.BorderWidth(0))
 						if shown {
-							taskAttrs = append(taskAttrs, s.Background(s.Palette.Text))
-							ink = s.Palette.Background
+							taskAttrs = append(taskAttrs, s.Background(s.Palette.Accent))
+							ink = s.Palette.AccentText
 						} else {
 							taskAttrs = append(taskAttrs, s.Hover(s.Background(s.Palette.SurfaceHover)))
 						}
@@ -744,7 +744,7 @@ func (a *application) floatingPanel(panel *panelWindow, dock dockLayout, title, 
 		boxAttrs = append(boxAttrs, ui.GradientFill(*a.palette.sidebarGrad))
 	case a.palette.defaultFolio && isDocked && a.palette.def.sidebarBg != "":
 		boxAttrs = append(boxAttrs, s.Background(s.Hex(a.palette.def.sidebarBg)))
-	case a.palette.def.tui && !a.palette.def.dark:
+	case a.palette.def.tui && (!a.palette.def.dark || a.palette.def.tuiFrame):
 		boxAttrs = append(boxAttrs, s.Background(s.Hex(a.palette.def.sidebarBg)))
 	default:
 		boxAttrs = append(boxAttrs, s.Background(s.Palette.Background))

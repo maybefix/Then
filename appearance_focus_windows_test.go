@@ -128,8 +128,8 @@ func TestAppearanceSettingsAndThemePicker(t *testing.T) {
 			lightCount++
 		}
 	}
-	if len(themeCatalog) != 71 || lightCount != 39 || darkCount != 32 {
-		t.Fatalf("themeCatalog counts = %d (%d light, %d dark), want 71 (39 light, 32 dark)", len(themeCatalog), lightCount, darkCount)
+	if len(themeCatalog) != 73 || lightCount != 39 || darkCount != 34 {
+		t.Fatalf("themeCatalog counts = %d (%d light, %d dark), want 73 (39 light, 34 dark)", len(themeCatalog), lightCount, darkCount)
 	}
 
 	app := &application{
@@ -167,7 +167,7 @@ func TestAppearanceSettingsAndThemePicker(t *testing.T) {
 		"テーマを選択",
 		"選択内容はすぐにプレビューされ、自動的に保存されます。",
 		"ライト", "39テーマ", "Monochrome",
-		"ダーク", "32テーマ", "Plum",
+		"ダーク", "34テーマ", "Plum",
 	} {
 		if _, ok := view.Find(want); !ok {
 			t.Fatalf("theme picker missing %q", want)

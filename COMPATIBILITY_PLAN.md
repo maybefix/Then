@@ -24,8 +24,8 @@
 ## TUI風テーマの整理とタブのアイコン（2026年12月13日）
 
 - Mono Press（`mono-press-light`）の配色と名前を Monochrome に置き換え、Monochrome の旧 ID `tui-ivory-light` は `legacyThemeAliases` で `mono-press-light` へ読み替える。保存済みの設定はどちらの ID でも同じ Monochrome で開く。
-- 新しいライトテーマとして Islands（`islands-light`）、Modus（`modus-light`、Emacs の Modus Operandi を参考）、Console（`console-light`、Vim の PaperColor Light を参考。既存の Paper と名前が重なるため改名）を追加し、全71テーマ（ライト39・ダーク32）とした。固定版 Tauri にはない Go 独自のテーマ。
-- Modus と Console は `tuiFrame` で、パネルの見出しと原稿のファイル名を枠線の上に重ね、フォーカス中は二重線と反転で示す。ファイルツリーの選択行・選択タブ・パネルバーの表示中チップを反転し、画面下端を `statusText` のステータス行として塗る。アイデアの絞り込みは `[受信箱]` のような角括弧表記。
+- 新しいライトテーマとして Islands（`islands-light`）、Modus（`modus-light`、Emacs の Modus Operandi を参考）、Console（`console-light`、Vim の PaperColor Light を参考。既存の Paper と名前が重なるため改名）を追加し、全71テーマ（ライト39・ダーク32）とした。固定版 Tauri にはない Go 独自のテーマ。その後、Modus（`modus-dark`、Modus Vivendi を参考）と Console（`console-dark`、PaperColor Dark を参考）のダーク版を足し、全73テーマ（ライト39・ダーク34）とした。
+- Modus と Console は `tuiFrame` で、パネルの見出しを枠線の上に重ね（原稿のファイル名は重ねない）、フォーカス中は二重線と反転で示す。ファイルツリーの選択行・選択タブ・パネルバーの表示中チップを反転し、画面下端を `statusText` のステータス行として塗る。パネルバーの表示中チップはアクセント色で塗り、アクセント色がステータス行と見分けにくい Console ではステータス行の配色を反転する（`hexContrast` が2未満のとき）。画面切り替えボタンは角丸なしの不透明な面にする。PNG は `.tmp/tui-fixes-20261213/`。アイデアの絞り込みは `[受信箱]` のような角括弧表記。
 - 固定版の `documentTabKind`（原稿は角の折れた紙、資料ノートは罫線の紙、不透明度 0.6・選択中 0.85）を移植し、設定「ファイルと起動」の「タブにファイルの種類のアイコンを表示」（`showDocumentTabIcons`、既定オフ）で表示する。既定ではタブにアイコンを出さない点が固定版との違い。固定版にある進捗の色分けと下書きの破線は未移植。`TestDocumentTabIconsSetting`、PNG は `.tmp/tab-icons-setting-20261213/`・`.tmp/tui-themes-final-20261213/`。
 
 ## TUI風テーマ（2026年12月12日）

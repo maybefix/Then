@@ -779,7 +779,6 @@ func (a *application) view() {
 											})
 											if tuiTitle {
 												tuiFocusLine(-3)
-												a.tuiFrameTitle(colors.canvasBg)
 											}
 										})
 									})
@@ -1590,14 +1589,22 @@ func (a *application) topbarModeSwitcher() {
 		base = c.Theme()
 	}
 	modeLabel := a.screenModeLabel()
+	// Terminal-style themes square the button off and drop the translucent fill.
+	radius, fill := float32(6), base.Surface.Alpha(.72)
+	if a.palette.def.tui {
+		radius = float32(a.palette.def.radiusBtn)
+	}
+	if a.palette.def.tuiFrame {
+		fill = base.Surface
+	}
 	btn := ui.ButtonBase().Key("topbar mode switcher").Role(ui.RoleButton).
 		Label("画面モード："+modeLabel).Tooltip("画面モードを切り替え").
 		Style(
 			style.Height(26), style.MaxWidth(180), style.NoShrink(true),
-			style.Padding(0, 6, 0, 8), style.Gap(6), style.Radius(6),
+			style.Padding(0, 6, 0, 8), style.Gap(6), style.Radius(radius),
 			style.BorderColor(base.Border), style.BorderWidth(1),
 			style.Align(style.Center),
-			style.Background(base.Surface.Alpha(.72)),
+			style.Background(fill),
 			style.Hover(style.Background(base.SurfaceHover)),
 			style.Pressed(style.Background(base.SurfaceHover)),
 		).FocusRingOffset(-2).Disabled(a.busy)
@@ -1669,23 +1676,6 @@ func tuiFocusLine(inset float32) {
 		style.Left(-inset), style.Right(-inset), style.Top(-inset), style.Bottom(-inset),
 		style.BorderWidth(1), style.BorderColor(style.Transparent),
 		style.GroupFocusWithin(style.BorderColor(style.Palette.Accent))).Role(ui.RoleNone)
-}
-
-// tuiFrameTitle sets the open manuscript's name on the editor frame's top
-// line, as a terminal pane shows its title in its box.
-func (a *application) tuiFrameTitle(bg style.Color) {
-	ui.Dynamic(func() {
-		_ = a.ui.tabs.Get()
-		tab := a.currentEditingTab()
-		if tab == nil {
-			return
-		}
-		ui.Row().Key("tui frame title").Style(style.Position(style.Absolute), style.Left(14), style.Top(-8), style.Height(16), style.Padding(0, 6),
-			style.Align(style.Center), style.Background(bg), style.GroupFocusWithin(style.Background(style.Palette.Accent))).Children(func() {
-			ui.Text(tab.name()).Style(style.FontSize(12), style.FontWeight(700), style.TextColor(style.Palette.Text),
-				style.GroupFocusWithin(style.TextColor(style.Palette.AccentText)), style.SingleLine(true))
-		})
-	})
 }
 
 func (a *application) statusbar() {

@@ -1,6 +1,10 @@
 package main
 
 import (
+	"math"
+	"strconv"
+	"strings"
+
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -259,7 +263,12 @@ func writingColorsForTheme(themeID, uiFont string) writingPalette {
 		st.TextMuted = style.Hex(def.statusTextMuted)
 		st.Border = st.Text.Alpha(.45)
 		st.SurfaceHover = st.Text.Alpha(.16)
-		st.Accent = st.Text
+		// Selected chips keep the theme's accent where it stands out from the
+		// status line; otherwise they invert the line, as tmux does.
+		st.Accent, st.AccentText = st.Text, st.Background
+		if hexContrast(def.accent, def.status) >= 2 {
+			st.Accent, st.AccentText = t.Accent, t.AccentText
+		}
 		statusLine = &st
 	}
 
@@ -537,4 +546,29 @@ func (a *application) themePickerView() {
 			})
 		})
 	})
+}
+
+// hexContrast is the WCAG contrast ratio between two #rrggbb colours.
+func hexContrast(a, b string) float64 {
+	lum := func(h string) float64 {
+		var rgb [3]float64
+		for i := range rgb {
+			v, err := strconv.ParseUint(strings.TrimPrefix(h, "#")[i*2:i*2+2], 16, 8)
+			if err != nil {
+				return 0
+			}
+			c := float64(v) / 255
+			if c <= 0.03928 {
+				rgb[i] = c / 12.92
+			} else {
+				rgb[i] = math.Pow((c+0.055)/1.055, 2.4)
+			}
+		}
+		return 0.2126*rgb[0] + 0.7152*rgb[1] + 0.0722*rgb[2]
+	}
+	x, y := lum(a), lum(b)
+	if x < y {
+		x, y = y, x
+	}
+	return (x + 0.05) / (y + 0.05)
 }
