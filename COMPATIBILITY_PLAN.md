@@ -2,10 +2,10 @@
 
 ## Glass テーマとテーマギャラリー（2026年12月13日）
 
-- 固定版 Tauri `6b8766b` にはない Go 独自機能として、Glass テーマ（`glass-light`・`glass-dark`、全75テーマ／48ファミリー）と、実画面プレビュー付きのテーマギャラリー（`theme_glass.go`・`theme_gallery.go`・`theme_gallery_ui.go`）を追加した。
+- 固定版 Tauri `6b8766b` にはない Go 独自機能として、Glass テーマ（`glass-light`・`glass-dark`、全75テーマ／48ファミリー）と、ベクター描画ミニチュア付きの即適用テーマギャラリー（`theme_glass.go`・`theme_gallery.go`・`theme_gallery_ui.go`）を追加した。
 - Glass は白い（ライト）またはチャコールの（ダーク）全面原稿面の上に、`mygo/plugins/glass` の透過ガラス素材＋円錐グラデーション縁取りのドックパネル・ピル型トップバー操作群・パネルバーを重ねる。
-- テーマギャラリーは `TestGenerateQuickstartScreenshots` の固定試料（ユーザー原稿は使わない）から 2x 描画を CatmullRom 縮小した 150 枚の PNG（`assets/theme-previews/*.png`）を `embed.FS` で同梱し、一覧／大きく表示、スタイル分類、明るさ（両方／ライト／ダーク）、キーワード検索、お気に入り（`themeFavorites`）、最近使用（`themeRecent`）、カード上のライト／ダーク切替、「原稿で比較」（Space で切替・前後送り）を提供する。選択中はプレビュー表示のみで保存せず、「適用」（Enter）で確定・保存、「キャンセル」（Esc）で元のテーマへ戻す。
-- 検証：`TestGlassGallery`・`TestGlassGalleryAssets`・`TestAppearanceSettingsAndThemePicker`・`TestTUIThemesEditorFrame` を含む全パッケージ `go test -count=1 ./...`、`go vet ./...`、および描画 PNG（`.tmp/glass-prod/`）で確認。Windows 実機での透過ガラス描画と操作感は今後の実機確認に残す。
+- テーマギャラリーは同梱 PNG を使わず、`themeDefinition` と `writingColorsForTheme` の実トークン（トップバー／グラデーション／タブ形状／サイドパネル／Glass 浮遊パネル／TUI 枠線／分離配色／縦書き抽象ライン／Acrylic オーロラ／下端ステータス帯）から `ui.Painter` で直接ミニチュア画面を描画する。カード下はテーマ名のみ（`☀/☾` はライト・ダーク両方あるテーマのみ表示）。クリックで即適用・自動保存（モーダルを閉じたときに変更後のテーマを `themeRecent` へ記録）、変更時のみ「元に戻す」を表示し、「原稿で比較」（Space 切替・前後送り）やスタイル分類・検索・お気に入り（`themeFavorites`）に対応する。
+- 検証：`TestGlassGallery`・`TestGlassGalleryFamilies`・`TestAppearanceSettingsAndThemePicker`・`TestTUIThemesEditorFrame` を含む全パッケージ `go test -count=1 ./...`、`go vet ./...`、および描画 PNG（`.tmp/gallery-vector-20261213/`）で確認。Windows 実機での透過ガラス描画と操作感は今後の実機確認に残す。
 
 ## 執筆画面の統合（2026年12月13日）
 

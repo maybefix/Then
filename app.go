@@ -356,7 +356,7 @@ func (a *application) syncAppearance(c *ui.Context, updatePalette bool) {
 	c.SetZoom(float32(a.uiScale()))
 	if updatePalette {
 		var colors writingPalette
-		if a.displayTheme() == "" || a.displayTheme() == "システム" {
+		if a.theme == "" || a.theme == "システム" {
 			lightColors := writingColorsForTheme("default", a.uiFontFamily())
 			darkColors := writingColorsForTheme("dark", a.uiFontFamily())
 			c.SetThemes(lightColors.theme, darkColors.theme)
@@ -501,7 +501,7 @@ func (a *application) view() {
 	ui.Watch(func() appearanceKey {
 		return appearanceKey{
 			appRev:  a.ui.app.Get(),
-			palette: paletteKey{a.displayTheme(), a.uiFontFamily(), c.Vibrancy().Get() || a.testBackdrop, c.Theme().Dark},
+			palette: paletteKey{a.theme, a.uiFontFamily(), c.Vibrancy().Get() || a.testBackdrop, c.Theme().Dark},
 		}
 	}, func(cur, prev appearanceKey) {
 		prevID := a.palette.def.id

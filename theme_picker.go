@@ -48,7 +48,7 @@ func getThemeDefinition(id string) themeDefinition {
 // resolvedThemeID maps Go's legacy labels ("システム", "ライト", "ダーク") and
 // saved Tauri theme IDs to one of themeCatalog's entries.
 func (a *application) resolvedThemeID(systemDark bool) string {
-	switch a.displayTheme() {
+	switch a.theme {
 	case "", "システム":
 		if systemDark {
 			return "dark"
@@ -59,7 +59,7 @@ func (a *application) resolvedThemeID(systemDark bool) string {
 	case "ダーク":
 		return "dark"
 	default:
-		return normalizeAppTheme(a.displayTheme())
+		return normalizeAppTheme(a.theme)
 	}
 }
 
@@ -336,7 +336,7 @@ func (a *application) syncWindowChrome(darkApp, captionDark bool) {
 	if a.window == nil {
 		return
 	}
-	if a.displayTheme() == "" || a.displayTheme() == "システム" {
+	if a.theme == "" || a.theme == "システム" {
 		mygo.Theme.SetSource(mygo.ThemeSystem)
 	} else if darkApp {
 		mygo.Theme.SetSource(mygo.ThemeDark)
@@ -356,7 +356,7 @@ func (a *application) openThemePicker(returnToSettings bool) {
 	}
 	a.returnToSettingsAfterTheme = returnToSettings
 	a.themePickerScroll = nil
-	a.gallery = themeGallery{selected: a.palette.def.id, dark: a.palette.def.dark}
+	a.gallery = themeGallery{initial: a.theme, dark: a.palette.def.dark}
 	a.themePickerOpen = true
 	a.bumpModals()
 }
@@ -369,6 +369,7 @@ func (a *application) closeThemePicker() {
 	a.finishGallery()
 }
 func (a *application) finishGallery() {
+	a.recordGalleryRecent()
 	a.gallery = themeGallery{}
 	a.bumpApp()
 	a.themePickerScroll = nil

@@ -3,8 +3,6 @@
 package main
 
 import (
-	"golang.org/x/image/draw"
-	"image"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -271,51 +269,6 @@ title: 登場人物メモ
 	v.Frame()
 	v.Frame()
 
-	// Generate the gallery from the same fixture on every platform theme.
-	if dir := os.Getenv("THEN_THEME_PREVIEWS"); dir != "" {
-		app.panels.leftDock.width = 240
-		v.Resize(880, 528)
-		v.SetScale(2)
-		for _, def := range themeCatalog {
-			app.theme = def.id
-			app.applyAllEditorSettings()
-			app.refreshUI()
-			v.Frame()
-			v.Frame()
-			if app.palette.def.id != def.id {
-				t.Fatal(def.id)
-			}
-			src := v.Image()
-			if src.Bounds().Dx() != 1760 {
-				t.Fatal(src.Bounds())
-			}
-			// Resample each crop directly from the 2x native render. Do not enlarge the small preview.
-			for _, target := range []struct {
-				suffix string
-				region image.Rectangle
-				w, h   int
-			}{
-				{"", image.Rect(0, 0, 896, 466), 512, 266},
-				{"-full", src.Bounds(), 880, 528},
-			} {
-				dst := image.NewRGBA(image.Rect(0, 0, target.w, target.h))
-				draw.CatmullRom.Scale(dst, dst.Bounds(), src, target.region, draw.Src, nil)
-				f, err := os.Create(filepath.Join(dir, def.id+target.suffix+".png"))
-				if err != nil {
-					t.Fatal(err)
-				}
-				err = png.Encode(f, dst)
-				closeErr := f.Close()
-				if err != nil {
-					t.Fatal(err)
-				}
-				if closeErr != nil {
-					t.Fatal(closeErr)
-				}
-			}
-		}
-		return
-	}
 	// 2. Main vertical writing screen with left docked outline
 	saveQuickstartShot(t, v, shotDir, "02-writing-vertical.png")
 

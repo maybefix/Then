@@ -1,31 +1,17 @@
 package main
 
 import (
-	"embed"
 	"encoding/json"
-	"github.com/egoist/mygo/ui"
 	"slices"
 	"strings"
 )
 
-// The fixture in TestGenerateQuickstartScreenshots generates these, never a user's manuscript.
-//
-//go:embed assets/theme-previews/*.png
-var galleryImages embed.FS
-
 type themeGallery struct {
-	selected, query      string
-	group, mode          int
-	dark, large, preview bool
-	images               map[string]*ui.Bitmap
+	initial, query string
+	group, mode    int
+	dark, preview  bool
 }
 
-func (a *application) displayTheme() string {
-	if a.themePickerOpen && a.gallery.selected != "" {
-		return a.gallery.selected
-	}
-	return a.theme
-}
 func (st *appState) readGalleryLists(a *application) {
 	read := func(key string) []string {
 		var names, out []string
@@ -42,20 +28,55 @@ func (st *appState) readGalleryLists(a *application) {
 	a.themeFavorites = read("themeFavorites")
 	a.themeRecent = read("themeRecent")
 }
-func (a *application) applyGallery() {
-	if !a.themePickerOpen {
+
+func (a *application) selectGalleryTheme(id string) {
+	a.theme = id
+	a.gallery.dark = getThemeDefinition(id).dark
+	if a.gallery.mode != 0 {
+		a.gallery.mode = 1
+		if a.gallery.dark {
+			a.gallery.mode = 2
+		}
+	}
+	if a.portalOpen() {
+		a.storeWritingSettings()
+		a.saveState()
+	}
+	a.bumpApp()
+}
+
+func (a *application) revertGalleryTheme() {
+	if !a.themePickerOpen || a.theme == a.gallery.initial {
 		return
 	}
-	a.theme = a.gallery.selected
-	name := getThemeDefinition(a.theme).label
+	a.theme = a.gallery.initial
+	a.gallery.dark = getThemeDefinition(a.resolvedThemeID(a.palette.def.dark)).dark
+	if a.gallery.mode != 0 {
+		a.gallery.mode = 1
+		if a.gallery.dark {
+			a.gallery.mode = 2
+		}
+	}
+	if a.portalOpen() {
+		a.storeWritingSettings()
+		a.saveState()
+	}
+	a.bumpApp()
+}
+
+func (a *application) recordGalleryRecent() {
+	if a.theme == a.gallery.initial {
+		return
+	}
+	name := getThemeDefinition(a.resolvedThemeID(a.palette.def.dark)).label
 	a.themeRecent = append([]string{name}, slices.DeleteFunc(a.themeRecent, func(x string) bool { return x == name })...)
 	a.themeRecent = a.themeRecent[:min(6, len(a.themeRecent))]
 	if a.portalOpen() {
 		a.storeWritingSettings()
 		a.saveState()
 	}
-	a.closeThemePicker()
 }
+
 func (a *application) toggleFavorite(name string) {
 	if i := slices.Index(a.themeFavorites, name); i >= 0 {
 		a.themeFavorites = slices.Delete(a.themeFavorites, i, i+1)
@@ -78,6 +99,7 @@ var galleryGroups = []struct{ title, labels string }{
 	{"寒色", "Nagoya BlueSky Drive Resonance Air Water Slate Tech Workbench Worker Education Violet Cinematic"},
 	{"鮮やか", "Promise Passion Red Express Hands Moss Orchestrating Shaping Precious Index"},
 }
+
 var galleryModes = []string{"両方", "ライト", "ダーク"}
 
 type galleryFamily struct {
@@ -106,12 +128,14 @@ func families() []galleryFamily {
 	}
 	return out
 }
+
 func (f galleryFamily) variant(dark bool) string {
 	if f.light == "" || dark && f.dark != "" {
 		return f.dark
 	}
 	return f.light
 }
+
 func (a *application) galleryItems(group int, query string) []galleryFamily {
 	var out []galleryFamily
 	var order []string
@@ -141,19 +165,4 @@ func (a *application) galleryItems(group int, query string) []galleryFamily {
 		slices.SortStableFunc(out, func(x, y galleryFamily) int { return slices.Index(order, x.name) - slices.Index(order, y.name) })
 	}
 	return out
-}
-func (g *themeGallery) image(id string) *ui.Bitmap {
-	if g.images == nil {
-		g.images = make(map[string]*ui.Bitmap)
-	}
-	if b := g.images[id]; b != nil {
-		return b
-	}
-	data, err := galleryImages.ReadFile("assets/theme-previews/" + id + ".png")
-	if err != nil {
-		return nil
-	}
-	b, _ := ui.DecodeBitmap(data)
-	g.images[id] = b
-	return b
 }
