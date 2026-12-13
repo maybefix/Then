@@ -649,11 +649,7 @@ func (a *application) proofreadPanelView(disabled bool) {
 			p.bodyScroll = ui.NewScrollState()
 			p.scrollView = p.view
 		}
-		savedScrollY := p.bodyScroll.Y()
 		sv := ui.ScrollView().Key("body-"+p.view).Style(style.Grow(1), style.MinWidth(0), style.MinHeight(0)).ScrollbarAxes(false, true).TrackScroll(p.bodyScroll)
-		if savedScrollY > 0 {
-			p.bodyScroll.ScrollTo(0, savedScrollY)
-		}
 		sv.Children(func() {
 			ui.Column().Style(style.Width(style.Fill), style.Padding(10, 12, 16, 12), style.Gap(8)).Children(func() {
 				switch p.view {

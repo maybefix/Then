@@ -37,6 +37,7 @@
   - JS のテンプレート文字列の中では、Go の正規表現の `\[` などが落ちます。書いた後に確認してください。
   - node スクリプトの文字列に書いた `\\n` が、実際の改行になって書き込まれたことがあります。エスケープを含む文字列は、既存の定数から切り出すか、`String.fromCharCode(92)` などで組み立てます。
   - JS の `replace` の置換文字列では、`$'` や `$&` が特別な意味を持ちます（`$'` は一致した箇所より後ろの全文に置き換わります）。`$` を含む文字列を入れるときは、`s.replace(a, () => b)` のように関数で渡します。
+- C: が足りないときは、何も消さずに `GOCACHE`・`GOTMPDIR`・`TMP`・`TEMP` とビルドの `-OutDir` を E: に向ける（`E:\then-build-work`）。E: は exFAT でハードリンクを作れず、`go test` は一時フォルダーに GOTMPDIR を使うので、テストは `go test -c -o E:\...` で作ったバイナリをパッケージのフォルダーで `GOTMPDIR` なしに実行する（`E:\then-build-work\runall.sh`）。ページファイルも C: にあり、コンパイラーがメモリ不足（errno 1455）で落ちるときは `GOFLAGS=-p=1`・`GOMAXPROCS=1`・`GOGC=25` にする。NSIS は `.tmp/nsis-3.13-portable/nsis-3.13/makensis.exe` を `-Makensis` で渡す。
 - 変更したファイルの改行（LF）や BOM は、node でバイトを数えて確かめます（Git Bash の grep は CR を正しく数えないことがあります）。
 - 仕上げの手順（現在の開発版は `0.8.1`）
   - `go test -count=1 ./...` を通す
@@ -61,6 +62,7 @@
   - 修飾キー付きのドラッグは、単体テストか editor パッケージ内で確かめます。
 - `Press` / `Release` は修飾キーを0として送ります（`HoldModifiers` の後でも、押した時点で上書きされる）。修飾キー付きの余白ドラッグ（Canvas の範囲選択など）は、確定処理を直接呼んで確かめます。
 - `Pressed()` はポインターが要素の外へ出ると false になります。ドラッグの継続は `PressedButton()` で判定します（Canvas の `canvasHeld`）。
+- 飾りとして `Position(Absolute)` で重ねる枠や線には `PassThrough(true)` を付けます。付けないと下の本文へホイールやクリックが届きません（Modus・Console の `tuiFocusLine` で、本文がスクロールしなくなった）。
 - `HandleInput` は押下を祖先の要素へ渡すので、子のボタンの押下まで奪います。ホイール専用にし、押下は要素ごとの `Pressed` で扱います。
 - `c.Key(...)` は入れ子になりません。同じ親の下に並ぶ要素には、ID を含む別々のキーを付けます。
 - MyGo の `Transform` の下の文字は画像として置かれ、平行移動が端数だとぼけます。倍率1倍なら変形をかけず、位置をデバイスピクセルに揃えます。
@@ -102,7 +104,52 @@
   - 中身は `writingSettings`（app.go）、画面は settings.go です。
   - 保存は settings_state.go で、Tauri の `EditorSettings` と同じキー名を使います。設定を足したら、ここにも足してください。
 
-## 現在地（2026年12月9日）
+## 現在地（2026年12月13日）
+
+- `codex/tabs-first-workspace` の21件をローカルの `main` に統合した。GitHub の `673c986` 以降の差分には、先行する文章テンプレート・改ページなどの12件も含む。
+
+- 文章テンプレート・フォルダーの削除確認で、キャンセルボタンが空白になっていた不具合を修正した。`deleteTextTemplateItem` が `secondLabel` を渡していなかったため。確認ダイアログ（`autosave.go`）側でも空なら「キャンセル」を出す。テーマとは無関係。`TestTextTemplatePanelAndPalette` と PNG（`.tmp/template-delete-cancel-20261213/`）で確認。
+- Modus・Console で本文がホイールでスクロールしなかった不具合を修正した。本文カードに重ねた端末風の枠線（`app.go` の `tuiFocusLine`）がホイールを受け取っていたため、パネルの枠と合わせて `PassThrough(true)` にした。脚注・側注の有無とは関係なく起きていた。`TestTUIFrameThemesKeepBodyWheel` で4テーマ×縦横×側注の有無を確認。
+- Fluent のタブを Default（ライト）と同じく、選択中のタブがパンくずの面につながる形にした（`app.go` の `connectedTabs`、`breadcrumbs.go`）。タブ列は Mica 色、選択タブ・パンくず・作業面は一段明るい面（ライト `#f9f9f9`、ダーク `#282828`）。Mica 上の実機確認は未実施。
+- Mono Press の配色と名前を Monochrome に置き換えた（ID は `mono-press-light`、旧 `tui-ivory-light` は別名で読み替え）。端末風の Modus（`modus-light`）と Console（`console-light`）、Islands（`islands-light`）を追加し、全73テーマとした（Modus・Console はライトとダーク）。端末風の描画は `themeDefinition.tuiFrame` と `statusText`。文書タブの種類アイコンを設定「タブにファイルの種類のアイコンを表示」（`showDocumentTabIcons`、既定オフ）で出せるようにした。PNG は `.tmp/tui-themes-final-20261213/`・`.tmp/tab-icons-setting-20261213/`。
+
+- Vivliostyle（PDF）出力の脚注組版を実装した（`internal/export/types.go`・`internal/export/vivliostyle.go`・`internal/export/footnotes_test.go`・`export_screen.go`・`export_windows_test.go`）。出力設定の「本文」に「脚注の配置（ページ脚注／章末注／巻末注、既定はページ脚注）」を追加。ページ脚注は CSS GCPM の `float: footnote` / `@footnote` で横書きはページ下端・縦書きはページ左端へ区切り線・ぶら下げインデント付きで自動配置し、縦書き参照記号は縦中横の上付き、行頭禁則（`&#x2060;`）および複数回参照の重複防止に対応。脚注なし原稿の Tauri バイト一致は維持。実 Vivliostyle＋pdfium の PNG（`.tmp/vivliostyle-footnotes-20261212/`）で確認。
+
+- 脚注記法（`[^識別子]`・`[^識別子]: 内容`）および側注モードを実装した（`internal/notation/footnotes.go`・`internal/vertical/layout.go`・`internal/vertical/notation.go`・`internal/editor/sidenote.go`・`settings.go`・`settings_state.go`・`table_palette.go`・`internal/export/`）。参照順の自動採番（数字 ID の出現順自動振り直し＋末尾定義行ソート、カット＆ペースト途中の保護）・孤立定義行の安全な削除・側注モード ON 時の脚注挿入で本文スクロールを保持したままガターへフォーカス移動・複数箇所参照・任意位置定義・ルビ／傍点／縦中横との併用・行頭禁則・ガター内直接編集＋日本語 IME＋本文と共通の Undo/Redo・脚注番号⇔側注の双方向ジャンプ・ドラッグおよび設定からのガター寸法変更・コマンドパレットおよび設定「執筆サポート」からの切替・既存エクスポート（投稿用テキスト／DOCX／Vivliostyle HTML）との整合性を実装。Go テストおよび PNG 8 枚（`.tmp/sidenote-20261212/`）で確認。コミット `b23925a`（校正パネル）・`f12d55e`（脚注・側注）。C: の空き不足のため、全プラットフォームのビルドとセットアップ EXE は `E:\then-build-work\dist\footnotes-sidenote-20261212\` に置いた。
+
+- Ivory を白い原稿面と無彩色の操作面に変更し、表示名を Monochrome に改めた。保存済みのテーマ ID は `tui-ivory-light`。選択中のタブとフォーカス中の原稿・パネルをチャコールの枠で示す。
+
+- ファイルツリーは案1を採用し、字数を右揃え、進捗アイコンを同じ大きさで配置した。未着手のファイルの○はホバー・フォーカス時に出す。行メニューは操作中の行の名前欄の後ろに出す。設定「ファイルと起動」で、ファイルの字数をホバー・選択・フォーカス中だけの表示に切り替えられる（既定オフ）。
+
+- アイデアパネルは最上段に「受信箱・この作品・すべて」と虫眼鏡を並べ、記入欄をその下に常時表示する。検索欄は切替と記入欄の間に開き、閉じると検索語を消して選んでいた一覧に戻る。
+
+- 試作版の右端を「保存状態 → 文字数 ｜ 保存点 → パネルの一括最小化・復元」の順にした。自動保存処理中だけ「自動保存中」を表示し、手動の保存点は区切り線で示す。PNG は `.tmp/footer-order-20261212/`。
+
+- 試作版のパネルバーに名前表示・アイコンのみの設定を追加し、収まらない幅ではアイコンへ切り替えるようにした。一括最小化・復元と保存点は右寄せ。タブ切替で既存のタブを保持し、Promise など色付きヘッダー上の選択タブに読める配色を適用した。PNG は `.tmp/panel-tabs-fixes-20261212/`。
+
+- 試作ブランチで Default ライトの選択タブをパンくずの面につなぎ、Standard のタブ列とパンくずは同じ白に揃えた。境目の描画は `.tmp/tabs-first-theme-refine-20261212/`。
+
+- `codex/tabs-first-workspace` で「タブの下に現在地」を試作した。常時表示のタブを最上段、パンくずをその下に置き、下端では左のパネル切替と右の保存状態・文字数を一段にまとめた。Ivory と Plum の PNG は `.tmp/tabs-first-20261212/`。
+
+- TUI風の Ivory（ライト）と Plum（ダーク）をテーマ一覧に追加した。小さい角丸と細い枠を使い、選択中のタブとフォーカス中の原稿・パネルをアクセント色で囲む。Windows Tester の PNG は `.tmp/tui-themes-20261212/`。
+
+- 独立行の `[(pb)]` と `［＃改ページ］` を実装した。縦書き・横書きのページ表示、スクロール表示の区切り線、文字数、コマンドパレットと右クリックからの挿入、Vivliostyle・PDF・DOCX・推定ページ数・目次に反映する。連続命令とファイル境界の改ページはまとめる。見開きオフの DOCX で目次後に空白ページが入る問題を修正した。Word 実機で縦書き・横書き、複数ページの目次、奇偶別の柱とノンブルを確認した。見開きオフでは目次の次に本文が1ページから始まり、本文の空白は奇偶調整が必要な場合だけ入る。確認記録は `.tmp/word-facing-fix-20261212/`。
+
+- 校正パネルのスクロールが極端に重くなる不具合を修正した（`proofread_panel.go`・`proofread_windows_test.go`）。`proofreadPanelView` が `ui.Dynamic` 内で `p.bodyScroll.Y()`（リアクティブ読取り）と `p.bodyScroll.ScrollTo(...)` を呼んでいたため、スクロールのたびに `ui.Dynamic` が発火して全指摘カードの再生成・再計測が走り、さらに `ScrollTo` でスクロール進行が阻害されていた。MyGo 1.0 では `TrackScroll(p.bodyScroll)` が `Peek()` で位置を自動復元するため冗長な読取り・復元コードを削除。48件指摘の 8 ステップスクロールで `Made=7376 → 0`・`Measured=18472 → 0`・`Arranged=3800 → 0`、および `bumpPanels()` 後のスクロール位置維持を `TestProofreadPanelScrollRetainedWorkBudget` と PNG（`.tmp/proofread-scroll-20261211/proofread-scroll.png`）で確認。最新の Windows x64 セットアップ EXE（全プラットフォームビルド含む）は `dist/proofread-scroll-fix-20261211/`。
+
+- 全 66 テーマ（大角丸ピル型・直角・暖色・ダーク・グラデーション・Fluent/Acrylic）で文章テンプレートパネルおよびアイデア返信カードのデザインが破綻しないよう統一修正した（`text_templates.go`・`ideas.go`・`text_templates_windows_test.go`）。カードに `radiusCard`、内側プレビュー・入力枠に同心角丸 `min(radiusControl, card-4)`、全ボタン・ダイアログに `radiusBtn` / `radiusControl` / `shadowModal` を適用し、固定の青グレー（`panelTheme().secondary`/`faint`）を `s.Palette.TextMuted` 系へ置換して暖色・モノクロ・ダークに完全追従。さらに `actionGrad` 付きテーマのプライマリボタン（挿入・保存・作成）にグラデーション＋`actionText` を適用し、展開カードの左縦棒をアクセント色アイコンへ変更。アイデア返信カードの縦ガイド線もカード外側のインデント領域へ移動して大角丸からのはみ出しを解消した。全パッケージテストおよび代表 8 テーマ（`default`・`standard`・`coral-light`・`drive-light`・`blue-sky-dark`・`promise-light`・`rose-dark`・`fluent-dark`）の PNG（`.tmp/theme-matrix-20261211/`）で確認。最新の Windows x64 セットアップ EXE は `dist/text-template-all-themes-20261211/`。
+
+- パンくずのプロジェクト切替ポップオーバー（`breadcrumbs.go`）およびチェックポイント比較カード（`checkpoint_view.go`）の折りたたみ矢印（Unicode 文字 `"›"` / `"⌄"` および戻る矢印 `"‹"`）を、幾何学的中心の揃った SVG アイコン（`writingIcons["chevronRight"]` / `writingIcons["chevronDown"]` / `writingIcons["back"]`）へ置換し、展開時の縦位置・サイズズレを解消した。`TestScopeHomeAndBreadcrumbs`・`TestCheckpoint*`・PNG（`.tmp/breadcrumb-chevron-fix-20261211/`）で確認。最新の Windows x64 セットアップ EXE（文章テンプレート刷新＋シェブロン修正）は `dist/text-template-and-chevron-20261211/`。
+
+- 文章テンプレートの UI・操作性を「ツリー折りたたみ型（案A）」へ刷新した（`text_templates.go`・`internal/document/text_templates.go`・`internal/document/text_templates_test.go`・`chrome.go`・`panels.go`・`table_palette.go`・`body_links.go`・`continuous.go`・`internal/editor/editor.go`・`internal/editor/input.go`・`text_templates_windows_test.go`）。プルダウンを廃止して全フォルダーの折りたたみツリー（フォルダーアイコン付きスレート見出し＋縦ガイド線＋枠付きテンプレートカード＋本文1行スニペット）・検索欄・ホバー即挿入・ダブルクリック即挿入・インライン展開プレビュー（右上 `×` 閉じ＋プライマリ挿入ボタン＋複製/移動/削除メニュー分離）を実装。さらに、フォルダー見出しおよびテンプレートカードのドラッグ＆ドロップによる並べ替え・フォルダー間移動（テンプレートの手動並び順を保持）、ならびにパネル内インライン編集・インライン新規作成・インラインフォルダー作成／改名（`ScrollIntoView` 自動追従付き）を実装した。コマンドパレットの本文検索・1行スニペット・フォルダー順表示、本文右クリックの「文章テンプレート」サブメニュー、専用アイコン `textTemplate` も導入。Go 全テスト・`TestAppTypingRetainedWorkBudget`（`Made=0`）・PNG（`.tmp/text-template-planA-v3-20261211/`）で確認。手元用の Windows x64 セットアップ EXE は `dist/text-template-planA-v3-20261211/`。
+
+- 文章テンプレートパネルの「フォルダーを並べ替え…」で、「未分類」を含むフォルダーを上下に移動し、ライブラリごとに順番を保存できるようにした。検証用 PNG は `.tmp/text-template-folder-order-20261211/`。
+
+- 文章テンプレートの選択中の行をもう一度クリックするか「選択解除」を押すと、プレビューを閉じて一覧だけ表示するようにした。選択中もプレビューを約4行に抑え、一覧の表示領域を確保した。検証用 PNG は `.tmp/text-templates-preview-20261211/`。
+
+- 文章テンプレートを本体機能として追加した。ライブラリの `.then/text-templates.json` にタイトル・本文・一階層のフォルダーを保存し、パネルまたはコマンドパレットから挿入する。選択範囲の登録、プレビュー、移動、フォルダー管理に対応。検証用 PNG は `.tmp/text-templates-20261210/`。
+
+- MyGo 1.0 移行後、キャンバスを拡大・縮小するとカードと接続線が画面外へずれる問題を修正した。MyGo の `Pose` に左上の拡縮原点を直接指定する。`TestCanvasCardsPaintAtReducedZoom` と修正前後の PNG（`.tmp/canvas-zoom-20261210/`）で確認した。手元用の Windows x64 セットアップ EXE は `dist/canvas-fix-installer-20261210/`。
 
 - 0.8.1 の公開対象は、MyGo 1.0 beta.4 移行後の変更と PR #91 の復元タブの自動保存修正を含む。GitHub Releases 向けの配布物は Windows x64 の NSIS セットアップ EXE。
 - MyGo 1.0 移行後、前回のセッションから復元した原稿タブで、入力しても「保存済み」と文字数が変わらず、自動保存が始まらないことがあった。復元時にも通常のタブと同じ `newTab` を使い、本文の変更通知を登録するよう修正した。`TestRestoredTabsAutosave` で縦書き・横書きの IME 入力、保存状態、文字数、ディスクへの書き込みを確認した。描画 PNG は `.tmp/autosave-status-20261209/`。
@@ -223,7 +270,12 @@
 ## 次の作業
 
 1. MyGo 1.0 beta.4 に移行した開発版を Windows 実機で確認する（復元したタブでの日本語 IME と自動保存、10万字の原稿での入力・スクロール、Default ライト、Fluent/Acrylic の OS 背景素材とタスクバー、WebView2 の PDF プレビュー）。Microsoft Store 対応は保留中。
-2. 0.8.1 の公開後は、Windows 実機での更新、復元タブの自動保存、縦書きとパネル配置に関する報告を確認する。
+2. キャンバス縮小表示の修正と文章テンプレートを次の Windows 配布に含める。Windows 実機でフォルダーの並べ替え、パネルの選択解除、パネル・パレットからの挿入を確認し、更新、復元タブの自動保存、縦書きとパネル配置に関する報告を確認する。
 3. 次の Windows の節目の QA で、Canvas のネイティブウィンドウ間ドラッグ、コメント折り畳み連続表示の補正、エクスポート画面の WebView2 埋め込みプレビュー、プラグインの実機操作、Windows ユーザー領域インストーラの実機導入・更新・共存確認、および固定版 Tauri の Microsoft IME 再変換時間を確認する。IME は選択語の左に出る候補を含む範囲で測る。
 4. macOS arm64 と Linux amd64 の実機環境で起動・日本語 IME・描画・保存を確認する。タイプライター追従では、補間と IME 候補の位置も確認する。確認できた組み合わせから公開対象へ加える。
 5. タブのドラッグ並べ替えを移植するときに、固定版と同様にタブ列の端で自動スクロールさせる。
+6. 次の Windows 実機確認で、Monochrome・Plum・Modus・Console のフォーカス枠が本文・パネル間の移動に追従することを確認する。
+7. 統合後の main を Windows 実機で確認する。既存テーマのタブとパンくず、タブの切替、狭いウィンドウでのパネル操作と原稿保存・保存点の表示を確認する。
+8. アイデアパネルを狭くしたときのタブの収まりと、開いた検索欄への日本語 IME 入力を確認する。
+9. 実際の作品で、狭いファイルツリーの原稿名と、字数表示の設定を切り替えた際の見やすさを確認する。
+10. 脚注・側注を作品で確認する。Windows で側注の日本語 IME と、WebView2 プレビューからの縦書き・横書き PDF 出力を試す。

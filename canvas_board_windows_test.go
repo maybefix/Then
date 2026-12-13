@@ -435,6 +435,24 @@ func TestCanvasCardsOnDevicePixels(t *testing.T) {
 	}
 }
 
+func TestCanvasCardsPaintAtReducedZoom(t *testing.T) {
+	h, _ := openCanvasFixture(t, canvasSample)
+	v := &h.app.home.view
+	h.view.SetScale(1.25)
+	v.zoomTo(.46, canvasPoint{})
+	h.view.Frame()
+	h.view.Frame()
+	img := h.view.Image()
+	writeTaskShot(t, "canvas-reduced", img)
+	x, y := canvasAt(t, h, canvasPoint{54, 56})
+	got := img.At(int(x*1.25), int(y*1.25))
+	want := h.app.canvasColors().nodeBg
+	r, g, b, _ := got.RGBA()
+	if uint8(r>>8) != want.R || uint8(g>>8) != want.G || uint8(b>>8) != want.B {
+		t.Fatalf("card background at (%v, %v) is %v, want %v", x, y, got, want)
+	}
+}
+
 func TestCanvasManuscriptFromCards(t *testing.T) {
 	t.Setenv("THEN_NATIVE_NO_SYSTEM_TRASH", "1")
 	h, fx := openCanvasFixture(t, canvasSample)

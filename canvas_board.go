@@ -426,7 +426,7 @@ func (a *application) canvasViewport(pal canvasColors) {
 	} else if v.width <= 0 || v.height <= 0 {
 		if sz := c.Size().Peek(); sz.Width > 0 && sz.Height > 0 {
 			v.width = sz.Width
-			v.height = max(1, sz.Height-topbarHeight-taskbarHeight-statusbarHeight-58)
+			v.height = max(1, sz.Height-topbarHeight-workspaceFooterHeight-58)
 		}
 	}
 	if v.pendingFit && v.width > 0 && v.height > 0 {
@@ -517,8 +517,10 @@ func (a *application) canvasViewport(pal canvasColors) {
 				}
 				return mygostyle.Of(
 					mygostyle.Left(0), mygostyle.Top(0),
-					mygostyle.Origin(0, 0),
-					mygostyle.Pose(mygostyle.Transform{X: pan.x, Y: pan.y, Scale: v.zoom}),
+					mygostyle.Pose(mygostyle.Transform{
+						X: pan.x, Y: pan.y, Scale: v.zoom,
+						OriginX: mygostyle.Frac(0), OriginY: mygostyle.Frac(0),
+					}),
 				)
 			}),
 		)

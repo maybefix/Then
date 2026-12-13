@@ -25,7 +25,7 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	if os.Getenv("THEN_VERIFY_LIVE_PDF") == "" {
+	if os.Getenv("THEN_VERIFY_LIVE_PDF") == "" && os.Getenv("THEN_VERIFY_VIVLIOSTYLE_FOOTNOTES") == "" {
 		os.Exit(m.Run())
 	}
 	var code int
@@ -523,6 +523,189 @@ func TestLiveVivliostylePrintToPDF(t *testing.T) {
 			t.Fatalf("render page %d: %v", p, err)
 		}
 		writeExportShot(t, "live-pdf-page-"+string(rune('1'+p)), rendered.Result.Image)
+		rendered.Cleanup()
+	}
+}
+
+func TestLiveVivliostyleForcedPageBreaks(t *testing.T) {
+	// Run each direction in its own WebView2 test process.
+	mode := export.WritingVertical
+	switch os.Getenv("THEN_VERIFY_LIVE_PDF") {
+	case "":
+		t.Skip("set THEN_VERIFY_LIVE_PDF=1 (vertical) or horizontal (two columns)")
+	case "horizontal":
+		mode = export.WritingHorizontal
+	}
+	t.Run(string(mode), func(t *testing.T) {
+		first := export.CreateLoadedSource("first.md", "first.md", "[(pb)]\n# 序章\n海岸の朝\n[(pb)]\n［＃改ページ］\n## 出航\n漢字《かんじ》と[12(tcy)]時の《《静けさ》》。\n［＃改ページ］\n", 0)
+		last := export.CreateLoadedSource("last.md", "last.md", "[(pb)]\n# 終章\n港の灯\n[(pb)]\n", 1)
+		last.StartMode = export.StartContinue
+		layout := export.DefaultLayout()
+		layout.Body.WritingMode = mode
+		layout.Page.FacingPages = false
+		layout.FrontMatter.Toc.Enabled = true
+		layout.FrontMatter.Toc.Depth = "2"
+		if mode == export.WritingHorizontal {
+			layout.Body.Columns = 2
+		}
+		doc, err := export.CreateLinkedDocument(export.Job{Layout: layout, Sources: []export.SourceFile{first.SourceFile, last.SourceFile}}, []export.LoadedSource{first, last})
+		if err != nil {
+			t.Fatal(err)
+		}
+		html := export.BuildVivliostyleHTML(doc, "/", export.VivliostyleOptions{UseSystemFonts: !exportProtocol.hasBundledFonts()})
+		w, h := export.ResolvePageDimensions(doc.Layout)
+		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+		defer cancel()
+		pdf, err := exportPDFWithVivliostyle(ctx, html, w, h)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if dir := os.Getenv("THEN_PAGE_BREAK_SCREENSHOTS"); dir != "" {
+			if err := os.WriteFile(filepath.Join(dir, "forced-page-break-"+string(mode)+".pdf"), pdf, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		pool, err := referencePDFPool()
+		if err != nil {
+			t.Fatal(err)
+		}
+		eng, err := pool.GetInstance(30 * time.Second)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer eng.Close()
+		pdoc, err := eng.OpenDocument(&requests.OpenDocument{File: &pdf})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer eng.FPDF_CloseDocument(&requests.FPDF_CloseDocument{Document: pdoc.Document})
+		pages, err := eng.FPDF_GetPageCount(&requests.FPDF_GetPageCount{Document: pdoc.Document})
+		want := []string{"目次", "海岸の朝", "静けさ", "港の灯"}
+		if err != nil || pages.PageCount != len(want) || pages.PageCount != export.EstimateTotalPages(doc) {
+			t.Fatalf("PDF pages = %+v, estimate = %d, err = %v", pages, export.EstimateTotalPages(doc), err)
+		}
+		for i, body := range want {
+			p, err := eng.FPDFText_LoadPage(&requests.FPDFText_LoadPage{Page: requests.Page{
+				ByIndex: &requests.PageByIndex{Document: pdoc.Document, Index: i},
+			}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			n, err := eng.FPDFText_CountChars(&requests.FPDFText_CountChars{TextPage: p.TextPage})
+			if err != nil {
+				t.Fatal(err)
+			}
+			result, err := eng.FPDFText_GetText(&requests.FPDFText_GetText{TextPage: p.TextPage, Count: n.Count})
+			_, _ = eng.FPDFText_ClosePage(&requests.FPDFText_ClosePage{TextPage: p.TextPage})
+			if err != nil || !strings.Contains(strings.Join(strings.Fields(result.Text), ""), body) {
+				t.Fatalf("page %d missing %q: %+v, %v", i+1, body, result, err)
+			}
+		}
+	})
+}
+
+func TestLiveVivliostyleFootnotes(t *testing.T) {
+	variant := os.Getenv("THEN_VERIFY_VIVLIOSTYLE_FOOTNOTES")
+	if variant == "" {
+		t.Skip("set THEN_VERIFY_VIVLIOSTYLE_FOOTNOTES=vertical-page|horizontal-page|vertical-section|horizontal-document")
+	}
+	src1 := export.CreateLoadedSource("ch1.txt", "第一章.txt",
+		"# 第一章　駅前の記憶\n"+
+			"彼は駅前の[喫茶店(rb,きっさてん)][^1]に入った。扉の鈴が小さく鳴り、深煎りの豆の香りが迎える。\n"+
+			"窓の外には[40(tcy)]年変わらぬ駅[^2]の時計塔が見える。彼は再び喫茶店[^1]の奥の席へ視線を戻し、静かに珈琲を待った。\n\n"+
+			"[^1]: 昭和[40(tcy)]年に創業した[純喫茶(rb,じゅんきっさ)]。ネルドリップが名物で、地元では長く親しまれている。\n"+
+			"[^2]: 明治末期に建てられた赤煉瓦の駅舎。戦災を免れた数少ない建物の一つ。", 0)
+	src2 := export.CreateLoadedSource("ch2.txt", "第二章.txt",
+		"# 第二章　港の灯\n"+
+			"夕暮れどき、彼は海沿いの坂道を下って古い灯台[^1]の前まで歩いた。\n\n"+
+			"[^1]: 明治三十年代に建造された白亜の灯台。現在は資料館として公開されている。", 1)
+	src2.StartMode = export.StartNewPage
+
+	layout := export.DefaultLayout()
+	layout.Page.FacingPages = false
+	sources := []export.LoadedSource{src1}
+	sourceFiles := []export.SourceFile{src1.SourceFile}
+
+	switch variant {
+	case "vertical-page":
+		layout.Body.WritingMode = export.WritingVertical
+		layout.Body.FootnotePlacement = export.FootnotePage
+	case "horizontal-page":
+		layout.Body.WritingMode = export.WritingHorizontal
+		layout.Body.FootnotePlacement = export.FootnotePage
+	case "vertical-section":
+		layout.Body.WritingMode = export.WritingVertical
+		layout.Body.FootnotePlacement = export.FootnoteSection
+	case "horizontal-document":
+		layout.Body.WritingMode = export.WritingHorizontal
+		layout.Body.FootnotePlacement = export.FootnoteDocument
+		sources = []export.LoadedSource{src1, src2}
+		sourceFiles = []export.SourceFile{src1.SourceFile, src2.SourceFile}
+	default:
+		t.Fatalf("unknown variant %q", variant)
+	}
+
+	doc, err := export.CreateLinkedDocument(export.Job{
+		Format:  export.FormatPDF,
+		Title:   "脚注組版テスト",
+		Sources: sourceFiles,
+		Layout:  layout,
+	}, sources)
+	if err != nil {
+		t.Fatalf("CreateLinkedDocument: %v", err)
+	}
+	html := export.BuildVivliostyleHTML(doc, "/", export.VivliostyleOptions{
+		UseSystemFonts: !exportProtocol.hasBundledFonts(),
+	})
+	wMm, hMm := export.ResolvePageDimensions(doc.Layout)
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	defer cancel()
+	pdfBytes, err := exportPDFWithVivliostyle(ctx, html, wMm, hMm)
+	if err != nil {
+		t.Fatalf("exportPDFWithVivliostyle: %v", err)
+	}
+	dir := filepath.Join(".tmp", "vivliostyle-footnotes-20261212")
+	_ = os.MkdirAll(dir, 0o755)
+	_ = os.WriteFile(filepath.Join(dir, variant+".html"), []byte(html), 0o644)
+	_ = os.WriteFile(filepath.Join(dir, variant+".pdf"), pdfBytes, 0o644)
+
+	pool, err := referencePDFPool()
+	if err != nil {
+		t.Fatalf("pdfium pool: %v", err)
+	}
+	eng, err := pool.GetInstance(30 * time.Second)
+	if err != nil {
+		t.Fatalf("pdfium instance: %v", err)
+	}
+	defer eng.Close()
+	pdoc, err := eng.OpenDocument(&requests.OpenDocument{File: &pdfBytes})
+	if err != nil {
+		t.Fatalf("open pdf: %v", err)
+	}
+	defer eng.FPDF_CloseDocument(&requests.FPDF_CloseDocument{Document: pdoc.Document})
+	pc, err := eng.FPDF_GetPageCount(&requests.FPDF_GetPageCount{Document: pdoc.Document})
+	if err != nil {
+		t.Fatalf("page count: %v", err)
+	}
+	t.Logf("variant=%s pages=%d", variant, pc.PageCount)
+	for i := 0; i < min(pc.PageCount, 4); i++ {
+		rendered, err := eng.RenderPageInDPI(&requests.RenderPageInDPI{
+			DPI:  150,
+			Page: requests.Page{ByIndex: &requests.PageByIndex{Document: pdoc.Document, Index: i}},
+		})
+		if err != nil {
+			t.Fatalf("render page %d: %v", i, err)
+		}
+		out := filepath.Join(dir, variant+"-p"+string(rune('1'+i))+".png")
+		f, err := os.Create(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := png.Encode(f, rendered.Result.Image); err != nil {
+			_ = f.Close()
+			t.Fatal(err)
+		}
+		_ = f.Close()
 		rendered.Cleanup()
 	}
 }

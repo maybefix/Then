@@ -48,9 +48,12 @@ func (h BlockHint) Fence() bool { return h.openFence || h.closeFence }
 type Role uint8
 
 const (
-	TextRole    Role = iota
-	CodeRole         // inside a closed code block, fences included
-	CommentRole      // an HTML comment block or a // line
+	TextRole        Role = iota
+	CodeRole             // inside a closed code block, fences included
+	CommentRole          // an HTML comment block or a // line
+	FenceRole            // the opener or closer of a closed code block
+	PageBreakRole        // a standalone page break outside literal blocks
+	FootnoteDefRole      // a standalone footnote definition [^id]: content
 )
 
 // Roles classifies lines as LiteralLines does, telling code from comments.
@@ -69,6 +72,32 @@ func Roles(lines []BlockHint) []Role {
 
 func (h BlockHint) Relevant() bool {
 	return h.openFence || h.closeFence || h.openComment || h.closeComment
+}
+
+// BlockRoles supplies the structural roles used by the export AST, including
+// the boundaries of closed code blocks.
+func BlockRoles(lines []string) []Role {
+	out := make([]Role, len(lines))
+	roles := classifyBlocks(sourceHints(lines), func(first, last int) {
+		out[first], out[last] = FenceRole, FenceRole
+	})
+	for i, role := range roles {
+		switch role {
+		case htmlComment, slashComment:
+			out[i] = CommentRole
+		case codeLine:
+			if out[i] != FenceRole {
+				out[i] = CodeRole
+			}
+		case ordinaryLine:
+			if IsPageBreakLine(lines[i]) {
+				out[i] = PageBreakRole
+			} else if IsFootnoteDefLine(lines[i]) {
+				out[i] = FootnoteDefRole
+			}
+		}
+	}
+	return out
 }
 
 // LiteralLines follows Then's closed-block rule. Unclosed openers are plain
@@ -91,11 +120,15 @@ const (
 )
 
 func sourceRoles(lines []string) []lineRole {
+	return classifyLines(sourceHints(lines))
+}
+
+func sourceHints(lines []string) []BlockHint {
 	hints := make([]BlockHint, len(lines))
 	for i, line := range lines {
 		hints[i] = Hint(line)
 	}
-	return classifyLines(hints)
+	return hints
 }
 
 // ProseText keeps ordinary lines and the base text of inline decorations.

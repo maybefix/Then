@@ -36,7 +36,7 @@ func (a *application) panelIDs() []panelID {
 	p := &a.panels
 	ids := []panelID{{filesPanelID, &p.outline}, {searchPanelID, &p.search}, {scenePanelID, &p.scene},
 		{connectionsPanelID, &p.connections}, {propertiesPanelID, &p.properties}, {ideaPanelID, &p.ideas},
-		{proofreadPanelID, &p.proofread}}
+		{proofreadPanelID, &p.proofread}, {"text-templates", &p.textTemplates}}
 	for _, rv := range a.plugins.views {
 		id := pluginPanelID(rv.view.PluginID, rv.view.ID)
 		ids = append(ids, panelID{id, a.pluginPanelWindow(id)})

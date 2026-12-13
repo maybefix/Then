@@ -9,6 +9,14 @@ type panelColors struct {
 	sidebar, strong, border, secondary, faint, accentStrong s.Color
 }
 
+func (a *application) workspacePanelColors() panelColors {
+	if a.palette.def.tui && (!a.palette.def.dark || a.palette.def.tuiFrame) {
+		t := ui.Current().Theme()
+		return panelColors{t.Surface, t.SurfaceHover, t.Border, t.Text, t.TextMuted, t.Accent}
+	}
+	return panelTheme()
+}
+
 func panelTheme() panelColors {
 	c := ui.Current()
 	if c.Theme().Dark {
@@ -132,9 +140,18 @@ func panelIconDraw(name string, size float32, inkFn func() s.Color) ui.Element {
 }
 
 func panelIconButton(icon, label string, width, height, radius float32, disabled, active bool) ui.Element {
+	return panelIconButtonOn(icon, label, width, height, radius, disabled, active, s.Color{})
+}
+
+// panelIconButtonOn is panelIconButton on a filled background: when on is
+// set, the icon keeps that colour, hovered or not.
+func panelIconButtonOn(icon, label string, width, height, radius float32, disabled, active bool, on s.Color) ui.Element {
 	ink := s.Palette.TextMuted
 	attrs := []s.Attr{s.Radius(radius)}
 	switch {
+	case on.IsSet() && !disabled:
+		ink = on
+		attrs = append(attrs, s.TextColor(ink), styleHoverPressed(s.Background(ink.Alpha(.2)), s.TextColor(ink)))
 	case disabled:
 		ink = ink.Alpha(.4)
 		attrs = append(attrs, s.TextColor(ink))
@@ -162,7 +179,7 @@ func panelIconButton(icon, label string, width, height, radius float32, disabled
 	}
 	return button.Children(func() {
 		iconEl = panelIconDraw(icon, 14, func() s.Color {
-			if hot {
+			if hot && !on.IsSet() {
 				return s.Palette.Text
 			}
 			return ink

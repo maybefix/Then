@@ -227,7 +227,7 @@ func (a *application) finishAutosave(tab *manuscriptTab, file document.File, rev
 // --- dialogs --------------------------------------------------------------
 
 func (a *application) modalOpen() bool {
-	return a.prompt.open || a.linkChoice.open || a.fileDialog.open || a.templateDialog.open || a.helpOpen || a.choice.open || a.importResult.open ||
+	return a.prompt.open || a.linkChoice.open || a.fileDialog.open || a.templateDialog.open || a.textTemplates.dialog.open || a.helpOpen || a.choice.open || a.importResult.open ||
 		a.replacement.detailsOpen || a.replacement.confirming || a.home.work.open || a.home.createOpen || a.settingsOpen || a.themePickerOpen ||
 		a.ideas.quick || a.ideas.noteOpen
 }
@@ -501,7 +501,7 @@ func (a *application) promptDialog() {
 				ui.Text(p.detail).Style(style.FontSize(12), style.LineHeight(1.6), style.TextColor(style.Palette.TextMuted))
 			}
 			ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
-				setupButton(colors, p.secondLabel, false, false).Style(style.MinWidth(88)).OnClick(func() {
+				setupButton(colors, cmpOr(p.secondLabel, "キャンセル"), false, false).Style(style.MinWidth(88)).OnClick(func() {
 					finish("secondary")
 				})
 				setupButton(colors, p.primaryLabel, false, true).Style(style.MinWidth(88)).AutoFocus().OnClick(func() {

@@ -33,6 +33,9 @@ func CountCharacters(body string, whitespace, code bool) int {
 			codeTotal += n
 			continue
 		}
+		if IsPageBreakLine(line) {
+			continue
+		}
 		counted++
 		withoutCode++
 		total += characters(line, whitespace)

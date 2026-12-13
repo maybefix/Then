@@ -3,6 +3,7 @@
 package main
 
 import (
+	"image/color"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -90,20 +91,24 @@ func TestDefaultLightSeamlessFolio(t *testing.T) {
 		t.Fatalf("dock bounds differ: left=%+v right=%+v", left, right)
 	}
 
-	// Active tab connects seamlessly into the workspace layer below (same fill across the seam).
+	// The selected tab is on the title row, with the breadcrumb above the docked panels.
 	selected, ok := v.AccessByRole(ui.RoleTab, tab1.name())
 	if !ok {
 		t.Fatal("selected tab missing")
 	}
-	img := v.Image()
-	tx := int(selected.Bounds.X + selected.Bounds.W/2)
-	ty := int(selected.Bounds.Y + selected.Bounds.H)
-	if img.At(tx, ty-1) != img.At(tx, ty) {
-		t.Errorf("selected tab and workspace have different fills at their seam: above=%v below=%v", img.At(tx, ty-1), img.At(tx, ty))
+	crumbs := find("パンくず")
+	if selected.Bounds.Y+selected.Bounds.H > crumbs.Y || crumbs.Y+crumbs.H > left.Y {
+		t.Fatalf("expected tab, breadcrumb and dock in order: tab=%+v breadcrumb=%+v dock=%+v", selected.Bounds, crumbs, left)
 	}
 
 	// Docked panel uses sidebarBg (#fafbfd), distinct from pure white manuscript (#ffffff).
 	body := find("縦書き本文")
+	img := v.Image()
+	seamX, seamY := int(selected.Bounds.X+selected.Bounds.W/2), int(crumbs.Y)
+	folio := color.RGBA{R: 0xee, G: 0xf2, B: 0xf7, A: 0xff}
+	if tab, trail := img.RGBAAt(seamX, seamY-1), img.RGBAAt(seamX, seamY); tab != folio || trail != folio {
+		t.Errorf("selected tab and breadcrumb should share the folio surface at their seam: tab=%v breadcrumb=%v", tab, trail)
+	}
 	panelColor := img.At(int(right.X+right.W-12), int(right.Y+right.H-12))
 	editorColor := img.At(int(body.X+16), int(body.Y+16))
 	if panelColor == editorColor {

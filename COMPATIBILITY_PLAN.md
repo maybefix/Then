@@ -1,5 +1,50 @@
 # Then Go版の全面互換計画
 
+## 執筆画面の統合（2026年12月13日）
+
+- タブをパンくずの上に置く配置と側注モードは Go 版の追加仕様。今回の統合では固定版 Tauri との実機比較は行っていない。Fluent の Mica 上での表示と側注の日本語 IME は Windows 実機での確認が残る。
+
+## ファイルツリーの表示（2026年12月12日）
+
+- 固定版 `6b8766b` の `fileTree.css` で桁揃えと行メニューの表示条件を確認した。Go 版は、行メニューを名前欄の後ろに置き、字数と進捗記号を右揃えにする。フォルダー集約と原稿の進捗を同じ 12 DIP のアイコンで表し、進捗の絞り込みメニューに記号とラベルを並べる。
+- Go 版の設定 `showFileTreeCountsOnInteraction` は既定オフ。オンのときは、ホバー・選択・フォーカス中のファイルに字数を表示する。フォルダーの小計とツリー全体の合計は常時表示する。未着手のファイルの進捗アイコンはホバー・フォーカス時に表示し、未着手だけのフォルダーの進捗欄は空ける。
+- `TestFileSettingsTreeCountsOnInteraction` で字数表示の設定保存と切り替え、行メニューの開閉を確認した。常時表示・ホバー・フォーカス時の描画は `.tmp/file-tree-layout-20261212/`。
+
+## 文書タブを最上段に置く試作（2026年12月12日）
+
+- 固定版 Tauri `6b8766b` の `DocumentTabs.tsx` と `base.css` を参照し、タブの選択・横スクロール・パンくずの省略からの移動を踏襲する。試作ブランチでは常時表示の文書タブを最上段に移し、パンくずをその下の細い行に移した。先祖フォルダーや見出しの一部は「…」からたどれる。ホバー表示・集中表示の操作は従来どおり。
+- パネル切替とステータスを 32 DIP の一段に統合した。狭いウィンドウではパネル切替の部分を横にスクロールできる。表示中と最小化中を枠線と記号で区別し、一括最小化・復元を同じ段に置く。
+- Windows Tester でタブ・パンくず・原稿の上下順、保存状態と文字数の位置、最小幅でのパネル切替・復元と横スクロールを確認した。Ivory、Plum、Default（ライト・ダーク）、Standard、Nagoya の描画 PNG は `.tmp/tabs-first-20261212/`。
+- 試作で崩れた Default ライトの選択タブを、既存の上角丸と下辺を開いた描画に戻した。選択タブとパンくずは同じ作業面色。Standard はタブ列とパンくずを同じ白に揃え、細い区切り線を使う。境目のピクセルを確認した PNG は `.tmp/tabs-first-theme-refine-20261212/`。
+- パネルバーは Go 版の「外観」で名前表示・アイコンのみを切り替える。名前を表示する場合は UI フォントで測った全文が収まる幅を使い、足りなければアイコン表示とする。パネルの一括最小化・復元と保存点は右寄せにした。
+- 選択中の文書を変えたときはタブバーと既存のタブを保持し、選択状態を更新する。色付きヘッダーの選択タブはテーマの本文側の面色・文字色とアクセントの選択線を使う。Promise（ライト・ダーク）、Workbench、Air の描画とタブ切替の作業量、パネル名の表示・保存・復元は `.tmp/panel-tabs-fixes-20261212/` の PNG と Windows Tester で確認した。
+- 右端は「ファイルの保存状態 → 文字数 ｜ 保存点 → パネルの一括最小化・復元」の順とした。原稿の自動保存処理中は「自動保存中」と表示し、手動の保存点は区切り線で区別する。Tauri 固定版と同じく、保存点の経過時間と差分は最後に手動で作ったチェックポイントから計算する。描画 PNG は `.tmp/footer-order-20261212/`。
+
+## アイデアパネルの絞り込みと検索（2026年12月12日）
+
+- 固定版 Tauri の `PostStreamPane.tsx` は検索欄を常時表示する。Go の試作は「受信箱・この作品・すべて」と虫眼鏡を上段、記入欄をその下に置く。検索欄は開いたときだけ切替と記入欄の間に表示し、閉じると検索を解除する。選択した一覧内で検索する動作は固定版と同じ。
+- `TestIdeasQuickPostAndThreadNote` は入力欄とタブの順、検索欄の初期状態、開いた検索欄への入力と絞り込み、Escape での解除と一覧の復帰を検証する。描画 PNG は `.tmp/idea-controls-first-20261212/`。
+
+## TUI風テーマの整理とタブのアイコン（2026年12月13日）
+
+- Fluent（ライト・ダーク）の常時表示のタブを Default（ライト）と同じ形にした。選択中のタブは上だけ角丸で、下の枠線を外してパンくずの面につなぐ。タブ列は Mica の色（ライト `#f3f3f3`、ダーク `#202020`）のまま、選択タブ・パンくず・作業面を Fluent の三段目の塗り（ライト `#f9f9f9`、ダーク `#282828`）にそろえる。OS の Mica がある環境ではタブとパンくずを同じレイヤー色（`layer`）で塗る。`TestTabsFirstWorkspace` で選択タブとパンくずの色の一致を確かめ、PNG は `.tmp/fluent-tabs-20261213/`。Mica 上の実機の見え方は未確認。
+
+- Mono Press（`mono-press-light`）の配色と名前を Monochrome に置き換え、Monochrome の旧 ID `tui-ivory-light` は `legacyThemeAliases` で `mono-press-light` へ読み替える。保存済みの設定はどちらの ID でも同じ Monochrome で開く。
+- 新しいライトテーマとして Islands（`islands-light`）、Modus（`modus-light`、Emacs の Modus Operandi を参考）、Console（`console-light`、Vim の PaperColor Light を参考。既存の Paper と名前が重なるため改名）を追加し、全71テーマ（ライト39・ダーク32）とした。固定版 Tauri にはない Go 独自のテーマ。その後、Modus（`modus-dark`、Modus Vivendi を参考）と Console（`console-dark`、PaperColor Dark を参考）のダーク版を足し、全73テーマ（ライト39・ダーク34）とした。
+- Modus と Console は `tuiFrame` で、パネルの見出しを枠線の上に重ね（原稿のファイル名は重ねない）、フォーカス中は二重線と反転で示す。ファイルツリーの選択行・選択タブ・パネルバーの表示中チップを反転し、画面下端を `statusText` のステータス行として塗る。パネルバーの表示中チップはアクセント色で塗り、アクセント色がステータス行と見分けにくい Console ではステータス行の配色を反転する（`hexContrast` が2未満のとき）。画面切り替えボタンは角丸なしの不透明な面にする。背景面（トップバー・タブ列・パネル・原稿面）は1色にそろえ、境目は罫線で示す。PNG は `.tmp/tui-fixes-20261213/`。アイデアの絞り込みは `[受信箱]` のような角括弧表記。ファイルツリーの選択行は、名前・折りたたみ矢印・メニュー・字数・進捗アイコンをすべてアクセントの文字色で描く（`TestTerminalThemeSelectedTreeRow`、PNG は `.tmp/tree-invert-20261213/`）。
+- 固定版の `documentTabKind`（原稿は角の折れた紙、資料ノートは罫線の紙、不透明度 0.6・選択中 0.85）を移植し、設定「ファイルと起動」の「タブにファイルの種類のアイコンを表示」（`showDocumentTabIcons`、既定オフ）で表示する。既定ではタブにアイコンを出さない点が固定版との違い。固定版にある進捗の色分けと下書きの破線は未移植。`TestDocumentTabIconsSetting`、PNG は `.tmp/tab-icons-setting-20261213/`・`.tmp/tui-themes-final-20261213/`。
+
+## TUI風テーマ（2026年12月12日）
+
+- Go 版のテーマ一覧に Ivory（ライト）と Plum（ダーク）を追加した。固定版 Tauri `6b8766b` のテーマ一覧にこの2案はない。既存のフローティングカードを使い、選択タブとフォーカス中のカードを 1 DIP のアクセント色の枠で示す。
+- Ivory は原稿面を白、操作面を白から明るいグレー、選択・フォーカス枠をチャコールに変更した。警告やエラーの色は残す。原稿面に対する本文色のコントラスト比は Ivory が 15.52:1、Plum が 10.39:1。Windows Tester の原稿面とフォーカス枠の描画は `.tmp/ivory-monochrome-20261212/`。
+- Ivory の表示名を Monochrome に変更した。保存済みのテーマ ID `tui-ivory-light` で引き続き同じテーマが開く。Windows Tester のテーマ選択と本文の描画は `.tmp/theme-monochrome-20261212/`。
+
+## キャンバスの拡大・縮小（2026年12月10日）
+
+- 固定版 Tauri `6b8766b` の `canvas.css` はキャンバスの左上を拡縮原点にする。MyGo 1.0 の `Pose` は原点を含む変形全体を設定するため、直前の `Origin(0, 0)` が上書きされていた。原点を `Pose` に含め、Tauri と同じ座標でカードと接続線を表示する。100% 表示では引き続き位置だけを設定し、文字をデバイスピクセルに揃える。
+- `TestCanvasCardsPaintAtReducedZoom` は、Windows の125%スケールでキャンバスを46%に縮小し、計算どおりの座標にカードの背景色が描かれることを確認する。
+
 ## MyGo 1.0 beta.4 移行（2026年12月8日、`migrate/mygo-v1.0.0-beta.4`）
 
 - 依存を `github.com/egoist/mygo v0.10.0` から `v1.0.0-beta.4` へ更新し、`internal/editor`・`internal/plugin`・`internal/plugin/ticket`・`package main`・全テストを MyGo 1.0 の retained / signal API へ全面移行した（`TODO(mygo 1.0)` 0 件）。
@@ -610,6 +655,22 @@ Go は原稿用紙の記法内にある欧文もマスにそろえる。Tauri �
 
 縦書きの横倒し字形は、ラスタライズ後の90度回転で画素境界をまたぐと再補間され、細い線がにじんでいた。字送りの計算はそのままに、回転後の位置をデバイスピクセルに丸めた。Windows Tester で100%・125%・150%の画素を照合し、`.tmp/typesetting/` と `.tmp/typesetting-sharp/` の同じ縦書き試料の PNG を比べた。
 
+### 改ページ記法（2026年12月12日）
+
+固定版のエディタと書き出しは、青空文庫の `［＃改ページ］` でページを分割しない。Go 版では、独立した行の `[(pb)]` と `［＃改ページ］` を構造として解析する。ページ表示では記法の行に本文の行数を割り当てず、スクロール表示では区切り線を描く。カーソルで原文の記法を編集できる。
+
+書き出しでは次の本文ブロックに改ページを付け、連続命令をまとめる。ファイル境界の命令はそのファイルの開始条件にまとめ、奇数・偶数の指定を優先する。先頭と末尾には空白ページを足さず、目次のリンクは改ページ後の見出しに付ける。Vivliostyle は段組の外側でページを切り替え、DOCX は段落の `pageBreakBefore` と既存のセクション開始条件を使う。
+
+編集画面の縦書き・横書きの PNG と、Windows WebView2 で生成した縦書き1段・横書き2段の PDF を `.tmp/page-break-20261212/` で確認した。どちらも目次1ページと本文3ページ。WebView2 の実機テストは、`THEN_VERIFY_LIVE_PDF=1` と `THEN_VERIFY_LIVE_PDF=horizontal` で `go test -run '^TestLiveVivliostyleForcedPageBreaks$' .` を別々に実行する。
+
+Microsoft Word 16.0.18827 で、縦書き・横書き、見開きオン・オフ、ファイル境界の奇偶調整が必要・不要の8通りを確認した。目次全体とページ番号を更新し、4件ずつの目次の番号を見出しのページ番号と Word が出力した PDF のノンブルに照合した。全件一致した。本文の番号は奇偶調整が不要な場合に 1・2・3・4、必要な場合に 1・3・4・6 となり、本文中の空白は奇偶調整に必要な2ページだけだった。
+
+目次直後の物理2ページ目には全8通りで空白が入り、見開きオフの推定より1ページ多かった。改ページ記法とファイル単位の開始指定がない1ファイルの対照文書でも再現し、見開きオフで本文の開始番号を2に変えると縦横とも空白が消えた。Word のログ、検証用 DOCX、Word が出力した PDF、確認用 PNG は `.tmp/word-page-break-20261212/`。
+
+その後、固定版と同様に DOCX が常に有効にしていた `w:mirrorMargins` を、見開きオンの場合だけ出力するよう修正した。Word は見開きオフでも `w:evenAndOddHeaders` が有効だと再び空白を入れるため、前付けがある片面文書では `PAGE` を参照する条件付きフィールドで奇偶別の柱と内側・外側のノンブルを切り替える。
+
+修正後に Word 16.0.18827 で縦書き・横書きの見開き設定と本文の奇偶調整を組み合わせた8通り、奇偶別の柱・ノンブルを使う4通り、複数ページの目次を持つ2通りを確認した。更新後のすべての目次項目が見出しのページ番号と PDF のノンブルに一致した。見開きオフでは目次の次のページから本文が1ページで始まり、本文の空白は奇数・偶数ページ開始に必要な箇所にだけ入った。Word のログ、PDF、確認用 PNG は `.tmp/word-facing-fix-20261212/`。
+
 ### 段階2の続き 編集画面のページ表示（2026年11月29日）
 
 固定版の `syncPageMetrics`、`editor/pageBreaks.ts`、`styles/app/base.css` と設定画面を参照した。用紙と版面の寸法、用紙の枠と影、右下のページ番号、横・縦の送り、原稿用紙の全行の升目を実装した。設定は `editorDisplayMode` と `pageFlowDirection` で保存する。Go では連続した表示行の座標からページ範囲を割り出し、描画・クリック・IME の座標を合わせる。ページ表示中の「ページ境界を表示」は無効になる。
@@ -1195,3 +1256,20 @@ MyGo Tester で、別タブで離す・操作を取り消す・背景タブを�
 - 分離配色テーマのライブラリ／作品ホーム配色修正（`scope_home.go`・`theme_picker.go`・`scope_home_windows_test.go`）：Tauri 固定版の `night-library.css`・`aplil-blossom.css` では `.editorColumn` 配下（`LibraryHome`・`ScopeStartPage` を含む）が原稿面側の配色変数で解決されるのに対し、Go 版はフローティングカード背景だけ `colors.editor.Background` を塗りつつ `scopeHome` を操作部側の `theme` で描画していたため、Night Library・Blossom（Dark/Light）で文字と背景の明暗が衝突していた。`scopeHome` を `a.editorTheme` の `ui.Themed` コンテナ内で描画し、分離配色3テーマの `editorTheme` に原稿面用の `TextMuted`・`Border`・`SurfaceHover`・`Scrollbar` を設定した。`TestLibraryHomeSplitColorThemes`（3テーマで見出し文字の画素明度コントラスト ≥ 0.35 を検証）および PNG 3枚で確認した。コードだけで確認した経路：分離配色テーマでの作品ホーム（`projectHome`）および集中表示からのホーム表示。 [Night Library](.tmp/library-home-split-themes-20261204/go-library-home-night-library-dark.png) · [Blossom Dark](.tmp/library-home-split-themes-20261204/go-library-home-blossom-dark.png) · [Blossom Light](.tmp/library-home-split-themes-20261204/go-library-home-blossom-light.png)
 - Go 版向けテーマ配色見直しと重複テーマ整理（`themes_data.go`・`theme_picker.go`・`chrome.go`・`app.go`・`panels.go`・`body_links.go`・`continuous.go`・`appearance_focus_windows_test.go`・`settings_state_test.go`）：Tauri 固定版（66テーマ）から Go 版の新しいレイアウトに合わせた見直しを行った。`Default`（ライト）はコントラスト比ベースで再設計し、`textMuted: #536074` を全サーフェス上で 5.22:1〜6.38:1（WCAG AA 4.5:1 以上）、`scrollbar: #8896a8` を 3.01:1、`border: #c4cdd9` およびトップバー／タブ／サイドバー／ホバーの面階層を分離した。`Orchestrating`（ライト・ダーク）は面への全面グラデーションを避けた独自の「プリズム・ヘアライン（光のライン）」設計とし、面はフラットに保ちながらトップバー下端・アクティブタブ下線・アクティブタスクバー下線（各 2px）・アクションボタン・スウォッチに NEC ブルーのグラデーションライン（`topbarAccentGrad`）を通した。また `editorBg` を持つ既存ダークグラデーションテーマで `ui.Themed` の不透明背景がエディタグラデーションを覆っていた不具合も `.Background(ui.Transparent)` で修正した。`Promise`（ライト）はエディタ背景を白基調（`#ffffff`→`#fcfdfc`→`#f3f6f4`・ラジアル `alpha: 0.055`・`canvasBg: #e4ebe7`）へ落ち着かせ、`Promise`（ダーク）はトップバーグラデーションを落ち着いた深緑（`#071b12`→`#0c3322`→`#174d36`・`topbarCaptionDark: true`）へ変更した。類似・不要の3テーマ（`Shuboku` ライト `sen-light`・`Newsroom` ダーク `newsroom-dark`・`Education` ライト `education-light`）を廃止して全63テーマ（ライト34・ダーク29）とし、旧設定との互換性のため `legacyThemeAliases` で `sen-light`→`newsroom-light`、`newsroom-dark`/`skeuo-dark`→`sen-dark`、`education-light`→`default` へ自動フォールバックする。`TestThemeRevisionsContrastGradientsAndRetirements`・`TestAppearanceSettingsAndThemePicker`・`TestWritingSettingsRoundTrip` および PNG で確認した。コードだけで確認した経路：連続編集モードでのダークグラデーション透過および実ウィンドウでの `SetWindowButtonsTheme` キャプション切替。 [Default ライト](.tmp/theme-review-20261205-prism/01-default-light.png) · [Orchestrating ライト](.tmp/theme-review-20261205-prism/02-orchestrating-light.png) · [Orchestrating ダーク](.tmp/theme-review-20261205-prism/03-orchestrating-dark.png) · [Promise ライト](.tmp/theme-review-20261205-prism/04-promise-light.png) · [Promise ダーク](.tmp/theme-review-20261205-prism/05-promise-dark.png)
 - 縦書き・横書きの文字表示幅の個別設定 UI（`settings.go`・`internal/editor/editor.go`・`internal/editor/scrollbar.go`・`appearance_focus_windows_test.go`・`settings_windows_test.go`・`settings_state_test.go`）：内部の保存キー（`editorMeasureVertical`・`editorMeasureHorizontal`、30〜100%）は Tauri 固定版と同一のまま、設定「本文」に「文字表示幅（縦書き）」と「文字表示幅（横書き）」の2本のスライダーを常時並べて表示し、現在の本文方向を切り替えずに縦書き・横書き（および常に横書きの資料ノート）の文字表示幅を別々に調整できるようにした。あわせて `Editor.MeasureLimit(horizontal bool)` が `WritingView` のスクロールバー軸を含めたペイン外形（`paneWidth`・`paneHeight`）から連続表示時のスクロールバー幅（10 DIP）を差し引いて基準 px を計算するよう修正し、縦横切替の前後で px 換算値がぶれず実描画幅と一致するようにした。`TestBodySettingsMeasurePx`・`TestBodySettingsDirectionAndManuscriptWidth`・`TestWritingSettingsRoundTrip` および PNG 3枚で確認した。コードだけで確認した経路：資料ノートを開いた状態や分割ペイン表示中でのスライダー操作。Tauri との違い：Tauri 固定版は現在の本文方向に対応する片方のスライダーのみを表示する（Go 版は両方を常時表示）。 [縦書き設定](.tmp/measure-split-20261205/go-body-settings-px-vertical.png) · [独立変更後・横書き](.tmp/measure-split-20261205/go-body-settings-px.png) · [原稿用紙モード](.tmp/measure-split-20261205/go-body-settings-horizontal-manuscript.png)
+
+
+## 文章テンプレート（2026年12月10日）
+
+固定版 Tauri の `templateActions.ts` はファイルテンプレートの登録を扱う。固定版の `paletteCommands.ts` と `EditorContextMenu.tsx` を確認し、文章の保存・挿入は Go 版の追加機能として実装した。既存の新規ファイル用テンプレートとは保存先と入口を分けた。
+
+ライブラリ直下の `.then/text-templates.json` にタイトル・本文・一階層のフォルダーを保存する。ライブラリに属さない単独の作品では、パネルに保存先の案内を出す。フォルダーを削除したときは、登録した文章を「未分類」へ移す。パネルのプレビューとコマンドパレットから、編集中の原稿の選択範囲またはカーソル位置へ挿入する。
+
+検証には `TestTextTemplateLibraryStorage`・`TestTextTemplatePanelAndPalette`・`TestTextTemplateTargetsActiveManuscript` を使う。描画は [登録](.tmp/text-templates-20261210/text-template-register.png)・[パネル](.tmp/text-templates-20261210/text-template-panel.png)・[パレット](.tmp/text-templates-20261210/text-template-palette.png) を確認。Windows 実機での操作は次の QA に含める。
+
+2026年12月11日、選択中の行の再クリックと「選択解除」ボタンでプレビューを閉じられるようにした。プレビューは最大96 DIPで、長い文章は枠内でスクロールできる。パネルの残りの高さは一覧に使う。プレビューの高さ、両方の入口からの解除、選び直して挿入する操作を `TestTextTemplatePanelAndPalette` と PNG で確認した。 [選択中](.tmp/text-templates-preview-20261211/text-template-panel.png) · [選択解除後](.tmp/text-templates-preview-20261211/text-template-list-only.png)
+
+文章テンプレートのフォルダー順をライブラリごとに保存できるようにした。並べ替えモーダルの上下ボタンは「未分類」にも使える。順番を保存していないライブラリでは従来の表示順を使う。保存後はフォルダー名を変えても位置を保ち、新しいフォルダーを末尾に追加する。旧データの読み込み、保存とキャンセル、プルダウンへの反映は `TestTextTemplateFolderOrderStorage` と `TestTextTemplateFolderOrder` で確認した。 [並べ替え](.tmp/text-template-folder-order-20261211/text-template-folder-order.png)
+
+## 脚注と側注（2026年12月12日）
+
+固定版 `6b8766b` に脚注記法はなく、Go 独自の機能として追加した。脚注のない原稿では、投稿用テキスト・DOCX・Vivliostyle HTML の出力が固定版とバイト単位で一致することを既存の照合テストで確かめた。記法の解析・採番は `internal/notation/footnotes_test.go`、組版は `internal/vertical/footnotes_test.go`、側注の編集は `internal/editor/sidenote_windows_test.go`・`sidenote_app_windows_test.go`、出力は `internal/export/footnotes_test.go` で確かめた。PNG は `.tmp/sidenote-20261212/` と `.tmp/vivliostyle-footnotes-20261212/`。Windows 実機での側注の日本語 IME と WebView2 からの PDF 出力は未確認。

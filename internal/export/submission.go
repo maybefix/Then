@@ -3,11 +3,13 @@ package export
 import (
 	"errors"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 
 	"github.com/rivo/uniseg"
+	"thennative/internal/notation"
 )
 
 type SubmissionTarget string
@@ -121,14 +123,21 @@ func buildSubmissionSection(src LoadedSource) submissionSection {
 	astLines := parseDocumentLines(src.Content)
 	lines := make([]submissionLine, 0, len(astLines))
 	for _, block := range astLines {
-		if block.kind == "comment" {
+		if block.kind == "comment" || block.kind == notation.PageBreakKind {
 			continue
 		}
 		cursor := 0
+		var inlines []submissionInline
 		if block.kind == "heading" || block.jitsuki {
 			cursor = len(block.marker)
+		} else if block.kind == notation.FootnoteDefKind {
+			cursor = len(block.marker)
+			label := "※[^" + block.footnoteID + "] "
+			if block.footnoteNumber > 0 {
+				label = "※" + strconv.Itoa(block.footnoteNumber) + " "
+			}
+			inlines = append(inlines, submissionInline{text: label})
 		}
-		var inlines []submissionInline
 		for _, mk := range block.inlineMarkups {
 			if mk.fullStart < cursor {
 				continue
@@ -210,6 +219,12 @@ func serializeSubmissionInline(in submissionInline, opts SubmissionOptions, warn
 	}
 	mk := in.markup
 	if mk.kind == "code" || mk.kind == "image" {
+		return mk.fullText
+	}
+	if mk.kind == "footnoteRef" {
+		if mk.footnoteNumber > 0 {
+			return "※" + strconv.Itoa(mk.footnoteNumber)
+		}
 		return mk.fullText
 	}
 	if mk.kind == "layoutAlign" || (mk.kind == "aozoraAnnotation" && mk.contentText == "地付き") {

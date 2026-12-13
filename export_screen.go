@@ -1025,6 +1025,23 @@ func (a *application) exportBodyCardView(s *exportStudioState) {
 			})
 		})
 
+		fnPlacement := s.layout.Body.EffectiveFootnotePlacement()
+		ui.Text("脚注の配置").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+		exportSegmented(false, []exportSegItem{
+			{label: "ページ脚注", active: fnPlacement == export.FootnotePage, onClick: func() {
+				a.patchExportLayout(func(l *export.LayoutProfile) { l.Body.FootnotePlacement = export.FootnotePage })
+				a.bumpScreen()
+			}},
+			{label: "章末注", active: fnPlacement == export.FootnoteSection, onClick: func() {
+				a.patchExportLayout(func(l *export.LayoutProfile) { l.Body.FootnotePlacement = export.FootnoteSection })
+				a.bumpScreen()
+			}},
+			{label: "巻末注", active: fnPlacement == export.FootnoteDocument, onClick: func() {
+				a.patchExportLayout(func(l *export.LayoutProfile) { l.Body.FootnotePlacement = export.FootnoteDocument })
+				a.bumpScreen()
+			}},
+		}).Key("body footnote seg")
+
 		capSig := ui.NewSignal(s.layout.Body.ShowFigureCaptions())
 		ui.Checkbox(capSig, "図版の説明をキャプションとして印字").Key("fig cap").OnChange(func() {
 			val := capSig.Peek()

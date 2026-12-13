@@ -20,7 +20,9 @@ type Geometry struct {
 	Paged                                        bool
 	PageInlineStart, PageMeasure, PageBlockInset float32
 	Horizontal, LineNumbers                      bool
-	Layout                                       *Layout
+	// NoPadding removes the outer Padding/margins for compact embedded layouts (e.g. sidenotes).
+	NoPadding bool
+	Layout    *Layout
 	// Chars is the manuscript paper's characters per line; zero is off.
 	Chars int
 }
@@ -55,6 +57,12 @@ func (g Geometry) BlockPoint(x, y float32) float32 {
 }
 
 func (g Geometry) inlineArea() (start, length float32) {
+	if g.NoPadding {
+		if g.Horizontal {
+			return 0, max(0, g.Width)
+		}
+		return 0, max(0, g.Height)
+	}
 	if g.Paged {
 		return g.PageInlineStart, g.PageMeasure
 	}
@@ -83,6 +91,9 @@ func (g Geometry) inlineArea() (start, length float32) {
 func (g Geometry) InlineStart() (start, length float32) { return g.inlineArea() }
 
 func (g Geometry) BlockPadding() float32 {
+	if g.NoPadding {
+		return 0
+	}
 	if g.Paged {
 		return g.PageBlockInset
 	}
@@ -121,7 +132,8 @@ func (g Geometry) pitch(level int) float32 {
 
 func (g Geometry) LineStart(line int) float32 {
 	block := g.BlockPadding() - g.Scroll
-	if !g.hasHeadings() {
+	hasOmitted := g.Paged && g.Layout != nil && len(g.Layout.prefix) > 0 && g.Layout.prefix[len(g.Layout.prefix)-1].pageOmitted > 0
+	if !g.hasHeadings() && !hasOmitted {
 		return block + float32(line)*g.Pitch()
 	}
 	p := g.Layout.paragraphAt(line)
@@ -132,6 +144,9 @@ func (g Geometry) LineStart(line int) float32 {
 			before.headings += count
 			before.headingEmHundredths += count * headingEmHundredths[level]
 		}
+	}
+	if hasOmitted {
+		line -= before.pageOmitted
 	}
 	return block + float32(line-before.headings)*g.Pitch() +
 		float32(before.headingEmHundredths)*(.01*g.Size*headingLineHeight)
@@ -148,6 +163,10 @@ func (g Geometry) Cell(column, row int) ui.Rect {
 	inline += offset * advance
 	block := g.LineStart(column)
 	pitch := g.pitch(level)
+	if g.Paged && g.Layout != nil && g.Layout.IsPageBreakColumn(column) && block <= g.BlockPadding()+.001 {
+		// Source for a leading directive occupies the sheet margin.
+		block -= pitch
+	}
 	if g.Horizontal {
 		return ui.Rect{X: inline, Y: block, W: advance * width, H: pitch}
 	}

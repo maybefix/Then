@@ -95,6 +95,15 @@ func (e *Editor) SetMarkedText(r *ui.TextInputRange, value string, selected ui.T
 	e.changed(begin, change, changed)
 }
 
+// InsertText applies an explicit editor command as its own undo step.
+func (e *Editor) InsertText(selection ui.TextInputRange, value string) {
+	if e.Composing() {
+		return
+	}
+	e.pending = nil
+	e.ReplaceText(&selection, value)
+}
+
 func (e *Editor) ReplaceText(r *ui.TextInputRange, value string) {
 	e.claimSelection()
 	begin := metrics.Now()

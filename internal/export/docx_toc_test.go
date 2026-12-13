@@ -33,6 +33,38 @@ func readDocxEntry(t *testing.T, docxBytes []byte, entryName string) string {
 	return ""
 }
 
+func TestDocxMirrorsMarginsOnlyForFacingPages(t *testing.T) {
+	src := CreateLoadedSource("chapter.md", "chapter.md", "# 第一章\n本文", 0)
+	for _, facing := range []bool{false, true} {
+		layout := DefaultLayout()
+		layout.Page.FacingPages = facing
+		layout.FrontMatter.Toc.Enabled = true
+		layout.Header.DifferentOddEven = true
+		layout.Header.Content = "chapter"
+		layout.Footer.PageNumberPosition = "outer"
+		doc, err := CreateLinkedDocument(Job{Layout: layout, Sources: []SourceFile{src.SourceFile}}, []LoadedSource{src})
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := GenerateDocx(doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		settings := readDocxEntry(t, data, "word/settings.xml")
+		if mirrored := strings.Contains(settings, "<w:mirrorMargins/>"); mirrored != facing {
+			t.Errorf("facing pages = %t, mirrored margins = %t", facing, mirrored)
+		}
+		if native := strings.Contains(settings, "<w:evenAndOddHeaders/>"); native != facing {
+			t.Errorf("facing pages = %t, native odd/even headers = %t", facing, native)
+		}
+		header := readDocxEntry(t, data, "word/header1.xml")
+		footer := readDocxEntry(t, data, "word/footer1.xml")
+		if headerUsesField, footerUsesField := strings.Contains(header, "MOD("), strings.Contains(footer, "MOD("); headerUsesField == facing || footerUsesField == facing {
+			t.Errorf("facing pages = %t, conditional header = %t, conditional footer = %t", facing, headerUsesField, footerUsesField)
+		}
+	}
+}
+
 func TestDocxTocStyleMappedAndFallback(t *testing.T) {
 	src1 := CreateLoadedSource(`C:\work\01-log.md`, "01-log.md", `# 縦書きエディタ「Then」を公開します
 　縦書きエディタを作りました。いろんなこだわりが詰まっています。

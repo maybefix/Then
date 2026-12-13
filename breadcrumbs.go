@@ -38,14 +38,60 @@ func entryTrail(entries []document.ProjectEntry, path string) []document.Project
 	return nil
 }
 
-func (a *application) breadcrumbs(captionWidth float32) {
-	c := ui.Current()
-	state := &a.breadcrumb
-	width := c.Size().Peek().Width
+func (a *application) breadcrumbSpace(width, captionWidth float32, belowTabs bool) float32 {
 	available := max(0, width-captionWidth-134)
 	if a.libraryGate {
 		available = min(available, max(0, width-443))
 	}
+	if belowTabs {
+		available = min(available, 720)
+	}
+	return available
+}
+
+func (a *application) reactiveBreadcrumbs(captionWidth float32, belowTabs bool) {
+	c := ui.Current()
+	breakpoint := ui.NewMemo(func() int {
+		available := a.breadcrumbSpace(c.Size().Get().Width, captionWidth, belowTabs)
+		switch {
+		case available < 240:
+			return 2
+		case available < 480:
+			return 1
+		default:
+			return 0
+		}
+	})
+	ui.Dynamic(func() {
+		_ = a.ui.topbar.Get()
+		_ = breakpoint.Get()
+		a.breadcrumbs(captionWidth, belowTabs)
+	})
+}
+
+func (a *application) workspaceBreadcrumbBar() {
+	bar := ui.Row().Key("workspace breadcrumb bar").Style(s.Height(breadcrumbBarHeight), s.NoShrink(true), s.Align(s.Center),
+		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border), s.Background(a.palette.canvasBg))
+	if a.palette.backdrop && a.palette.fluent && a.palette.floatingCard {
+		// The selected tab joins this layer, as in Default (light).
+		bar.Style(s.Background(a.palette.layer), s.BorderColor(a.palette.stroke))
+	} else if a.palette.backdrop {
+		bar.Style(s.Background(s.Transparent), s.BorderColor(a.palette.stroke))
+	} else if a.palette.acrylicOn() {
+		bar.Material(a.palette.barMaterial()).Style(s.BorderColor(a.palette.rimColor()))
+	} else if a.palette.def.id == "standard" {
+		bar.Style(s.Background(a.palette.topbarBg))
+	} else if !a.palette.floatingCard {
+		bar.Style(s.Background(a.palette.tabs))
+	}
+	bar.Children(func() { a.reactiveBreadcrumbs(0, true) })
+}
+
+func (a *application) breadcrumbs(captionWidth float32, belowTabs bool) {
+	c := ui.Current()
+	state := &a.breadcrumb
+	width := c.Size().Peek().Width
+	available := a.breadcrumbSpace(width, captionWidth, belowTabs)
 	compact, minimal := available < 480, available < 240
 	scope, title := a.project, "一時ファイル"
 	var trail []document.ProjectEntry
@@ -78,10 +124,17 @@ func (a *application) breadcrumbs(captionWidth float32) {
 		choose      func()
 	}
 	var hidden []item
-	if compact {
+	showEntry := func(i int, entry document.ProjectEntry) bool {
+		if compact {
+			return len(chain) == 0 && i == len(trail)-1
+		}
+		return !belowTabs || i >= len(trail)-3 || !entry.Folder
+	}
+	showHeading := func(i int) bool { return !(compact || belowTabs) || i == len(chain)-1 }
+	if compact || belowTabs {
 		for i, entry := range trail {
 			entry := entry
-			if len(chain) == 0 && i == len(trail)-1 {
+			if showEntry(i, entry) {
 				continue
 			}
 			mark, choose := "▤", func() {
@@ -95,7 +148,10 @@ func (a *application) breadcrumbs(captionWidth float32) {
 			}
 			hidden = append(hidden, item{entry.Name, mark, choose})
 		}
-		for _, h := range chain[:max(0, len(chain)-1)] {
+		for i, h := range chain {
+			if showHeading(i) {
+				continue
+			}
 			h := h
 			hidden = append(hidden, item{h.Title, "#", func() {
 				tab.editor.JumpToLine(h.Line)
@@ -154,30 +210,35 @@ func (a *application) breadcrumbs(captionWidth float32) {
 		}
 		for i, entry := range trail {
 			entry := entry
-			if compact && (len(chain) > 0 || i != len(trail)-1) {
+			if !showEntry(i, entry) {
 				continue
 			}
 			gap("›")
 			if entry.Folder {
 				a.breadcrumbPopover(entry.Name, entry.Name+" の項目", "", entry.Path, 326, func() { a.folderBreadcrumb(entry.Path) })
 			} else {
-				ui.Text(entry.Name).Style(s.FontSize(12), s.FontWeight(600), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Shrink(1)).Tooltip(entry.Name)
+				file := ui.Text(entry.Name).Style(s.FontSize(12), s.FontWeight(600), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Shrink(1)).Tooltip(entry.Name)
+				if belowTabs {
+					file.Style(s.MaxWidth(150), s.FontWeight(400), s.TextColor(s.Palette.TextMuted))
+				}
 			}
 		}
 		if len(chain) > 0 {
 			gap("/")
 			for i, h := range chain {
 				h := h
-				if compact && i != len(chain)-1 {
+				if !showHeading(i) {
 					continue
 				}
-				if !compact && i > 0 {
+				if !compact && !belowTabs && i > 0 {
 					gap("›")
 				}
 				a.breadcrumbPopover(h.Title, h.Title+" のアウトライン", "", "outline:"+h.Title, min(360, width-240), func() { a.outlineBreadcrumb(tab) })
 			}
 		}
-		ui.Box().Style(s.Grow(1), s.Height(s.Fill)).DragWindow()
+		if !belowTabs {
+			ui.Box().Style(s.Grow(1), s.Height(s.Fill)).DragWindow()
+		}
 	})
 }
 
@@ -348,12 +409,22 @@ func (a *application) workspaceRows(entries []document.ProjectEntry, depth int, 
 			continue
 		}
 		b := &a.breadcrumb
-		ui.Row().Key(entry.Path).Style(s.Padding(0, 0, 0, float32(depth*14)), s.Height(28)).Children(func() {
-			label, mark := entry.Name+" を展開", "›"
+		ui.Row().Key(entry.Path).Style(s.Padding(0, 0, 0, float32(depth*14)), s.Height(28), s.Align(s.Center)).Children(func() {
+			label, icon := entry.Name+" を展開", "chevronRight"
 			if b.expanded[entry.Path] {
-				label, mark = entry.Name+" を折りたたむ", "⌄"
+				label, icon = entry.Name+" を折りたたむ", "chevronDown"
 			}
-			chromeButton(mark, label, 22, 28, len(entry.Children) == 0).OnClick(func() {
+			toggle := panelButton(label, 22, 28, len(entry.Children) == 0).
+				Expanded(b.expanded[entry.Path]).
+				Style(
+					s.Radius(4), s.TextColor(s.Palette.TextMuted),
+					s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)),
+					s.Pressed(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)),
+					s.Disabled(s.Opacity(.35)),
+				)
+			toggle.Children(func() {
+				ui.Icon(writingIcons[icon]).Style(s.Width(12), s.Height(12), s.NoShrink(true))
+			}).OnClick(func() {
 				if b.expanded == nil {
 					b.expanded = make(map[string]bool)
 				}
@@ -416,7 +487,14 @@ func (a *application) folderBreadcrumb(anchor string) {
 		if !samePath(path, anchor) {
 			ui.Row().Style(s.Height(28), s.Gap(5), s.Align(s.Center)).Children(func() {
 				parent := filepath.Dir(path)
-				chromeButton("‹", filepath.Base(parent)+" に戻る", 25, 26, false).OnClick(func() {
+				backBtn := panelButton(filepath.Base(parent)+" に戻る", 25, 26, false).Style(
+					s.Radius(4), s.TextColor(s.Palette.TextMuted),
+					s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)),
+					s.Pressed(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)),
+				)
+				backBtn.Children(func() {
+					ui.Icon(writingIcons["back"]).Style(s.Width(13), s.Height(13), s.NoShrink(true))
+				}).OnClick(func() {
 					b.folder = parent
 					bumpNav()
 				})

@@ -201,6 +201,9 @@ func (a *application) setProject(project *document.Project) {
 		a.loadTreeCollapse(project)
 	}
 	a.project, a.status = project, ""
+	if a.textTemplates.root != project.LibraryRoot {
+		a.loadTextTemplates()
+	}
 	a.libraryDisplayName = ""
 	if project.LibraryRoot != "" {
 		a.libraryDisplayName = document.LibraryName(project.LibraryRoot)
@@ -377,7 +380,13 @@ func (a *application) detachTab(tab *manuscriptTab, index int) {
 		}
 	}
 	if tab != a.active {
-		a.bumpTabs()
+		split := a.split
+		a.dropStaleSplit()
+		if split != a.split {
+			a.bumpApp()
+		} else {
+			a.bumpTabs()
+		}
 		return
 	}
 	a.active, a.revealTab = nil, nil

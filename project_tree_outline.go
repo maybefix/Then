@@ -93,7 +93,7 @@ func (a *application) fileTreeHeadingList(data treeRow, headings []notation.Head
 func (a *application) fileTreeHeading(path string, heading notation.Heading, indent float32, depth int,
 	selected, children, collapsed, disabled bool) {
 	c := ui.Current()
-	t, colors := c.Theme(), panelTheme()
+	t, colors := c.Theme(), a.workspacePanelColors()
 	headingKey := outlineHeadingKey{heading.Line, heading.Level, heading.Title}
 	location := headingLocation{path, headingKey}
 	chosen := slices.Contains(a.selectedTreeHeadings, location)
@@ -103,6 +103,7 @@ func (a *application) fileTreeHeading(path string, heading notation.Heading, ind
 	}
 	ui.Box().Key(headingKey).Style(boxAttrs...).Children(func() {
 		label := fmt.Sprintf("H%d %s、%d行目", heading.Level, heading.Title, heading.Line+1)
+		inverted := (selected || chosen) && a.palette.def.tuiFrame && !a.palette.defaultFolio
 		rowAttrs := []s.Attr{
 			s.Width(s.Fill), s.Height(s.Fill), s.Padding(0, 59, 0, indent), s.Gap(5),
 			s.Align(s.Center), s.Justify(s.Start),
@@ -114,6 +115,8 @@ func (a *application) fileTreeHeading(path string, heading notation.Heading, ind
 			} else {
 				rowAttrs = append(rowAttrs, s.TextColor(s.Palette.TextMuted), s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)))
 			}
+		} else if inverted {
+			rowAttrs = append(rowAttrs, s.TextColor(t.AccentText), s.Background(t.Accent))
 		} else if selected || chosen {
 			rowAttrs = append(rowAttrs, s.TextColor(colors.accentStrong), s.Background(t.Accent.Alpha(.09).Over(t.Background)))
 		} else {
@@ -135,9 +138,17 @@ func (a *application) fileTreeHeading(path string, heading notation.Heading, ind
 			a.headingDropZone(row, location)
 		}
 		row.Children(func() {
-			ui.Text("#").Style(s.FontSize(10), s.Width(17), s.NoShrink(true), s.TextColor(colors.faint)).Role(ui.RoleNone)
+			hashInk := colors.faint
+			if inverted {
+				hashInk = t.AccentText
+			}
+			ui.Text("#").Style(s.FontSize(10), s.Width(17), s.NoShrink(true), s.TextColor(hashInk)).Role(ui.RoleNone)
 			ui.Text(heading.Title).Style(s.FontSize(11), s.MinWidth(0), s.Grow(1), s.SingleLine(true), s.Ellipsis("…")).Role(ui.RoleNone)
-			treeCount(heading.SectionCount)
+			if inverted {
+				treeCount(heading.SectionCount).Style(s.TextColor(t.AccentText))
+			} else {
+				treeCount(heading.SectionCount)
+			}
 		}).OnClick(func() {
 			if ui.Current().Modifiers()&(ui.Ctrl|ui.Super) != 0 {
 				if i := slices.Index(a.selectedTreeHeadings, location); i >= 0 {

@@ -7,17 +7,20 @@ import (
 	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/editor"
+	"thennative/internal/notation"
 )
 
 const insertTableLabel = "表を挿入"
 
 type tablePaletteState struct {
-	open, insert  bool
-	tab           *manuscriptTab
-	text          ui.TextSnapshot
-	query         string
-	selected      int
-	columns, rows string
+	open, insert   bool
+	textTemplates  bool
+	templateTarget textTemplateTarget
+	tab            *manuscriptTab
+	text           ui.TextSnapshot
+	query          string
+	selected       int
+	columns, rows  string
 }
 
 func (a *application) openTablePalette() {
@@ -25,7 +28,7 @@ func (a *application) openTablePalette() {
 	if tab == nil || a.checkpoints.studio != nil || a.exportStudio != nil || a.home.canvas || a.corkboard.open || tab.editor.Composing() {
 		return
 	}
-	a.tablePalette = tablePaletteState{open: true, tab: tab, text: tab.editor.Text(), columns: "3列", rows: "3行"}
+	a.tablePalette = tablePaletteState{open: true, tab: tab, text: tab.editor.Text(), templateTarget: captureTextTemplateTarget(tab), columns: "3列", rows: "3行"}
 	a.bumpModals()
 }
 
@@ -73,7 +76,16 @@ func (a *application) tablePaletteView() {
 					return mygostyle.Edges{Top: size.Get().Height * .12, Right: 16, Left: 16}
 				}),
 			)
-			panel.Key("command palette").Label("コマンドパレット").Style(
+			paletteKey, filterKey := "command palette", "command filter"
+			paletteTitle, filterLabel, placeholder, emptyLabel := "コマンドパレット", "コマンド検索", "コマンドを検索…", "一致するコマンドがありません"
+			if s.textTemplates {
+				paletteKey, filterKey = "text template palette", "text template filter"
+				paletteTitle, filterLabel, placeholder, emptyLabel = insertTextTemplateLabel, "文章テンプレートを検索", "タイトル・本文・フォルダーを検索…", "一致する文章テンプレートがありません"
+				if len(a.textTemplates.data.Entries) == 0 {
+					emptyLabel = "文章テンプレートがありません"
+				}
+			}
+			panel.Key(paletteKey).Label(paletteTitle).Style(
 				mygostyle.Width(520),
 				mygostyle.MaxWidth(func() float32 { return max(0, size.Get().Width-32) }),
 				mygostyle.MaxHeight(func() float32 { return size.Get().Height * .6 }),
@@ -89,133 +101,199 @@ func (a *application) tablePaletteView() {
 			// app, a command that does not act on the body.
 			type command struct {
 				label, hint, alignment string
+				subtitle, searchText   string
+				id                     string
 				run                    func(*editor.Editor)
 				app                    func()
 				stay                   bool   // an app command that leaves the body in front
 				reason                 string // why it is disabled
 			}
-			column, inTable := s.tab.editor.TableColumn()
-			wrap := ""
-			if !s.tab.editor.CanWrapInline() {
-				wrap = "単一行の範囲を選択してください"
-			}
-			table := ""
-			if !inTable {
-				table = "表のセルにカーソルを置いてください"
-			}
-			project := ""
-			if a.project == nil {
-				project = "プロジェクトを開いてください"
-			}
-			comments := "コメントを表示する"
-			if a.settings.showComments {
-				comments = "コメントを非表示にする"
-			}
-			hint := "列の配置"
-			if inTable {
-				hint = fmt.Sprintf("%d列目", column)
-			}
-			// Then's paletteCommands.ts, in its order.
-			all := []command{
-				{label: insertTableLabel + "…", hint: "行数・列数を指定"},
-				{label: "表：この列を開始揃え（横書き：左／縦書き：上）", hint: hint, alignment: "start", reason: table},
-				{label: "表：この列を中央揃え", hint: hint, alignment: "center", reason: table},
-				{label: "表：この列を終了揃え（横書き：右／縦書き：下）", hint: hint, alignment: "end", reason: table},
-				{label: "行をコメントにする／戻す", hint: "Ctrl+/", run: (*editor.Editor).ToggleLineComments},
-				{label: comments, hint: "Ctrl+Shift+/", app: func() {
-					a.settings.showComments = !a.settings.showComments
-					a.applyAllEditorSettings()
-					a.bumpApp()
-				}, stay: true},
-				{label: "太字", hint: "Ctrl+B", run: (*editor.Editor).ToggleBold},
-				{label: "圏点（傍点）", hint: "Ctrl+I", run: func(e *editor.Editor) { e.ToggleEmphasis(false) }, reason: wrap},
-				{label: "今の状態を保存点にする", hint: "Ctrl+Shift+S", app: a.quickCheckpoint, stay: true, reason: project},
-				{label: "チェックポイントを開く", hint: "チェックポイント", app: func() { a.openCheckpointStudio("") }, reason: project},
-				{label: "ルビ…", hint: "[本文(rb,ルビ)]", run: (*editor.Editor).RequestRuby, reason: wrap},
-				{label: "縦中横", hint: "[本文(tcy)]", run: (*editor.Editor).ToggleTcy, reason: wrap},
-			}
-			for level := 1; level <= 6; level++ {
-				lvl := level
-				all = append(all, command{label: fmt.Sprintf("見出し%d", lvl), hint: fmt.Sprintf("Ctrl+%d", lvl),
-					run: func(e *editor.Editor) { e.SetHeading(lvl) }})
-			}
-			prevEntry, nextEntry, hasPrev, hasNext := a.adjacentManuscripts(s.tab.file.Path)
-			prevReason, prevHint := "", "Alt+PageUp"
-			if !hasPrev {
-				prevReason = "前の原稿はありません"
+			var all []command
+			if s.textTemplates {
+				root, target := a.textTemplates.root, s.templateTarget
+				for _, entry := range textTemplateOrderedEntries(a.textTemplates.data) {
+					entry := entry
+					all = append(all, command{
+						id:         entry.ID,
+						label:      entry.Title,
+						subtitle:   textTemplateSnippet(entry.Body),
+						searchText: entry.Body,
+						hint:       textTemplateFolderLabel(entry.Folder),
+						app: func() {
+							a.insertTextTemplate(root, target, entry)
+						},
+					})
+				}
 			} else {
-				prevHint = prevEntry.Name + " · Alt+PageUp"
-			}
-			nextReason, nextHint := "", "Alt+PageDown"
-			if !hasNext {
-				nextReason = "次の原稿はありません"
-			} else {
-				nextHint = nextEntry.Name + " · Alt+PageDown"
-			}
-			all = append(all,
-				command{label: "見出しを解除", hint: "Ctrl+0", run: func(e *editor.Editor) { e.SetHeading(0) }},
-				command{label: "文章方向…", hint: "[(al:start|center|end)]", run: (*editor.Editor).RequestDirection},
-				command{label: "記法をクリア", run: (*editor.Editor).ClearNotation},
-				command{label: "原稿を整える…", hint: "字下げ・！？の後の空き", run: (*editor.Editor).RequestTidy},
-				command{label: "前の原稿を開く", hint: prevHint, app: func() { a.openAdjacentManuscript(a.active, prevEntry.Path) }, reason: prevReason},
-				command{label: "次の原稿を開く", hint: nextHint, app: func() { a.openAdjacentManuscript(a.active, nextEntry.Path) }, reason: nextReason},
-				command{label: "同じファイルを並べて表示", hint: "同一ファイル分割", app: func() { a.openSameFileSplit(a.active) }, stay: true},
-				command{label: "連続編集を開く", hint: "フォルダー内の原稿を連続表示", app: func() { a.openContinuousMode("") }, reason: project},
-				command{label: "アイデアに投稿…", hint: "Ctrl+Alt+I", app: a.openQuickIdea, reason: project},
-				command{label: "Idea Board を開く", hint: "Ctrl+Alt+B", app: a.openCanvas, reason: project},
-				command{label: "別のプロジェクトを開く...", hint: "プロジェクト", app: a.openProject})
-			if a.splitActive() {
+				column, inTable := s.tab.editor.TableColumn()
+				wrap := ""
+				if !s.tab.editor.CanWrapInline() {
+					wrap = "単一行の範囲を選択してください"
+				}
+				table := ""
+				if !inTable {
+					table = "表のセルにカーソルを置いてください"
+				}
+				project := ""
+				if a.project == nil {
+					project = "プロジェクトを開いてください"
+				}
+				comments := "コメントを表示する"
+				if a.settings.showComments {
+					comments = "コメントを非表示にする"
+				}
+				sidenoteLabel := "側注モードを有効にする"
+				if a.settings.sidenoteMode {
+					sidenoteLabel = "側注モードを無効にする"
+				}
+				hint := "列の配置"
+				if inTable {
+					hint = fmt.Sprintf("%d列目", column)
+				}
+				// Then's paletteCommands.ts, in its order.
+				all = []command{
+					{label: insertTableLabel + "…", hint: "行数・列数を指定"},
+					{label: "表：この列を開始揃え（横書き：左／縦書き：上）", hint: hint, alignment: "start", reason: table},
+					{label: "表：この列を中央揃え", hint: hint, alignment: "center", reason: table},
+					{label: "表：この列を終了揃え（横書き：右／縦書き：下）", hint: hint, alignment: "end", reason: table},
+					{label: "行をコメントにする／戻す", hint: "Ctrl+/", run: (*editor.Editor).ToggleLineComments},
+					{label: comments, hint: "Ctrl+Shift+/", app: func() {
+						a.settings.showComments = !a.settings.showComments
+						a.applyAllEditorSettings()
+						a.bumpApp()
+					}, stay: true},
+					{label: "太字", hint: "Ctrl+B", run: (*editor.Editor).ToggleBold},
+					{label: "圏点（傍点）", hint: "Ctrl+I", run: func(e *editor.Editor) { e.ToggleEmphasis(false) }, reason: wrap},
+					{label: "今の状態を保存点にする", hint: "Ctrl+Shift+S", app: a.quickCheckpoint, stay: true, reason: project},
+					{label: "チェックポイントを開く", hint: "チェックポイント", app: func() { a.openCheckpointStudio("") }, reason: project},
+					{label: "ルビ…", hint: "[本文(rb,ルビ)]", run: (*editor.Editor).RequestRuby, reason: wrap},
+					{label: "縦中横", hint: "[本文(tcy)]", run: (*editor.Editor).ToggleTcy, reason: wrap},
+					{label: "脚注を挿入", hint: "[^1]", searchText: "footnote 脚注", run: (*editor.Editor).InsertFootnote},
+					{label: "脚注番号を振り直す", hint: "[^1], [^2]…", searchText: "footnote renumber 脚注 番号 振り直し", run: (*editor.Editor).RenumberFootnotes},
+					{label: sidenoteLabel, hint: "側注モード", searchText: "sidenote footnote 側注 脚注", app: func() {
+						a.settings.sidenoteMode = !a.settings.sidenoteMode
+						a.applyAllEditorSettings()
+						a.storeWritingSettings()
+						a.bumpApp()
+					}, stay: true},
+					{label: "改ページを挿入", hint: notation.PageBreakMark, run: (*editor.Editor).InsertPageBreak},
+				}
+				if fnID, isDef, ok := s.tab.editor.FootnoteAtCaret(); ok {
+					id := fnID
+					if isDef {
+						all = append(all, command{label: "脚注の参照位置へ移動", hint: "[^" + id + "]", run: func(e *editor.Editor) { e.JumpToFootnoteReference(id) }})
+					} else {
+						all = append(all, command{label: "対応する脚注へ移動", hint: "[^" + id + "]", run: func(e *editor.Editor) { e.JumpToFootnote(id) }})
+					}
+					all = append(all, command{label: "この脚注を削除", hint: "[^" + id + "]", searchText: "footnote delete 脚注 削除", run: func(e *editor.Editor) { e.DeleteFootnote(id) }})
+				}
+				for level := 1; level <= 6; level++ {
+					lvl := level
+					all = append(all, command{label: fmt.Sprintf("見出し%d", lvl), hint: fmt.Sprintf("Ctrl+%d", lvl),
+						run: func(e *editor.Editor) { e.SetHeading(lvl) }})
+				}
+				prevEntry, nextEntry, hasPrev, hasNext := a.adjacentManuscripts(s.tab.file.Path)
+				prevReason, prevHint := "", "Alt+PageUp"
+				if !hasPrev {
+					prevReason = "前の原稿はありません"
+				} else {
+					prevHint = prevEntry.Name + " · Alt+PageUp"
+				}
+				nextReason, nextHint := "", "Alt+PageDown"
+				if !hasNext {
+					nextReason = "次の原稿はありません"
+				} else {
+					nextHint = nextEntry.Name + " · Alt+PageDown"
+				}
 				all = append(all,
-					command{label: "左右のペインを入れ替える", hint: "分割表示", app: a.swapDocumentPanes, stay: true},
-					command{label: "分割表示を解除", hint: "分割表示", app: a.closeDocumentSplit, stay: true})
-			}
-			// The works opened lately, without the one open now; a library
-			// itself is opened as one.
-			for _, record := range a.state.RecentWorkspaces {
-				if a.project != nil && samePath(record.Path, a.project.Path) {
-					continue
+					command{label: "見出しを解除", hint: "Ctrl+0", run: func(e *editor.Editor) { e.SetHeading(0) }},
+					command{label: "文章方向…", hint: "[(al:start|center|end)]", run: (*editor.Editor).RequestDirection},
+					command{label: "記法をクリア", run: (*editor.Editor).ClearNotation},
+					command{label: "原稿を整える…", hint: "字下げ・！？の後の空き", run: (*editor.Editor).RequestTidy},
+					command{label: "前の原稿を開く", hint: prevHint, app: func() { a.openAdjacentManuscript(a.active, prevEntry.Path) }, reason: prevReason},
+					command{label: "次の原稿を開く", hint: nextHint, app: func() { a.openAdjacentManuscript(a.active, nextEntry.Path) }, reason: nextReason},
+					command{label: "同じファイルを並べて表示", hint: "同一ファイル分割", app: func() { a.openSameFileSplit(a.active) }, stay: true},
+					command{label: "連続編集を開く", hint: "フォルダー内の原稿を連続表示", app: func() { a.openContinuousMode("") }, reason: project},
+					command{label: "アイデアに投稿…", hint: "Ctrl+Alt+I", app: a.openQuickIdea, reason: project},
+					command{label: "Idea Board を開く", hint: "Ctrl+Alt+B", app: a.openCanvas, reason: project},
+					command{label: "別のプロジェクトを開く...", hint: "プロジェクト", app: a.openProject})
+				if a.splitActive() {
+					all = append(all,
+						command{label: "左右のペインを入れ替える", hint: "分割表示", app: a.swapDocumentPanes, stay: true},
+						command{label: "分割表示を解除", hint: "分割表示", app: a.closeDocumentSplit, stay: true})
 				}
-				kind := "プロジェクト"
-				if record.Library != nil && record.Library.Role == "root" {
-					kind = "ライブラリ"
-				}
-				path, recHint := record.Path, kind
-				if a.showWorkspacePaths() {
-					recHint = path
-				}
-				all = append(all, command{label: kind + "を開く: " + record.Name, hint: recHint, app: func() { a.openWorkspace(path) }})
-			}
-			all = append(all, command{
-				label: "Tauri 版 Then から引き継ぐ…",
-				hint:  "設定・履歴",
-				app:   func() { a.openTauriMigration(false) },
-			})
-			// Then's paletteCommands.ts: plugin manager and registered plugin commands.
-			all = append(all, command{
-				label: "プラグインを管理…",
-				hint:  fmt.Sprintf("%d個を有効", a.enabledNativePluginCount()),
-				app:   a.openPluginManager,
-			})
-			for _, rc := range a.plugins.commands {
-				cmd := rc.cmd
-				cmdHint := cmd.Keybinding
-				if cmdHint == "" {
-					cmdHint = cmd.PluginID
+				// The works opened lately, without the one open now; a library
+				// itself is opened as one.
+				for _, record := range a.state.RecentWorkspaces {
+					if a.project != nil && samePath(record.Path, a.project.Path) {
+						continue
+					}
+					kind := "プロジェクト"
+					if record.Library != nil && record.Library.Role == "root" {
+						kind = "ライブラリ"
+					}
+					path, recHint := record.Path, kind
+					if a.showWorkspacePaths() {
+						recHint = path
+					}
+					all = append(all, command{label: kind + "を開く: " + record.Name, hint: recHint, app: func() { a.openWorkspace(path) }})
 				}
 				all = append(all, command{
-					label: cmd.Title,
-					hint:  cmdHint,
-					app: func() {
-						a.executePluginCommand(cmd.PluginID, cmd.ID)
-					},
+					label: "Tauri 版 Then から引き継ぐ…",
+					hint:  "設定・履歴",
+					app:   func() { a.openTauriMigration(false) },
 				})
+				// Then's paletteCommands.ts: plugin manager and registered plugin commands.
+				all = append(all, command{
+					label: "プラグインを管理…",
+					hint:  fmt.Sprintf("%d個を有効", a.enabledNativePluginCount()),
+					app:   a.openPluginManager,
+				})
+				for _, rc := range a.plugins.commands {
+					cmd := rc.cmd
+					cmdHint := cmd.Keybinding
+					if cmdHint == "" {
+						cmdHint = cmd.PluginID
+					}
+					all = append(all, command{
+						label: cmd.Title,
+						hint:  cmdHint,
+						app: func() {
+							a.executePluginCommand(cmd.PluginID, cmd.ID)
+						},
+					})
+				}
+				libraryReason := ""
+				if a.textTemplateLibrary() == "" {
+					libraryReason = textTemplateNeedsLibrary
+				}
+				selectionReason := libraryReason
+				if selectionReason == "" && strings.TrimSpace(s.tab.editor.SelectedText()) == "" {
+					selectionReason = "登録する文章を選択してください"
+				}
+				target := s.templateTarget
+				all = append(all,
+					command{label: insertTextTemplateLabel + "…", reason: libraryReason, app: func() {
+						a.loadTextTemplates()
+						if a.textTemplates.err != nil {
+							a.showToast(a.textTemplates.err.Error())
+							a.focusManuscript()
+							return
+						}
+						*s = tablePaletteState{open: true, textTemplates: true, templateTarget: target, tab: target.tab, text: target.text}
+					}},
+					command{label: saveTextTemplateLabel + "…", reason: selectionReason, app: a.registerSelectedTextTemplate},
+					command{label: "文章テンプレートパネルを開く", app: func() { a.openPanel(&a.panels.textTemplates) }, stay: true},
+				)
 			}
 
 			filterCommands := func(raw string) []command {
 				var commands []command
 				query := strings.ToLower(raw)
 				for _, cmd := range all {
-					if strings.Contains(strings.ToLower(cmd.label), query) || strings.Contains(strings.ToLower(cmd.hint), query) {
+					if strings.Contains(strings.ToLower(cmd.label), query) ||
+						strings.Contains(strings.ToLower(cmd.hint), query) ||
+						(cmd.searchText != "" && strings.Contains(strings.ToLower(cmd.searchText), query)) {
 						commands = append(commands, cmd)
 					}
 				}
@@ -244,7 +322,9 @@ func (a *application) tablePaletteView() {
 					tab := s.tab
 					*s = tablePaletteState{}
 					cmd.run(tab.editor)
-					if !a.notation.open && !a.tidy.open {
+					if tab.editor.SidenoteFocusActive() {
+						tab.editor.RequestSidenoteFocus()
+					} else if !a.notation.open && !a.tidy.open {
 						tab.editor.Focus()
 					}
 					a.bumpModals()
@@ -288,7 +368,7 @@ func (a *application) tablePaletteView() {
 			}
 
 			filter := ui.TextInputBase(querySig).
-				Placeholder("コマンドを検索…").
+				Placeholder(placeholder).
 				OnSubmit(submitCurrent).
 				OnTextKey(func(k ui.TextKey) bool {
 					if k.Mods != 0 {
@@ -304,7 +384,7 @@ func (a *application) tablePaletteView() {
 					}
 					return false
 				})
-			filter.Key("command filter").Label("コマンド検索").
+			filter.Key(filterKey).Label(filterLabel).
 				Style(mygostyle.Width(mygostyle.Fill), mygostyle.FontSize(15), mygostyle.Padding(14, 16, 14, 16), mygostyle.BorderColor(mygostyle.Palette.
 					Border), mygostyle.BorderWidth(0, 0, 1, 0)).AutoFocus()
 
@@ -315,7 +395,7 @@ func (a *application) tablePaletteView() {
 			ui.Dynamic(func() {
 				commands := filterCommands(querySig.Get())
 				if len(commands) == 0 {
-					ui.Text("一致するコマンドがありません").Style(mygostyle.FontSize(13), mygostyle.TextColor(mygostyle.Palette.TextMuted), mygostyle.Width(mygostyle.Fill), mygostyle.TextAlign(mygostyle.Center), mygostyle.Padding(18, 16, 18, 16)).Role(ui.RoleStatus)
+					ui.Text(emptyLabel).Style(mygostyle.FontSize(13), mygostyle.TextColor(mygostyle.Palette.TextMuted), mygostyle.Width(mygostyle.Fill), mygostyle.TextAlign(mygostyle.Center), mygostyle.Padding(18, 16, 18, 16)).Role(ui.RoleStatus)
 					return
 				}
 				clamped := func() int {
@@ -331,7 +411,11 @@ func (a *application) tablePaletteView() {
 				ui.ScrollView().Key("command list").Style(mygostyle.Shrink(1), mygostyle.MinHeight(0), mygostyle.Padding(6)).Role(ui.RoleList).Label("コマンド").Children(func() {
 					for i, cmd := range commands {
 						idx, c := i, cmd
-						item := ui.ButtonBase().Key(c.label).Role(ui.RoleButton).Label(c.label).Description(c.reason).
+						key := c.label
+						if c.id != "" {
+							key = c.id
+						}
+						item := ui.ButtonBase().Key(key).Role(ui.RoleButton).Label(c.label).Description(c.reason).
 							Tooltip(c.hint).Disabled(c.reason != "").
 							Checked(func() bool { return clamped() == idx }).
 							Style(
@@ -357,6 +441,8 @@ func (a *application) tablePaletteView() {
 								ui.Text(c.label).Style(mygostyle.FontSize(14), mygostyle.TextColor(ink), mygostyle.SingleLine(true), mygostyle.Ellipsis("…")).Role(ui.RoleNone)
 								if c.reason != "" {
 									ui.Text(c.reason).Style(mygostyle.FontSize(12), mygostyle.TextColor(ink)).Role(ui.RoleNone)
+								} else if c.subtitle != "" {
+									ui.Text(c.subtitle).Style(mygostyle.FontSize(12), mygostyle.TextColor(mygostyle.Palette.TextMuted), mygostyle.SingleLine(true), mygostyle.Ellipsis("…")).Role(ui.RoleNone)
 								}
 							})
 							if c.hint != "" {

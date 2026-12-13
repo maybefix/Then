@@ -468,6 +468,9 @@ func (a *application) syncContinuousSectionSettings() {
 			a.activateBodyLink(tabRef, link)
 		})
 		tab.editor.SetImages(tab.file.Path, a.editorImage)
+		tab.editor.SetExtraContextMenu(func(m *ui.Menu) {
+			a.populateEditorTextTemplateMenu(m, tabRef.editor)
+		})
 		tab.editor.SetPluginSelectionMenu(pluginItems)
 	}
 	if !a.focusMode && a.palette.floatingCard && a.palette.def.radiusCard > 0 {
@@ -601,6 +604,9 @@ func (a *application) continuousView(width float32) {
 					applyThemeShadow(cardShell, a.palette.def.shadowCard)
 					if a.palette.cardBorderWidth > 0 {
 						cardShell.Style(style.BorderWidth(a.palette.cardBorderWidth), style.BorderColor(style.Palette.Border))
+					}
+					if a.palette.def.tui {
+						cardShell.Style(style.FocusWithin(style.BorderColor(style.Palette.Accent)))
 					}
 					cardShell.Children(func() {
 						ui.Column().Key("continuous card").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill), style.Radius(cardRadius), style.Overflow(style.Clip)).Children(func() {

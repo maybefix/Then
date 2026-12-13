@@ -606,11 +606,11 @@ func (a *application) studioFileCard(f document.FileDiff, index int, labels stud
 				style.Hover(style.Background(style.Palette.SurfaceHover)),
 			)
 			toggle.Children(func() {
-				mark := "›"
+				chevron := "chevronRight"
 				if open {
-					mark = "⌄"
+					chevron = "chevronDown"
 				}
-				ui.Text(mark).Style(style.FontSize(14), style.Width(14), style.TextColor(style.Palette.TextMuted)).Role(ui.RoleNone)
+				ui.Icon(writingIcons[chevron]).Style(style.Width(13), style.Height(13), style.NoShrink(true), style.TextColor(style.Palette.TextMuted))
 				ui.Text(f.Name).Style(style.FontSize(14), style.FontWeight(700), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1)).Role(ui.RoleNone)
 				if f.Folder != "" {
 					ui.Text(f.Folder).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0), style.Shrink(1)).Role(ui.RoleNone)
@@ -781,11 +781,11 @@ func (a *application) studioOrderCard(changes []document.OrderChange, index int,
 				style.Hover(style.Background(style.Palette.SurfaceHover)),
 			)
 			toggle.Children(func() {
-				mark := "›"
+				chevron := "chevronRight"
 				if open {
-					mark = "⌄"
+					chevron = "chevronDown"
 				}
-				ui.Text(mark).Style(style.FontSize(14), style.Width(14), style.TextColor(style.Palette.TextMuted)).Role(ui.RoleNone)
+				ui.Icon(writingIcons[chevron]).Style(style.Width(13), style.Height(13), style.NoShrink(true), style.TextColor(style.Palette.TextMuted))
 				ui.Text("フォルダの並び順").Style(style.FontSize(14), style.FontWeight(700)).Role(ui.RoleNone)
 				ui.Text("並び順").Style(style.FontSize(11), style.FontWeight(650), style.Padding(2, 8), style.Radius(10), style.Background(p.strong)).Role(ui.RoleNone)
 			}).OnClick(func() { s.open["order"] = !open; a.bumpScreen() })
@@ -1133,7 +1133,7 @@ func (a *application) checkpointItem(cp document.Checkpoint, disabled bool) {
 }
 
 // checkpointStatus is the status bar's CheckpointStatus.
-func (a *application) checkpointStatus() {
+func (a *application) checkpointStatus(joined bool) {
 	if !a.showCheckpointStatus() {
 		return
 	}
@@ -1150,15 +1150,21 @@ func (a *application) checkpointStatus() {
 			return tooltip
 		}).
 		Style(
-			style.Height(20), style.Padding(0, 6), style.Radius(4), style.NoShrink(true),
+			style.Height(20), style.Padding(0, 5), style.Gap(4), style.Align(style.Center), style.Radius(4), style.NoShrink(true),
 			style.Hover(style.Background(style.Palette.SurfaceHover)),
 		)
+	if joined {
+		b.Style(style.NoShrink(false), style.Shrink(1), style.MinWidth(0), style.Overflow(style.Clip))
+	}
 	b.Children(func() {
+		if !joined {
+			panelIcon("checkpoint", 13, style.Palette.TextMuted)
+		}
 		ui.Text(func() string {
 			_ = a.ui.status.Get()
 			label, _, _ := a.checkpointStatusLabel()
 			return label
-		}).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.SingleLine(true)).Role(ui.RoleNone)
+		}).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0)).Role(ui.RoleNone)
 	}).OnClick(func() {
 		_, _, latest := a.checkpointStatusLabel()
 		if latest == nil {

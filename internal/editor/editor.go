@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
 	"thennative/internal/metrics"
+	"thennative/internal/notation"
 	"thennative/internal/platform"
 	"thennative/internal/vertical"
 )
@@ -22,74 +23,84 @@ type editorViewMode struct {
 }
 
 type Editor struct {
-	doc                *document.Document
-	layout             vertical.Layout
-	geometry           vertical.Geometry
-	pages              pageView
-	scroll             scrollState
-	glyphs             glyphCache
-	headingGlyphs      [6]glyphCache
-	headingBoldGlyphs  [6]glyphCache
-	boldGlyphs         glyphCache
-	monoGlyphs         glyphCache
-	colorizeQuotes     bool
-	manuscript         *Manuscript
-	images             imageHover
-	highlightLine      bool
-	lineBreakMarks     bool
-	lineRules          bool
-	transparentBg      bool
-	scrollbarInset     float32
-	gutterRight        bool
-	gutterBottom       bool
-	paneWidth          float32
-	paneHeight         float32
-	narrow             map[clusterFace]float32 // em widths of narrow clusters
-	rubyGlyphs         glyphCache
-	tcyGlyphs          [tcyKinds]glyphCache
-	marked             *composition
-	pending            *ui.TextInputRange
-	upstream, dragging bool
-	dragStart          document.Selection
-	dragUpstream       bool
-	tableColumn        int
-	dragTableColumn    int
-	preferredRow       int
-	canvas             ui.Element
-	scrollbarEl        ui.Element
-	ctx                *ui.Context
-	viewMode           *ui.Signal[editorViewMode]
-	pageSig            *ui.Signal[[2]int]
-	suggestSig         *ui.Signal[uint64]
-	imageSig           *ui.Signal[uint64]
-	focusRequested     bool
-	revealAfterResize  bool
-	pendingView        *ViewportState
-	typewriterGuide    bool
-	hadFocus, passive  bool
-	gainedFocus        bool
-	stats              metrics.Sample
-	links              editorLinks
-	linePress          linkPress
-	notice             string // a toast for the app, see TakeNotice
-	notationRequest    *NotationRequest
-	tidyRequest        *TidyRequest
-	pluginMenuItems    []PluginMenuItem
-	shared             *sharedDoc
-	syncedText         ui.TextSnapshot
-	peerSel            document.Selection
-	peerUpstream       bool
-	peerTableCol       int
-	continuousMode     bool
-	onBoundaryMove     func(delta, preferredRow int)
-	onReveal           func(smooth bool)
-	onRepaint          func()
-	OnChange           func()
-	OnCursorChange     func()
-	OnScrollChange     func()
-	OnFocusChange      func(bool)
-	OnNotice           func(string)
-	OnRequest          func()
+	doc                  *document.Document
+	layout               vertical.Layout
+	geometry             vertical.Geometry
+	pages                pageView
+	scroll               scrollState
+	glyphs               glyphCache
+	headingGlyphs        [6]glyphCache
+	headingBoldGlyphs    [6]glyphCache
+	boldGlyphs           glyphCache
+	monoGlyphs           glyphCache
+	colorizeQuotes       bool
+	manuscript           *Manuscript
+	images               imageHover
+	highlightLine        bool
+	lineBreakMarks       bool
+	lineRules            bool
+	transparentBg        bool
+	scrollbarInset       float32
+	gutterRight          bool
+	gutterBottom         bool
+	paneWidth            float32
+	paneHeight           float32
+	narrow               map[clusterFace]float32 // em widths of narrow clusters
+	rubyGlyphs           glyphCache
+	tcyGlyphs            [tcyKinds]glyphCache
+	sidenoteGlyphs       glyphCache
+	sidenoteBoldGlyphs   glyphCache
+	sidenoteMonoGlyphs   glyphCache
+	sidenoteRubyGlyphs   glyphCache
+	sidenoteTcyGlyphs    [tcyKinds]glyphCache
+	sidenote             sidenoteState
+	sidenoteVisibleSig   *ui.Signal[bool]
+	sidenoteSizeSig      *ui.Signal[float32]
+	OnSidenoteSizeChange func(horizontal bool, size float32)
+	marked               *composition
+	pending              *ui.TextInputRange
+	upstream, dragging   bool
+	dragStart            document.Selection
+	dragUpstream         bool
+	tableColumn          int
+	dragTableColumn      int
+	preferredRow         int
+	canvas               ui.Element
+	scrollbarEl          ui.Element
+	ctx                  *ui.Context
+	viewMode             *ui.Signal[editorViewMode]
+	pageSig              *ui.Signal[[2]int]
+	suggestSig           *ui.Signal[uint64]
+	imageSig             *ui.Signal[uint64]
+	focusRequested       bool
+	revealAfterResize    bool
+	pendingView          *ViewportState
+	typewriterGuide      bool
+	hadFocus, passive    bool
+	gainedFocus          bool
+	stats                metrics.Sample
+	links                editorLinks
+	linePress            linkPress
+	notice               string // a toast for the app, see TakeNotice
+	notationRequest      *NotationRequest
+	tidyRequest          *TidyRequest
+	pluginMenuItems      []PluginMenuItem
+	extraContextMenu     func(*ui.Menu)
+	shared               *sharedDoc
+	syncedText           ui.TextSnapshot
+	peerSel              document.Selection
+	peerUpstream         bool
+	peerTableCol         int
+	continuousMode       bool
+	onBoundaryMove       func(delta, preferredRow int)
+	onReveal             func(smooth bool)
+	onRepaint            func()
+	OnChange             func()
+	OnCursorChange       func()
+	OnScrollChange       func()
+	OnFocusChange        func(bool)
+	OnNotice             func(string)
+	OnRequest            func()
 }
 
 type PluginMenuItem struct {
@@ -99,6 +110,10 @@ type PluginMenuItem struct {
 
 func (e *Editor) SetPluginSelectionMenu(items []PluginMenuItem) {
 	e.pluginMenuItems = items
+}
+
+func (e *Editor) SetExtraContextMenu(fn func(*ui.Menu)) {
+	e.extraContextMenu = fn
 }
 
 func New(text, family string, size float32) *Editor {
@@ -120,6 +135,9 @@ func (e *Editor) CommittedText() ui.TextSnapshot {
 	if e.marked != nil {
 		return e.marked.base.Text
 	}
+	if e.sidenote.marked != nil {
+		return e.sidenote.marked.base.Text
+	}
 	return e.Text()
 }
 func (e *Editor) ensureSignals() {
@@ -134,6 +152,12 @@ func (e *Editor) ensureSignals() {
 	}
 	if e.imageSig == nil {
 		e.imageSig = ui.NewSignal(uint64(0))
+	}
+	if e.sidenoteVisibleSig == nil {
+		e.sidenoteVisibleSig = ui.NewSignal(e.sidenoteVisible())
+	}
+	if e.sidenoteSizeSig == nil {
+		e.sidenoteSizeSig = ui.NewSignal(e.sidenoteDimension(e.geometry.Horizontal))
 	}
 }
 
@@ -175,6 +199,9 @@ func (e *Editor) repaint() {
 	if e.canvas.Valid() {
 		e.canvas.Repaint()
 	}
+	if e.sidenote.canvas.Valid() {
+		e.sidenote.canvas.Repaint()
+	}
 	if e.scrollbarEl.Valid() {
 		e.scrollbarEl.Repaint()
 	}
@@ -197,7 +224,7 @@ func (e *Editor) setNotice(msg string) {
 	}
 }
 
-func (e *Editor) Dirty() bool { return e.doc.Dirty() || e.marked != nil }
+func (e *Editor) Dirty() bool { return e.doc.Dirty() || e.marked != nil || e.sidenote.marked != nil }
 func (e *Editor) MarkSaved() {
 	e.pending = nil
 	e.doc.MarkSaved()
@@ -206,6 +233,7 @@ func (e *Editor) MarkSaved() {
 	}
 }
 func (e *Editor) Focus() {
+	e.sidenote.focusRequested = false
 	e.focusRequested = true
 	if e.canvas.Valid() {
 		e.focusRequested = false
@@ -237,11 +265,11 @@ func (e *Editor) Rename() {
 }
 
 // Composing reports an IME composition in progress.
-func (e *Editor) Composing() bool { return e.marked != nil }
+func (e *Editor) Composing() bool { return e.marked != nil || e.sidenote.marked != nil }
 
-// HasFocus reports whether the text field had the keyboard focus in the
-// last frame it was built.
-func (e *Editor) HasFocus() bool { return e.hadFocus }
+// HasFocus reports whether the text field (or its sidenote editor) had the
+// keyboard focus in the last frame it was built.
+func (e *Editor) HasFocus() bool { return e.hadFocus || e.sidenote.hadFocus }
 
 // GainedFocus reports whether the field took the focus in the last frame.
 func (e *Editor) GainedFocus() bool { return e.gainedFocus }
@@ -254,6 +282,22 @@ func (e *Editor) SetPassive(passive bool) { e.passive = passive }
 func (e *Editor) SelectedText() string {
 	start, end := e.doc.Range()
 	return e.Text().Slice(start, end)
+}
+
+func (e *Editor) SelectedCharacterCount(whitespace bool) int {
+	first, end := e.doc.Range()
+	text := e.Text()
+	count := notation.CountSelection(text.Slice(first, end), whitespace)
+	if first < end {
+		e.layout.PageBreakLines(text.LineAt(first), text.LineAt(end-1), func(line int) {
+			from, to := text.LineRange(line)
+			if to < text.Len() {
+				to++ // the directive's terminating newline
+			}
+			count -= notation.CountSelection(text.Slice(max(first, from), min(end, to)), whitespace)
+		})
+	}
+	return count
 }
 
 func (e *Editor) SelectedLength() int {
@@ -291,6 +335,10 @@ type ViewOptions struct {
 	// Manuscript is Then's manuscript paper (原稿用紙); nil is off.
 	Manuscript              *Manuscript
 	Paged, VerticalPageFlow bool
+	// Sidenote mode displays footnote definitions in an adjacent gutter.
+	SidenoteMode   bool
+	SidenoteWidth  float32
+	SidenoteHeight float32
 }
 
 // Manuscript is the paper's characters per line and lines per page and
@@ -304,7 +352,7 @@ func (e *Editor) SetViewOptions(options ViewOptions) {
 	e.syncShared()
 	e.scroll.follow = caretFollow{}
 	g := &e.geometry
-	preserveView := e.layout.HideComments != options.HideComments &&
+	preserveView := (e.layout.HideComments != options.HideComments || e.layout.HideFootnotes != options.SidenoteMode) &&
 		g.Horizontal == options.Horizontal && g.Paged == options.Paged &&
 		(!g.Paged || e.pages.vertical == options.VerticalPageFlow)
 	var caretBlock float32
@@ -326,6 +374,7 @@ func (e *Editor) SetViewOptions(options ViewOptions) {
 			e.headingBoldGlyphs[i].items = nil
 			e.headingBoldGlyphs[i].horizontal = options.Horizontal
 		}
+		e.syncSidenoteGlyphDirection(options.Horizontal)
 	}
 	g.Horizontal, g.LineNumbers = options.Horizontal, options.LineNumbers
 	if g.Paged != options.Paged {
@@ -366,6 +415,63 @@ func (e *Editor) SetViewOptions(options ViewOptions) {
 		}
 	}
 	e.layout.SetHideComments(options.HideComments)
+	prevSidenote := e.sidenote.enabled
+	e.sidenote.enabled = options.SidenoteMode
+	if options.SidenoteWidth > 0 {
+		e.sidenote.width = clampSidenoteWidth(options.SidenoteWidth)
+	}
+	if options.SidenoteHeight > 0 {
+		e.sidenote.height = clampSidenoteHeight(options.SidenoteHeight)
+	}
+	if options.SidenoteMode && !prevSidenote && e.marked == nil {
+		// Move body caret off a footnote definition line so it folds cleanly into the gutter.
+		text := e.Text()
+		sel := e.selection()
+		line := text.LineAt(sel.Caret)
+		if e.layout.IsFootnoteDefLine(line) {
+			target := -1
+			for next := line + 1; next < text.LineCount(); next++ {
+				if !e.layout.IsFootnoteDefLine(next) {
+					target, _ = text.LineRange(next)
+					break
+				}
+			}
+			if target < 0 {
+				for prev := line - 1; prev >= 0; prev-- {
+					if !e.layout.IsFootnoteDefLine(prev) {
+						_, target = text.LineRange(prev)
+						break
+					}
+				}
+			}
+			if target >= 0 {
+				if e.shared != nil && e.shared.owner != e {
+					e.peerSel = document.Selection{Anchor: target, Caret: target}
+					e.peerUpstream, e.peerTableCol = false, 0
+				} else {
+					e.doc.Anchor, e.doc.Caret = target, target
+				}
+			}
+		}
+		e.layout.SetOpenFootnote(-1)
+	} else if !options.SidenoteMode && prevSidenote {
+		// Returning from sidenote mode: if editing in the gutter, keep caret at that definition in body.
+		wasFocused := e.sidenote.hadFocus
+		activeID := e.sidenote.activeID
+		localCaret := e.sidenote.sel.Caret
+		e.sidenoteUnmarkText()
+		e.sidenote.hadFocus = false
+		e.sidenote.activeID = ""
+		if wasFocused && activeID != "" {
+			if entry := e.layout.Footnotes().ByID[activeID]; entry != nil && entry.Def != nil {
+				ls, le := e.Text().LineRange(entry.Def.Line)
+				idx := min(le, ls+entry.Def.PrefixRunes+localCaret)
+				e.doc.Anchor, e.doc.Caret = idx, idx
+			}
+			e.Focus()
+		}
+	}
+	e.layout.SetHideFootnotes(options.SidenoteMode && !e.continuousMode)
 	e.colorizeQuotes, e.highlightLine, e.lineBreakMarks, e.lineRules = options.ColorizeQuotes, options.HighlightLine, options.LineBreakMarks, options.LineRules
 	e.scroll.center = options.Typewriter && !g.Paged
 	e.scroll.smooth = options.SmoothTypewriter
@@ -382,6 +488,7 @@ func (e *Editor) SetViewOptions(options ViewOptions) {
 		e.revealImmediately()
 	}
 	e.syncViewMode()
+	e.syncSidenoteSignals()
 	e.repaint()
 }
 
@@ -389,6 +496,11 @@ func (e *Editor) Load(text string) {
 	e.claimSelection()
 	e.doc = document.New(text)
 	e.marked, e.pending = nil, nil
+	e.sidenote.marked, e.sidenote.pending = nil, nil
+	e.sidenote.activeID, e.sidenote.hoverID, e.sidenote.bodyHoverID = "", "", ""
+	e.sidenote.hadFocus = false
+	e.sidenote.sel = document.Selection{}
+	e.layout.SetOpenFootnote(-1)
 	e.links.suggest = linkSuggest{}
 	e.upstream, e.dragging, e.preferredRow = false, false, -1
 	e.tableColumn = 0
@@ -401,6 +513,7 @@ func (e *Editor) Load(text string) {
 	e.showSourceLine()
 	e.recordLayout(start, work)
 	e.revealImmediately()
+	e.syncSidenoteSignals()
 	if e.shared != nil {
 		e.syncedText = e.doc.Text()
 		for _, peer := range e.shared.peers {
@@ -450,6 +563,7 @@ func (e *Editor) SetFonts(family, headingFamily string, size float32) {
 		}
 		font.Size *= .5
 		e.rubyGlyphs = glyphCache{font: font, horizontal: e.geometry.Horizontal}
+		e.initSidenoteFonts(family, headingFamily, size)
 		e.geometry.Size = size
 		e.narrow = nil
 		e.measureNarrow()
@@ -521,7 +635,9 @@ func (e *Editor) resize(width, height float32) {
 		line, _ := e.layout.LocateStart(text, pageAnchor)
 		e.showPageFor(line)
 	} else if changed || previousExtent != e.geometry.BlockExtent() && (e.scroll.center || e.geometry.Paged) {
-		e.revealImmediately()
+		if !(e.sidenote.enabled && e.layout.IsFootnoteDefLine(e.CaretLine()) && e.CaretLine() != e.layout.OpenFootnoteLine()) {
+			e.revealImmediately()
+		}
 	} else {
 		e.setScroll(e.scroll.offset)
 	}
@@ -541,11 +657,20 @@ func (e *Editor) changed(start metrics.Instant, change document.Change, changed 
 	var work vertical.Work
 	if changed {
 		work = e.layout.Update(e.Text(), change)
+		if e.sidenote.enabled && !e.sidenote.hadFocus && !e.sidenote.inUndoRedo {
+			line := e.CaretLine()
+			if e.layout.IsFootnoteDefLine(line) {
+				e.layout.SetOpenFootnote(line)
+			} else {
+				e.syncOpenFootnote()
+			}
+		}
 	}
 	e.showSourceLine()
 	if changed {
 		e.recordLayout(start, work)
 	}
+	e.syncSidenoteSignals()
 	if e.shared != nil {
 		e.syncedText = e.doc.Text()
 		for _, peer := range e.shared.peers {
@@ -558,7 +683,9 @@ func (e *Editor) changed(start metrics.Instant, change document.Change, changed 
 	if e.images.key != "" && e.images.revision != e.Revision() {
 		e.clearImageHover()
 	}
-	e.reveal()
+	if !(e.sidenote.enabled && e.layout.IsFootnoteDefLine(e.CaretLine()) && e.CaretLine() != e.layout.OpenFootnoteLine()) {
+		e.reveal()
+	}
 	e.repaint()
 	if e.links.suggest.open {
 		e.bumpSuggest()
@@ -569,7 +696,7 @@ func (e *Editor) changed(start metrics.Instant, change document.Change, changed 
 }
 
 func (e *Editor) showSourceLine() {
-	if e.continuousMode && e.passive {
+	if (e.continuousMode && e.passive) || e.sidenote.hadFocus {
 		e.layout.SetSourceLines(-1, -1, -1)
 		return
 	}
@@ -623,18 +750,7 @@ func (e *Editor) ViewBound(disabled func() bool) {
 func (e *Editor) view(staticDisabled bool, disabled func() bool) {
 	e.ensureSignals()
 	ui.DynamicOn(func() editorViewMode { return e.viewMode.Get() }, func(mode editorViewMode) {
-		if mode.paged {
-			ui.Box().Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0), s.Overflow(s.Clip)).Children(func() {
-				e.canvasView(staticDisabled, disabled)
-				if disabled != nil {
-					e.pageButtons(disabled)
-				} else {
-					e.pageButtons(func() bool { return staticDisabled })
-				}
-			})
-			return
-		}
-		e.canvasView(staticDisabled, disabled)
+		e.viewInner(staticDisabled, disabled, mode)
 	})
 }
 
@@ -687,10 +803,19 @@ func (e *Editor) canvasView(staticDisabled bool, disabled func() bool) {
 		Label(label).Role(ui.RoleTextField).
 		TextInputClient(e).
 		OnPointer(e.handlePointer).
-		OnPointerMove(func(x, y float32) { e.handleImagePointerMove(x, y, isDisabled) }).
+		OnPointerMove(func(x, y float32) {
+			e.handleImagePointerMove(x, y, isDisabled)
+			if !isDisabled {
+				e.handleBodyFootnoteHover(x, y)
+			}
+		}).
 		OnHover(func(in bool) {
 			if !in {
 				e.clearImageHover()
+				if e.sidenote.bodyHoverID != "" {
+					e.sidenote.bodyHoverID = ""
+					e.repaint()
+				}
 			}
 		}).
 		OnScroll(e.handleScroll).
@@ -700,10 +825,22 @@ func (e *Editor) canvasView(staticDisabled bool, disabled func() bool) {
 			e.hadFocus = focused
 			if !focused {
 				e.clearSuggest()
+				if !e.sidenote.hadFocus {
+					e.syncOpenFootnote()
+				}
+			} else {
+				if e.sidenote.focusRequested {
+					if e.sidenote.canvas.Valid() {
+						e.sidenote.canvas.Focus()
+					}
+					return
+				}
+				e.sidenote.hadFocus = false
+				e.showSourceLine()
 			}
 			e.repaint()
 			if e.OnFocusChange != nil {
-				e.OnFocusChange(focused)
+				e.OnFocusChange(e.HasFocus())
 			}
 		}).
 		PopoverMenu(e.contextMenu).
@@ -743,6 +880,14 @@ func (e *Editor) canvasView(staticDisabled bool, disabled func() bool) {
 		}
 		if gutterBottom {
 			e.paneHeight += scrollbarWidth
+		}
+		if e.sidenoteVisible() && e.sidenote.canvas.Valid() {
+			sb := e.sidenote.canvas.Bounds()
+			if e.geometry.Horizontal {
+				e.paneWidth += sb.W + sidenoteSashSize
+			} else {
+				e.paneHeight += sb.H + sidenoteSashSize
+			}
 		}
 		e.resize(bounds.W, bounds.H)
 		if e.pendingView != nil && e.applyPendingView() {
