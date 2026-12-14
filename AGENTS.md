@@ -106,6 +106,8 @@
 
 ## 現在地（2026年12月14日）
 
+- プラグイン管理を同梱3本のストアに変更（plugin_store.go・plugin_store_preview.go）。パネル一覧「プラグイン」とパレットから開く。伏線の新規登録は名前を空欄にし、引用だけ選択文を使う。PNG は .tmp/native-plugins-20261201/store-20261214-*.png と grass-20261214-blank-title.png。
+
 - 執筆セッションをプリセットと進捗リング、作品別の草（最大25週）に変更した。表示設定で時間／純増を切り替える。TestWritingPlugins と TestGrass、架空の履歴を使った .tmp/native-plugins-20261201/grass-20261214-*.png で確認。
 
 - 組み込みの執筆セッションと伏線管理を追加した（internal/plugin/writing・plugins_host.go・panels.go）。時計の外周は目標の進捗、隣は純増文字数。手動のアイコン表示では単位を省略。伏線は件数タブと折りたたみ式の一覧で布石・補強・回収を縦線でつなぐ。検証は TestWritingPlugins と .tmp/native-plugins-20261201/writing-20261214-*.png。
@@ -274,6 +276,8 @@
   - ページ送りは Tauri が滑らかにスクロールし、Go は用紙単位で即時に切り替える。
 
 ## 次の作業
+
+- Windows 実機でストア検索と伏線名の日本語入力、狭い画面でのカード操作を確認する。
 
 - 実際の作品で日をまたいだ執筆の集計、草の濃さ、長時間のタイマーを確認する。
 

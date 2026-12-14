@@ -74,8 +74,7 @@ func (p *Foreshadow) begin(kind string) {
 	p.kind = kind
 	p.filter = "すべて"
 	if kind == "布石" {
-		name := []rune(strings.Join(strings.Fields(sel.Text), " "))
-		p.edit(thread{Name: string(name[:min(32, len(name))]), Status: "未回収"})
+		p.edit(thread{Status: "未回収"})
 	}
 }
 func (p *Foreshadow) edit(t thread) {

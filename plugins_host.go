@@ -103,6 +103,7 @@ type pluginHostState struct {
 
 	svgCache    map[string]*ui.SVG
 	managerOpen bool
+	store       pluginStoreState
 }
 
 // initNativePlugins registers built-in Go-native plugins (no WebView) and activates enabled ones.

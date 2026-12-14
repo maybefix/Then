@@ -305,6 +305,7 @@ func (a *application) panelTaskbar() {
 							a.askCreateFolder(a.newFileFolder())
 						}
 					}},
+					{"プラグイン", "launcher", a.openPluginManager},
 				} {
 					command := command
 					tile := panelButton(command.label, 0, 34, disabled).Key(command.label).

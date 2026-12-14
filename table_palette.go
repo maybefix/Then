@@ -245,7 +245,7 @@ func (a *application) tablePaletteView() {
 				})
 				// Then's paletteCommands.ts: plugin manager and registered plugin commands.
 				all = append(all, command{
-					label: "プラグインを管理…",
+					label: "プラグインストア…",
 					hint:  fmt.Sprintf("%d個を有効", a.enabledNativePluginCount()),
 					app:   a.openPluginManager,
 				})

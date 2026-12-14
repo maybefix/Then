@@ -280,22 +280,54 @@ func TestNativeTicketPluginEndToEndWithPNGs(t *testing.T) {
 	view.Frame()
 	view.Type("プラグイン")
 	view.Frame()
-	clickLabel("プラグインを管理…")
+	clickLabel("プラグインストア…")
 	view.Frame()
 	if !a.plugins.managerOpen {
 		t.Fatal("plugin manager did not open")
 	}
-	writeNativePluginShot(t, "native-plugin-manager-light", view.Image())
+	writeNativePluginShot(t, "store-20261214-light", view.Image())
+	clickLabel("伏線管理の詳細")
+	view.Frame()
+	if _, ok := view.Find("永続アンカー"); !ok {
+		t.Fatal("missing permission")
+	}
+	writeNativePluginShot(t, "store-20261214-detail", view.Image())
+	clickLabel("一覧に戻る")
+	view.Frame()
+	view.Resize(452, 610)
+	view.Frame()
+	writeNativePluginShot(t, "store-20261214-narrow", view.Image())
+	view.Resize(980, 680)
+	view.Frame()
+	a.plugins.store.query.Set("草")
+	view.Frame()
+	if _, ok := view.AccessByRole(ui.RoleButton, "Ticketの詳細"); ok {
+		t.Fatal("keyword filter failed")
+	}
+	if _, ok := view.AccessByRole(ui.RoleButton, "執筆セッションの詳細"); !ok {
+		t.Fatal("keyword match missing")
+	}
+	a.plugins.store.query.Set("")
+	view.Frame()
 	a.theme = "dark"
 	a.refreshUI()
 	view.Frame()
-	writeNativePluginShot(t, "native-plugin-manager-dark", view.Image())
+	writeNativePluginShot(t, "store-20261214-dark", view.Image())
 	a.theme = "default"
 	a.refreshUI()
 	view.Frame()
 	clickLabel("閉じる")
 	view.Frame()
 
+	clickLabel("パネル一覧")
+	view.Frame()
+	clickLabel("プラグイン")
+	view.Frame()
+	if !a.plugins.managerOpen {
+		t.Fatal("launcher did not open store")
+	}
+	clickLabel("閉じる")
+	view.Frame()
 	// 3. Select "追跡" in editor -> press Ctrl+Alt+T -> global native "チケット詳細" modal opens OVER editor!
 	tabA.editor.SelectMatch(document.Match{Start: 3, End: 5})
 	view.Frame()
@@ -386,9 +418,25 @@ func TestNativeTicketPluginEndToEndWithPNGs(t *testing.T) {
 	}
 
 	// Re-enable Ticket -> #001 status item immediately returns!
+	clickLabel("追加できる")
+	view.Frame()
+	if _, ok := view.AccessByRole(ui.RoleButton, "伏線管理の詳細"); ok {
+		t.Fatal("enabled item in available list")
+	}
+	writeNativePluginShot(t, "store-20261214-add", view.Image())
 	clickLabel("Ticketを有効にする")
 	view.Frame()
 	if a.enabledNativePluginCount() != 3 || len(a.plugins.statusItems) != 1 {
 		t.Fatalf("re-enabling Ticket did not reload status item: enabled=%d status=%+v", a.enabledNativePluginCount(), a.plugins.statusItems)
+	}
+	clickLabel("有効")
+	view.Frame()
+	clickLabel("執筆セッションを開く")
+	view.Frame()
+	if a.plugins.managerOpen {
+		t.Fatal("store stayed open")
+	}
+	if _, ok := view.Find("執筆を開始"); !ok {
+		t.Fatal("session panel missing")
 	}
 }

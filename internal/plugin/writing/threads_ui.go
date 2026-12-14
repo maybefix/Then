@@ -153,7 +153,7 @@ func (p *Foreshadow) render() {
 		}
 		if t := p.draft; t != nil {
 			title("伏線の名前")
-			ui.TextInputBase(p.name).Placeholder("例　止まった懐中時計").OnSubmit(func() { p.commit(*t) }).Key("name").Label("名前").Style(s.Width(s.Fill), s.Height(34), s.Padding(0, 9), s.FontSize(13), s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(5)).AutoFocus()
+			ui.TextInputBase(p.name).Placeholder("名前を入力").OnSubmit(func() { p.commit(*t) }).Key("name").Label("名前").Style(s.Width(s.Fill), s.Height(34), s.Padding(0, 9), s.FontSize(13), s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(5)).AutoFocus()
 			ui.TextArea(p.memo).Placeholder("回収予定・メモ（任意）").Label("メモ").Style(s.Width(s.Fill), s.Height(76), s.Padding(9), s.FontSize(13), s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(5))
 			if p.selection == nil {
 				ui.Select(p.status, states).Label("状態").Style(s.Width(s.Fill))

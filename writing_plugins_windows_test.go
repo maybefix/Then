@@ -112,13 +112,21 @@ func TestWritingPlugins(t *testing.T) {
 		view.Frame()
 		a.executePluginCommand(writing.ForeshadowID, "new")
 		view.Frame()
+		view.Type(name)
+		view.Frame()
 		click("保存")
 	}
 	tab.editor.SelectMatch(document.Match{Start: 1249, End: 1257})
 	view.Frame()
 	a.executePluginCommand(writing.ForeshadowID, "new")
 	view.Frame()
-	shot("register")
+	shot("blank-title")
+	click("保存")
+	if len(a.plugins.anchors) != 2 {
+		t.Fatal("empty name must not create an anchor")
+	}
+	view.Type("時計の秘密")
+	view.Frame()
 	click("保存")
 	if len(a.plugins.anchors) != 3 {
 		t.Fatalf("anchors %v", a.plugins.anchors)
