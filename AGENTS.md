@@ -106,6 +106,8 @@
 
 ## 現在地（2026年12月15日）
 
+- プラグインパネルを複数同時に開けるようにした。初期位置は既存パネルとの重なりを抑える。TestOfficialIPC と .tmp/native-plugins-20261201/ipc-multi-saved-20261215.png で伏線管理と執筆セッションの併用を確認。
+
 - 公式3件と外部プラグインは pluginsdk.Serve を共有し、各子プロセスで MyGo を描画して IPC で合成する。cmd/then-plugin は対象 OS・CPU の実行ファイルを梱包し、旧 WebAssembly 版は読み込まない。仕様は docs/EXTERNAL_PLUGINS.md、検証は TestOfficialIPC・TestExternalStore・TestBuild と .tmp/native-plugins-20261201/ipc-*.png。
 
 - プラグイン管理を同梱3本のストアに変更（plugin_store.go・plugin_store_preview.go）。パネル一覧「プラグイン」とパレットから開く。伏線の新規登録は名前を空欄にし、引用だけ選択文を使う。PNG は .tmp/native-plugins-20261201/store-20261214-*.png と grass-20261214-blank-title.png。
@@ -278,6 +280,8 @@
   - ページ送りは Tauri が滑らかにスクロールし、Go は用紙単位で即時に切り替える。
 
 ## 次の作業
+
+- 狭い実機画面でプラグインを3枚以上並べたときの操作感を確認する。
 
 - 子プロセスの実機 IME、クリップボード、読み上げ、長時間描画の負荷と Windows ファイル選択を確認する。
 

@@ -133,16 +133,51 @@ func (a *application) activeComposing() bool {
 	return tab != nil && tab.editor.Composing()
 }
 
+// Prefer opposite edges to keep the manuscript visible. If space is tight,
+// keep the new title bar accessible and minimize overlap with existing panels.
+func nextPluginFrame(w, h float32, occupied []ui.Rect) ui.Rect {
+	best := ui.Rect{}
+	score := float32(math.MaxFloat32)
+	consider := func(x, y float32) {
+		r := fitPanel(ui.Rect{X: max(0, x), Y: y, W: 340, H: 460}, w, h)
+		var overlap float32
+		for _, o := range occupied {
+			dx := max(0, min(r.X+r.W, o.X+o.W)-max(r.X, o.X))
+			dy := max(0, min(r.Y+r.H, o.Y+o.H)-max(r.Y, o.Y))
+			overlap += dx * dy
+		}
+		if overlap < score {
+			best, score = r, overlap
+		}
+	}
+	for _, x := range []float32{w - 356, 16, 0, w - 340} {
+		consider(x, occupied[0].Y)
+	}
+	for _, o := range occupied {
+		consider(o.X-352, o.Y)
+		consider(o.X+o.W+12, o.Y)
+	}
+	if score > 0 {
+		consider(16, 16)
+		consider(w-356, 16)
+	}
+	return best
+}
+
 func (a *application) openPanel(panel *panelWindow) {
 	if a.navigationDisabled() {
 		return
 	}
-	// The plugin runtime presents one registered view at a time (floatingPanelState.ts).
-	if a.isPluginPanel(panel) {
-		for _, other := range a.plugins.panels {
-			if other != panel && other.status == panelOpen {
-				other.status = panelMinimized
+	if panel.status != panelOpen && panel.frame.W == 0 && !panel.snap.isSnapped() && a.ui.ctx != nil && a.isPluginPanel(panel) {
+		w, h, _, _ := a.peekStageSize()
+		var occupied []ui.Rect
+		for _, other := range a.panels.order {
+			if other != panel && other.status == panelOpen && other.shown.W > 0 && a.isPluginPanel(other) {
+				occupied = append(occupied, other.shown)
 			}
+		}
+		if len(occupied) > 0 {
+			panel.frame = nextPluginFrame(w, h, occupied)
 		}
 	}
 	a.reconcilePanelSnapOnOpen(panel)

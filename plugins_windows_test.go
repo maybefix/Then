@@ -127,7 +127,7 @@ func TestNativePluginHostPermissionsAndAnchors(t *testing.T) {
 		t.Fatalf("screen without manifest icon must fail: %v", err)
 	}
 
-	// 2. Single-active plugin panel minimization rule.
+	// 2. Views from the same plugin stay open independently.
 	if _, err := fullPlugin.host.RegisterToolView(plugin.View{ID: "v1", Title: "V1"}, func() {}); err != nil {
 		t.Fatal(err)
 	}
@@ -143,8 +143,8 @@ func TestNativePluginHostPermissionsAndAnchors(t *testing.T) {
 	if err := fullPlugin.host.OpenView("v2"); err != nil {
 		t.Fatal(err)
 	}
-	if a.pluginPanelWindow("plugin:test.full:v2").status != panelOpen || a.pluginPanelWindow("plugin:test.full:v1").status != panelMinimized {
-		t.Fatal("opening v2 must minimize v1")
+	if a.pluginPanelWindow("plugin:test.full:v2").status != panelOpen || a.pluginPanelWindow("plugin:test.full:v1").status != panelOpen {
+		t.Fatal("opening v2 must leave v1 open")
 	}
 
 	// 3. Selection, anchors create/debounce/reveal/retarget/delete, moveCursor across files.
