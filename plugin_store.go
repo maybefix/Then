@@ -21,7 +21,7 @@ type storeListing struct {
 }
 
 func listing(m plugin.Manifest) storeListing {
-	if m.Main == "main.wasm" {
+	if m.Main == "main.wasm" || m.Main == plugin.GoMain {
 		return storeListing{"外部", m.Description, "実行ボタンを押すと、この端末で処理して結果を表示します。", "WebAssembly 外部"}
 	}
 	switch m.ID {
@@ -41,7 +41,10 @@ func (a *application) openPluginManager() {
 	a.bumpModals()
 }
 func storeOrigin(m plugin.Manifest, l storeListing) string {
-	if m.Main == "main.wasm" {
+	if m.Main == "main.wasm" || m.Main == plugin.GoMain {
+		if m.Main == plugin.GoMain {
+			return "外部 Go  ·  " + m.ID
+		}
 		return "外部  ·  " + m.ID
 	}
 	return l.category + "   ·   Then 公式"
@@ -119,7 +122,7 @@ func (a *application) pluginManagerModal() {
 							if count == 0 {
 								msg := "一致するプラグインがありません"
 								if q == "" && filter == "追加できる" {
-									msg = "すべて有効です。外部プラグインは「URLから追加」で導入できます。"
+									msg = "すべて有効です。外部プラグインは「外部から追加」で導入できます。"
 								}
 								ui.Text(msg).Style(s.Padding(24, 0), s.FontSize(13), s.TextColor(s.Palette.TextMuted))
 							}
@@ -128,7 +131,7 @@ func (a *application) pluginManagerModal() {
 				})
 				ui.Row().Style(s.Width(s.Fill), s.Padding(12, 20), s.Wrap(true), s.Gap(10), s.Align(s.Center), s.NoShrink(true), s.BorderWidth(1, 0, 0, 0), s.BorderColor(s.Palette.Border)).Children(func() {
 					ui.Text(fmt.Sprintf("全%d件  ·  有効 %d件", len(a.plugins.entries), a.enabledNativePluginCount())).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.MinWidth(0))
-					storeButton("URLから追加", "URLから追加", true, func() { st.transfer = &transferState{url: ui.NewSignal("")}; st.detail.Set(":add") })
+					storeButton("外部から追加", "外部から追加", true, func() { st.transfer = &transferState{url: ui.NewSignal("")}; st.detail.Set(":add") })
 					storeButton("再読み込み", "再読み込み", false, func() { a.reloadNativePlugins(); st.revision.Update(func(i int) int { return i + 1 }); a.bumpAll() })
 				})
 			})
@@ -193,8 +196,14 @@ func (a *application) storeCard(e nativePluginEntry, w float32) {
 			a.plugins.store.transfer = &transferState{url: ui.NewSignal("")}
 			a.plugins.store.detail.Set(m.ID)
 		}).Children(func() {
-			if m.Main == "main.wasm" {
-				ui.Box().Style(s.Width(s.Fill), s.Height(132), s.Background(s.Palette.Accent.Alpha(.09)), s.Align(s.Center), s.Justify(s.Center)).Children(func() { ui.Text("WebAssembly").Style(s.FontWeight(700), s.FontSize(18), s.TextColor(s.Palette.Accent)) })
+			if m.Main == "main.wasm" || m.Main == plugin.GoMain {
+				ui.Box().Style(s.Width(s.Fill), s.Height(132), s.Background(s.Palette.Accent.Alpha(.09)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+					label := "WebAssembly"
+					if m.Main == plugin.GoMain {
+						label = "Go  /  WebAssembly"
+					}
+					ui.Text(label).Style(s.FontWeight(700), s.FontSize(18), s.TextColor(s.Palette.Accent))
+				})
 			} else {
 				storePreview(m.ID)
 			}

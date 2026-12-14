@@ -24,7 +24,7 @@ import (
 	"github.com/tetratelabs/wazero/api"
 )
 
-const maxBundle = 512 << 10
+const maxBundle = goModuleLimit + 16396
 
 type Bundle struct {
 	Manifest Manifest `json:"manifest"`
@@ -60,6 +60,24 @@ func validSource(raw string) bool {
 	u, e := url.Parse(raw)
 	return e == nil && len(raw) <= 2048 && u.Scheme == "https" && u.Hostname() != "" && u.User == nil && u.Fragment == "" && u.RawQuery == ""
 }
+func localSource(path string) bool {
+	return filepath.IsAbs(path) && !strings.HasPrefix(path, `\\`) && !strings.HasPrefix(path, "//") && strings.EqualFold(filepath.Ext(path), ".thenplugin")
+}
+func ReadLocalBundle(path string) (Download, error) {
+	if !localSource(path) {
+		return Download{}, errors.New(".thenplugin ファイルを選択してください")
+	}
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() {
+		return Download{}, errors.New("配布ファイルを開けません")
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return Download{}, err
+	}
+	defer f.Close()
+	return readBundle(path, f)
+}
 func FetchBundle(ctx context.Context, client *http.Client, source string) (Download, error) {
 	var d Download
 	if !validSource(source) {
@@ -79,22 +97,27 @@ func FetchBundle(ctx context.Context, client *http.Client, source string) (Downl
 	if res.StatusCode != http.StatusOK {
 		return d, fmt.Errorf("配布元の応答: HTTP %d（直接ダウンロードできるURLが必要です）", res.StatusCode)
 	}
-	data, err := io.ReadAll(io.LimitReader(res.Body, maxBundle+1))
+	return readBundle(source, res.Body)
+}
+func readBundle(source string, reader io.Reader) (Download, error) {
+	var d Download
+	data, err := io.ReadAll(io.LimitReader(reader, maxBundle+1))
 	if err != nil {
 		return d, err
 	}
 	if len(data) > maxBundle {
-		return d, errors.New("パッケージは512 KiBまでです")
+		return d, errors.New("パッケージの容量が上限を超えています")
 	}
 	d.Source = source
-	if err = json.Unmarshal(data, &d.Bundle); err != nil {
-		return d, errors.New("Then用のJSONパッケージを読み取れません")
+	d.Bundle, err = unpack(data)
+	if err != nil {
+		return d, err
 	}
 	return d, d.validate(true)
 }
 func (d Download) validate(compile bool) error {
 	m := d.Bundle.Manifest
-	if !validSource(d.Source) || !remoteID.MatchString(m.ID) || strings.HasPrefix(m.ID, "then.") || m.ID == "example.todo-board" || !remoteVersion.MatchString(m.Version) || m.Main != "main.wasm" || m.Icon != nil || len(m.Name) > 96 || len(m.Description) > 900 || strings.ContainsAny(m.Name, "\r\n\t") {
+	if (!validSource(d.Source) && !localSource(d.Source)) || !remoteID.MatchString(m.ID) || strings.HasPrefix(m.ID, "then.") || m.ID == "example.todo-board" || !remoteVersion.MatchString(m.Version) || (m.Main != "main.wasm" && m.Main != GoMain) || m.Icon != nil || len(m.Name) > 96 || len(m.Description) > 900 || strings.ContainsAny(m.Name, "\r\n\t") {
 		return errors.New("配布元・ID・バージョン・形式を確認してください")
 	}
 	if err := ValidateManifest(m); err != nil {
@@ -109,8 +132,19 @@ func (d Download) validate(compile bool) error {
 		}
 	}
 	code := d.Bundle.Module
-	if len(code) < 8 || len(code) > 256<<10 || fmt.Sprintf("%x", sha256.Sum256(code)) != d.Bundle.SHA256 {
+	limit := 256 << 10
+	if m.Main == GoMain {
+		limit = goModuleLimit
+	}
+	if len(code) < 8 || len(code) > limit || fmt.Sprintf("%x", sha256.Sum256(code)) != d.Bundle.SHA256 {
 		return errors.New("モジュールのサイズまたはSHA-256が一致しません")
+	}
+	if m.Main == GoMain {
+		if compile {
+			_, err := d.executeGo("", false)
+			return err
+		}
+		return nil
 	}
 	// No imports, tables, start functions or element segments in this ABI.
 	r := bytes.NewReader(code[8:])
@@ -128,7 +162,12 @@ func (d Download) validate(compile bool) error {
 	}
 	return nil
 }
-func (d Download) Run(input string) (string, error) { return d.execute(input, true) }
+func (d Download) Run(input string) (string, error) {
+	if d.Bundle.Manifest.Main == GoMain {
+		return d.executeGo(input, true)
+	}
+	return d.execute(input, true)
+}
 func (d Download) execute(input string, run bool) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()

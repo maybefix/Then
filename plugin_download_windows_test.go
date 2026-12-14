@@ -67,7 +67,7 @@ func TestExternalStore(t *testing.T) {
 	}
 	a.openPluginManager()
 	v.Frame()
-	click("URLから追加")
+	click("外部から追加")
 	st := &a.plugins.store
 	st.transfer.url.Set(srv.URL + "/plugin.json")
 	fetch := func(old *externalPlugin) {

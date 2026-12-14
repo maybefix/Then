@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/plugin"
@@ -176,7 +177,13 @@ func (a *application) fetchExternal(t *transferState, old *externalPlugin, clien
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
-		d, err := plugin.FetchBundle(ctx, client, source)
+		var d plugin.Download
+		var err error
+		if filepath.IsAbs(source) {
+			d, err = plugin.ReadLocalBundle(source)
+		} else {
+			d, err = plugin.FetchBundle(ctx, client, source)
+		}
 		a.postFileResult(func() {
 			st := &a.plugins.store
 			if !a.plugins.managerOpen || t != st.transfer {
@@ -203,10 +210,10 @@ func (a *application) transferView(old *externalPlugin) {
 	st := &a.plugins.store
 	t := st.transfer
 	if old == nil {
-		ui.Text("URLから追加").Style(s.FontSize(16), s.FontWeight(700))
-		storeNote("Then 用の WebAssembly パッケージ（JSON）を指定します。信頼できる配布元だけを使用してください。")
+		ui.Text("外部プラグインを追加").Style(s.FontSize(16), s.FontWeight(700))
+		storeNote("Then 用の Go プラグイン（.thenplugin）または WebAssembly パッケージ（JSON）を指定します。信頼できる配布元だけを使用してください。")
 		if !t.busy && t.pending == nil {
-			ui.TextInputBase(t.url).Placeholder("https://…/plugin.json").Label("配布URL").Style(s.Height(36), s.Padding(0, 10), s.Width(s.Fill), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(6))
+			ui.TextInputBase(t.url).Placeholder("https://…/plugin.thenplugin").Label("配布URL").Style(s.Height(36), s.Padding(0, 10), s.Width(s.Fill), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(6))
 		}
 	} else if t.pending == nil {
 		storeNote("配布元  " + old.download.Source)
@@ -271,6 +278,30 @@ func (a *application) transferView(old *externalPlugin) {
 	}
 	ui.Row().Style(s.Gap(8), s.Wrap(true)).Children(func() {
 		label := "ダウンロードして確認"
+		if old == nil && a.showOpenDialog != nil {
+			storeButton("ファイルを選択", "ファイルを選択", false, func() {
+				t.busy = true
+				st.refresh()
+				go func() {
+					paths, err := a.showOpenDialog(mygo.OpenDialogOptions{Parent: a.window, Title: "Go プラグインを選択", Filters: []mygo.FileFilter{{Name: "Then プラグイン", Extensions: []string{"thenplugin"}}}})
+					a.postFileResult(func() {
+						if st.transfer != t || !a.plugins.managerOpen {
+							return
+						}
+						t.busy = false
+						if err != nil {
+							t.message = err.Error()
+						}
+						if err != nil || len(paths) == 0 {
+							st.refresh()
+							return
+						}
+						t.url.Set(paths[0])
+						a.fetchExternal(t, nil, http.DefaultClient)
+					})
+				}()
+			})
+		}
 		if old != nil {
 			label = "更新を確認"
 			storeButton("プラグインを削除", "削除", false, func() { t.removing = true; st.refresh() })
