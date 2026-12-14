@@ -106,9 +106,7 @@
 
 ## 現在地（2026年12月15日）
 
-- cmd/then-plugin を追加。Go の Transform 関数を wasip1 にコンパイルして .thenplugin にまとめる。ストアの「外部から追加」でローカルファイルと HTTPS URL の両方を扱う。TestGoPlugin と docs/EXTERNAL_PLUGINS.md を参照。
-
-- ストアに HTTPS URL からの外部 WebAssembly プラグイン導入・手動更新・削除を追加した。仕様とサンプルは docs/EXTERNAL_PLUGINS.md、確認は TestExternalStore・TestBundleLimits と .tmp/native-plugins-20261201/external-*-20261215.png。
+- 公式3件と外部プラグインは pluginsdk.Serve を共有し、各子プロセスで MyGo を描画して IPC で合成する。cmd/then-plugin は対象 OS・CPU の実行ファイルを梱包し、旧 WebAssembly 版は読み込まない。仕様は docs/EXTERNAL_PLUGINS.md、検証は TestOfficialIPC・TestExternalStore・TestBuild と .tmp/native-plugins-20261201/ipc-*.png。
 
 - プラグイン管理を同梱3本のストアに変更（plugin_store.go・plugin_store_preview.go）。パネル一覧「プラグイン」とパレットから開く。伏線の新規登録は名前を空欄にし、引用だけ選択文を使う。PNG は .tmp/native-plugins-20261201/store-20261214-*.png と grass-20261214-blank-title.png。
 
@@ -281,7 +279,7 @@
 
 ## 次の作業
 
-- .thenplugin の Windows ファイル選択ダイアログと実配布先を確認する。権限拡張前に実行隔離を再評価する。
+- 子プロセスの実機 IME、クリップボード、読み上げ、長時間描画の負荷と Windows ファイル選択を確認する。
 
 - 外部プラグインはローカル HTTPS で検証済み。実配布先の疎通と、署名付き配布・カタログの要否を次の節目で確認する。
 

@@ -1,48 +1,36 @@
-# Then の外部プラグイン
+# Then の Go プラグイン
+
+公式の Ticket・執筆セッション・伏線管理と外部プラグインは、同じ [pluginsdk](../pluginsdk/sdk.go) と IPC を使います。有効なプラグインごとに子プロセスが1つ起動します。公式版は Then 自身を専用引数で起動し、外部版はパッケージから取り出した実行ファイルを起動します。
 
 ## 導入と更新
 
-「パネル一覧 → プラグイン → 外部から追加」を開きます。手元の .thenplugin は「ファイルを選択」で読み込みます。オンライン配布の場合は .thenplugin または JSON の HTTPS URL を貼り付けます。「ダウンロードして確認」で配布元・名前・版番号・権限を確認し、信頼できる場合に「インストール」を押します。初回は有効になります。「開く」でパネルを表示し、必要なら原稿を選択して実行します。出力はパネル内に表示され、本文は変更されません。
+ストアの「外部から追加」で、利用中の OS と CPU に合う .thenplugin ファイルか HTTPS URL を指定します。確認画面を開く段階では実行しません。同じ配布元の新しい版は詳細の「更新を確認」から導入できます。旧 WebAssembly 版と JSON 版は読み込まないため、作者による移植と再ビルドが必要です。
 
-更新は外部プラグインのカードを押し、「更新を確認」から行います。同じ配布元（URL またはファイルパス）と ID の新しい版だけが候補になります。追加の権限は「追加」と表示されます。「更新する」を押すまで現在の版が残ります。更新前の有効・無効の状態は引き継ぎます。「削除」は端末からパッケージを取り除きます。
+**信頼できる作者のプログラムだけを導入してください。** 子プロセスはログイン中の利用者の権限で動きます。表示される権限は Then の API に適用されます。OS 上のファイルやネットワークへのアクセスは制限しません。SHA-256 は破損検出用です。配布者の署名は検証しません。更新の起動に失敗したときは以前の版の復元を試みますが、外部コードが書き換えたファイルやデータは元に戻せません。
 
-SHA-256 はパッケージに同梱された値と実際のモジュールを照合します。配布者の本人確認や電子署名の検証は行いません。信頼できる配布元を使ってください。URL はアプリ設定と同じ場所の plugin-bundles に保存されます。秘密情報を含む URL は使わないでください。
+## サンプルを試す
 
-## Go でプラグインを作る
+Then のリポジトリ直下で次を実行します。Go のバージョンは [go.mod](../go.mod) を参照してください。
 
-作者は標準ライブラリだけを使用した単一の Go ファイルを用意します。利用者側に Go は不要です。[動作サンプル](examples/go/transform.go) の関数は次の形です。
-
-```go
-package main
-
-import "strings"
-
-func Transform(text string) string {
-    return strings.ToUpper(text)
-}
+```sh
+go run ./cmd/then-plugin -o uppercase.thenplugin ./docs/examples/go
 ```
 
-Then のリポジトリで次を実行します。配布用の then-plugin.exe を使う場合は先頭の `go run ./cmd/then-plugin` を `.\then-plugin.exe` に置き換えます。ビルドする作者の環境には Go が必要です。
+生成物をストアに追加し、原稿で英字を選んで「大文字変換」を開きます。「選択文を変換」を押すと結果が棒グラフの下に表示されます。原稿はそのままです。
 
-```powershell
-go run ./cmd/then-plugin -id demo.go-uppercase -name "大文字変換" -description "選択文の英字を大文字に変換します。" -selection -version 1.0.0 -o uppercase.thenplugin docs/examples/go/transform.go
+## 自作する
+
+[サンプル](examples/go/transform.go) と [manifest.json](examples/go/manifest.json) を同じディレクトリに置きます。独立した Go モジュールで開発する場合は、そのディレクトリで次を実行します。最後のパスを手元の Then のルートに合わせてください。
+
+```sh
+go mod init example.org/myplugin
+go mod edit -require=thennative@v0.0.0 -replace=thennative=../thennative
+go mod tidy
 ```
 
-`-selection` を省くと入力は空文字です。実行ごとに初期化され、選択文を標準入力から受け取り、戻り値を標準出力に書く処理はビルドツールが生成します。標準出力に書いた他の文字列も結果に含まれます。更新版は同じ ID と配布先を使い、版番号を上げます。
-
-ツールは Go の wasip1/wasm 向けにコンパイルし、THEN-GO1、ヘッダー長（4バイト、リトルエンディアン）、メタデータとハッシュを含む JSON ヘッダー、WebAssembly 本体を順に格納します。作者が JSON を書く必要はありません。モジュールは最大6 MiB、ゲストの線形メモリは最大32 MiB、入出力は各64 KiB、実行には3秒の制限を設けています。これはホスト全体のメモリ制限ではありません。
-
-外部 Go プラグインの画面は Then が組み立てます。任意の MyGo 画面、原稿への直接書き込み、同梱プラグイン用の内部 API は使用できません。実行には同一プロセス内の wazero を使い、ホストのフォルダー、環境変数、ネットワークソケットは渡しません。独立した OS プロセスによる隔離や配布者の認証はありません。
-
-## 低水準の JSON 形式（main.wasm）
-
-[サンプル JSON](examples/uppercase.json) と [対応する WebAssembly テキスト](examples/uppercase.wat) は半角英字を大文字に変換します。サンプルはローカルファイルです。配布時には JSON を HTTPS で直接取得できる固定の URL に置きます。リダイレクト、クエリ、URL 内の認証情報は使えません。取得上限は 512 KiB、タイムアウトは 15 秒です。更新時は同じ場所で版を上げて差し替えます。
-
-- manifest は schemaVersion 1、main は main.wasm 固定。ID は小文字英数字とハイフンで構成したドット区切りの2要素以上で、各要素の先頭は英数字。全体80文字以内。then. で始まる ID と example.todo-board は予約済みです。
-- version は 1.2.3 のような3つの整数（各8桁以内、先頭ゼロなし）。name は96バイト以内、description は900バイト以内。アイコン指定は未対応です。
-- permissions は views が必須。document:selection を追加すると「選択文で実行」の操作時に選択した文字だけが渡ります。
-- wasm は最大256 KiBの WebAssembly バイナリを標準 Base64 にした文字列。sha256 は変換前のバイナリの SHA-256 を小文字の16進数で記載します。
-- memory と run をエクスポートします。memory は初期1ページ以上、上限64ページ（4 MiB）。実行ごとに新しいインスタンスを生成します。インポート、テーブル、開始関数、要素セクションは使えません。WASI やファイル、通信のホスト関数は提供しません。
-- run は i32 の入力バイト数を受け、i32 の出力バイト数を返します。入出力はどちらもメモリの先頭から UTF-8 で最大65,536バイト。選択権限がなければ入力長は0です。実行の制限時間は1秒です。
-
-この形式は Go 版専用です。Tauri 版の JavaScript、Go のネイティブバイナリ、一般的な WASI アプリには対応していません。
+- `package main` で `thennative/pluginsdk` を読み込み、Manifest、Activate、Deactivate を実装した型を `pluginsdk.Serve` に渡します。標準入出力は IPC 専用です。ログは標準エラー出力に送ります。
+- ID は小文字の英数字とハイフンを使い、ドットで2区間以上に分けます。then.* と example.todo-board は予約済みです。版は 1.0.0 のように指定し、main は native-ipc にします。Manifest の戻り値は配布時の manifest.json と一致させます。
+- Activate で [Host](../internal/plugin/native.go) にコマンド、パネル、画面、モーダル、イベント購読などを登録します。Host の呼び出しは SDK のコールバック内で同期的に行います。別の goroutine から直接呼ばないでください。応答が3秒を超えると本体が子プロセスを停止します。
+- Then の配色に合わせるには MyGo の `style.Palette.Surface`、`Text`、`TextMuted`、`Accent`、`AccentText` などを使います。本体から子画面へテーマと表示倍率を渡します。独自に固定した色は切り替わりません。
+- 描画関数では MyGo の部品、Signal、Dynamic、Draw と Painter を使用できます。子プロセスがオフスクリーンで描いた RGBA 画像を Then が合成し、ポインター、スクロール、キー、テキスト入力を転送します。画面の更新は入力や通知、時計の更新に連動します。独自の連続アニメーション、OS のクリップボード、子要素の読み上げ連携は保証していません。
+- `go build -o then-plugin ./cmd/then-plugin` で作成ツールをビルドし、`then-plugin -o myplugin.thenplugin <ソースディレクトリ>` で梱包します。対象 OS・CPU ごとに作成します。実行ファイルの上限は96 MiB、ヘッダーは16 KiBです。

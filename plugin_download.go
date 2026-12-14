@@ -12,69 +12,18 @@ import (
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"os"
 	"thennative/internal/plugin"
+	"thennative/internal/plugin/bridge"
 )
 
 type externalPlugin struct {
 	download plugin.Download
-	host     plugin.Host
-	result   *ui.Signal[string]
-	running  bool
+	*bridge.Process
 }
 
-func (p *externalPlugin) Manifest() plugin.Manifest { return p.download.Bundle.Manifest }
-func (p *externalPlugin) Deactivate()               { p.host = nil }
-func (p *externalPlugin) Activate(h plugin.Host) error {
-	p.host = h
-	p.running = false
-	p.result = ui.NewSignal("")
-	_, err := h.RegisterToolView(plugin.View{ID: "tool", Title: p.Manifest().Name}, p.render)
-	return err
-}
-func (p *externalPlugin) render() {
-	ctx := ui.Current()
-	ui.ScrollView().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)).Children(func() {
-		ui.Column().Style(s.Width(s.Fill), s.Padding(12), s.Gap(12)).Children(func() {
-			storeNote(p.Manifest().Description)
-			selection := p.Manifest().HasPermission(plugin.PermDocumentSelection)
-			label := "実行"
-			if selection {
-				label = "選択文で実行"
-			}
-			storeButton(label, label, true, func() {
-				if p.running || p.host == nil {
-					return
-				}
-				var input string
-				if selection {
-					sel, err := p.host.GetSelection()
-					if err != nil || sel == nil || sel.Text == "" {
-						p.result.Set("原稿で文章を選択してください。")
-						return
-					}
-					input = sel.Text
-				}
-				p.running = true
-				result := p.result
-				result.Set("実行中…")
-				go func() {
-					text, err := p.download.Run(input)
-					if err != nil {
-						text = err.Error()
-					} else if text == "" {
-						text = "結果は空です。"
-					}
-					ctx.Post(func() {
-						if p.host != nil && result == p.result {
-							p.running = false
-							result.Set(text)
-						}
-					})
-				}()
-			})
-			ui.Dynamic(func() { ui.Text(p.result.Get()).Style(s.Width(s.Fill), s.FontSize(14), s.LineHeight(1.6)) })
-		})
-	})
+func (a *application) external(d plugin.Download) *externalPlugin {
+	return &externalPlugin{download: d, Process: &bridge.Process{Spec: d.Bundle.Manifest, Path: d.Executable(a.downloadDir())}}
 }
 
 type transferState struct {
@@ -86,7 +35,7 @@ type transferState struct {
 }
 
 func (a *application) downloadDir() string {
-	return filepath.Join(filepath.Dir(a.statePath), "plugin-bundles")
+	return filepath.Join(filepath.Dir(a.statePath), "native-plugins-v1")
 }
 func (a *application) loadDownloads() {
 	if a.statePath == "" {
@@ -97,7 +46,7 @@ func (a *application) loadDownloads() {
 		a.status = err.Error()
 	}
 	for _, d := range downloads {
-		a.registerNativePlugin(&externalPlugin{download: d})
+		a.registerNativePlugin(a.external(d))
 	}
 }
 func (a *application) entryIndex(id string) int {
@@ -109,8 +58,10 @@ func (a *application) installDownload(d plugin.Download) error {
 	}
 	id := d.Bundle.Manifest.ID
 	i := a.entryIndex(id)
+	var old *externalPlugin
 	if i >= 0 {
-		old, ok := a.plugins.entries[i].impl.(*externalPlugin)
+		var ok bool
+		old, ok = a.plugins.entries[i].impl.(*externalPlugin)
 		if !ok {
 			return fmt.Errorf("同梱プラグインは上書きできません")
 		}
@@ -124,15 +75,39 @@ func (a *application) installDownload(d plugin.Download) error {
 	if i >= 0 {
 		e := &a.plugins.entries[i]
 		a.deactivateNativeEntry(e)
-		e.impl = &externalPlugin{download: d}
+		e.impl = a.external(d)
 		e.manifest = d.Bundle.Manifest
 	} else {
-		a.registerNativePlugin(&externalPlugin{download: d})
+		a.registerNativePlugin(a.external(d))
 		i = a.entryIndex(id)
 	}
 	e := &a.plugins.entries[i]
 	if e.enabled {
 		a.activateNativeEntry(e)
+		if !e.active {
+			failure := a.status
+			var err error
+			if old != nil {
+				e.impl = old
+				e.manifest = old.Manifest()
+				err = plugin.SaveDownload(a.downloadDir(), old.download)
+				a.activateNativeEntry(e)
+			} else {
+				a.plugins.entries = slices.Delete(a.plugins.entries, i, i+1)
+				err = plugin.RemoveDownload(a.downloadDir(), id)
+			}
+			a.bumpAll()
+			if err != nil {
+				return fmt.Errorf("%s。復元失敗 %w", failure, err)
+			}
+			if old == nil || old.Path != d.Executable(a.downloadDir()) {
+				os.Remove(d.Executable(a.downloadDir()))
+			}
+			return fmt.Errorf("%s", failure)
+		}
+	}
+	if old != nil && old.Path != d.Executable(a.downloadDir()) {
+		os.Remove(old.Path)
 	}
 	a.bumpAll()
 	return nil
@@ -149,9 +124,13 @@ func (a *application) removeDownload(id string) error {
 	if err := plugin.RemoveDownload(a.downloadDir(), id); err != nil {
 		return err
 	}
-	pw := a.pluginPanelWindow(pluginPanelID(id, "tool"))
-	a.hidePanel(pw, panelClosed)
+	for _, v := range a.plugins.views {
+		if v.view.PluginID == id {
+			a.hidePanel(a.pluginPanelWindow(pluginPanelID(id, v.view.ID)), panelClosed)
+		}
+	}
 	a.deactivateNativeEntry(e)
+	os.Remove(e.impl.(*externalPlugin).download.Executable(a.downloadDir()))
 	a.plugins.entries = slices.Delete(a.plugins.entries, i, i+1)
 	a.saveDisabledNativePlugins()
 	a.bumpAll()
@@ -211,7 +190,7 @@ func (a *application) transferView(old *externalPlugin) {
 	t := st.transfer
 	if old == nil {
 		ui.Text("外部プラグインを追加").Style(s.FontSize(16), s.FontWeight(700))
-		storeNote("Then 用の Go プラグイン（.thenplugin）または WebAssembly パッケージ（JSON）を指定します。信頼できる配布元だけを使用してください。")
+		storeNote("この端末用のネイティブ Go プラグイン（.thenplugin）を選択してください。")
 		if !t.busy && t.pending == nil {
 			ui.TextInputBase(t.url).Placeholder("https://…/plugin.thenplugin").Label("配布URL").Style(s.Height(36), s.Padding(0, 10), s.Width(s.Fill), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(6))
 		}
@@ -259,8 +238,8 @@ func (a *application) transferView(old *externalPlugin) {
 			permissions = append(permissions, label)
 		}
 		storeNote("使用する権限  " + strings.Join(permissions, "、"))
-		storeNote("モジュール SHA-256  " + d.Bundle.SHA256)
-		storeNote("配布者の署名は検証していません。配布元と権限を確認してください。")
+		storeNote("実行ファイル SHA-256  " + d.Bundle.SHA256)
+		ui.Text("注意：このプログラムは現在のユーザー権限で動き、ファイルやネットワークにアクセスできます。表示中の権限は Then API のみです。署名は未検証です。信頼する配布元に限り許可してください。").Style(s.Width(s.Fill), s.FontSize(13), s.LineHeight(1.5), s.TextColor(s.Palette.Danger))
 		ui.Row().Style(s.Gap(8)).Children(func() {
 			storeButton("キャンセル", "キャンセル", false, func() { t.pending = nil; st.refresh() })
 			storeButton(caption, caption, true, func() {

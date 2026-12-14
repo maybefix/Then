@@ -5,7 +5,7 @@ import (
 	"fmt"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"thennative/internal/plugin"
+	plugin "thennative/pluginsdk"
 )
 
 type base struct {

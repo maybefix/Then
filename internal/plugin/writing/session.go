@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"thennative/internal/plugin"
+	plugin "thennative/pluginsdk"
 )
 
 const SessionID = "then.writing-session"

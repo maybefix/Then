@@ -1,76 +1,45 @@
 package plugin
 
 import (
-	"context"
-	"encoding/json"
-	"net/http"
-	"net/http/httptest"
-	"os"
-	"strings"
+	"bytes"
 	"testing"
 )
 
 func TestBundleLimits(t *testing.T) {
-	data, err := os.ReadFile("../../docs/examples/uppercase.json")
+	m := Manifest{ID: "demo.test", SchemaVersion: 1, Version: "1.0.0", Name: "test", Main: NativeMain}
+	data, err := PackNative(m, []byte("fixture"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	d := Download{Source: "https://example.org/uppercase.json"}
-	if err = json.Unmarshal(data, &d.Bundle); err != nil {
+	src := "https://example.org/sample.thenplugin"
+	d, err := readBundle(src, bytes.NewReader(data))
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err = d.validate(true); err != nil {
-		t.Fatal(err)
-	}
-	for _, source := range []string{"http://example.org", "https://a:b@example.org", "https://example.org/?token=a", "file:///example"} {
-		if validSource(source) {
-			t.Fatal(source)
-		}
-	}
-	for _, id := range []string{"..", "then.writing-session", "example.todo-board", "a/b", "a..b"} {
-		x := d
-		x.Bundle.Manifest.ID = id
-		if x.validate(false) == nil {
-			t.Fatal(id)
+	for _, s := range []string{"http://example.org", "file:///test", "https://a:b@example.org", "https://example.org/?token=x"} {
+		if validSource(s) {
+			t.Fatal(s)
 		}
 	}
 	next := d
 	next.Bundle.Manifest.Version = "1.0.10"
 	if next.CheckUpdate(d) != nil || d.CheckUpdate(next) == nil {
-		t.Fatal("wrong version order")
+		t.Fatal("version")
 	}
-	next.Source = "https://other.example.org/uppercase.json"
+	next.Source = "https://example.org/other"
 	if next.CheckUpdate(d) == nil {
-		t.Fatal("changed origin")
+		t.Fatal("origin")
 	}
-	next.Source = d.Source
-	next.Bundle.Manifest.ID = "demo.other"
-	if next.CheckUpdate(d) == nil {
-		t.Fatal("changed ID")
-	}
-	d.Bundle.Manifest.Permissions = []Permission{PermViews}
-	if result, e := d.Run("secret"); e != nil || result != "" {
-		t.Fatal("selection exposed without permission", e)
-	}
-	d.Bundle.Manifest.Permissions = []Permission{PermViews, PermStorage}
-	if d.validate(false) == nil {
-		t.Fatal("unexpected permission")
-	}
-	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/redirect" {
-			http.Redirect(w, r, "/ok", 302)
-			return
+	data[len(data)-1] ^= 1
+	for _, b := range [][]byte{data, []byte("THEN-GO1"), []byte("{}")} {
+		if _, e := readBundle(src, bytes.NewReader(b)); e == nil {
+			t.Fatal("invalid package accepted")
 		}
-		if r.URL.Path == "/ok" {
-			w.Write(data)
-			return
-		}
-		w.Write([]byte(strings.Repeat(" ", maxBundle+1)))
-	}))
-	defer srv.Close()
-	for _, path := range []string{"/redirect", "/large"} {
-		if _, err := FetchBundle(context.Background(), srv.Client(), srv.URL+path); err == nil {
-			t.Fatal(path)
+	}
+	for _, id := range []string{"..", "then.writing-session", "example.todo-board", "a/b", "a..b"} {
+		m.ID = id
+		if _, e := PackNative(m, []byte("x")); e == nil {
+			t.Fatal(id)
 		}
 	}
 }

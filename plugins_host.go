@@ -3,9 +3,12 @@ package main
 import (
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"sync"
+	"thennative/internal/plugin/bridge"
+	"thennative/pluginsdk"
 	"time"
 	"unicode/utf16"
 
@@ -107,14 +110,37 @@ type pluginHostState struct {
 }
 
 // initNativePlugins registers built-in Go-native plugins (no WebView) and activates enabled ones.
+func officialPlugins() []pluginsdk.Plugin {
+	return []pluginsdk.Plugin{ticket.New(), writing.NewSession(), writing.NewForeshadow()}
+}
+func pluginChild() bool {
+	if len(os.Args) != 3 || os.Args[1] != "--then-plugin" {
+		return false
+	}
+	for _, impl := range officialPlugins() {
+		if impl.Manifest().ID == os.Args[2] {
+			if err := pluginsdk.Serve(impl); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+			}
+			break
+		}
+	}
+	return true
+}
 func (a *application) initNativePlugins() {
 	if a.plugins.initialized {
 		return
 	}
 	a.plugins.initialized = true
-	a.registerNativePlugin(ticket.New())
-	a.registerNativePlugin(writing.NewSession())
-	a.registerNativePlugin(writing.NewForeshadow())
+	path, err := os.Executable()
+	if err != nil {
+		a.status = err.Error()
+		return
+	}
+	for _, impl := range officialPlugins() {
+		m := impl.Manifest()
+		a.registerNativePlugin(&bridge.Process{Spec: m, Path: path, Args: []string{"--then-plugin", m.ID}})
+	}
 	a.loadDownloads()
 	a.reloadNativePlugins()
 }

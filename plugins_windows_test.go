@@ -19,6 +19,15 @@ import (
 	"thennative/internal/plugin/ticket"
 )
 
+// Exercise MyGo accessibility and widget layout directly. TestProcessPlugins
+// separately covers the same plugins with the production IPC transport.
+func initLocalViewTests(a *application) {
+	a.plugins.initialized = true
+	for _, impl := range officialPlugins() {
+		a.registerNativePlugin(impl)
+	}
+	a.reloadNativePlugins()
+}
 func writeNativePluginShot(t *testing.T, name string, img image.Image) {
 	t.Helper()
 	dir := filepath.Join(".tmp", "native-plugins-20261201")
@@ -251,7 +260,7 @@ func TestNativeTicketPluginEndToEndWithPNGs(t *testing.T) {
 	}
 	a.setProject(project)
 	tabA := a.addTab(bodyA, docA)
-	a.initNativePlugins()
+	initLocalViewTests(a)
 
 	view := ui.NewTester(a.view, 980, 680)
 	view.UseScreenReader()

@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -21,8 +22,8 @@ type storeListing struct {
 }
 
 func listing(m plugin.Manifest) storeListing {
-	if m.Main == "main.wasm" || m.Main == plugin.GoMain {
-		return storeListing{"外部", m.Description, "実行ボタンを押すと、この端末で処理して結果を表示します。", "WebAssembly 外部"}
+	if m.Main == plugin.NativeMain {
+		return storeListing{"外部", m.Description, "パネル一覧またはコマンドパレットから利用できます。", "Go MyGo 外部"}
 	}
 	switch m.ID {
 	case writing.SessionID:
@@ -41,11 +42,8 @@ func (a *application) openPluginManager() {
 	a.bumpModals()
 }
 func storeOrigin(m plugin.Manifest, l storeListing) string {
-	if m.Main == "main.wasm" || m.Main == plugin.GoMain {
-		if m.Main == plugin.GoMain {
-			return "外部 Go  ·  " + m.ID
-		}
-		return "外部  ·  " + m.ID
+	if m.Main == plugin.NativeMain {
+		return "外部 Go  ·  " + m.ID
 	}
 	return l.category + "   ·   Then 公式"
 }
@@ -144,12 +142,13 @@ func (a *application) storeActions(e nativePluginEntry) {
 		if e.enabled {
 			storeButton(m.Name+"を無効にする", "無効にする", false, func() { a.storeToggle(e) })
 			ui.Box().Style(s.Grow(1))
-			if e.active {
+			screen := slices.IndexFunc(a.plugins.screens, func(s registeredScreen) bool { return s.screen.PluginID == m.ID })
+			if e.active && (screen >= 0 || slices.ContainsFunc(a.plugins.views, func(v registeredView) bool { return v.view.PluginID == m.ID })) {
 				storeButton(m.Name+"を開く", "開く", true, func() {
 					a.plugins.managerOpen = false
 					a.bumpModals()
-					if m.ID == ticket.PluginID {
-						a.openPluginScreen(m.ID + ":ticket-board")
+					if screen >= 0 {
+						a.openPluginScreen(m.ID + ":" + a.plugins.screens[screen].screen.ID)
 						return
 					}
 					for _, v := range a.plugins.views {
@@ -196,12 +195,9 @@ func (a *application) storeCard(e nativePluginEntry, w float32) {
 			a.plugins.store.transfer = &transferState{url: ui.NewSignal("")}
 			a.plugins.store.detail.Set(m.ID)
 		}).Children(func() {
-			if m.Main == "main.wasm" || m.Main == plugin.GoMain {
+			if m.Main == plugin.NativeMain {
 				ui.Box().Style(s.Width(s.Fill), s.Height(132), s.Background(s.Palette.Accent.Alpha(.09)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-					label := "WebAssembly"
-					if m.Main == plugin.GoMain {
-						label = "Go  /  WebAssembly"
-					}
+					label := "Go  /  MyGo"
 					ui.Text(label).Style(s.FontWeight(700), s.FontSize(18), s.TextColor(s.Palette.Accent))
 				})
 			} else {

@@ -1,0 +1,9 @@
+{
+ "schemaVersion":1,
+ "id":"demo.go-uppercase",
+ "name":"大文字変換",
+ "main":"native-ipc",
+ "version":"1.0.0",
+ "description":"選択中の英字を大文字に変換して表示します。",
+ "permissions":["views","document:selection"]
+}

@@ -35,7 +35,7 @@ func TestWritingPlugins(t *testing.T) {
 	a := &application{settings: defaultWritingSettings(), theme: "default", clock: func() time.Time { return now }}
 	a.setProject(project)
 	tab := a.addTab("止まった懐中時計。針は三時十五分を指していた。父が息を引き取ったのは、午後三時十五分だった。\n母からの手紙には、赤い傘のことも書いてあった。\n"+body, doc)
-	a.initNativePlugins()
+	initLocalViewTests(a)
 	defer a.destroyPluginRuntime()
 	view := ui.NewTester(a.view, 980, 680)
 	view.UseScreenReader()

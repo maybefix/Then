@@ -1,10 +1,9 @@
 package plugin
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
-	"encoding/binary"
+
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,19 +16,14 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
-	"unicode/utf8"
-
-	"github.com/tetratelabs/wazero"
-	"github.com/tetratelabs/wazero/api"
 )
 
-const maxBundle = goModuleLimit + 16396
+const maxBundle = maxExe + 16396
 
 type Bundle struct {
-	Manifest Manifest `json:"manifest"`
-	Module   []byte   `json:"wasm"`
-	SHA256   string   `json:"sha256"`
+	Manifest       Manifest
+	Module         []byte
+	SHA256, Target string
 }
 type Download struct {
 	Source string
@@ -115,98 +109,22 @@ func readBundle(source string, reader io.Reader) (Download, error) {
 	}
 	return d, d.validate(true)
 }
-func (d Download) validate(compile bool) error {
+func (d Download) validate(_ bool) error {
 	m := d.Bundle.Manifest
-	if (!validSource(d.Source) && !localSource(d.Source)) || !remoteID.MatchString(m.ID) || strings.HasPrefix(m.ID, "then.") || m.ID == "example.todo-board" || !remoteVersion.MatchString(m.Version) || (m.Main != "main.wasm" && m.Main != GoMain) || m.Icon != nil || len(m.Name) > 96 || len(m.Description) > 900 || strings.ContainsAny(m.Name, "\r\n\t") {
+	if (!validSource(d.Source) && !localSource(d.Source)) || !remoteID.MatchString(m.ID) || strings.HasPrefix(m.ID, "then.") || m.ID == "example.todo-board" || !remoteVersion.MatchString(m.Version) || m.Main != NativeMain || len(m.Name) > 96 || len(m.Description) > 900 || strings.ContainsAny(m.Name, "\r\n\t") {
 		return errors.New("配布元・ID・バージョン・形式を確認してください")
 	}
 	if err := ValidateManifest(m); err != nil {
 		return err
 	}
-	if !m.HasPermission(PermViews) || len(m.Permissions) > 2 {
-		return errors.New("パネル権限が必要です")
+	if d.Bundle.Target != Target() {
+		return fmt.Errorf("このパッケージは %s 用です。%s 用を選んでください", d.Bundle.Target, Target())
 	}
-	for _, v := range m.Permissions {
-		if v != PermViews && v != PermDocumentSelection {
-			return errors.New("未対応の権限です")
-		}
-	}
-	code := d.Bundle.Module
-	limit := 256 << 10
-	if m.Main == GoMain {
-		limit = goModuleLimit
-	}
-	if len(code) < 8 || len(code) > limit || fmt.Sprintf("%x", sha256.Sum256(code)) != d.Bundle.SHA256 {
-		return errors.New("モジュールのサイズまたはSHA-256が一致しません")
-	}
-	if m.Main == GoMain {
-		if compile {
-			_, err := d.executeGo("", false)
-			return err
-		}
-		return nil
-	}
-	// No imports, tables, start functions or element segments in this ABI.
-	r := bytes.NewReader(code[8:])
-	for r.Len() > 0 {
-		id, _ := r.ReadByte()
-		size, err := binary.ReadUvarint(r)
-		if err != nil || size > uint64(r.Len()) || id == 2 || id == 4 || id == 8 || id == 9 {
-			return errors.New("未対応のWebAssemblyセクションです")
-		}
-		r.Seek(int64(size), io.SeekCurrent)
-	}
-	if compile {
-		_, err := d.execute("", false)
-		return err
+	if len(d.Bundle.Module) == 0 || len(d.Bundle.Module) > maxExe || fmt.Sprintf("%x", sha256.Sum256(d.Bundle.Module)) != d.Bundle.SHA256 {
+		return errors.New("実行ファイルのSHA-256またはサイズが不正です")
 	}
 	return nil
 }
-func (d Download) Run(input string) (string, error) {
-	if d.Bundle.Manifest.Main == GoMain {
-		return d.executeGo(input, true)
-	}
-	return d.execute(input, true)
-}
-func (d Download) execute(input string, run bool) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-	defer cancel()
-	rt := wazero.NewRuntimeWithConfig(ctx, wazero.NewRuntimeConfigInterpreter().WithMemoryLimitPages(64).WithCloseOnContextDone(true))
-	defer rt.Close(context.Background())
-	mod, err := rt.InstantiateWithConfig(ctx, d.Bundle.Module, wazero.NewModuleConfig().WithStartFunctions())
-	if err != nil {
-		return "", fmt.Errorf("モジュールを読み込めません: %w", err)
-	}
-	mem := mod.ExportedMemory("memory")
-	f := mod.ExportedFunction("run")
-	sig := []api.ValueType{api.ValueTypeI32}
-	if mem == nil || mem.Size() == 0 || f == nil || !slices.Equal(f.Definition().ParamTypes(), sig) || !slices.Equal(f.Definition().ResultTypes(), sig) {
-		return "", errors.New("memory または run の形式が違います")
-	}
-	if !run {
-		return "", nil
-	}
-	if !d.Bundle.Manifest.HasPermission(PermDocumentSelection) {
-		input = ""
-	}
-	if len(input) > 65536 || !mem.WriteString(0, input) {
-		return "", errors.New("選択範囲が長すぎます")
-	}
-	result, err := f.Call(ctx, uint64(len(input)))
-	if err != nil {
-		return "", errors.New("実行に失敗したか、制限時間を超えました")
-	}
-	if result[0] > 65536 {
-		return "", errors.New("出力が長すぎます")
-	}
-	out, ok := mem.Read(0, uint32(result[0]))
-	if !ok || !utf8.Valid(out) {
-		return "", errors.New("出力がUTF-8ではありません")
-	}
-	return string(out), nil
-}
-
-// One atomic record per installation binds updates to their original HTTPS URL.
 func downloadName(id string) string { return fmt.Sprintf("%x.json", sha256.Sum256([]byte(id))) }
 func SaveDownload(dir string, d Download) error {
 	if err := d.validate(false); err != nil {
@@ -217,6 +135,9 @@ func SaveDownload(dir string, d Download) error {
 		return err
 	}
 	if err = os.MkdirAll(dir, 0700); err != nil {
+		return err
+	}
+	if err = d.extract(dir); err != nil {
 		return err
 	}
 	return writeFileAtomic(filepath.Join(dir, downloadName(d.Bundle.Manifest.ID)), data)
@@ -243,7 +164,7 @@ func Downloads(dir string) ([]Download, error) {
 		}
 		data, e := os.ReadFile(filepath.Join(dir, file.Name()))
 		var d Download
-		if e != nil || json.Unmarshal(data, &d) != nil || file.Name() != downloadName(d.Bundle.Manifest.ID) || d.validate(false) != nil {
+		if e != nil || json.Unmarshal(data, &d) != nil || file.Name() != downloadName(d.Bundle.Manifest.ID) || d.validate(false) != nil || d.extract(dir) != nil {
 			problem = errors.New("壊れたプラグインをスキップしました")
 			continue
 		}

@@ -4,7 +4,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"slices"
 	"strings"
-	"thennative/internal/plugin"
+	plugin "thennative/pluginsdk"
 )
 
 const ForeshadowID = "then.foreshadow"
