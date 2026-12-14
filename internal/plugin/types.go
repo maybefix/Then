@@ -101,11 +101,18 @@ type StatusItem struct {
 	CommandID string `json:"commandId,omitempty"`
 }
 
+type ClockChip struct {
+	Active, Paused      bool
+	Label, Compact, Tip string
+	Progress            float32
+}
+
 type View struct {
-	PluginID string `json:"pluginId"`
-	ID       string `json:"id"`
-	Title    string `json:"title"`
-	Icon     *Icon  `json:"icon,omitempty"`
+	Clock    func() ClockChip `json:"-"`
+	PluginID string           `json:"pluginId"`
+	ID       string           `json:"id"`
+	Title    string           `json:"title"`
+	Icon     *Icon            `json:"icon,omitempty"`
 }
 
 type Screen struct {
@@ -154,10 +161,11 @@ type TextChange struct {
 }
 
 type DocumentChange struct {
-	DocumentPath *string    `json:"documentPath"`
-	Version      int        `json:"version"`
-	Changes      TextChange `json:"changes"`
-	Text         string     `json:"text,omitempty"`
+	CharacterDelta int        `json:"-"`
+	DocumentPath   *string    `json:"documentPath"`
+	Version        int        `json:"version"`
+	Changes        TextChange `json:"changes"`
+	Text           string     `json:"text,omitempty"`
 }
 
 type WorkspaceSnapshot struct {

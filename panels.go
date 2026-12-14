@@ -3,10 +3,44 @@ package main
 import (
 	"math"
 	"slices"
+	"thennative/internal/plugin"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
+
+func sessionClock(clock plugin.ClockChip, ink s.Color) {
+	ui.Box().Style(s.Width(18), s.Height(18), s.NoShrink(true)).Draw(func(p *ui.Painter, r ui.Rect) {
+		x, y := r.X+9, r.Y+9
+		arc := func(radius, width, progress float32, color s.Color) {
+			var points [49][2]float32
+			n := int(math.Ceil(48 * float64(min(1, max(0, progress)))))
+			if n == 0 {
+				return
+			}
+			for i := 0; i <= n; i++ {
+				angle := min(float64(i)/48, float64(progress)) * 2 * math.Pi
+				points[i] = [2]float32{x + radius*float32(math.Sin(angle)), y - radius*float32(math.Cos(angle))}
+			}
+			p.StrokePolyline(points[:n+1], width, color)
+		}
+		arc(8, 1.5, 1, ink.Alpha(.25))
+		accent := s.Palette.Accent
+		if ink == s.Palette.AccentText {
+			accent = ink
+		}
+		arc(8, 1.8, clock.Progress, accent)
+		if clock.Paused {
+			for _, d := range []float32{-2, 2} {
+				p.Line(x+d, y-3, x+d, y+3, 1.7, ink)
+			}
+		} else {
+			arc(5.4, 1, 1, ink)
+			p.Line(x, y-3.6, x, y, 1.3, ink)
+			p.Line(x, y, x+2.8, y+1.6, 1.3, ink)
+		}
+	})
+}
 
 type panelStatus uint8
 
@@ -129,6 +163,11 @@ func (a *application) openPanel(panel *panelWindow) {
 }
 
 func (a *application) hidePanel(panel *panelWindow, status panelStatus) {
+	if status == panelClosed {
+		if v := a.pluginViewForPanel(panel); v != nil && v.view.Clock != nil && v.view.Clock().Active {
+			status = panelMinimized
+		}
+	}
 	if panel.focusWithin {
 		a.focusManuscript()
 	}
@@ -177,13 +216,33 @@ func (a *application) panelTaskbar() {
 	labelWidths := make([]float32, len(items))
 	gaps := float32(max(0, len(items)-1)) * taskGap
 	labelStripWidth := gaps
+	compactWidth := gaps + float32(len(items))*iconWidth
+	clocks := make([]plugin.ClockChip, len(items))
+	compactWidths := make([]float32, len(items))
 	labelStyle := s.Of(s.Font(t.Font), s.FontSize(labelSize))
 	for i, item := range items {
 		textWidth := float32(math.Ceil(float64(ui.ShapeText(item.title, labelStyle, 0).Width)))
 		labelWidths[i] = max(iconWidth, textWidth+glyphWidth+glyphGap+2*padding+3)
+		compactWidths[i] = iconWidth
+		if v := a.pluginViewForPanel(item.panel); v != nil && v.view.Clock != nil {
+			clock := v.view.Clock()
+			if clock.Active {
+				clocks[i] = clock
+				measure := func(text string) float32 {
+					if text == "" {
+						return iconWidth
+					}
+					return 18 + glyphGap + 2*padding + 5 + float32(math.Ceil(float64(ui.ShapeText(text, labelStyle, 0).Width)))
+				}
+				labelWidths[i] = measure(clock.Label)
+				compactWidths[i] = measure(clock.Compact)
+				compactWidth += compactWidths[i] - iconWidth
+			}
+		}
 		labelStripWidth += labelWidths[i]
 	}
 	showLabels := ui.NewMemo(func() bool { return a.showPanelTaskbarLabels() && labelStripWidth <= widthAvailable() })
+	compact := ui.NewMemo(func() bool { return !a.showPanelTaskbarLabels() && compactWidth <= widthAvailable() })
 	taskbar := ui.Row().Key("panel switches").Style(s.MinWidth(0), s.Height(s.Fill), s.Gap(4), s.Align(s.Center))
 	taskbar.Children(func() {
 		const launcherLabel = "パネル一覧"
@@ -270,6 +329,9 @@ func (a *application) panelTaskbar() {
 			if showLabels.Get() {
 				return s.Px(labelStripWidth)
 			}
+			if compact.Get() {
+				return s.Px(compactWidth)
+			}
 			return s.Px(float32(len(items))*iconWidth + gaps)
 		}), s.MaxWidth(func() s.Length { return s.Px(widthAvailable()) }), s.Height(s.Fill), s.Overflow(s.ScrollX)).
 			ScrollbarAxes(false, false).TrackScroll(p.taskScroll)
@@ -322,11 +384,19 @@ func (a *application) panelTaskbar() {
 					if a.palette.defaultFolio || a.palette.fluent {
 						taskH = 21
 					}
-					task := panelButton(item.title+state, 0, taskH, disabled).Key(panel).
+					clock := clocks[i]
+					label := item.title
+					if clock.Active {
+						label = clock.Tip
+					}
+					task := panelButton(label+state, 0, taskH, disabled).Key(panel).
 						Expanded(shown).Style(taskAttrs...)
 					task.Style(s.Width(func() s.Length {
 						if showLabels.Get() {
 							return s.Px(labelWidths[i])
+						}
+						if compact.Get() {
+							return s.Px(compactWidths[i])
 						}
 						return s.Px(iconWidth)
 					}))
@@ -348,6 +418,21 @@ func (a *application) panelTaskbar() {
 						})
 					}
 					task.Children(func() {
+						if clock.Active {
+							sessionClock(clock, ink)
+							ui.Dynamic(func() {
+								text := ""
+								if showLabels.Get() {
+									text = clock.Label
+								} else if compact.Get() {
+									text = clock.Compact
+								}
+								if text != "" {
+									ui.Text(text).Style(s.FontSize(labelSize), s.TextColor(ink), s.SingleLine(true), s.NoShrink(true)).Role(ui.RoleNone)
+								}
+							})
+							return
+						}
 						if item.customIcon != nil {
 							ui.Icon(item.customIcon).Style(s.Width(14), s.Height(14), s.NoShrink(true), s.TextColor(ink))
 						} else if item.fallbackInitial != "" {

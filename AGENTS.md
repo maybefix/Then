@@ -104,7 +104,9 @@
   - 中身は `writingSettings`（app.go）、画面は settings.go です。
   - 保存は settings_state.go で、Tauri の `EditorSettings` と同じキー名を使います。設定を足したら、ここにも足してください。
 
-## 現在地（2026年12月13日）
+## 現在地（2026年12月14日）
+
+- 組み込みの執筆セッションと伏線管理を追加した（internal/plugin/writing・plugins_host.go・panels.go）。時計の外周は目標の進捗、隣は純増文字数。手動のアイコン表示では単位を省略。伏線は件数タブと折りたたみ式の一覧で布石・補強・回収を縦線でつなぐ。検証は TestWritingPlugins と .tmp/native-plugins-20261201/writing-20261214-*.png。
 
 - Glass テーマ（`glass-light`・`glass-dark`、全75テーマ／48ファミリー）と、ベクター描画ミニチュア付きの即適用テーマギャラリーを実装した（`theme_glass.go`・`theme_gallery.go`・`theme_gallery_ui.go`・`theme_gallery_windows_test.go`・`theme_picker.go`・`themes_data.go`・`app.go`・`panels.go`・`breadcrumbs.go`・`panel_dock.go`・`project_tree.go`・`project_tree_outline.go`・`settings_state.go`）。Glass は白い／チャコールの原稿面に透過ガラス素材のパネル・ピル型ツールバー・下端バーを重ねる Go 独自テーマ。テーマギャラリーは同梱 PNG を使わず `themeDefinition` から直接描く文字なしのミニチュア画面プレビューで、カードはテーマ名のみ（`☀/☾` 切替はライト・ダーク両方あるテーマのみ表示）。クリックで即適用・自動保存し、スタイル分類・明るさ絞り込み・名前/色検索・お気に入り（`themeFavorites`）・最近使用（`themeRecent`）・原稿で比較（Space 切替・前後送り）・「元に戻す」・「閉じる」（Esc で選択維持）に対応する。全パッケージ `go test -count=1 ./...` および PNG（`.tmp/gallery-vector-20261213/`）で確認。
 
@@ -270,6 +272,8 @@
   - ページ送りは Tauri が滑らかにスクロールし、Go は用紙単位で即時に切り替える。
 
 ## 次の作業
+
+- 執筆セッションと伏線管理を Windows 実機で長文・IME・狭いパネルバー・連続編集のファイル切替を含めて確認する。
 
 1. MyGo 1.0 beta.4 に移行した開発版を Windows 実機で確認する（復元したタブでの日本語 IME と自動保存、10万字の原稿での入力・スクロール、Default ライト、Fluent/Acrylic の OS 背景素材とタスクバー、WebView2 の PDF プレビュー）。Microsoft Store 対応は保留中。
 2. キャンバス縮小表示の修正と文章テンプレートを次の Windows 配布に含める。Windows 実機でフォルダーの並べ替え、パネルの選択解除、パネル・パレットからの挿入を確認し、更新、復元タブの自動保存、縦書きとパネル配置に関する報告を確認する。

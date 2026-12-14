@@ -374,7 +374,7 @@ func TestNativeTicketPluginEndToEndWithPNGs(t *testing.T) {
 	view.Frame()
 	clickLabel("Ticketを無効にする")
 	view.Frame()
-	if a.enabledNativePluginCount() != 0 || len(a.plugins.statusItems) != 0 || a.plugins.screenOpen {
+	if a.enabledNativePluginCount() != 2 || len(a.plugins.statusItems) != 0 || a.plugins.screenOpen {
 		t.Fatalf("disabling Ticket failed: enabled=%d status=%d screen=%v", a.enabledNativePluginCount(), len(a.plugins.statusItems), a.plugins.screenOpen)
 	}
 	reloadedState, err := loadAppState(statePath)
@@ -388,7 +388,7 @@ func TestNativeTicketPluginEndToEndWithPNGs(t *testing.T) {
 	// Re-enable Ticket -> #001 status item immediately returns!
 	clickLabel("Ticketを有効にする")
 	view.Frame()
-	if a.enabledNativePluginCount() != 1 || len(a.plugins.statusItems) != 1 {
+	if a.enabledNativePluginCount() != 3 || len(a.plugins.statusItems) != 1 {
 		t.Fatalf("re-enabling Ticket did not reload status item: enabled=%d status=%+v", a.enabledNativePluginCount(), a.plugins.statusItems)
 	}
 }

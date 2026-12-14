@@ -192,6 +192,11 @@ func (a *application) setProject(project *document.Project) {
 		}
 	}()
 	if changed {
+		for _, entry := range a.plugins.entries {
+			if hook, ok := entry.impl.(interface{ BeforeWorkspaceChange() }); ok && entry.active {
+				hook.BeforeWorkspaceChange()
+			}
+		}
 		a.collapsedFolders, a.focusedFolder = nil, ""
 		a.breadcrumb = breadcrumbState{}
 		a.home.canvas = false
