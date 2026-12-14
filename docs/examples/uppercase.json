@@ -1,0 +1,16 @@
+{
+  "manifest": {
+    "schemaVersion": 1,
+    "id": "demo.uppercase",
+    "name": "英字の大文字変換",
+    "version": "1.0.0",
+    "main": "main.wasm",
+    "description": "選択した英文の半角英字を大文字にして表示します。",
+    "permissions": [
+      "views",
+      "document:selection"
+    ]
+  },
+  "wasm": "AGFzbQEAAAABBgFgAX8BfwMCAQAFAwEAAQcQAgZtZW1vcnkCAANydW4AAAo7ATkBAn8CQANAIAEgAE8NASABLQAAIQIgAkHhAGtBGkkEQCABIAJBIGs6AAALIAFBAWohAQwACwsgAAs=",
+  "sha256": "7e620175af61ad92f556756a00a729999b11550002eb6111e81cea019c6567ef"
+}

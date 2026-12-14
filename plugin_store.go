@@ -12,6 +12,7 @@ import (
 )
 
 type pluginStoreState struct {
+	transfer              *transferState
 	query, filter, detail *ui.Signal[string]
 	revision              *ui.Signal[int]
 }
@@ -20,6 +21,9 @@ type storeListing struct {
 }
 
 func listing(m plugin.Manifest) storeListing {
+	if m.Main == "main.wasm" {
+		return storeListing{"外部", m.Description, "実行ボタンを押すと、この端末で処理して結果を表示します。", "WebAssembly 外部"}
+	}
 	switch m.ID {
 	case writing.SessionID:
 		return storeListing{"執筆支援", "時間と文字数を記録し、毎日の執筆を草で振り返ります。", "目標文字数とタイマーを選び「執筆を開始」を押します。計測中はパネルを閉じても、下端の時計で進み具合を確認できます。終了すると作品ごとの履歴に残ります。", "草 タイマー 集中 進捗"}
@@ -32,9 +36,15 @@ func listing(m plugin.Manifest) storeListing {
 }
 func (a *application) openPluginManager() {
 
-	a.plugins.store = pluginStoreState{ui.NewSignal(""), ui.NewSignal("すべて"), ui.NewSignal(""), ui.NewSignal(0)}
+	a.plugins.store = pluginStoreState{query: ui.NewSignal(""), filter: ui.NewSignal("すべて"), detail: ui.NewSignal(""), revision: ui.NewSignal(0)}
 	a.plugins.managerOpen = true
 	a.bumpModals()
+}
+func storeOrigin(m plugin.Manifest, l storeListing) string {
+	if m.Main == "main.wasm" {
+		return "外部  ·  " + m.ID
+	}
+	return l.category + "   ·   Then 公式"
 }
 func storeButton(label, caption string, primary bool, run func()) {
 	ink, bg, border := s.Palette.Text, s.Palette.Surface, s.Palette.Border
@@ -65,6 +75,15 @@ func (a *application) pluginManagerModal() {
 			ui.Dynamic(func() {
 				st.revision.Get()
 				id := st.detail.Get()
+				if id == ":add" {
+					ui.ScrollView().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)).Children(func() {
+						ui.Column().Style(s.Width(s.Fill), s.Padding(0, 20, 20), s.Gap(12)).Children(func() {
+							ui.Row().Children(func() { storeButton("一覧に戻る", "一覧に戻る", false, func() { st.detail.Set("") }) })
+							a.transferView(nil)
+						})
+					})
+					return
+				}
 				for _, e := range a.plugins.entries {
 					if e.manifest.ID == id {
 						a.storeDetail(e)
@@ -100,15 +119,16 @@ func (a *application) pluginManagerModal() {
 							if count == 0 {
 								msg := "一致するプラグインがありません"
 								if q == "" && filter == "追加できる" {
-									msg = "同梱のプラグインはすべて有効です"
+									msg = "すべて有効です。外部プラグインは「URLから追加」で導入できます。"
 								}
 								ui.Text(msg).Style(s.Padding(24, 0), s.FontSize(13), s.TextColor(s.Palette.TextMuted))
 							}
 						})
 					})
 				})
-				ui.Row().Style(s.Width(s.Fill), s.Padding(12, 20), s.Gap(10), s.Align(s.Center), s.NoShrink(true), s.BorderWidth(1, 0, 0, 0), s.BorderColor(s.Palette.Border)).Children(func() {
-					ui.Text(fmt.Sprintf("Then 同梱  %d件  ·  有効 %d件", len(a.plugins.entries), a.enabledNativePluginCount())).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.MinWidth(0))
+				ui.Row().Style(s.Width(s.Fill), s.Padding(12, 20), s.Wrap(true), s.Gap(10), s.Align(s.Center), s.NoShrink(true), s.BorderWidth(1, 0, 0, 0), s.BorderColor(s.Palette.Border)).Children(func() {
+					ui.Text(fmt.Sprintf("全%d件  ·  有効 %d件", len(a.plugins.entries), a.enabledNativePluginCount())).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.MinWidth(0))
+					storeButton("URLから追加", "URLから追加", true, func() { st.transfer = &transferState{url: ui.NewSignal("")}; st.detail.Set(":add") })
 					storeButton("再読み込み", "再読み込み", false, func() { a.reloadNativePlugins(); st.revision.Update(func(i int) int { return i + 1 }); a.bumpAll() })
 				})
 			})
@@ -169,12 +189,19 @@ func (a *application) storeCard(e nativePluginEntry, w float32) {
 	m := e.manifest
 	l := listing(m)
 	ui.Column().Key(m.ID).Style(s.Width(w), s.NoShrink(true), s.Radius(10), s.Overflow(s.Clip), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Background(s.Palette.Surface), s.Hover(s.BorderColor(s.Palette.Accent))).Children(func() {
-		ui.ButtonBase().Role(ui.RoleButton).Label(m.Name+"の詳細").Tooltip("使い方と権限を見る").Style(s.Width(s.Fill), s.Direction(s.Vertical)).OnClick(func() { a.plugins.store.detail.Set(m.ID) }).Children(func() {
-			storePreview(m.ID)
+		ui.ButtonBase().Role(ui.RoleButton).Label(m.Name+"の詳細").Tooltip("使い方と権限を見る").Style(s.Width(s.Fill), s.Direction(s.Vertical)).OnClick(func() {
+			a.plugins.store.transfer = &transferState{url: ui.NewSignal("")}
+			a.plugins.store.detail.Set(m.ID)
+		}).Children(func() {
+			if m.Main == "main.wasm" {
+				ui.Box().Style(s.Width(s.Fill), s.Height(132), s.Background(s.Palette.Accent.Alpha(.09)), s.Align(s.Center), s.Justify(s.Center)).Children(func() { ui.Text("WebAssembly").Style(s.FontWeight(700), s.FontSize(18), s.TextColor(s.Palette.Accent)) })
+			} else {
+				storePreview(m.ID)
+			}
 			ui.Column().Style(s.Padding(14, 14, 0), s.Width(s.Fill), s.Gap(8)).Children(func() {
-				ui.Text(l.category+"   ·   Then 公式").Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted)).Role(ui.RoleNone)
+				ui.Text(storeOrigin(m, l)).Style(s.Width(s.Fill), s.SingleLine(true), s.Ellipsis("…"), s.FontSize(11), s.TextColor(s.Palette.TextMuted)).Role(ui.RoleNone)
 				a.storeName(e)
-				ui.Text(l.description).Style(s.Width(s.Fill), s.Height(60), s.FontSize(13), s.LineHeight(1.5), s.TextColor(s.Palette.TextMuted)).Role(ui.RoleNone)
+				ui.Text(l.description).Style(s.Width(s.Fill), s.Height(60), s.MaxLines(3), s.Ellipsis("…"), s.FontSize(13), s.LineHeight(1.5), s.TextColor(s.Palette.TextMuted)).Role(ui.RoleNone)
 			})
 		})
 		ui.Column().Style(s.Padding(10, 14, 14), s.Width(s.Fill)).Children(func() { a.storeActions(e) })
@@ -187,9 +214,16 @@ func (a *application) storeDetail(e nativePluginEntry) {
 		ui.Column().Style(s.Width(s.Fill), s.Padding(0, 20, 18), s.Gap(12)).Children(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(12), s.Wrap(true)).Children(func() {
 				storeButton("一覧に戻る", "一覧に戻る", false, func() { a.plugins.store.detail.Set("") })
-				ui.Text(l.category+"   ·   Then 公式   ·   v"+m.Version).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+				ui.Text(storeOrigin(m, l)+"   ·   v"+m.Version).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 			})
-			storePreview(m.ID)
+			if ext, ok := e.impl.(*externalPlugin); ok {
+				a.transferView(ext)
+				if t := a.plugins.store.transfer; t.pending != nil || t.busy || t.removing {
+					return
+				}
+			} else {
+				storePreview(m.ID)
+			}
 			a.storeName(e)
 			ui.Text("使い方").Style(s.FontSize(13), s.FontWeight(650))
 			ui.Text(l.usage).Style(s.Width(s.Fill), s.FontSize(13), s.LineHeight(1.55))

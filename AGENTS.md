@@ -104,7 +104,9 @@
   - 中身は `writingSettings`（app.go）、画面は settings.go です。
   - 保存は settings_state.go で、Tauri の `EditorSettings` と同じキー名を使います。設定を足したら、ここにも足してください。
 
-## 現在地（2026年12月14日）
+## 現在地（2026年12月15日）
+
+- ストアに HTTPS URL からの外部 WebAssembly プラグイン導入・手動更新・削除を追加した。仕様とサンプルは docs/EXTERNAL_PLUGINS.md、確認は TestExternalStore・TestBundleLimits と .tmp/native-plugins-20261201/external-*-20261215.png。
 
 - プラグイン管理を同梱3本のストアに変更（plugin_store.go・plugin_store_preview.go）。パネル一覧「プラグイン」とパレットから開く。伏線の新規登録は名前を空欄にし、引用だけ選択文を使う。PNG は .tmp/native-plugins-20261201/store-20261214-*.png と grass-20261214-blank-title.png。
 
@@ -276,6 +278,8 @@
   - ページ送りは Tauri が滑らかにスクロールし、Go は用紙単位で即時に切り替える。
 
 ## 次の作業
+
+- 外部プラグインはローカル HTTPS で検証済み。実配布先の疎通と、署名付き配布・カタログの要否を次の節目で確認する。
 
 - Windows 実機でストア検索と伏線名の日本語入力、狭い画面でのカード操作を確認する。
 

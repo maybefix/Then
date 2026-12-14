@@ -115,6 +115,7 @@ func (a *application) initNativePlugins() {
 	a.registerNativePlugin(ticket.New())
 	a.registerNativePlugin(writing.NewSession())
 	a.registerNativePlugin(writing.NewForeshadow())
+	a.loadDownloads()
 	a.reloadNativePlugins()
 }
 
