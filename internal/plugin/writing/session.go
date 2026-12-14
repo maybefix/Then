@@ -2,11 +2,11 @@ package writing
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
-	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/plugin"
 )
@@ -21,15 +21,20 @@ type journal struct {
 	History []record
 	Active  *record
 	Display string
+	ByWords bool
 }
 type Session struct {
 	base
-	data                   journal
-	since                  time.Time
-	elapsed                time.Duration
-	goal, minutes, display *ui.Signal[string]
-	cancel, unsubscribe    func()
-	schedule               func(time.Duration, func()) func()
+	data                                                  journal
+	calendar                                              [175]dayTotal
+	calendarDate                                          string
+	days                                                  map[string]dayTotal
+	summary, settings, history, customGoal, customMinutes bool
+	since                                                 time.Time
+	elapsed                                               time.Duration
+	goal, minutes, display                                *ui.Signal[string]
+	cancel, unsubscribe                                   func()
+	schedule                                              func(time.Duration, func()) func()
 }
 
 const (
@@ -60,6 +65,19 @@ func (p *Session) Activate(h plugin.Host) error {
 			p.data.Display = countMode
 		}
 		p.display.Set(p.data.Display)
+		p.summary, p.settings, p.history = false, false, false
+		p.rebuildDays()
+		last := record{Goal: 2000}
+		if len(p.data.History) > 0 {
+			last = p.data.History[0]
+		}
+		if p.data.Active != nil {
+			last = *p.data.Active
+		}
+		p.goal.Set(strconv.Itoa(last.Goal))
+		p.minutes.Set(strconv.Itoa(last.Minutes))
+		p.customGoal = !slices.Contains(goals, p.goal.Peek())
+		p.customMinutes = !slices.Contains(times, p.minutes.Peek())
 	})
 	if _, err := h.RegisterCommand(plugin.Command{ID: "open", Title: "執筆セッションを開く"}, func() { h.OpenView("session") }); err != nil {
 		return err
@@ -146,11 +164,13 @@ func (p *Session) start() {
 		p.bump()
 		return
 	}
+	p.history = false
 	p.data.Display = p.display.Peek()
 	p.data.Active = &record{Start: p.h.Now(), Goal: goal, Minutes: minutes}
 	p.elapsed = 0
 	if !p.save(p.data) {
 		p.data.Active = nil
+		p.bump()
 		return
 	}
 	p.resume()
@@ -164,6 +184,9 @@ func (p *Session) finish() {
 	next.Active = nil
 	if p.save(next) {
 		p.data = next
+		p.summary = true
+		p.rebuildDays()
+		p.bump()
 	}
 }
 func clock(sec int) string { return fmt.Sprintf("%02d:%02d", sec/60, sec%60) }
@@ -200,71 +223,4 @@ func (p *Session) chip() plugin.ClockChip {
 		c.Compact = ""
 	}
 	return c
-}
-func (p *Session) render() {
-	p.schedule = ui.Current().After
-	p.panel(func() {
-		if r := p.data.Active; r != nil {
-			card("live", func() {
-				state := "執筆中"
-				if p.since.IsZero() {
-					state = "一時停止中"
-				}
-				done := r.Minutes > 0 && r.Seconds >= r.Minutes*60
-				if done {
-					state = "時間になりました"
-				}
-				title(state + "   " + clock(r.Seconds))
-				ui.Text(signed(r.Net)+"字").Style(s.FontSize(26), s.FontWeight(700), s.TextColor(s.Palette.Accent))
-				if r.Goal > 0 {
-					label := fmt.Sprintf("目標 %d字", r.Goal)
-					if r.Net >= r.Goal {
-						label += "   達成"
-					}
-					note(label)
-				}
-				if r.Minutes > 0 {
-					note(fmt.Sprintf("タイマー %d分", r.Minutes))
-				}
-				actions(func() {
-					if !p.since.IsZero() {
-						button("一時停止", false, p.pause)
-					} else if !done {
-						button("再開", true, p.resume)
-					}
-					button("終了して記録", done, p.finish)
-				})
-			})
-		} else {
-			title("目標文字数")
-			field("文字数", p.goal)
-			title("タイマー（分）")
-			field("時間", p.minutes)
-			note("空欄は制限なし。両方空欄で自由に執筆できます。")
-			title("パネルバーの表示")
-			ui.Select(p.display, []string{countMode, timeMode, ringMode}).Label("パネルバーの表示").Style(s.Width(s.Fill))
-			actions(func() { button("執筆を開始", true, p.start) })
-		}
-		today := p.h.Now().Local().Format("2006-01-02")
-		var total, seconds int
-		for _, r := range p.data.History {
-			if r.Start.Local().Format("2006-01-02") == today {
-				total += r.Net
-				seconds += r.Seconds
-			}
-		}
-		if r := p.data.Active; r != nil && r.Start.Local().Format("2006-01-02") == today {
-			total += r.Net
-			seconds += r.Seconds
-		}
-		title("今日の合計")
-		note(clock(seconds) + "    " + signed(total) + "字")
-		title("執筆履歴")
-		if len(p.data.History) == 0 {
-			note("終了したセッションがここに並びます。")
-		}
-		for _, r := range p.data.History {
-			note(fmt.Sprintf("%s    %s    %s字", r.Start.Local().Format("2006/01/02 15:04"), clock(r.Seconds), signed(r.Net)))
-		}
-	})
 }

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 	"thennative/internal/document"
+	"thennative/internal/plugin"
 	"thennative/internal/plugin/writing"
 	"time"
 )
@@ -19,7 +20,18 @@ func TestWritingPlugins(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	now := time.Now()
+	now := time.Date(2026, 12, 14, 15, 30, 0, 0, time.Local)
+	var records []map[string]any
+	for i := 1; i <= 175; i++ {
+		v := (i*73 + i*i*11) % 101
+		if v < 28 {
+			continue
+		}
+		records = append(records, map[string]any{"Start": now.AddDate(0, 0, -i), "Seconds": (v - 27) * 60, "Net": v*25 - 900, "Goal": 2000})
+	}
+	if err := plugin.SaveProjectData(root, writing.SessionID, map[string]any{"records.v1": map[string]any{"History": records}}); err != nil {
+		t.Fatal(err)
+	}
 	a := &application{settings: defaultWritingSettings(), theme: "default", clock: func() time.Time { return now }}
 	a.setProject(project)
 	tab := a.addTab("止まった懐中時計。針は三時十五分を指していた。父が息を引き取ったのは、午後三時十五分だった。\n母からの手紙には、赤い傘のことも書いてあった。\n"+body, doc)
@@ -37,9 +49,28 @@ func TestWritingPlugins(t *testing.T) {
 		view.ClickAt(ui.Point{X: n.Bounds.X + n.Bounds.W/2, Y: n.Bounds.Y + n.Bounds.H/2})
 		view.Frame()
 	}
-	shot := func(name string) { writeNativePluginShot(t, "writing-20261214-"+name, view.Image()) }
+	shot := func(name string) { writeNativePluginShot(t, "grass-20261214-"+name, view.Image()) }
 	a.executePluginCommand(writing.SessionID, "open")
 	view.Frame()
+	shot("start")
+	view.MoveTo(ui.Point{X: 944, Y: 462})
+	view.Frame()
+	shot("inspect")
+	if _, ok := view.Find("12/13   57分   +1,200字   1回"); !ok {
+		t.Fatal("day details missing")
+	}
+	view.MoveTo(ui.Point{X: 0, Y: 0})
+	view.Frame()
+	panel := a.pluginPanelWindow(pluginPanelID(writing.SessionID, "session"))
+	old := panel.frame
+	panel.frame = ui.Rect{X: 50, Y: 10, W: 235, H: 460}
+	a.refreshUI()
+	view.Frame()
+	shot("narrow")
+	panel.frame = old
+	a.refreshUI()
+	view.Frame()
+	click("タイマー（分）25")
 	click("執筆を開始")
 	tab.editor.InsertText(ui.TextInputRange{}, strings.Repeat("雨のやんだ駅前で、彼は静かに空を見上げた。", 56)+strings.Repeat("雨", 1248-56*len([]rune("雨のやんだ駅前で、彼は静かに空を見上げた。"))))
 	now = now.Add(61 * time.Second)
@@ -116,6 +147,24 @@ func TestWritingPlugins(t *testing.T) {
 	a.executePluginCommand(writing.SessionID, "open")
 	view.Frame()
 	click("終了して記録")
+	shot("result")
+	click("完了")
+	click("表示設定")
+	click("純増文字数")
+	click("設定を保存")
+	shot("words")
+	if _, ok := view.Find("純増文字数"); !ok {
+		t.Fatal("metric not applied")
+	}
+	click("執筆を開始")
+	now = now.Add(26 * time.Minute)
+	view.Advance(time.Second)
+	view.Frame()
+	if !chip().Paused {
+		t.Fatal("timer did not pause")
+	}
+	click("終了して記録")
+	click("記録を取り消す")
 	if chip().Active {
 		t.Fatal("still running")
 	}
