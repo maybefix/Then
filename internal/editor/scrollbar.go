@@ -52,6 +52,9 @@ func (e *Editor) viewInner(staticDisabled bool, disabled func() bool, mode edito
 		if mode.paged {
 			ui.Box().Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0), s.Overflow(s.Clip)).Children(func() {
 				e.canvasView(staticDisabled, disabled)
+				if mode.paper {
+					return
+				}
 				if disabled != nil {
 					e.pageButtons(disabled)
 				} else {

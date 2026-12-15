@@ -1,5 +1,13 @@
 # Then Go版の全面互換計画
 
+## 用紙編集（2026年12月15日）
+
+固定版 6b8766b の src/components/dialogs/BodySettings.tsx の連続表示とページ表示を維持し、Go 版に editorDisplayMode=paper と editorPaper を追加した。用紙寸法は出力用の PageDimensions と共有する。組版時は 96 DIP/inch 換算の本文幅・文字サイズで行分割とページ分割を行い、描画と座標変換に倍率を反映する。原稿ファイルの内容・改ページ記法は変更しない。
+
+TestPaperEditing は通常タブの縦横、画面寸法と倍率変更、見開きの2枚目への入力、スクロール、旧表示への復帰を検証する。TestPaperSettings は設定の保存・再読込と設定画面を検証する。画像は .tmp/paper-20261215/。複数ファイルの連続編集では既存のページ単位の送りを使う（コード確認）。出力との改行一致、複数ファイルを通した見開き、実機 IME の候補位置は未検証。
+
+TestPaperFormats では A4・A5・B5・B6・A6・132 × 210 mm の各用紙について、縦書き・横書きで 55% と 150% の総ページ数を比較した。用紙編集は1段組。通常タブでは既存のページ送りボタンが次の用紙の本文に重なるため非表示にした。ページ移動はホイール、PageUp・PageDown で行う。
+
 ## 公式・外部プラグインのプロセス分離（2026年12月15日）
 
 固定版 6b8766b の src/plugins/types.ts と pluginHostActions.ts の権限確認・登録を参考にした。Go 版では共通の pluginsdk.Serve と標準入出力の IPC を使用する。公式3件は Then の子プロセス、外部は OS・CPU 別の .thenplugin 内の実行ファイルを起動する。旧 JavaScript、WebAssembly、JSON 版は非互換。SDK の権限は OS 上のアクセスを制限しない。公開カタログ、自動更新、署名検証は未実装。

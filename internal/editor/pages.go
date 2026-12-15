@@ -27,6 +27,10 @@ type pageView struct {
 }
 
 func (e *Editor) sizePage() {
+	if e.paperActive() {
+		e.placePaper()
+		return
+	}
 	g, page := &e.geometry, &e.pages
 	margin := float32(0)
 	if g.Width >= 480 && g.Height >= 360 {
@@ -81,7 +85,17 @@ func (e *Editor) updatePages() {
 		lines = e.manuscript.Lines
 	}
 	flow := e.pageFlow()
-	e.layoutPages(flow, block, lines)
+	if e.paperActive() {
+		s := e.paper
+		block = s.Width - s.Inner - s.Outer
+		if g.Horizontal {
+			block = s.Height - s.Top - s.Bottom
+		}
+		e.layoutPages(e.paperFlow(), block, 0)
+		e.placePaper()
+	} else {
+		e.layoutPages(flow, block, lines)
+	}
 	first, _ := p.lineRange()
 	g.Scroll = flow.LineStart(first)
 	e.scroll.offset = g.Scroll
@@ -165,6 +179,13 @@ func (e *Editor) setPage(index int) {
 		return
 	}
 	p.current, p.panX, p.panY = index, 0, 0
+	if e.paperActive() {
+		cols, _, w, h := e.paperGrid()
+		p.panY = float32(index/cols) * h
+		if float32(cols)*w+paperGap > e.geometry.Width {
+			p.panX = float32(index%cols) * w
+		}
+	}
 	e.sizePage()
 	e.updatePages()
 	e.syncPageSig()
@@ -175,6 +196,10 @@ func (e *Editor) setPage(index int) {
 }
 
 func (e *Editor) revealOnSheet(column int) {
+	if e.paperActive() {
+		e.revealPaper(column)
+		return
+	}
 	g, p := e.geometry, &e.pages
 	if p.sheet.W <= g.Width && p.sheet.H <= g.Height {
 		return
@@ -193,6 +218,14 @@ func (e *Editor) revealOnSheet(column int) {
 }
 
 func (e *Editor) pageWheel(ev ui.ScrollEvent) bool {
+	if e.paperStrip() {
+		if ev.Mods&ui.Shift != 0 && ev.DX == 0 {
+			e.panPaper(ev.DY, 0)
+		} else {
+			e.panPaper(ev.DX, ev.DY)
+		}
+		return true
+	}
 	if ev.DY > -3 && ev.DY < 3 {
 		return ev.DX != 0 || ev.DY != 0
 	}
@@ -211,6 +244,11 @@ func (e *Editor) pageWheel(ev ui.ScrollEvent) bool {
 }
 
 func (e *Editor) hit(x, y float32) (int, int) {
+	if e.paperStrip() && len(e.pages.starts) >= 2 {
+		current := e.pages.current
+		e.paperPage(e.paperAt(x, y))
+		defer e.paperPage(current)
+	}
 	if e.geometry.Paged {
 		first, end := e.pages.lineRange()
 		g := e.geometry
@@ -250,7 +288,9 @@ func (e *Editor) drawPage(p *ui.Painter, bounds ui.Rect, focused bool, theme *ui
 	for _, glyph := range label {
 		width = max(width, glyph.X+glyph.Advance)
 	}
-	p.Glyphs(label, sheet.X+sheet.W-12-width, sheet.Y+sheet.H-10, theme.TextMuted)
+	if !e.paperActive() || e.paper.Bottom*e.paper.Scale >= 22 {
+		p.Glyphs(label, sheet.X+sheet.W-12-width, sheet.Y+sheet.H-10, theme.TextMuted)
+	}
 	if m := e.manuscript; m != nil {
 		if m.Grid {
 			p.Clip(clip, 0, func() {

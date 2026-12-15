@@ -106,6 +106,8 @@
 
 ## 現在地（2026年12月15日）
 
+- main の 57a195c から codex/paper-editing を作成。従来のページ表示を残し、通常タブの用紙編集を追加した。paper_settings.go・internal/editor/paper.go、TestPaperEditing・TestPaperSettings、PNG は .tmp/paper-20261215/。
+
 - プラグインパネルを複数同時に開けるようにした。初期位置は既存パネルとの重なりを抑える。TestOfficialIPC と .tmp/native-plugins-20261201/ipc-multi-saved-20261215.png で伏線管理と執筆セッションの併用を確認。
 
 - 公式3件と外部プラグインは pluginsdk.Serve を共有し、各子プロセスで MyGo を描画して IPC で合成する。cmd/then-plugin は対象 OS・CPU の実行ファイルを梱包し、旧 WebAssembly 版は読み込まない。仕様は docs/EXTERNAL_PLUGINS.md、検証は TestOfficialIPC・TestExternalStore・TestBuild と .tmp/native-plugins-20261201/ipc-*.png。
@@ -280,6 +282,8 @@
   - ページ送りは Tauri が滑らかにスクロールし、Go は用紙単位で即時に切り替える。
 
 ## 次の作業
+
+- 用紙編集の改ページ際で実機 IME を確認する。複数ファイルの連続編集は既存のページ送りのまま。出力設定との連動は別途検討する。
 
 - 狭い実機画面でプラグインを3枚以上並べたときの操作感を確認する。
 

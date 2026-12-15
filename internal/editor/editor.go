@@ -15,6 +15,7 @@ import (
 )
 
 type editorViewMode struct {
+	paper            bool
 	horizontal       bool
 	paged            bool
 	verticalPageFlow bool
@@ -27,6 +28,7 @@ type Editor struct {
 	layout               vertical.Layout
 	geometry             vertical.Geometry
 	pages                pageView
+	paper                Paper
 	scroll               scrollState
 	glyphs               glyphCache
 	headingGlyphs        [6]glyphCache
@@ -163,6 +165,7 @@ func (e *Editor) ensureSignals() {
 
 func (e *Editor) currentViewMode() editorViewMode {
 	return editorViewMode{
+		paper:            e.paperActive(),
 		horizontal:       e.geometry.Horizontal,
 		paged:            e.geometry.Paged,
 		verticalPageFlow: e.pages.vertical,
@@ -335,6 +338,7 @@ type ViewOptions struct {
 	// Manuscript is Then's manuscript paper (原稿用紙); nil is off.
 	Manuscript              *Manuscript
 	Paged, VerticalPageFlow bool
+	Paper                   Paper
 	// Sidenote mode displays footnote definitions in an adjacent gutter.
 	SidenoteMode   bool
 	SidenoteWidth  float32
@@ -377,11 +381,12 @@ func (e *Editor) SetViewOptions(options ViewOptions) {
 		e.syncSidenoteGlyphDirection(options.Horizontal)
 	}
 	g.Horizontal, g.LineNumbers = options.Horizontal, options.LineNumbers
-	if g.Paged != options.Paged {
+	if g.Paged != options.Paged || e.paper != options.Paper {
 		e.pages = pageView{}
 		e.scroll.offset, g.Scroll = 0, 0
 	}
 	g.Paged = options.Paged
+	e.paper = options.Paper
 	e.pages.vertical = options.VerticalPageFlow
 	g.LineHeight, g.Measure, g.BlockInset = options.LineHeight, options.Measure, options.BlockInset
 	e.glyphs.horizontal, e.rubyGlyphs.horizontal, e.boldGlyphs.horizontal = g.Horizontal, g.Horizontal, g.Horizontal
@@ -619,7 +624,11 @@ func (e *Editor) resize(width, height float32) {
 	if e.geometry.Paged {
 		e.sizePage()
 	}
-	work, changed := e.layout.ConfigureWriting(e.geometry, text)
+	flow := e.geometry
+	if e.paperActive() {
+		flow = e.paperFlow()
+	}
+	work, changed := e.layout.ConfigureWriting(flow, text)
 	if changed {
 		e.upstream, e.preferredRow = false, -1
 		e.showSourceLine()
@@ -899,7 +908,9 @@ func (e *Editor) canvasView(staticDisabled bool, disabled func() bool) {
 		}
 		theme := p.Theme()
 		focused := e.hadFocus
-		if e.geometry.Paged {
+		if e.paperStrip() {
+			e.drawPaperStrip(p, bounds, focused, theme)
+		} else if e.geometry.Paged {
 			e.drawPage(p, bounds, focused, theme)
 		} else {
 			if e.advanceCaretFollow(p.Now(), p.Scale()) {
@@ -942,6 +953,9 @@ func (e *Editor) canvasView(staticDisabled bool, disabled func() bool) {
 // vertical text the cells carry the editor's .05em letter spacing.
 func (e *Editor) measureNarrow() {
 	font := e.glyphs.font
+	if e.paperActive() {
+		font.Size = e.paper.FontSize
+	}
 	if font.Size <= 0 {
 		return
 	}
@@ -959,6 +973,9 @@ func (e *Editor) measureNarrow() {
 			if bold {
 				face = e.headingBoldGlyphs[heading-1].font
 			}
+		}
+		if e.paperActive() {
+			face.Size = font.Size * vertical.HeadingScale(heading)
 		}
 		return e.measureCluster(cluster, face, tight)
 	}

@@ -55,6 +55,14 @@ func (e *Editor) move(to vertical.Position, extend, reveal bool) {
 }
 
 func (e *Editor) handlePointer(ev ui.PointerEvent) {
+	if e.paperStrip() && len(e.pages.starts) >= 2 && (ev.Kind == ui.PointerPress || e.dragging) {
+		if e.dragging && ev.Kind == ui.PointerMove {
+			e.panPaper(0, (min(0, ev.Y)+max(0, ev.Y-e.geometry.Height))*.35)
+		}
+		e.paperPage(e.paperAt(ev.X, ev.Y))
+		e.scroll.offset = e.geometry.Scroll
+		e.syncPageSig()
+	}
 	switch ev.Kind {
 	case ui.PointerPress:
 		if ev.Button != 0 {

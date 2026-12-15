@@ -585,13 +585,24 @@ func (a *application) bodySettings() {
 			applyBody()
 		})
 	})
-	ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-		ui.Text("文字サイズ").Style(style.Width(88))
-		ui.NumberInput(bindField(&s.size, applyBody), 12, 24, 1).Style(style.Width(112)).Label("文字サイズ")
-	})
-	if s.manuscript {
-		ui.Text("原稿用紙では「原稿用紙の文字サイズ」を使用します").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
+	mode := "連続表示"
+	if s.paged {
+		mode = "ページ表示"
+		if s.paperMode {
+			mode = "用紙編集"
+		}
 	}
+	modeSig := ui.NewSignal(mode)
+	normal := func() bool { return modeSig.Get() != "用紙編集" }
+	ui.Show(normal, func() {
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+			ui.Text("文字サイズ").Style(style.Width(88))
+			ui.NumberInput(bindField(&s.size, applyBody), 12, 24, 1).Style(style.Width(112)).Label("文字サイズ")
+		})
+		if s.manuscript {
+			ui.Text("原稿用紙では「原稿用紙の文字サイズ」を使用します").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
+		}
+	})
 	ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 		ui.Text("行間").Style(style.Width(88))
 		ui.NumberInput(bindField(&s.lineHeight, applyBody), 1.4, 2.4, .05).Style(style.Width(112)).Label("行間")
@@ -610,25 +621,24 @@ func (a *application) bodySettings() {
 			ui.StepSlider(sig, 30, 100, 1).Style(style.Width(style.Fill)).Label(label).Disabled(s.manuscript)
 		})
 	}
-	measureSlider("measure-vertical", "文字表示幅（縦書き）", &s.verticalWidth, false)
-	measureSlider("measure-horizontal", "文字表示幅（横書き）", &s.horizontalWidth, true)
-	if s.manuscript {
-		ui.Text("原稿用紙では「原稿用紙」の字詰め・行数を使用します").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
-	} else {
-		ui.Text("縦書きは縦幅、横書き（資料ノートを含む）は横幅として個別に適用されます").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
-	}
-	mode := "連続表示"
-	if s.paged {
-		mode = "ページ表示"
-	}
-	modeSig := ui.NewSignal(mode)
+	ui.Show(normal, func() {
+		measureSlider("measure-vertical", "文字表示幅（縦書き）", &s.verticalWidth, false)
+		measureSlider("measure-horizontal", "文字表示幅（横書き）", &s.horizontalWidth, true)
+		if s.manuscript {
+			ui.Text("原稿用紙では「原稿用紙」の字詰め・行数を使用します").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
+		} else {
+			ui.Text("縦書きは縦幅、横書き（資料ノートを含む）は横幅として個別に適用されます").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
+		}
+	})
 	ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 		ui.Text("編集表示").Style(style.Width(88))
-		ui.Select(modeSig, []string{"連続表示", "ページ表示"}).Style(style.Grow(1), style.MinWidth(0)).Label("編集表示").OnChange(func() {
-			s.paged = modeSig.Peek() == "ページ表示"
+		ui.Select(modeSig, []string{"連続表示", "ページ表示", "用紙編集"}).Style(style.Grow(1), style.MinWidth(0)).Label("編集表示").OnChange(func() {
+			s.paged = modeSig.Peek() != "連続表示"
+			s.paperMode = modeSig.Peek() == "用紙編集"
 			applyBody()
 		})
 	})
+	ui.Show(func() bool { return modeSig.Get() == "用紙編集" }, func() { s.paper.controls(applyBody) })
 	ui.Show(func() bool { return modeSig.Get() == "ページ表示" }, func() {
 		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 			ui.Text("ページ送り").Style(style.Width(88))

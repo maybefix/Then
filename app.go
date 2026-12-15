@@ -31,6 +31,8 @@ const (
 )
 
 type writingSettings struct {
+	paperMode                           bool
+	paper                               paperSettings
 	family                              string
 	headingFamily                       string
 	customHeadingFont                   bool
@@ -58,6 +60,7 @@ type writingSettings struct {
 
 func defaultWritingSettings() writingSettings {
 	return writingSettings{
+		paper:  defaultPaperSettings(),
 		family: defaultFontLabel, headingFamily: "Noto Sans JP", size: 15, lineHeight: 1.82,
 		verticalWidth: 75, horizontalWidth: 75, typewriterPosition: 46,
 		typewriter: true, guide: true, showComments: true, adjacentLinks: true,
@@ -135,7 +138,11 @@ func applyEditorSettings(ed *editor.Editor, applied *writingSettings, appliedZoo
 	}
 	size := s.size
 	var manuscript *editor.Manuscript
-	if s.manuscript {
+	var paper editor.Paper
+	if s.paperMode && s.paged {
+		paper = s.paper.layout(zoom)
+		size = float64(paper.FontSize*paper.Scale) * zoom
+	} else if s.manuscript {
 		// The paper has its own font size.
 		size = s.msSize
 		manuscript = &editor.Manuscript{Chars: int(s.msChars), Lines: int(s.msLines), Grid: s.msGrid, Boundaries: s.msBoundaries}
@@ -155,7 +162,7 @@ func applyEditorSettings(ed *editor.Editor, applied *writingSettings, appliedZoo
 		Measure: float32(measure / 100), TypewriterPosition: float32(s.typewriterPosition / 100),
 		BlockInset: float32(48 / zoom), HideComments: !s.showComments, ColorizeQuotes: s.colorizeQuotes,
 		HighlightLine: s.highlightLine, LineBreakMarks: s.breakMarks, LineRules: s.lineRules, Manuscript: manuscript,
-		Paged: s.paged, VerticalPageFlow: s.verticalPageFlow,
+		Paged: s.paged, Paper: paper, VerticalPageFlow: s.verticalPageFlow || paper.Scale > 0,
 		SidenoteMode:   s.sidenoteMode,
 		SidenoteWidth:  float32(s.sidenoteWidth / zoom),
 		SidenoteHeight: float32(s.sidenoteHeight / zoom),
@@ -1874,10 +1881,18 @@ func (a *application) statusbarContent(joined bool) {
 	})
 	ui.Show(func() bool {
 		_ = a.ui.status.Get()
-		return a.continuous.open && a.settings.paged && a.continuous.view != nil
+		tab := a.currentEditingTab()
+		return a.continuous.open && a.settings.paged && a.continuous.view != nil || !a.continuous.open && tab != nil && tab.settings.paged && tab.settings.paperMode
 	}, func() {
 		ui.Text(func() string {
 			_ = a.ui.status.Get()
+			if !a.continuous.open {
+				if tab := a.currentEditingTab(); tab != nil {
+					cur, total := tab.editor.PageSummary()
+					return fmt.Sprintf("%d / %dページ", cur, total)
+				}
+				return ""
+			}
 			if a.continuous.view == nil {
 				return ""
 			}
@@ -1889,7 +1904,7 @@ func (a *application) statusbarContent(joined bool) {
 	ui.Show(func() bool {
 		_ = a.ui.status.Get()
 		tab := a.currentEditingTab()
-		return tab != nil && tab.settings.manuscript && tab.settings.msLines > 0
+		return tab != nil && !tab.settings.paperMode && tab.settings.manuscript && tab.settings.msLines > 0
 	}, func() {
 		ui.Text(func() string {
 			_ = a.ui.status.Get()
