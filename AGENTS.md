@@ -106,6 +106,8 @@
 
 ## 現在地（2026年12月15日）
 
+- 用紙編集の操作バーをパネル共通のボタン、テーマ色、細い倍率スライダーに変更。TestPaperToolbarDocked と .tmp/paper-toolbar-20261215/ の docked.png、dark.png で確認。
+
 - codex/paper-editing で用紙編集の縦横2段組・段間指定、通常タブの倍率操作と横スクロールを追加。TestPaperColumnsAndPan・TestPaperToolbarDocked と .tmp/paper-columns-20261215/ で確認。
 
 - main の 57a195c から codex/paper-editing を作成。従来のページ表示を残し、通常タブの用紙編集を追加した。paper_settings.go・internal/editor/paper.go、TestPaperEditing・TestPaperSettings、PNG は .tmp/paper-20261215/。
@@ -284,6 +286,8 @@
   - ページ送りは Tauri が滑らかにスクロールし、Go は用紙単位で即時に切り替える。
 
 ## 次の作業
+
+- 用紙編集の操作バーは実機の高 DPI と狭い分割ペインで操作性を確認する。
 
 - 2段組の段境界での実機 IME と、複数ファイルの連続編集への表示操作の拡張を確認する。
 

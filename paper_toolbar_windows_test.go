@@ -14,6 +14,7 @@ func TestPaperToolbarDocked(t *testing.T) {
 	v.SetScale(1)
 	tab := h.open(fx.second)
 	tab.editor.Load(strings.Repeat("　海の見える坂道をゆっくりと下りていく。水面を渡る風が潮の香りを運んできた。\n「もうすぐ駅だね」\n", 120))
+	a.theme = "standard"
 	a.settings.horizontal = false
 	a.settings.paperMode, a.settings.paged = true, true
 	a.settings.paper = defaultPaperSettings()
@@ -32,6 +33,7 @@ func TestPaperToolbarDocked(t *testing.T) {
 		}
 		v.Frame()
 	}
+	saveSettingsPNG(t, v, "standard-off.png")
 	click("見開き")
 	click("2段組")
 	click("拡大")
@@ -61,4 +63,9 @@ func TestPaperToolbarDocked(t *testing.T) {
 	if tab.settings.paper.Zoom != 100 {
 		t.Fatal("reset", tab.settings.paper)
 	}
+	a.theme = "console-dark"
+	a.refreshUI()
+	v.Frame()
+	v.Frame()
+	saveSettingsPNG(t, v, "dark.png")
 }

@@ -1,5 +1,9 @@
 # Then Go版の全面互換計画
 
+## 用紙編集の操作バー（2026年12月15日）
+
+Go 独自の用紙編集で、切替と倍率操作に既存の panelButton を使い、用紙幅と全体への調整は説明付きのアイコンにした。StepSlider は描画だけを差し替え、入力処理を維持した。TestPaperToolbarDocked と .tmp/paper-toolbar-20261215/ の Standard・Console ダークで確認。組版・本文入力・スクロールの変更はない。
+
 ## 用紙編集の2段組と倍率操作（2026年12月15日）
 
 固定版 6b8766b の src/export/linkedDocument.ts の column-fill:auto と column-gap、LinkedExportScreen.tsx の段間指定を参照した。Go 版は用紙編集でも本文の長さから段間を引いて二等分し、縦は上→下、横は左→右に流す。明示的な改ページは残りの段を飛ばす。段間は既定8 mm、0〜15 mm。先の1段組の制限を解消した。PDF・DOCX の設定は独立している。
