@@ -106,6 +106,8 @@
 
 ## 現在地（2026年12月15日）
 
+- 「設定 → 編集表示」に原稿用紙を含む5形式を集約。「フォントと行間」は別項目。Ctrl+P から使用中の形式を確認し、各形式への切替と詳細設定の表示ができる。TestEditingDisplayPalette と .tmp/editing-display-20261215/ で確認。
+
 - 用紙編集の操作バーをパネル共通のボタン、テーマ色、細い倍率スライダーに変更。TestPaperToolbarDocked と .tmp/paper-toolbar-20261215/ の docked.png、dark.png で確認。
 
 - codex/paper-editing で用紙編集の縦横2段組・段間指定、通常タブの倍率操作と横スクロールを追加。TestPaperColumnsAndPan・TestPaperToolbarDocked と .tmp/paper-columns-20261215/ で確認。
@@ -286,6 +288,8 @@
   - ページ送りは Tauri が滑らかにスクロールし、Go は用紙単位で即時に切り替える。
 
 ## 次の作業
+
+- 編集表示のパレットは狭い実機で長いカスタム用紙情報の省略位置を確認する。
 
 - 用紙編集の操作バーは実機の高 DPI と狭い分割ペインで操作性を確認する。
 

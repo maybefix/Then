@@ -1,5 +1,9 @@
 # Then Go版の全面互換計画
 
+## 編集表示の設定とコマンドパレット（2026年12月15日）
+
+固定版 6b8766b の BodySettings.tsx と ManuscriptSettings.tsx で別指定だったページ表示と原稿用紙を、Go 版では組み合わせて選ぶ。既存の保存キーと字数・行数の範囲は維持。用紙編集を含む5形式の説明・設定値を Ctrl+P に表示し、編集表示の設定へ直接移動できる。資料ノートは従来の横書き連続表示を維持し、切替コマンドを出さない（コード確認）。TestEditingDisplayPalette は原稿保持・全形式の保存再読込・設定への移動を検証。PNG は .tmp/editing-display-20261215/。
+
 ## 用紙編集の操作バー（2026年12月15日）
 
 Go 独自の用紙編集で、切替と倍率操作に既存の panelButton を使い、用紙幅と全体への調整は説明付きのアイコンにした。StepSlider は描画だけを差し替え、入力処理を維持した。TestPaperToolbarDocked と .tmp/paper-toolbar-20261215/ の Standard・Console ダークで確認。組版・本文入力・スクロールの変更はない。

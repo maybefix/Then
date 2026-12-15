@@ -71,7 +71,7 @@ func TestPaperSettings(t *testing.T) {
 	}
 	a.addTab("春の海。", document.File{})
 	v := ui.NewTester(a.view, 1100, 900)
-	for _, label := range []string{"設定", "本文"} {
+	for _, label := range []string{"設定", "編集表示"} {
 		if err := v.Click(label); err != nil {
 			t.Fatal(err)
 		}
