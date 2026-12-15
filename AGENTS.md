@@ -104,7 +104,9 @@
   - 中身は `writingSettings`（app.go）、画面は settings.go です。
   - 保存は settings_state.go で、Tauri の `EditorSettings` と同じキー名を使います。設定を足したら、ここにも足してください。
 
-## 現在地（2026年12月15日）
+## 現在地（2026年12月16日）
+
+- 階層メニューは MyGo の PopoverMenu / PopoverMenuButton に統一。文章テンプレートの折りたたみ・展開時の右クリックも対象。TestEditorMenuAim・TestTextTemplateMenuAim と .tmp/menu-aim-20261216/ で確認。
 
 - 「設定 → 編集表示」に原稿用紙を含む5形式を集約。「フォントと行間」は別項目。Ctrl+P から使用中の形式を確認し、各形式への切替と詳細設定の表示ができる。TestEditingDisplayPalette と .tmp/editing-display-20261215/ で確認。
 
@@ -288,6 +290,8 @@
   - ページ送りは Tauri が滑らかにスクロールし、Go は用紙単位で即時に切り替える。
 
 ## 次の作業
+
+- 階層メニューの斜め移動は実機の高 DPI・タッチパッドでも操作感を確認する。
 
 - 編集表示のパレットは狭い実機で長いカスタム用紙情報の省略位置を確認する。
 

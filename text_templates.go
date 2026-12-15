@@ -1303,7 +1303,9 @@ func (a *application) textTemplateEntryRow(root string, entry document.TextTempl
 			s.Hover(s.Background(cardHovered), s.BorderColor(strongBorder)),
 		)
 		if !disabled {
-			row.ContextMenu(populateEntryMenu)
+			// Use MyGo's directional submenu tracking for both card states,
+			// matching the editor and the expanded card's menu button.
+			row.PopoverMenu(populateEntryMenu)
 			if !searching {
 				a.textTemplateEntryDrop(row, root, entry)
 			}
@@ -1356,7 +1358,7 @@ func (a *application) textTemplateEntryRow(root string, entry document.TextTempl
 		card.ScrollIntoView(ui.ScrollIntoViewOptions{})
 	}
 	if !disabled {
-		card.ContextMenu(populateEntryMenu)
+		card.PopoverMenu(populateEntryMenu)
 		if !searching {
 			a.textTemplateEntryDrop(card, root, entry)
 		}
