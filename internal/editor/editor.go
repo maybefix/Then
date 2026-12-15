@@ -356,6 +356,15 @@ func (e *Editor) SetViewOptions(options ViewOptions) {
 	e.syncShared()
 	e.scroll.follow = caretFollow{}
 	g := &e.geometry
+	// Preserve the visible sheet when the user zooms away from the caret.
+	oldPaper := e.paper
+	oldPaper.Scale, oldPaper.Spread = options.Paper.Scale, options.Paper.Spread
+	keepSheet := e.paperStrip() && oldPaper == options.Paper && e.paper != options.Paper && g.Horizontal == options.Horizontal && len(e.pages.starts) > 1
+	index, relativeY := e.pages.current, float32(0)
+	if keepSheet {
+		_, _, _, h := e.paperGrid()
+		relativeY = (e.pages.sheet.Y - paperGap) / h
+	}
 	preserveView := (e.layout.HideComments != options.HideComments || e.layout.HideFootnotes != options.SidenoteMode) &&
 		g.Horizontal == options.Horizontal && g.Paged == options.Paged &&
 		(!g.Paged || e.pages.vertical == options.VerticalPageFlow)
@@ -387,6 +396,7 @@ func (e *Editor) SetViewOptions(options ViewOptions) {
 	}
 	g.Paged = options.Paged
 	e.paper = options.Paper
+	g.SecondLine, g.ColumnStride = 0, 0
 	e.pages.vertical = options.VerticalPageFlow
 	g.LineHeight, g.Measure, g.BlockInset = options.LineHeight, options.Measure, options.BlockInset
 	e.glyphs.horizontal, e.rubyGlyphs.horizontal, e.boldGlyphs.horizontal = g.Horizontal, g.Horizontal, g.Horizontal
@@ -484,6 +494,11 @@ func (e *Editor) SetViewOptions(options ViewOptions) {
 	e.typewriterGuide = options.TypewriterGuide
 	e.resize(g.Width, g.Height)
 	switch {
+	case keepSheet:
+		e.setPage(index)
+		cols, _, _, h := e.paperGrid()
+		e.pages.panY = (float32(e.pages.current/cols) - relativeY) * h
+		e.placePaper()
 	case pageAnchor >= 0:
 		e.restoreFoldedPageAnchor(pageAnchor)
 	case preserveView && !g.Paged:
@@ -574,7 +589,9 @@ func (e *Editor) SetFonts(family, headingFamily string, size float32) {
 		e.measureNarrow()
 		if e.geometry.Width > 0 {
 			e.resize(e.geometry.Width, e.geometry.Height)
-			e.revealImmediately()
+			if !e.paperActive() {
+				e.revealImmediately()
+			}
 		}
 		e.repaint()
 	}

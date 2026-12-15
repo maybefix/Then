@@ -1,5 +1,11 @@
 # Then Go版の全面互換計画
 
+## 用紙編集の2段組と倍率操作（2026年12月15日）
+
+固定版 6b8766b の src/export/linkedDocument.ts の column-fill:auto と column-gap、LinkedExportScreen.tsx の段間指定を参照した。Go 版は用紙編集でも本文の長さから段間を引いて二等分し、縦は上→下、横は左→右に流す。明示的な改ページは残りの段を飛ばす。段間は既定8 mm、0〜15 mm。先の1段組の制限を解消した。PDF・DOCX の設定は独立している。
+
+通常タブの下に倍率（10〜300%）、幅・全体への調整、見開きと段組みの切替を追加。横バーの移動量は見開き全幅と本文ペイン幅の差から求める。TestPaperColumnsAndPan で両方向の2段目への入力・明示改ページ・幅560でのドラッグ後の編集、TestPaperToolbarDocked で左右ドック使用時の操作、TestPaperSettings で段間の復元を確認。画像は .tmp/paper-columns-20261215/。Windows の実機 IME は未確認。
+
 ## 用紙編集（2026年12月15日）
 
 固定版 6b8766b の src/components/dialogs/BodySettings.tsx の連続表示とページ表示を維持し、Go 版に editorDisplayMode=paper と editorPaper を追加した。用紙寸法は出力用の PageDimensions と共有する。組版時は 96 DIP/inch 換算の本文幅・文字サイズで行分割とページ分割を行い、描画と座標変換に倍率を反映する。原稿ファイルの内容・改ページ記法は変更しない。

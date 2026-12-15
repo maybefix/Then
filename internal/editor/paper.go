@@ -10,7 +10,8 @@ import (
 type Paper struct {
 	Width, Height, Top, Bottom, Inner, Outer float32
 	FontSize, Scale                          float32
-	Spread                                   bool
+	Spread, TwoColumns                       bool
+	Gap                                      float32
 }
 
 func (e *Editor) paperActive() bool { return e.geometry.Paged && e.paper.Scale > 0 }
@@ -23,6 +24,9 @@ func (e *Editor) paperFlow() vertical.Geometry {
 	if g.Horizontal {
 		g.PageMeasure = e.paper.Width - e.paper.Inner - e.paper.Outer
 	}
+	if e.paper.TwoColumns {
+		g.PageMeasure = (g.PageMeasure - e.paper.Gap) / 2
+	}
 	return g
 }
 
@@ -34,6 +38,16 @@ func (e *Editor) PageSummary() (int, int) {
 }
 
 const paperGap float32 = 18
+
+// PaperFitScale uses the actual canvas after panels and gutters are laid out.
+func (e *Editor) PaperFitScale(whole bool) float64 {
+	cols, _, _, _ := e.paperGrid()
+	width := (e.geometry.Width - float32(cols+1)*paperGap) / (float32(cols) * e.paper.Width)
+	if whole {
+		width = min(width, (e.geometry.Height-2*paperGap)/e.paper.Height)
+	}
+	return float64(width)
+}
 
 func (e *Editor) paperGrid() (cols, rows int, w, h float32) {
 	cols = 1
@@ -68,6 +82,15 @@ func (e *Editor) placePaper() {
 	g.PageInlineStart, g.PageMeasure, g.PageBlockInset = p.content.Y, p.content.H, g.Width-p.content.X-p.content.W
 	if g.Horizontal {
 		g.PageInlineStart, g.PageMeasure, g.PageBlockInset = p.content.X, p.content.W, p.content.Y
+	}
+	g.SecondLine, g.ColumnStride = 0, 0
+	if s.TwoColumns {
+		g.PageMeasure = e.paperFlow().PageMeasure * s.Scale
+		g.ColumnStride = g.PageMeasure + s.Gap*s.Scale
+		if p.current < len(p.seconds) && p.seconds[p.current] > 0 {
+			g.SecondLine = p.seconds[p.current]
+			g.SecondScroll = e.pageFlow().LineStart(g.SecondLine)
+		}
 	}
 }
 

@@ -106,6 +106,8 @@
 
 ## 現在地（2026年12月15日）
 
+- codex/paper-editing で用紙編集の縦横2段組・段間指定、通常タブの倍率操作と横スクロールを追加。TestPaperColumnsAndPan・TestPaperToolbarDocked と .tmp/paper-columns-20261215/ で確認。
+
 - main の 57a195c から codex/paper-editing を作成。従来のページ表示を残し、通常タブの用紙編集を追加した。paper_settings.go・internal/editor/paper.go、TestPaperEditing・TestPaperSettings、PNG は .tmp/paper-20261215/。
 
 - プラグインパネルを複数同時に開けるようにした。初期位置は既存パネルとの重なりを抑える。TestOfficialIPC と .tmp/native-plugins-20261201/ipc-multi-saved-20261215.png で伏線管理と執筆セッションの併用を確認。
@@ -282,6 +284,8 @@
   - ページ送りは Tauri が滑らかにスクロールし、Go は用紙単位で即時に切り替える。
 
 ## 次の作業
+
+- 2段組の段境界での実機 IME と、複数ファイルの連続編集への表示操作の拡張を確認する。
 
 - 用紙編集の改ページ際で実機 IME を確認する。複数ファイルの連続編集は既存のページ送りのまま。出力設定との連動は別途検討する。
 

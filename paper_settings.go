@@ -10,11 +10,12 @@ import (
 type paperSettings struct {
 	Format                                                 string
 	Width, Height, Top, Bottom, Inner, Outer, Zoom, Points float64
-	Spread                                                 bool
+	Spread, TwoColumns                                     bool
+	Gap                                                    float64
 }
 
 func defaultPaperSettings() paperSettings {
-	return paperSettings{Format: "A5", Width: 148, Height: 210, Top: 18, Bottom: 16, Inner: 20, Outer: 14, Zoom: 100, Points: 10.5}
+	return paperSettings{Format: "A5", Width: 148, Height: 210, Top: 18, Bottom: 16, Inner: 20, Outer: 14, Zoom: 100, Points: 10.5, Gap: 8}
 }
 
 func (p paperSettings) normalized() paperSettings {
@@ -24,7 +25,8 @@ func (p paperSettings) normalized() paperSettings {
 	limit := func(v, lo, hi float64) float64 { return min(hi, max(lo, v)) }
 	p.Width = limit(p.Width, 80, 420)
 	p.Height = limit(p.Height, 80, 594)
-	p.Zoom = limit(p.Zoom, 50, 300)
+	p.Zoom = limit(p.Zoom, 10, 300)
+	p.Gap = limit(p.Gap, 0, 15)
 	p.Points = limit(p.Points, 6, 24)
 	p.Top = limit(p.Top, 0, 30)
 	p.Bottom = limit(p.Bottom, 0, 30)
@@ -40,7 +42,7 @@ func (p paperSettings) layout(uiZoom float64) editor.Paper {
 		w, h = d[0], d[1]
 	}
 	dip := func(mm float64) float32 { return float32(mm * 96 / 25.4) }
-	return editor.Paper{Width: dip(w), Height: dip(h), Top: dip(p.Top), Bottom: dip(p.Bottom), Inner: dip(p.Inner), Outer: dip(p.Outer), Scale: float32(p.Zoom / 100 / uiZoom), FontSize: float32(p.Points * 96 / 72), Spread: p.Spread}
+	return editor.Paper{Width: dip(w), Height: dip(h), Top: dip(p.Top), Bottom: dip(p.Bottom), Inner: dip(p.Inner), Outer: dip(p.Outer), Scale: float32(p.Zoom / 100 / uiZoom), FontSize: float32(p.Points * 96 / 72), Spread: p.Spread, TwoColumns: p.TwoColumns, Gap: dip(p.Gap)}
 }
 
 func (p *paperSettings) controls(apply func()) {
@@ -62,9 +64,12 @@ func (p *paperSettings) controls(apply func()) {
 		slider("用紙幅", &p.Width, 80, 420, 1, "mm")
 		slider("用紙高さ", &p.Height, 80, 594, 1, "mm")
 	})
-	slider("表示倍率", &p.Zoom, 50, 300, 5, "%")
+	slider("表示倍率", &p.Zoom, 10, 300, 1, "%")
 	slider("本文サイズ", &p.Points, 6, 24, .5, "pt")
 	ui.Checkbox(bindField(&p.Spread, apply), "見開きで表示")
+	two := bindField(&p.TwoColumns, apply)
+	ui.Checkbox(two, "2段組")
+	ui.Show(two.Get, func() { slider("段間", &p.Gap, 0, 15, .5, "mm") })
 	ui.Text("余白").Style(style.FontWeight(600))
 	slider("天", &p.Top, 0, 30, 1, "mm")
 	slider("地", &p.Bottom, 0, 30, 1, "mm")

@@ -79,7 +79,9 @@ func (e *Editor) imeVerticalExtent(text ui.TextSnapshot, start, end int, right, 
 	first, last = max(first, startCol), min(last, endCol+1)
 	if g.Paged {
 		pageFirst, pageEnd := e.pages.lineRange()
-		first, last = max(first, pageFirst), min(last, pageEnd)
+		// A second column restarts at the same block coordinate. The single
+		// flow's visible range can omit it, so intersect its cells below.
+		first, last = max(startCol, pageFirst), min(endCol+1, pageEnd)
 	}
 	bottom := top
 	for col := first; col < last; col++ {

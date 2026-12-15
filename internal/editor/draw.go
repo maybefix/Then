@@ -68,11 +68,20 @@ func (e *Editor) draw(p *ui.Painter, bounds ui.Rect, focused bool, theme *ui.The
 		} else {
 			band.Y, band.H = 0, bounds.H
 		}
+		if g.ColumnStride > 0 {
+			start, length := g.ForLine(caretColumn).InlineStart()
+			if g.Horizontal {
+				band.X, band.W = start, length
+			} else {
+				band.Y, band.H = start, length
+			}
+		}
 		band.X += bounds.X
 		band.Y += bounds.Y
 		p.Fill(band, accent.Alpha(.07), 0)
 	}
 	for col := first; col < end; col++ {
+		g := g.ForLine(col)
 		column := e.layout.Column(snapshot, col)
 		if column.Table != nil && column.Table.Kind == "rule" {
 			continue
@@ -554,7 +563,11 @@ func (e *Editor) drawLineNumber(p *ui.Painter, bounds, r ui.Rect, line int, colo
 		last := glyphs[len(glyphs)-1]
 		width = last.X + last.Advance
 	}
-	inlineStart, _ := e.geometry.InlineStart()
+	g := e.geometry.ForLine(line)
+	if g.PageInlineStart != e.geometry.PageInlineStart && g.ColumnStride-g.PageMeasure < max(22, width+12) {
+		return
+	}
+	inlineStart, _ := g.InlineStart()
 	// Place the numeral's center about 18 DIP above the column, as in Tauri.
 	x, y := r.X+(r.W-width)/2, inlineStart-14
 	if e.geometry.Horizontal {

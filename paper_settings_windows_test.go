@@ -60,6 +60,8 @@ func TestPaperSettings(t *testing.T) {
 	a.settings.paper.Width = 132
 	a.settings.paper.Spread = true
 	a.settings.paper.Zoom = 75
+	a.settings.paper.TwoColumns = true
+	a.settings.paper.Gap = 6.5
 	a.storeWritingSettings()
 	want := a.settings.paper
 	a.settings = defaultWritingSettings()
@@ -74,7 +76,7 @@ func TestPaperSettings(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, label := range []string{"用紙幅", "表示倍率", "見開きで表示", "ノド"} {
+	for _, label := range []string{"用紙幅", "表示倍率", "見開きで表示", "ノド", "段間"} {
 		if _, ok := v.Find(label); !ok {
 			t.Fatalf("missing %s", label)
 		}
