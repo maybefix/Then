@@ -3,10 +3,44 @@ package main
 import (
 	"math"
 	"slices"
+	"thennative/internal/plugin"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
+
+func sessionClock(clock plugin.ClockChip, ink s.Color) {
+	ui.Box().Style(s.Width(18), s.Height(18), s.NoShrink(true)).Draw(func(p *ui.Painter, r ui.Rect) {
+		x, y := r.X+9, r.Y+9
+		arc := func(radius, width, progress float32, color s.Color) {
+			var points [49][2]float32
+			n := int(math.Ceil(48 * float64(min(1, max(0, progress)))))
+			if n == 0 {
+				return
+			}
+			for i := 0; i <= n; i++ {
+				angle := min(float64(i)/48, float64(progress)) * 2 * math.Pi
+				points[i] = [2]float32{x + radius*float32(math.Sin(angle)), y - radius*float32(math.Cos(angle))}
+			}
+			p.StrokePolyline(points[:n+1], width, color)
+		}
+		arc(8, 1.5, 1, ink.Alpha(.25))
+		accent := s.Palette.Accent
+		if ink == s.Palette.AccentText {
+			accent = ink
+		}
+		arc(8, 1.8, clock.Progress, accent)
+		if clock.Paused {
+			for _, d := range []float32{-2, 2} {
+				p.Line(x+d, y-3, x+d, y+3, 1.7, ink)
+			}
+		} else {
+			arc(5.4, 1, 1, ink)
+			p.Line(x, y-3.6, x, y, 1.3, ink)
+			p.Line(x, y, x+2.8, y+1.6, 1.3, ink)
+		}
+	})
+}
 
 type panelStatus uint8
 
@@ -99,16 +133,51 @@ func (a *application) activeComposing() bool {
 	return tab != nil && tab.editor.Composing()
 }
 
+// Prefer opposite edges to keep the manuscript visible. If space is tight,
+// keep the new title bar accessible and minimize overlap with existing panels.
+func nextPluginFrame(w, h float32, occupied []ui.Rect) ui.Rect {
+	best := ui.Rect{}
+	score := float32(math.MaxFloat32)
+	consider := func(x, y float32) {
+		r := fitPanel(ui.Rect{X: max(0, x), Y: y, W: 340, H: 460}, w, h)
+		var overlap float32
+		for _, o := range occupied {
+			dx := max(0, min(r.X+r.W, o.X+o.W)-max(r.X, o.X))
+			dy := max(0, min(r.Y+r.H, o.Y+o.H)-max(r.Y, o.Y))
+			overlap += dx * dy
+		}
+		if overlap < score {
+			best, score = r, overlap
+		}
+	}
+	for _, x := range []float32{w - 356, 16, 0, w - 340} {
+		consider(x, occupied[0].Y)
+	}
+	for _, o := range occupied {
+		consider(o.X-352, o.Y)
+		consider(o.X+o.W+12, o.Y)
+	}
+	if score > 0 {
+		consider(16, 16)
+		consider(w-356, 16)
+	}
+	return best
+}
+
 func (a *application) openPanel(panel *panelWindow) {
 	if a.navigationDisabled() {
 		return
 	}
-	// The plugin runtime presents one registered view at a time (floatingPanelState.ts).
-	if a.isPluginPanel(panel) {
-		for _, other := range a.plugins.panels {
-			if other != panel && other.status == panelOpen {
-				other.status = panelMinimized
+	if panel.status != panelOpen && panel.frame.W == 0 && !panel.snap.isSnapped() && a.ui.ctx != nil && a.isPluginPanel(panel) {
+		w, h, _, _ := a.peekStageSize()
+		var occupied []ui.Rect
+		for _, other := range a.panels.order {
+			if other != panel && other.status == panelOpen && other.shown.W > 0 && a.isPluginPanel(other) {
+				occupied = append(occupied, other.shown)
 			}
+		}
+		if len(occupied) > 0 {
+			panel.frame = nextPluginFrame(w, h, occupied)
 		}
 	}
 	a.reconcilePanelSnapOnOpen(panel)
@@ -129,6 +198,11 @@ func (a *application) openPanel(panel *panelWindow) {
 }
 
 func (a *application) hidePanel(panel *panelWindow, status panelStatus) {
+	if status == panelClosed {
+		if v := a.pluginViewForPanel(panel); v != nil && v.view.Clock != nil && v.view.Clock().Active {
+			status = panelMinimized
+		}
+	}
 	if panel.focusWithin {
 		a.focusManuscript()
 	}
@@ -156,7 +230,14 @@ func (a *application) hidePanel(panel *panelWindow, status panelStatus) {
 }
 
 func (a *application) panelTaskbar() {
-	const iconWidth, taskGap, padding = float32(30), float32(4), float32(4)
+	const iconWidth, taskGap = float32(30), float32(4)
+	padding := float32(4)
+	launcherW, buttonH := float32(28), float32(23)
+	if a.palette.def.glass {
+		padding = 8
+		launcherW = 26
+		buttonH = 22
+	}
 	const glyphWidth, glyphGap, labelSize = float32(14), float32(5), float32(11)
 	c := ui.Current()
 	p := &a.panels
@@ -170,18 +251,38 @@ func (a *application) panelTaskbar() {
 	labelWidths := make([]float32, len(items))
 	gaps := float32(max(0, len(items)-1)) * taskGap
 	labelStripWidth := gaps
+	compactWidth := gaps + float32(len(items))*iconWidth
+	clocks := make([]plugin.ClockChip, len(items))
+	compactWidths := make([]float32, len(items))
 	labelStyle := s.Of(s.Font(t.Font), s.FontSize(labelSize))
 	for i, item := range items {
 		textWidth := float32(math.Ceil(float64(ui.ShapeText(item.title, labelStyle, 0).Width)))
 		labelWidths[i] = max(iconWidth, textWidth+glyphWidth+glyphGap+2*padding+3)
+		compactWidths[i] = iconWidth
+		if v := a.pluginViewForPanel(item.panel); v != nil && v.view.Clock != nil {
+			clock := v.view.Clock()
+			if clock.Active {
+				clocks[i] = clock
+				measure := func(text string) float32 {
+					if text == "" {
+						return iconWidth
+					}
+					return 18 + glyphGap + 2*padding + 5 + float32(math.Ceil(float64(ui.ShapeText(text, labelStyle, 0).Width)))
+				}
+				labelWidths[i] = measure(clock.Label)
+				compactWidths[i] = measure(clock.Compact)
+				compactWidth += compactWidths[i] - iconWidth
+			}
+		}
 		labelStripWidth += labelWidths[i]
 	}
 	showLabels := ui.NewMemo(func() bool { return a.showPanelTaskbarLabels() && labelStripWidth <= widthAvailable() })
+	compact := ui.NewMemo(func() bool { return !a.showPanelTaskbarLabels() && compactWidth <= widthAvailable() })
 	taskbar := ui.Row().Key("panel switches").Style(s.MinWidth(0), s.Height(s.Fill), s.Gap(4), s.Align(s.Center))
 	taskbar.Children(func() {
 		const launcherLabel = "パネル一覧"
 		launcherOpen := bindField(&p.launcher)
-		launcher := panelIconButton("launcher", launcherLabel, 28, 23, 0, disabled, p.launcher).
+		launcher := panelIconButton("launcher", launcherLabel, launcherW, buttonH, 0, disabled, p.launcher).
 			Expanded(launcherOpen.Get)
 		launcher.OnClick(func() { launcherOpen.Set(!launcherOpen.Peek()) })
 		ui.PopoverBase(launcher, launcherOpen, func(popup ui.Element) {
@@ -191,7 +292,11 @@ func (a *application) panelTaskbar() {
 				s.BorderWidth(1), s.BorderColor(colors.border), s.Radius(8),
 			}
 			if !t.Dark {
-				popupAttrs = append(popupAttrs, s.Shadow(s.BoxShadow{Y: 12, Blur: 32, Color: s.Hex("#000000").Alpha(.22)}))
+				shadow := s.BoxShadow{Y: 12, Blur: 32, Color: s.Hex("#000000").Alpha(.22)}
+				if a.palette.def.glass {
+					shadow = s.BoxShadow{Y: 6, Blur: 24, Color: s.Hex("#14141c").Alpha(.085)}
+				}
+				popupAttrs = append(popupAttrs, s.Shadow(shadow))
 			}
 			popup.Key("panel launcher").Style(popupAttrs...)
 			ui.Row().Style(s.Gap(5), s.Wrap(true)).Children(func() {
@@ -235,6 +340,7 @@ func (a *application) panelTaskbar() {
 							a.askCreateFolder(a.newFileFolder())
 						}
 					}},
+					{"プラグイン", "launcher", a.openPluginManager},
 				} {
 					command := command
 					tile := panelButton(command.label, 0, 34, disabled).Key(command.label).
@@ -259,6 +365,9 @@ func (a *application) panelTaskbar() {
 			if showLabels.Get() {
 				return s.Px(labelStripWidth)
 			}
+			if compact.Get() {
+				return s.Px(compactWidth)
+			}
 			return s.Px(float32(len(items))*iconWidth + gaps)
 		}), s.MaxWidth(func() s.Length { return s.Px(widthAvailable()) }), s.Height(s.Fill), s.Overflow(s.ScrollX)).
 			ScrollbarAxes(false, false).TrackScroll(p.taskScroll)
@@ -280,6 +389,11 @@ func (a *application) panelTaskbar() {
 					}
 					taskAttrs := []s.Attr{s.Gap(glyphGap), s.Padding(0, padding)}
 					switch {
+					case a.palette.def.glass:
+						taskAttrs = append(taskAttrs, s.Radius(11), s.BorderWidth(0))
+						if shown {
+							taskAttrs = append(taskAttrs, s.Background(s.Transparent))
+						}
 					case a.palette.def.tuiFrame:
 						taskAttrs = append(taskAttrs, s.Radius(0), s.BorderWidth(0))
 						if shown {
@@ -302,15 +416,23 @@ func (a *application) panelTaskbar() {
 					default:
 						taskAttrs = append(taskAttrs, s.Hover(s.Background(s.Palette.SurfaceHover)))
 					}
-					taskH := float32(23)
+					taskH := buttonH
 					if a.palette.defaultFolio || a.palette.fluent {
 						taskH = 21
 					}
-					task := panelButton(item.title+state, 0, taskH, disabled).Key(panel).
+					clock := clocks[i]
+					label := item.title
+					if clock.Active {
+						label = clock.Tip
+					}
+					task := panelButton(label+state, 0, taskH, disabled).Key(panel).
 						Expanded(shown).Style(taskAttrs...)
 					task.Style(s.Width(func() s.Length {
 						if showLabels.Get() {
 							return s.Px(labelWidths[i])
+						}
+						if compact.Get() {
+							return s.Px(compactWidths[i])
 						}
 						return s.Px(iconWidth)
 					}))
@@ -321,12 +443,32 @@ func (a *application) panelTaskbar() {
 						accent := s.Palette.Accent
 						task.Draw(func(p *ui.Painter, r ui.Rect) { fluentPill(p, r, accent, true) })
 					}
-					if shown && !a.palette.defaultFolio && !a.palette.fluent && !a.palette.def.tuiFrame && a.palette.topbarAccentGrad == nil {
+					if shown && a.palette.def.glass {
+						task.Draw(func(p *ui.Painter, r ui.Rect) {
+							p.Fill(ui.Rect{X: r.X + r.W/2 - 5, Y: r.Y + r.H - 1, W: 10, H: 2}, t.Text.Alpha(.8), 1)
+						})
+					}
+					if shown && !a.palette.def.glass && !a.palette.defaultFolio && !a.palette.fluent && !a.palette.def.tuiFrame && a.palette.topbarAccentGrad == nil {
 						task.Draw(func(p *ui.Painter, r ui.Rect) {
 							p.Fill(ui.Rect{X: r.X + 1, Y: r.Y + r.H - 1, W: r.W - 2, H: 1}, s.Palette.Accent, 0)
 						})
 					}
 					task.Children(func() {
+						if clock.Active {
+							sessionClock(clock, ink)
+							ui.Dynamic(func() {
+								text := ""
+								if showLabels.Get() {
+									text = clock.Label
+								} else if compact.Get() {
+									text = clock.Compact
+								}
+								if text != "" {
+									ui.Text(text).Style(s.FontSize(labelSize), s.TextColor(ink), s.SingleLine(true), s.NoShrink(true)).Role(ui.RoleNone)
+								}
+							})
+							return
+						}
 						if item.customIcon != nil {
 							ui.Icon(item.customIcon).Style(s.Width(14), s.Height(14), s.NoShrink(true), s.TextColor(ink))
 						} else if item.fallbackInitial != "" {
@@ -558,11 +700,17 @@ func (a *application) panelLayer(tab *manuscriptTab, dock dockLayout, width, hei
 		return a.quickFindOpen && tab != nil
 	}, func() {
 		liveQuickFind := func() (popoverWidth, right float32) {
+			_ = a.ui.split.Get()
 			_, _, ld, cw := a.currentStageSize()
 			popoverWidth, right = min(452, max(0, cw-28)), ld.rightPush+14
 			if a.splitActive() {
+				inset := float32(0)
+				if a.palette.floatingCard && !a.focusMode && !a.palette.def.glass {
+					inset = 16
+				}
+				_, activeInset, activeWidth := a.splitPaneMetrics(max(0, cw-inset))
 				// Inside the active pane, as Tauri's .editorFrame[data-split] .editorFindPopover.
-				popoverWidth, right = min(452, max(0, a.activePaneWidth-16)), ld.rightPush+a.activePaneInset+8
+				popoverWidth, right = min(452, max(0, activeWidth-16)), ld.rightPush+activeInset+8
 			}
 			return popoverWidth, right
 		}
@@ -742,9 +890,7 @@ func (a *application) floatingPanel(panel *panelWindow, dock dockLayout, title, 
 		}
 	case a.palette.sidebarGrad != nil:
 		boxAttrs = append(boxAttrs, ui.GradientFill(*a.palette.sidebarGrad))
-	case a.palette.defaultFolio && isDocked && a.palette.def.sidebarBg != "":
-		boxAttrs = append(boxAttrs, s.Background(s.Hex(a.palette.def.sidebarBg)))
-	case a.palette.def.tui && (!a.palette.def.dark || a.palette.def.tuiFrame):
+	case a.palette.def.sidebarBg != "":
 		boxAttrs = append(boxAttrs, s.Background(s.Hex(a.palette.def.sidebarBg)))
 	default:
 		boxAttrs = append(boxAttrs, s.Background(s.Palette.Background))
@@ -758,14 +904,24 @@ func (a *application) floatingPanel(panel *panelWindow, dock dockLayout, title, 
 	if applyAcrylic {
 		box.Material(a.palette.barMaterial())
 	}
+	if a.palette.def.glass {
+		a.palette.glassSurface(box, 20)
+	}
 	if applyLiquidGlass {
 		a.palette.liquidGlass(box, a.palette.def.radiusCard)
 	}
-	if dockCard {
+	if a.palette.def.glass {
+		shadow := s.BoxShadow{Y: 6, Blur: 24, Color: s.Hex("#14141c").Alpha(.085)}
+		if a.palette.def.dark {
+			shadow.Color = s.Hex("#000000").Alpha(.2)
+		}
+		if isDocked && dockPushed {
+			shadow = s.BoxShadow{Y: 2, Blur: 12, Color: s.Hex("#14141c").Alpha(.065)}
+		}
+		box.Style(s.Shadow(shadow))
+	} else if dockCard {
 		if !dockPushed {
 			applyThemeShadow(box, a.palette.def.shadowPopover)
-		} else {
-			applyThemeShadow(box, a.palette.def.shadowCard)
 		}
 	} else if isDocked {
 		if !dockPushed {
@@ -826,7 +982,7 @@ func (a *application) floatingPanel(panel *panelWindow, dock dockLayout, title, 
 			icon = "textTemplate"
 		}
 		if panel == &a.panels.outline {
-			headerHeight, headerBackground, separator = 35, s.Palette.Background, 0
+			headerHeight, headerBackground, separator = 35, s.Transparent, 0
 		}
 		if a.palette.defaultFolio && isDocked {
 			headerBackground = s.Transparent

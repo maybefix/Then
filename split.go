@@ -18,13 +18,17 @@ import (
 // by side. Focusing the other pane makes it the active one; the split lives
 // only while the app runs and is never written to the state file.
 type documentSplit struct {
-	scope          string
-	other          *manuscriptTab
-	sameFile       bool
-	mirror         *editor.Editor
-	mirrorSettings writingSettings
-	mirrorZoom     float64
-	activeRight    bool
+	scope           string
+	other           *manuscriptTab
+	sameFile        bool
+	mirror          *editor.Editor
+	mirrorSettings  writingSettings
+	mirrorZoom      float64
+	activeRight     bool
+	draggingDivider bool
+	dragStartX      float32
+	dragStartPct    float64
+	dividerFocused  bool
 }
 
 const (
@@ -284,7 +288,19 @@ func (a *application) paneWidth() float64 {
 }
 
 func (a *application) setPaneWidth(percent float64) {
-	a.leftPaneWidth = math.Max(minPaneWidth, math.Min(maxPaneWidth, percent))
+	next := math.Max(minPaneWidth, math.Min(maxPaneWidth, percent))
+	if a.leftPaneWidth != next {
+		a.leftPaneWidth = next
+		a.bumpSplit()
+	}
+}
+
+func (a *application) splitPaneMetrics(width float32) (leftWidth, activeInset, activeWidth float32) {
+	leftWidth = float32(math.Round(float64(width) * a.paneWidth() / 100))
+	if a.split != nil && a.split.activeRight {
+		return leftWidth, 0, width - leftWidth
+	}
+	return leftWidth, width - leftWidth, leftWidth
 }
 
 type splitPaneView struct {
@@ -297,7 +313,25 @@ type splitPaneView struct {
 type splitPaneKey struct{ ed *editor.Editor }
 
 // documentPanes draws the active editor, or both panes of a split.
-func (a *application) documentPanes(tab *manuscriptTab, width float32) {
+func (a *application) documentPanes(tab *manuscriptTab, inset float32, fullWindow bool) {
+	c := ui.Current()
+	liveStageWidth := func() float32 {
+		if fullWindow {
+			return max(0, c.Size().Get().Width-inset)
+		}
+		_ = a.ui.dock.Get()
+		_ = a.ui.tabs.Get()
+		_, _, _, cw := a.currentStageSize()
+		return max(0, cw-inset)
+	}
+	peekStageWidth := func() float32 {
+		if fullWindow {
+			return max(0, c.Size().Peek().Width-inset)
+		}
+		_, _, _, cw := a.peekStageSize()
+		return max(0, cw-inset)
+	}
+	width := peekStageWidth()
 	a.activePaneInset, a.activePaneWidth = 0, width
 	if a.active != nil {
 		tab = a.active
@@ -324,74 +358,84 @@ func (a *application) documentPanes(tab *manuscriptTab, width float32) {
 	if a.split.activeRight {
 		left, right = passivePane, activePane
 	}
-	leftWidth := float32(math.Round(float64(width) * a.paneWidth() / 100))
-	if activePane.ed == left.ed {
-		a.activePaneInset, a.activePaneWidth = width-leftWidth, leftWidth
-	} else {
-		a.activePaneWidth = width - leftWidth
+	_, a.activePaneInset, a.activePaneWidth = a.splitPaneMetrics(width)
+	liveLeftWidth := func() float32 {
+		_ = a.ui.split.Get()
+		w := liveStageWidth()
+		lw, ai, aw := a.splitPaneMetrics(w)
+		a.activePaneInset, a.activePaneWidth = ai, aw
+		return lw
 	}
 
 	ui.Row().Key("document panes").Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 		for i, pane := range []splitPaneView{left, right} {
 			attrs := []style.Attr{style.Height(style.Fill), style.MinWidth(0), style.Overflow(style.Clip)}
 			if i == 0 {
-				attrs = append(attrs, style.Width(leftWidth), style.NoShrink(true))
+				attrs = append(attrs, style.Width(func() style.Length { return style.Px(liveLeftWidth()) }), style.NoShrink(true))
 			} else {
 				attrs = append(attrs, style.Grow(1), style.BorderColor(style.Palette.Border), style.BorderWidth(0, 0, 0, 1))
 			}
 			ui.Column().Key(splitPaneKey{pane.ed}).Style(attrs...).Children(func() { a.documentPane(pane) })
 		}
 	})
-	var draggingDivider bool
-	var dragStartX float32
-	var dragStartPct float64
 	var dividerEl ui.Element
-	dividerFocused := false
 	divider := ui.Box().Key("pane divider").
-		Role(ui.RoleSplitter).Label("ペインの幅").Value(strconv.Itoa(int(math.Round(a.paneWidth())))).
+		Role(ui.RoleSplitter).Label("ペインの幅").
+		Value(func() string {
+			_ = a.ui.split.Get()
+			return strconv.Itoa(int(math.Round(a.paneWidth())))
+		}).
 		Focusable().Disabled(a.busy).
 		Style(
-			style.Position(style.Absolute), style.Left(leftWidth-4), style.Top(0),
+			style.Position(style.Absolute),
+			style.Left(func() style.Length { return style.Px(liveLeftWidth() - 4) }),
+			style.Top(0),
 			style.Width(8), style.Height(style.Fill), style.ZIndex(2), style.Cursor(style.CursorResizeEW),
 		).
 		Ref(&dividerEl).
 		OnFocus(func(f bool) {
-			dividerFocused = f
+			if a.split != nil {
+				a.split.dividerFocused = f
+			}
 			if dividerEl.Valid() {
 				dividerEl.Repaint()
 			}
 		}).
 		OnPointer(func(ev ui.PointerEvent) {
+			if a.split == nil {
+				return
+			}
 			switch ev.Kind {
 			case ui.PointerPress:
 				if ev.Button != 0 {
 					return
 				}
 				if ev.Clicks == 2 {
-					a.leftPaneWidth = 50
-					a.bumpApp()
+					a.setPaneWidth(50)
 					return
 				}
-				draggingDivider = true
-				dragStartX = ev.Window.X
-				dragStartPct = a.paneWidth()
+				a.split.draggingDivider = true
+				a.split.dragStartX = ev.Window.X
+				a.split.dragStartPct = a.paneWidth()
 			case ui.PointerMove:
-				if draggingDivider && width > 0 {
-					dx := ev.Window.X - dragStartX
-					a.setPaneWidth(dragStartPct + float64(dx/width*100))
-					a.bumpApp()
+				if a.split.draggingDivider {
+					if curW := peekStageWidth(); curW > 0 {
+						dx := ev.Window.X - a.split.dragStartX
+						a.setPaneWidth(a.split.dragStartPct + float64(dx/curW*100))
+					}
 				}
 			case ui.PointerRelease, ui.PointerCancel:
-				draggingDivider = false
+				a.split.draggingDivider = false
 			}
 		}).
 		Draw(func(p *ui.Painter, r ui.Rect) {
-			if p.Hovered() || p.Pressed() || dividerFocused {
+			focused := a.split != nil && a.split.dividerFocused
+			if p.Hovered() || p.Pressed() || focused {
 				p.Fill(ui.Rect{X: r.X + 3, Y: r.Y, W: 2, H: r.H}, style.Palette.Accent, 0)
 			}
 		})
-	divider.OnShortcut(0, ui.KeyLeft, func() { a.setPaneWidth(a.paneWidth() - 5); a.bumpApp() })
-	divider.OnShortcut(0, ui.KeyRight, func() { a.setPaneWidth(a.paneWidth() + 5); a.bumpApp() })
+	divider.OnShortcut(0, ui.KeyLeft, func() { a.setPaneWidth(a.paneWidth() - 5) })
+	divider.OnShortcut(0, ui.KeyRight, func() { a.setPaneWidth(a.paneWidth() + 5) })
 	// Focusing the other pane makes it the active one (Tauri's onFocusCapture on the pane).
 	if a.sameFileSplit() && a.split.mirror != nil {
 		a.split.mirror.OnFocusChange = func(focused bool) {

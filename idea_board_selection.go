@@ -60,6 +60,8 @@ func boardBarDivider(key string) {
 	ui.Box().Key(key).Style(s.Width(1), s.Height(18), s.Margin(0, 3), s.NoShrink(true), s.Background(s.Palette.Border))
 }
 
+const boardSendMenuWidth float32 = 62
+
 func (a *application) boardCardBar(board document.CanvasBoardInfo, selected []document.CanvasCard) {
 	c := ui.Current()
 	var changes []document.CanvasCardChange
@@ -70,18 +72,44 @@ func (a *application) boardCardBar(board document.CanvasBoardInfo, selected []do
 		ids = append(ids, card.ID)
 		canConvert = canConvert || card.Type == "text" && strings.TrimSpace(card.Text) != ""
 	}
+	canManuscript := len(manuscriptSourceCards(board, a.home.boardSelection)) > 0
 	boardBarButton("選択を複製", "copy", "", false, false).OnClick(func() { a.duplicateBoardCards(board, ids) })
-	if len(selected) == 1 {
-		boardBarButton("このカードから接続線を引く", "edge", "", false, false).OnClick(func() {
-			a.home.view.tool, a.home.boardFrom = "edge", selected[0].ID
-			a.home.view.status = "接続先のカードをクリック"
-			a.bumpScreen()
-		})
-	}
 	boardBarDivider("divider posts")
-	boardBarButton("投稿にする", "send", "", !canConvert, false).OnClick(func() { a.convertBoardPosts(board, selected) })
-	boardBarButton("この順で原稿を作る", "manuscript", "", len(manuscriptSourceCards(board, a.home.boardSelection)) == 0, false).
-		OnClick(func() { a.openManuscriptDialog(board) })
+	sendDisabled := !canConvert && !canManuscript
+	sendOpen := ui.NewSignal(false)
+	sendAttrs := []s.Attr{
+		s.Width(boardSendMenuWidth), s.Height(30), s.Radius(5),
+		s.Padding(0, 6, 0, 8), s.Gap(3), s.Align(s.Center), s.Justify(s.Center),
+	}
+	if sendDisabled {
+		sendAttrs = append(sendAttrs, s.TextColor(s.Palette.TextMuted), s.Opacity(float32(.4)))
+	} else {
+		sendAttrs = append(sendAttrs,
+			s.TextColor(s.Palette.Text),
+			s.Background(func() s.Color {
+				if sendOpen.Get() {
+					return s.Palette.SurfaceHover
+				}
+				return s.Transparent
+			}),
+			s.Hover(s.Background(s.Palette.SurfaceHover)),
+			s.Focused(s.Background(s.Palette.SurfaceHover)),
+		)
+	}
+	sendBtn := ui.ButtonBase().Key("送る").Label("送る").Tooltip("投稿・原稿へ送る").
+		Style(sendAttrs...).Disabled(sendDisabled).
+		Children(func() {
+			ui.Text("送る").Style(s.FontSize(12), s.SingleLine(true)).Role(ui.RoleNone)
+			ui.Icon(canvasGlyphs["chevronDown"]).Style(s.Width(12), s.Height(12), s.NoShrink(true))
+		})
+	sendBtn.PopoverMenuButton(func(m *ui.Menu) {
+		m.Item("投稿にする").Disabled(!canConvert).OnClick(func() {
+			a.convertBoardPosts(board, selected)
+		})
+		m.Item("この順で原稿を作る").Disabled(!canManuscript).OnClick(func() {
+			a.openManuscriptDialog(board)
+		})
+	}, ui.PopoverMenuButtonOptions{Open: sendOpen})
 	boardBarDivider("divider delete")
 	remove := func() {
 		if a.applyBoardChanges(board, changes, nil, nil) {

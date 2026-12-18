@@ -59,7 +59,7 @@ func TestBodySettingsMeasurePx(t *testing.T) {
 	if err := view.Click("設定"); err != nil {
 		t.Fatal(err)
 	}
-	if err := view.Click("本文"); err != nil {
+	if err := view.Click("編集表示"); err != nil {
 		t.Fatal(err)
 	}
 	wantVLabel := fmt.Sprintf("文字表示幅（縦書き） 75%%（%dpx）", wantVPx)
@@ -128,8 +128,8 @@ func TestAppearanceSettingsAndThemePicker(t *testing.T) {
 			lightCount++
 		}
 	}
-	if len(themeCatalog) != 73 || lightCount != 39 || darkCount != 34 {
-		t.Fatalf("themeCatalog counts = %d (%d light, %d dark), want 73 (39 light, 34 dark)", len(themeCatalog), lightCount, darkCount)
+	if len(themeCatalog) != 75 || lightCount != 40 || darkCount != 35 {
+		t.Fatalf("themeCatalog counts = %d (%d light, %d dark), want 75 (40 light, 35 dark)", len(themeCatalog), lightCount, darkCount)
 	}
 
 	app := &application{
@@ -165,9 +165,9 @@ func TestAppearanceSettingsAndThemePicker(t *testing.T) {
 	}
 	for _, want := range []string{
 		"テーマを選択",
-		"選択内容はすぐにプレビューされ、自動的に保存されます。",
-		"ライト", "39テーマ", "Monochrome",
-		"ダーク", "34テーマ", "Plum",
+		"原稿で比較", "閉じる",
+		"ライト", "お気に入り", "Monochrome",
+		"ダーク", "最近使用", "Plum",
 	} {
 		if _, ok := view.Find(want); !ok {
 			t.Fatalf("theme picker missing %q", want)
@@ -238,7 +238,10 @@ func TestAppearanceSettingsAndThemePicker(t *testing.T) {
 	if !app.themePickerOpen {
 		t.Fatal("topbar theme button did not open ThemePickerModal")
 	}
-	// Scroll ThemePickerModal body until Night Library (dark section) is visible.
+	if err := view.Click("ダーク"); err != nil {
+		t.Fatal(err)
+	}
+	// Scroll to the requested family in the dark filter.
 	for range 20 {
 		if b, ok := view.Find("Night Library（ダーク）"); ok && b.Y >= 120 && b.Y+b.H <= 580 {
 			break
@@ -759,7 +762,7 @@ func TestTUIThemesEditorFrame(t *testing.T) {
 			h.settle()
 			h.click("設定")
 			h.click("テーマを選ぶ")
-			for y := float32(0); y <= 2400 && h.app.theme != tc.id; y += 160 {
+			for y := float32(0); y <= 4200 && h.app.theme != tc.id; y += 160 {
 				h.app.themePickerScroll.ScrollTo(0, y)
 				h.view.Frame()
 				if err := h.view.Click(tc.pickerLabel); err == nil {

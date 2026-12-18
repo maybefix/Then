@@ -134,6 +134,100 @@ func CreateFolder(folder, name string) (string, error) {
 	return path, nil
 }
 
+var (
+	ErrMaterialsFolderExists  = errors.New("materials folder already exists")
+	ErrFolderAlreadyExists    = errors.New("folder already exists")
+	ErrInvalidMaterialsFolder = errors.New("name cannot be used for the materials folder")
+)
+
+func validMaterialsFolderName(name string) bool {
+	return name != "" &&
+		strings.TrimSpace(name) == name &&
+		name != "." &&
+		name != ".." &&
+		!strings.EqualFold(name, ".then") &&
+		!strings.EqualFold(name, ".brew") &&
+		!strings.ContainsAny(name, `/\:*?"<>|`)
+}
+
+func materialsFolderNameFor(root, name string) (string, *projectDoc, error) {
+	checked, err := checkEntryName(name, "フォルダ名")
+	if err != nil || !validMaterialsFolderName(checked) {
+		return "", nil, fmt.Errorf("%w: %s", ErrInvalidMaterialsFolder, name)
+	}
+	doc, err := readProjectDoc(root)
+	if err != nil {
+		return "", nil, err
+	}
+	var current string
+	if err := doc.get("materialsFolder", &current); err == nil && validMaterialsFolderName(current) {
+		if info, statErr := os.Stat(filepath.Join(root, current)); statErr == nil && info.IsDir() {
+			return "", nil, ErrMaterialsFolderExists
+		}
+	}
+	return checked, doc, nil
+}
+
+// CreateMaterialsFolder creates a folder directly under root and records it as
+// materialsFolder in .then/project.json, matching Tauri's
+// create_project_materials_folder. An existing folder with the same name is not
+// silently adopted.
+func CreateMaterialsFolder(root, name string) (string, error) {
+	absRoot, err := filepath.Abs(root)
+	if err != nil {
+		return "", err
+	}
+	if info, err := os.Stat(absRoot); err != nil || !info.IsDir() {
+		return "", errors.New("作品フォルダがありません: " + absRoot)
+	}
+	folderName, doc, err := materialsFolderNameFor(absRoot, name)
+	if err != nil {
+		return "", err
+	}
+	path := filepath.Join(absRoot, folderName)
+	if _, err := os.Lstat(path); err == nil {
+		return "", fmt.Errorf("%w: %s", ErrFolderAlreadyExists, path)
+	}
+	if err := os.Mkdir(path, 0o755); err != nil {
+		return "", err
+	}
+	doc.set("materialsFolder", folderName)
+	if err := doc.save(); err != nil {
+		_ = os.Remove(path)
+		return "", err
+	}
+	return path, nil
+}
+
+// SetMaterialsFolder marks an existing immediate child folder of root as the
+// work's materialsFolder in .then/project.json, matching Tauri's
+// set_project_materials_folder.
+func SetMaterialsFolder(root, folderPath string) error {
+	absRoot, err := filepath.Abs(root)
+	if err != nil {
+		return err
+	}
+	absFolder, err := filepath.Abs(folderPath)
+	if err != nil {
+		return err
+	}
+	if info, err := os.Stat(absRoot); err != nil || !info.IsDir() {
+		return errors.New("作品フォルダがありません: " + absRoot)
+	}
+	if info, err := os.Stat(absFolder); err != nil || !info.IsDir() {
+		return errors.New("フォルダがありません: " + absFolder)
+	}
+	if !sameFilePath(filepath.Dir(absFolder), absRoot) {
+		return errors.New("作品直下のフォルダだけ素材フォルダにできます")
+	}
+	folderName, doc, err := materialsFolderNameFor(absRoot, filepath.Base(absFolder))
+	if err != nil {
+		return err
+	}
+	doc.set("materialsFolder", folderName)
+	return doc.save()
+}
+
 // --- .then/project.json -----------------------------------------------------
 
 type projectDoc struct {
@@ -393,6 +487,21 @@ func RenameEntry(root, path, name string) (string, error) {
 	}
 	if info.IsDir() {
 		name, err = checkEntryName(name, "フォルダ名")
+	} else if isMaterialBinaryExt(path) {
+		origExt := filepath.Ext(path)
+		name, err = checkEntryName(name, "ファイル名")
+		if err == nil {
+			if strings.EqualFold(filepath.Ext(name), origExt) {
+				stem := strings.TrimSpace(name[:len(name)-len(origExt)])
+				if stem == "" {
+					err = errors.New("ファイル名を入力してください")
+				} else {
+					name = stem + origExt
+				}
+			} else {
+				name = name + origExt
+			}
+		}
 	} else {
 		name, err = TextFileName(name)
 	}

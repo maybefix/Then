@@ -25,6 +25,9 @@ import (
 )
 
 func TestMain(m *testing.M) {
+	if pluginChild() {
+		return
+	}
 	if os.Getenv("THEN_VERIFY_LIVE_PDF") == "" && os.Getenv("THEN_VERIFY_VIVLIOSTYLE_FOOTNOTES") == "" {
 		os.Exit(m.Run())
 	}

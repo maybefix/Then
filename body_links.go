@@ -78,14 +78,15 @@ func (a *application) writingEditorInstance(tab *manuscriptTab, ed *editor.Edito
 		ed.SetScrollbarInset(0)
 	}
 	drawEditor := func() {
-		ui.Box().Key("editor surface").Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-			ui.Column().Key("editor main").Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		ui.Column().Key("editor surface").Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			ui.Column().Key("editor main").Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 				ed.WritingViewBound(func() bool {
 					_ = a.ui.app.Get()
 					return a.busy
 				})
+				a.adjacentLinksOverlay(tab, ed)
 			})
-			a.adjacentLinksOverlay(tab, ed)
+			ui.Show(func() bool { _ = a.ui.app.Get(); return tab.settings.paged && tab.settings.paperMode }, func() { a.paperToolbar(ed) })
 		})
 	}
 	if a.palette.backdrop {

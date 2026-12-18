@@ -277,3 +277,80 @@ func TestStaleImports(t *testing.T) {
 		t.Fatal("copy not in trash")
 	}
 }
+
+func TestMaterialsFolderCreateAndSet(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{
+		".then/project.json": `{"schemaVersion":1,"order":{".":["本編.md"]},"qaUnknown":{"keep":true}}`,
+		"本編.md":              "# 本編\n",
+		"第一章/場面.md":          "# 場面\n",
+		"既存フォルダ/メモ.md":       "# メモ\n",
+	})
+
+	// Existing folder with same name is rejected (not silently adopted).
+	if _, err := CreateMaterialsFolder(root, "既存フォルダ"); !errors.Is(err, ErrFolderAlreadyExists) {
+		t.Fatalf("expected ErrFolderAlreadyExists, got %v", err)
+	}
+	if _, ok := readConfig(t, root)["materialsFolder"]; ok {
+		t.Fatal("failed create wrote materialsFolder")
+	}
+
+	// Invalid names are rejected.
+	for _, bad := range []string{"", "  ", ".then", ".brew", "a/b", "a:b", ".."} {
+		if _, err := CreateMaterialsFolder(root, bad); !errors.Is(err, ErrInvalidMaterialsFolder) {
+			t.Fatalf("bad name %q: got %v", bad, err)
+		}
+	}
+
+	// Create materials folder and preserve existing keys.
+	created, err := CreateMaterialsFolder(root, "資料")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Stat(created); err != nil || !info.IsDir() {
+		t.Fatalf("created folder missing: %v", err)
+	}
+	cfg := readConfig(t, root)
+	if cfg["materialsFolder"] != "資料" || cfg["qaUnknown"] == nil {
+		t.Fatalf("unexpected project.json: %v", cfg)
+	}
+	proj, err := ReadProject(root)
+	if err != nil || proj.Materials == nil || proj.Materials.Name != "資料" {
+		t.Fatalf("ReadProject after create: %+v, %v", proj, err)
+	}
+
+	// Second creation is rejected while the first exists.
+	if _, err := CreateMaterialsFolder(root, "素材2"); !errors.Is(err, ErrMaterialsFolderExists) {
+		t.Fatalf("expected ErrMaterialsFolderExists, got %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "素材2")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("rejected second materials folder left directory on disk")
+	}
+
+	// Recorded but missing materials folder can be replaced.
+	if err := os.Remove(created); err != nil {
+		t.Fatal(err)
+	}
+	// Nested folder cannot be adopted.
+	if err := SetMaterialsFolder(root, filepath.Join(root, "第一章", "場面.md")); err == nil {
+		t.Fatal("accepted file for SetMaterialsFolder")
+	}
+	nested := filepath.Join(root, "第一章", "入れ子")
+	if err := os.MkdirAll(nested, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := SetMaterialsFolder(root, nested); err == nil {
+		t.Fatal("accepted nested folder for SetMaterialsFolder")
+	}
+	// Immediate child folder can be adopted.
+	if err := SetMaterialsFolder(root, filepath.Join(root, "既存フォルダ")); err != nil {
+		t.Fatal(err)
+	}
+	if readConfig(t, root)["materialsFolder"] != "既存フォルダ" {
+		t.Fatalf("materialsFolder not updated: %v", readConfig(t, root))
+	}
+	// Once adopted, another SetMaterialsFolder is rejected.
+	if err := SetMaterialsFolder(root, filepath.Join(root, "第一章")); !errors.Is(err, ErrMaterialsFolderExists) {
+		t.Fatalf("expected ErrMaterialsFolderExists on second adopt, got %v", err)
+	}
+}

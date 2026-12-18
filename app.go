@@ -31,6 +31,8 @@ const (
 )
 
 type writingSettings struct {
+	paperMode                           bool
+	paper                               paperSettings
 	family                              string
 	headingFamily                       string
 	customHeadingFont                   bool
@@ -58,6 +60,7 @@ type writingSettings struct {
 
 func defaultWritingSettings() writingSettings {
 	return writingSettings{
+		paper:  defaultPaperSettings(),
 		family: defaultFontLabel, headingFamily: "Noto Sans JP", size: 15, lineHeight: 1.82,
 		verticalWidth: 75, horizontalWidth: 75, typewriterPosition: 46,
 		typewriter: true, guide: true, showComments: true, adjacentLinks: true,
@@ -135,7 +138,11 @@ func applyEditorSettings(ed *editor.Editor, applied *writingSettings, appliedZoo
 	}
 	size := s.size
 	var manuscript *editor.Manuscript
-	if s.manuscript {
+	var paper editor.Paper
+	if s.paperMode && s.paged {
+		paper = s.paper.layout(zoom)
+		size = float64(paper.FontSize*paper.Scale) * zoom
+	} else if s.manuscript {
 		// The paper has its own font size.
 		size = s.msSize
 		manuscript = &editor.Manuscript{Chars: int(s.msChars), Lines: int(s.msLines), Grid: s.msGrid, Boundaries: s.msBoundaries}
@@ -155,7 +162,7 @@ func applyEditorSettings(ed *editor.Editor, applied *writingSettings, appliedZoo
 		Measure: float32(measure / 100), TypewriterPosition: float32(s.typewriterPosition / 100),
 		BlockInset: float32(48 / zoom), HideComments: !s.showComments, ColorizeQuotes: s.colorizeQuotes,
 		HighlightLine: s.highlightLine, LineBreakMarks: s.breakMarks, LineRules: s.lineRules, Manuscript: manuscript,
-		Paged: s.paged, VerticalPageFlow: s.verticalPageFlow,
+		Paged: s.paged, Paper: paper, VerticalPageFlow: s.verticalPageFlow || paper.Scale > 0,
 		SidenoteMode:   s.sidenoteMode,
 		SidenoteWidth:  float32(s.sidenoteWidth / zoom),
 		SidenoteHeight: float32(s.sidenoteHeight / zoom),
@@ -235,6 +242,8 @@ type application struct {
 	lastWindowMaterial                          string
 	themePickerOpen, returnToSettingsAfterTheme bool
 	themePickerScroll                           *ui.ScrollState
+	gallery                                     themeGallery
+	themeFavorites, themeRecent                 []string
 	focusMode, focusNativeFullscreen            bool
 	nativeFullscreen, restoreMaximized          bool
 	setNativeFullscreen                         func(bool)
@@ -415,10 +424,10 @@ func (a *application) stageSizeFor(sz ui.Size) (width, areaHeight float32, dock 
 	showTabs, hoverTabs, tabsHeight := a.showTabsInWriteMode()
 	headerHeight := float32(topbarHeight) + tabsHeight
 	if showTabs && !hoverTabs {
-		headerHeight = max(26, tabsHeight) + breadcrumbBarHeight
+		headerHeight = a.pinnedHeight(tabsHeight) + breadcrumbBarHeight
 	}
 	width = sz.Width
-	areaHeight = max(0, sz.Height-headerHeight-workspaceFooterHeight)
+	areaHeight = max(0, sz.Height-headerHeight-a.footerHeight())
 	dock = a.computeDockLayout(width, areaHeight)
 	centerWidth = max(0, width-dock.leftPush-dock.rightPush)
 	return width, areaHeight, dock, centerWidth
@@ -597,7 +606,7 @@ func (a *application) view() {
 						case 2:
 							a.continuousView(sz.Width)
 						case 4:
-							a.documentPanes(ck.tab, sz.Width)
+							a.documentPanes(ck.tab, 0, true)
 						case 5:
 							ui.Dynamic(func() {
 								_ = a.ui.screen.Get()
@@ -714,9 +723,7 @@ func (a *application) view() {
 							colors := a.palette
 							renderDocumentOrHome := func(inset float32) {
 								if ck.mode == 4 && ck.tab != nil {
-									_, _, _, width := a.peekStageSize()
-									cw := max(0, width-inset)
-									a.documentPanes(ck.tab, cw)
+									a.documentPanes(ck.tab, inset, false)
 								} else if ck.mode == 5 && a.project != nil {
 									ui.Dynamic(func() {
 										_ = a.ui.screen.Get()
@@ -738,7 +745,9 @@ func (a *application) view() {
 							case 3:
 								a.canvasView()
 							case 4, 5:
-								if ck.floatingCard {
+								if ck.mode == 4 && colors.def.glass {
+									renderDocumentOrHome(0)
+								} else if ck.floatingCard {
 									cardRadius := colors.def.radiusCard
 									cardBg := style.Palette.Surface
 									if colors.editor != nil {
@@ -844,7 +853,7 @@ func (a *application) view() {
 				})
 			})
 
-			a.workspaceFooter()
+			ui.DynamicOn(func() bool { _ = a.ui.app.Get(); return a.palette.def.glass }, func(bool) { a.workspaceFooter() })
 			type hoverTabsKey struct {
 				enabled     bool
 				height      float32
@@ -980,8 +989,8 @@ func (a *application) topbar(pinnedTabs bool, title ui.TitleBar) {
 			rowH := float32(topbarHeight)
 			bottomBorder := float32(1)
 			if pinnedTabs {
-				rowH = max(26, a.documentTabsHeight())
-				if pal.defaultFolio || pal.fluent {
+				rowH = a.pinnedHeight(a.documentTabsHeight())
+				if pal.defaultFolio || pal.fluent || pal.def.glass {
 					bottomBorder = 0
 				}
 			}
@@ -1023,36 +1032,40 @@ func (a *application) topbar(pinnedTabs bool, title ui.TitleBar) {
 					if a.settings.horizontal {
 						direction, label = "horizontal", "縦書きに切り替え"
 					}
-					if a.inWriteMode() {
-						focusLabel := "エディタをフルスクリーン表示"
-						if a.focusNativeFullscreen {
-							focusLabel = "エディタを完全フルスクリーン表示"
+					pal.glassControls(func() {
+						if a.inWriteMode() {
+							focusLabel := "エディタをフルスクリーン表示"
+							if a.focusNativeFullscreen {
+								focusLabel = "エディタを完全フルスクリーン表示"
+							}
+							chromeButton("fullscreen", focusLabel, 24, 24, a.busy).OnClick(func() {
+								a.toggleFocusMode()
+							})
 						}
-						chromeButton("fullscreen", focusLabel, 24, 24, a.busy).OnClick(func() {
-							a.toggleFocusMode()
+						if a.project != nil && a.checkpoints.studio == nil && a.exportStudio == nil {
+							chromeButton("checkpointAdd", "今の状態を保存点にする（Ctrl+Shift+S）", 24, 24, a.busy).OnClick(a.quickCheckpoint)
+						}
+						isNote := a.isNoteTab(a.currentEditingTab())
+						if isNote {
+							direction, label = "horizontal", "ノートは横書きで表示"
+						}
+						chromeButton(direction, label, 24, 24, a.busy || isNote).OnClick(func() {
+							a.settings.horizontal = !a.settings.horizontal
+							a.applyAllEditorSettings()
+							a.bumpApp()
+							a.focusManuscript()
 						})
-					}
-					if a.project != nil && a.checkpoints.studio == nil && a.exportStudio == nil {
-						chromeButton("checkpointAdd", "今の状態を保存点にする（Ctrl+Shift+S）", 24, 24, a.busy).OnClick(a.quickCheckpoint)
-					}
-					isNote := a.isNoteTab(a.currentEditingTab())
-					if isNote {
-						direction, label = "horizontal", "ノートは横書きで表示"
-					}
-					chromeButton(direction, label, 24, 24, a.busy || isNote).OnClick(func() {
-						a.settings.horizontal = !a.settings.horizontal
-						a.applyAllEditorSettings()
-						a.bumpApp()
-						a.focusManuscript()
+						pal.glassDivider()
+						chromeButton("theme", "テーマを選択", 24, 24, a.busy).OnClick(func() {
+							a.openThemePicker(false)
+						})
+						settings := chromeButton("settings", "設定", 24, 24, a.busy)
+						settings.OnClick(func() {
+							a.openSettings()
+						})
+						pal.glassDivider()
+						a.topbarModeSwitcher()
 					})
-					chromeButton("theme", "テーマを選択", 24, 24, a.busy).OnClick(func() {
-						a.openThemePicker(false)
-					})
-					settings := chromeButton("settings", "設定", 24, 24, a.busy)
-					settings.OnClick(func() {
-						a.openSettings()
-					})
-					a.topbarModeSwitcher()
 				})
 			})
 			if pal.topbarAccentGrad != nil {
@@ -1177,6 +1190,9 @@ func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 		innerH = max(26, barH) - topPad
 	} else if inHeader {
 		innerH = barH - 6
+		if pal.def.glass {
+			innerH = 30
+		}
 	} else if roundedTabs {
 		innerH = max(20, barH-topPad)
 	}
@@ -1264,6 +1280,9 @@ func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 						bar.Style(style.BorderColor(style.Palette.Border), style.BorderWidth(0, 1, 0, 0))
 					}
 					switch {
+					case pal.def.glass:
+						bar.Style(style.Radius(innerH / 2))
+						activeStyle = style.Of(style.Background(pal.glassTone("#ededf0", "#323235")), style.BorderWidth(0))
 					case connectedTabs:
 						bar.Style(style.Radius(8, 8, 0, 0))
 						fill, edge := pal.canvasBg, base.Border
@@ -1613,6 +1632,9 @@ func (a *application) topbarModeSwitcher() {
 			style.Hover(style.Background(base.SurfaceHover)),
 			style.Pressed(style.Background(base.SurfaceHover)),
 		).FocusRingOffset(-2).Disabled(a.busy)
+	if a.palette.def.glass {
+		btn.Style(style.Radius(13), style.BorderWidth(0), style.Background(style.Transparent), style.Padding(0, 5))
+	}
 	ink := base.Text
 	btn.Children(func() {
 		var icon *ui.SVG
@@ -1692,12 +1714,12 @@ func (a *application) statusbar() {
 }
 
 func (a *application) workspaceFooter() {
-	a.statusbarRow(workspaceFooterHeight).Key("workspace footer").Children(func() {
+	a.statusbarRow(a.footerHeight()).Key("workspace footer").Children(func() {
 		a.statusLineThemed(func() {
 			ui.Dynamic(func() {
 				_ = a.ui.taskbar.Get()
 				_ = a.ui.app.Get()
-				a.panelTaskbar()
+				a.palette.glassControls(func() { a.panelTaskbar() })
 			})
 			ui.Row().Style(style.Grow(1), style.MinWidth(0), style.Gap(6), style.Align(style.Center)).Children(func() {
 				a.statusbarContent(true)
@@ -1738,6 +1760,9 @@ func (a *application) statusbarRow(height float32) ui.Element {
 		}),
 		style.BorderColor(func() style.Color {
 			_ = a.ui.app.Get()
+			if a.palette.def.glass {
+				return style.Transparent
+			}
 			if a.palette.backdrop {
 				return a.palette.stroke
 			}
@@ -1750,6 +1775,7 @@ func (a *application) statusbarRow(height float32) ui.Element {
 	if a.palette.acrylicOn() {
 		bar.Material(a.palette.barMaterial())
 	}
+
 	return bar
 }
 
@@ -1853,10 +1879,18 @@ func (a *application) statusbarContent(joined bool) {
 	})
 	ui.Show(func() bool {
 		_ = a.ui.status.Get()
-		return a.continuous.open && a.settings.paged && a.continuous.view != nil
+		tab := a.currentEditingTab()
+		return a.continuous.open && a.settings.paged && a.continuous.view != nil || !a.continuous.open && tab != nil && tab.settings.paged && tab.settings.paperMode
 	}, func() {
 		ui.Text(func() string {
 			_ = a.ui.status.Get()
+			if !a.continuous.open {
+				if tab := a.currentEditingTab(); tab != nil {
+					cur, total := tab.editor.PageSummary()
+					return fmt.Sprintf("%d / %dページ", cur, total)
+				}
+				return ""
+			}
 			if a.continuous.view == nil {
 				return ""
 			}
@@ -1868,7 +1902,7 @@ func (a *application) statusbarContent(joined bool) {
 	ui.Show(func() bool {
 		_ = a.ui.status.Get()
 		tab := a.currentEditingTab()
-		return tab != nil && tab.settings.manuscript && tab.settings.msLines > 0
+		return tab != nil && !tab.settings.paperMode && tab.settings.manuscript && tab.settings.msLines > 0
 	}, func() {
 		ui.Text(func() string {
 			_ = a.ui.status.Get()

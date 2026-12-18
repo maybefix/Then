@@ -122,6 +122,9 @@ func (a *application) fileTreeHeading(path string, heading notation.Heading, ind
 		} else {
 			rowAttrs = append(rowAttrs, s.TextColor(s.Palette.TextMuted), s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)))
 		}
+		if a.palette.def.glass {
+			rowAttrs = append(rowAttrs, s.Radius(14))
+		}
 		row := ui.ButtonBase().Role(ui.RoleTreeItem).Level(depth + 2 + heading.Depth).Label(label).Tooltip(heading.Title).
 			Style(rowAttrs...).
 			FocusRingOffset(-2).Disabled(disabled).AccessSelected(selected || chosen)

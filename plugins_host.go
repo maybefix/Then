@@ -3,16 +3,21 @@ package main
 import (
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"sync"
+	"thennative/internal/plugin/bridge"
+	"thennative/pluginsdk"
 	"time"
 	"unicode/utf16"
 
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
+	"thennative/internal/notation"
 	"thennative/internal/plugin"
 	"thennative/internal/plugin/ticket"
+	"thennative/internal/plugin/writing"
 )
 
 const pluginAnchorSaveDelay = 180 * time.Millisecond
@@ -91,6 +96,7 @@ type pluginHostState struct {
 
 	lastDocPath      string
 	lastDocText      string
+	lastDocCount     tabCount
 	docVersion       int
 	lastSelKey       string
 	lastWorkspaceKey string
@@ -100,15 +106,42 @@ type pluginHostState struct {
 
 	svgCache    map[string]*ui.SVG
 	managerOpen bool
+	store       pluginStoreState
 }
 
 // initNativePlugins registers built-in Go-native plugins (no WebView) and activates enabled ones.
+func officialPlugins() []pluginsdk.Plugin {
+	return []pluginsdk.Plugin{ticket.New(), writing.NewSession(), writing.NewForeshadow()}
+}
+func pluginChild() bool {
+	if len(os.Args) != 3 || os.Args[1] != "--then-plugin" {
+		return false
+	}
+	for _, impl := range officialPlugins() {
+		if impl.Manifest().ID == os.Args[2] {
+			if err := pluginsdk.Serve(impl); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+			}
+			break
+		}
+	}
+	return true
+}
 func (a *application) initNativePlugins() {
 	if a.plugins.initialized {
 		return
 	}
 	a.plugins.initialized = true
-	a.registerNativePlugin(ticket.New())
+	path, err := os.Executable()
+	if err != nil {
+		a.status = err.Error()
+		return
+	}
+	for _, impl := range officialPlugins() {
+		m := impl.Manifest()
+		a.registerNativePlugin(&bridge.Process{Spec: m, Path: path, Args: []string{"--then-plugin", m.ID}})
+	}
+	a.loadDownloads()
 	a.reloadNativePlugins()
 }
 
@@ -472,8 +505,8 @@ func (a *application) readPluginDocumentText(documentPath string) (string, error
 	if absPath == "" {
 		return "", fmt.Errorf("文書が見つかりません: %s", documentPath)
 	}
-	if a.active != nil && a.active.file.Path != "" && samePath(a.active.file.Path, absPath) {
-		return a.active.editor.Text().String(), nil
+	if tab := a.currentEditingTab(); tab != nil && samePath(tab.file.Path, absPath) {
+		return tab.editor.Text().String(), nil
 	}
 	for _, tab := range a.tabs {
 		if tab.file.Path != "" && samePath(tab.file.Path, absPath) {
@@ -488,11 +521,12 @@ func (a *application) readPluginDocumentText(documentPath string) (string, error
 }
 
 func (a *application) currentPluginSelection() *plugin.Selection {
-	if a.active == nil {
+	tab := a.currentEditingTab()
+	if tab == nil {
 		return nil
 	}
-	text := a.active.editor.Text().String()
-	sel := a.active.editor.Selection()
+	text := tab.editor.Text().String()
+	sel := tab.editor.Selection()
 	from := sel.Range.Start
 	to := sel.Range.End
 	head := to
@@ -500,8 +534,8 @@ func (a *application) currentPluginSelection() *plugin.Selection {
 		head = from
 	}
 	var docPath *string
-	if a.project != nil && a.active.file.Path != "" {
-		if rel, ok := plugin.DocumentPath(a.project.Path, a.active.file.Path); ok {
+	if a.project != nil && tab.file.Path != "" {
+		if rel, ok := plugin.DocumentPath(a.project.Path, tab.file.Path); ok {
 			docPath = &rel
 		}
 	}
@@ -703,9 +737,12 @@ func (a *application) syncPluginHost() {
 	// Document edit tracking (anchor mapping + OnDidChangeTextDocument).
 	curPath := ""
 	curText := ""
-	if a.active != nil {
-		curPath = a.active.file.Path
-		curText = a.active.editor.Text().String()
+	if tab := a.currentEditingTab(); tab != nil {
+		curPath = tab.file.Path
+		curText = tab.editor.CommittedText().String()
+	}
+	if !samePath(curPath, a.plugins.lastDocPath) || len(a.plugins.documentSubs) == 0 {
+		a.plugins.lastDocCount.valid = false
 	}
 	if curPath != "" && samePath(curPath, a.plugins.lastDocPath) && curText != a.plugins.lastDocText {
 		var relPath string
@@ -735,11 +772,20 @@ func (a *application) syncPluginHost() {
 		}
 		if len(a.plugins.documentSubs) > 0 {
 			a.plugins.docVersion++
+			ws, code := a.settings.countWhitespace, a.settings.countCode
+			prev := a.plugins.lastDocCount
+			if !prev.valid || prev.whitespace != ws || prev.code != code {
+				prev.n = notation.CountCharacters(a.plugins.lastDocText, ws, code)
+			}
+			tab := a.currentEditingTab()
+			delta := tab.characters(ws, code) - prev.n
+			a.plugins.lastDocCount = tab.count
 			ev := plugin.DocumentChange{
-				DocumentPath: relPtr,
-				Version:      a.plugins.docVersion,
-				Changes:      plugin.ComputeTextChange(a.plugins.lastDocText, curText),
-				Text:         curText,
+				CharacterDelta: delta,
+				DocumentPath:   relPtr,
+				Version:        a.plugins.docVersion,
+				Changes:        plugin.ComputeTextChange(a.plugins.lastDocText, curText),
+				Text:           curText,
 			}
 			for _, sub := range slices.Clone(a.plugins.documentSubs) {
 				if sub.fn != nil {
@@ -815,8 +861,8 @@ func (h *scopedNativeHost) MoveCursor(target plugin.MoveCursorTarget) error {
 		return h.app.revealPluginRange(resolved.DocumentPath, resolved.From, resolved.To)
 	}
 	docPath := target.DocumentPath
-	if docPath == "" && h.app.project != nil && h.app.active != nil && h.app.active.file.Path != "" {
-		docPath, _ = plugin.DocumentPath(h.app.project.Path, h.app.active.file.Path)
+	if tab := h.app.currentEditingTab(); docPath == "" && h.app.project != nil && tab != nil && tab.file.Path != "" {
+		docPath, _ = plugin.DocumentPath(h.app.project.Path, tab.file.Path)
 	}
 	if docPath == "" {
 		return errors.New("移動先の文書が指定されていません")
@@ -838,10 +884,11 @@ func (h *scopedNativeHost) CreateAnchor(from, to *int) (plugin.Anchor, error) {
 	if err := h.require(plugin.PermDocumentAnchors); err != nil {
 		return plugin.Anchor{}, err
 	}
-	if h.app.project == nil || h.app.active == nil || h.app.active.file.Path == "" {
+	tab := h.app.currentEditingTab()
+	if h.app.project == nil || tab == nil || tab.file.Path == "" {
 		return plugin.Anchor{}, errors.New("プロジェクト内の文書を開いてください")
 	}
-	docPath, ok := plugin.DocumentPath(h.app.project.Path, h.app.active.file.Path)
+	docPath, ok := plugin.DocumentPath(h.app.project.Path, tab.file.Path)
 	if !ok {
 		return plugin.Anchor{}, errors.New("プロジェクト外の文書にはアンカーを作成できません")
 	}
@@ -862,7 +909,7 @@ func (h *scopedNativeHost) CreateAnchor(from, to *int) (plugin.Anchor, error) {
 		docPath,
 		f,
 		t,
-		h.app.active.editor.Text().String(),
+		tab.editor.Text().String(),
 		h.app.now().UnixMilli(),
 	)
 	h.app.persistPluginAnchors(append(slices.Clone(h.app.plugins.anchors), anc))

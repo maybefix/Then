@@ -49,6 +49,7 @@ func firstFamily(value string) string {
 // loadWritingSettings applies the saved settings at startup.
 func (a *application) loadWritingSettings() {
 	st, s := &a.state, &a.settings
+	st.readGalleryLists(a)
 	var theme string
 	if raw, ok := st.settings["theme"]; ok && json.Unmarshal(raw, &theme) == nil && theme != "" {
 		a.theme = normalizeAppTheme(theme)
@@ -86,7 +87,12 @@ func (a *application) loadWritingSettings() {
 	var displayMode, pageFlow string
 	_ = json.Unmarshal(st.settings["editorDisplayMode"], &displayMode)
 	_ = json.Unmarshal(st.settings["pageFlowDirection"], &pageFlow)
-	s.paged = displayMode == "paged"
+	s.paperMode = displayMode == "paper"
+	s.paged = displayMode == "paged" || s.paperMode
+	paper := defaultPaperSettings()
+	if json.Unmarshal(st.settings["editorPaper"], &paper) == nil {
+		s.paper = paper.normalized()
+	}
 	s.verticalPageFlow = pageFlow == "vertical"
 	s.typewriter = st.settingBool("typewriterScroll", s.typewriter)
 	s.smoothTypewriter = st.settingBool("smoothTypewriterScroll", s.smoothTypewriter)
@@ -139,6 +145,8 @@ func (a *application) loadWritingSettings() {
 // object; keys of the other version stay as they are.
 func (a *application) storeWritingSettings() {
 	st, s := &a.state, a.settings
+	st.setSetting("themeFavorites", a.themeFavorites)
+	st.setSetting("themeRecent", a.themeRecent)
 	if isAppThemeID(a.theme) {
 		st.setSetting("theme", normalizeAppTheme(a.theme))
 	}
@@ -170,6 +178,9 @@ func (a *application) storeWritingSettings() {
 	displayMode, pageFlow := "continuous", "horizontal-rtl"
 	if s.paged {
 		displayMode = "paged"
+		if s.paperMode {
+			displayMode = "paper"
+		}
 	}
 	if s.verticalPageFlow {
 		pageFlow = "vertical"
@@ -183,6 +194,7 @@ func (a *application) storeWritingSettings() {
 	}
 	st.setSetting("canvasDefaultWritingMode", canvasMode)
 	st.setSetting("canvasDefaultFontSource", canvasFont)
+	st.setSetting("editorPaper", s.paper)
 	st.setSetting("editorDisplayMode", displayMode)
 	st.setSetting("pageFlowDirection", pageFlow)
 	for key, value := range map[string]any{

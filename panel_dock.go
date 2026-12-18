@@ -334,6 +334,9 @@ func (a *application) computeDockLayout(width, height float32) dockLayout {
 	}
 
 	leftWant := a.panels.leftDock.resolvedWidth()
+	if a.palette.def.glass && a.panels.leftDock.width <= 0 {
+		leftWant = 292
+	}
 	rightWant := a.panels.rightDock.resolvedWidth()
 	maxPerSide := max(minPanelWidth, min(maxDockWidth, width*0.48))
 	leftWant = min(leftWant, maxPerSide)

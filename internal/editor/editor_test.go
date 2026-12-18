@@ -263,3 +263,32 @@ func TestEditorRetainedWorkBudget(t *testing.T) {
 		t.Errorf("owned writes: %v", w)
 	}
 }
+
+func TestPlaceholderAndDisplayView(t *testing.T) {
+	e := New("", platform.DefaultFont(), 16)
+	e.SetPlaceholder("アイデアを書く…")
+	e.SetPassive(true)
+	clicked := false
+	view := ui.NewTester(func() {
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).OnPointer(func(ev ui.PointerEvent) {
+			if ev.Kind == ui.PointerPress {
+				clicked = true
+			}
+		}).Children(func() {
+			e.DisplayView()
+		})
+	}, 260, 150)
+	view.Frame()
+	if e.Text().String() != "" {
+		t.Fatalf("placeholder leaked into document: %q", e.Text().String())
+	}
+	view.ClickAt(ui.Point{X: 130, Y: 75})
+	view.Type("無視")
+	view.Frame()
+	if !clicked {
+		t.Fatal("DisplayView blocked pointer press from parent box")
+	}
+	if e.HasFocus() || e.Text().String() != "" {
+		t.Fatalf("DisplayView accepted focus or input: focus=%v text=%q", e.HasFocus(), e.Text().String())
+	}
+}

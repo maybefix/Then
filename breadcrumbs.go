@@ -43,9 +43,6 @@ func (a *application) breadcrumbSpace(width, captionWidth float32, belowTabs boo
 	if a.libraryGate {
 		available = min(available, max(0, width-443))
 	}
-	if belowTabs {
-		available = min(available, 720)
-	}
 	return available
 }
 
@@ -55,8 +52,10 @@ func (a *application) reactiveBreadcrumbs(captionWidth float32, belowTabs bool) 
 		available := a.breadcrumbSpace(c.Size().Get().Width, captionWidth, belowTabs)
 		switch {
 		case available < 240:
-			return 2
+			return 3
 		case available < 480:
+			return 2
+		case belowTabs && available < 720:
 			return 1
 		default:
 			return 0
@@ -72,7 +71,9 @@ func (a *application) reactiveBreadcrumbs(captionWidth float32, belowTabs bool) 
 func (a *application) workspaceBreadcrumbBar() {
 	bar := ui.Row().Key("workspace breadcrumb bar").Style(s.Height(breadcrumbBarHeight), s.NoShrink(true), s.Align(s.Center),
 		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border), s.Background(a.palette.canvasBg))
-	if a.palette.backdrop && a.palette.fluent && a.palette.floatingCard {
+	if a.palette.def.glass {
+		bar.Style(s.BorderWidth(0))
+	} else if a.palette.backdrop && a.palette.fluent && a.palette.floatingCard {
 		// The selected tab joins this layer, as in Default (light).
 		bar.Style(s.Background(a.palette.layer), s.BorderColor(a.palette.stroke))
 	} else if a.palette.backdrop {
@@ -93,6 +94,7 @@ func (a *application) breadcrumbs(captionWidth float32, belowTabs bool) {
 	width := c.Size().Peek().Width
 	available := a.breadcrumbSpace(width, captionWidth, belowTabs)
 	compact, minimal := available < 480, available < 240
+	medium := belowTabs && available < 720
 	scope, title := a.project, "一時ファイル"
 	var trail []document.ProjectEntry
 	var chain []notation.Heading
@@ -123,14 +125,22 @@ func (a *application) breadcrumbs(captionWidth float32, belowTabs bool) {
 		label, mark string
 		choose      func()
 	}
-	var hidden []item
+	var hiddenEntries, hiddenHeadings []item
 	showEntry := func(i int, entry document.ProjectEntry) bool {
 		if compact {
 			return len(chain) == 0 && i == len(trail)-1
 		}
 		return !belowTabs || i >= len(trail)-3 || !entry.Folder
 	}
-	showHeading := func(i int) bool { return !(compact || belowTabs) || i == len(chain)-1 }
+	showHeading := func(i int) bool {
+		if compact || medium {
+			return i == len(chain)-1
+		}
+		if belowTabs {
+			return i >= len(chain)-2
+		}
+		return true
+	}
 	if compact || belowTabs {
 		for i, entry := range trail {
 			entry := entry
@@ -146,14 +156,14 @@ func (a *application) breadcrumbs(captionWidth float32, belowTabs bool) {
 			if entry.Folder {
 				mark, choose = "▸", func() { a.focusBreadcrumbFolder(entry.Path) }
 			}
-			hidden = append(hidden, item{entry.Name, mark, choose})
+			hiddenEntries = append(hiddenEntries, item{entry.Name, mark, choose})
 		}
 		for i, h := range chain {
 			if showHeading(i) {
 				continue
 			}
 			h := h
-			hidden = append(hidden, item{h.Title, "#", func() {
+			hiddenHeadings = append(hiddenHeadings, item{h.Title, "#", func() {
 				tab.editor.JumpToLine(h.Line)
 				if a.continuous.open && a.continuous.view != nil {
 					a.continuous.view.Focus()
@@ -164,11 +174,11 @@ func (a *application) breadcrumbs(captionWidth float32, belowTabs bool) {
 	}
 	ui.Row().Key("breadcrumbs").Role(ui.RoleNavigation).Label("パンくず").Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Padding(0, 0, 0, 8), s.Align(s.Center), s.Overflow(s.Clip)).Children(func() {
 		gap := func(label string) {
-			ui.Text(label).Style(s.FontSize(12), s.Width(18), s.NoShrink(true), s.TextAlign(s.Center), s.TextColor(s.Palette.TextMuted)).Role(ui.RoleNone)
+			ui.Text(label).Style(s.FontSize(12), s.Width(18), s.NoShrink(true), s.TextAlign(s.Center), s.TextColor(s.Palette.TextMuted), s.Opacity(.40)).Role(ui.RoleNone)
 		}
-		overflow := func() {
-			a.breadcrumbPopover("…", "省略されたパンくずを表示", "", "overflow", 230, func() {
-				if minimal {
+		overflow := func(key, label string, includeScope bool, items []item) {
+			a.breadcrumbPopover("…", label, "", key, 230, func() {
+				if includeScope {
 					mark := "▸"
 					if scope == nil {
 						mark = "⌂"
@@ -183,7 +193,7 @@ func (a *application) breadcrumbs(captionWidth float32, belowTabs bool) {
 						}
 					}).Key("scope")
 				}
-				for i, entry := range hidden {
+				for i, entry := range items {
 					entry := entry
 					a.breadcrumbRow(entry.label, entry.mark, 0, func() {
 						state.open = false
@@ -194,18 +204,31 @@ func (a *application) breadcrumbs(captionWidth float32, belowTabs bool) {
 			})
 		}
 		if minimal {
-			overflow()
+			overflow("overflow", "省略されたパンくずを表示", true, append(slices.Clone(hiddenEntries), hiddenHeadings...))
 		}
 		if scope != nil && scope.LibraryRoot != "" && !samePath(scope.LibraryRoot, scope.Path) {
 			name := cmpOr(a.libraryDisplayName, filepath.Base(scope.LibraryRoot))
-			homeButton(name, 26, 12, a.busy).Key("library").Style(s.Padding(0, 6), s.MaxWidth(134)).
-				Tooltip("ライブラリ「" + name + "」へ戻る").OnClick(func() { a.openWorkspace(scope.LibraryRoot) })
+			ui.ButtonBase().Key("library").Label(name).Tooltip("ライブラリ「"+name+"」へ戻る").Disabled(a.busy).Style(
+				s.Height(26), s.Padding(0, 6), s.Gap(5), s.MaxWidth(152), s.MinWidth(0), s.Radius(5),
+				s.TextColor(s.Palette.TextMuted), s.Opacity(.68),
+				s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text), s.Opacity(1)),
+				s.Focused(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text), s.Opacity(1)),
+			).Children(func() {
+				ui.Icon(writingIcons["book"]).Style(s.Width(13), s.Height(13), s.NoShrink(true))
+				ui.Text(name).Style(s.FontSize(12), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Shrink(1)).Role(ui.RoleNone)
+			}).OnClick(func() { a.openWorkspace(scope.LibraryRoot) })
 			gap("›")
 		}
 		if !minimal {
-			a.breadcrumbPopover(title, "プロジェクトを切り替え", "book", "workspace", 326, func() { a.workspaceSwitcher(title) })
-			if len(hidden) > 0 {
-				overflow()
+			a.breadcrumbPopover(title, "プロジェクトを切り替え", "", "workspace", 326, func() { a.workspaceSwitcher(title) })
+			if compact {
+				if combined := append(slices.Clone(hiddenEntries), hiddenHeadings...); len(combined) > 0 {
+					gap("›")
+					overflow("overflow", "省略されたパンくずを表示", false, combined)
+				}
+			} else if len(hiddenEntries) > 0 {
+				gap("›")
+				overflow("overflow", "省略されたパンくずを表示", false, hiddenEntries)
 			}
 		}
 		for i, entry := range trail {
@@ -219,20 +242,26 @@ func (a *application) breadcrumbs(captionWidth float32, belowTabs bool) {
 			} else {
 				file := ui.Text(entry.Name).Style(s.FontSize(12), s.FontWeight(600), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Shrink(1)).Tooltip(entry.Name)
 				if belowTabs {
-					file.Style(s.MaxWidth(150), s.FontWeight(400), s.TextColor(s.Palette.TextMuted))
+					file.Style(s.MaxWidth(150), s.FontWeight(400), s.TextColor(s.Palette.TextMuted), s.Opacity(.68))
 				}
 			}
 		}
 		if len(chain) > 0 {
 			gap("/")
+			shownHeading := false
+			if !compact && len(hiddenHeadings) > 0 {
+				overflow("overflow-headings", "省略された見出しを表示", false, hiddenHeadings)
+				shownHeading = true
+			}
 			for i, h := range chain {
 				h := h
 				if !showHeading(i) {
 					continue
 				}
-				if !compact && !belowTabs && i > 0 {
+				if shownHeading {
 					gap("›")
 				}
+				shownHeading = true
 				a.breadcrumbPopover(h.Title, h.Title+" のアウトライン", "", "outline:"+h.Title, min(360, width-240), func() { a.outlineBreadcrumb(tab) })
 			}
 		}
@@ -258,11 +287,15 @@ func (a *application) breadcrumbPopover(name, label, icon, key string, width flo
 			a.bumpTopbar()
 		}
 	})
-	btnAttrs := []s.Attr{s.Height(26), s.MaxWidth(150), s.MinWidth(24), s.Shrink(1), s.Padding(0, 7), s.Gap(6), s.Radius(5)}
+	btnAttrs := []s.Attr{s.Height(26), s.MaxWidth(150), s.MinWidth(24), s.Shrink(1), s.Padding(0, 7), s.Gap(6), s.Radius(5), s.TextColor(s.Palette.TextMuted)}
 	if showing {
-		btnAttrs = append(btnAttrs, s.Background(s.Palette.SurfaceHover))
+		btnAttrs = append(btnAttrs, s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text))
 	} else {
-		btnAttrs = append(btnAttrs, s.Hover(s.Background(s.Palette.SurfaceHover)))
+		btnAttrs = append(btnAttrs,
+			s.Opacity(.68),
+			s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text), s.Opacity(1)),
+			s.Focused(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text), s.Opacity(1)),
+		)
 	}
 	button := ui.ButtonBase().Key(key).Label(label).Tooltip(name).Expanded(showing).Disabled(a.navigationDisabled()).
 		Style(btnAttrs...)

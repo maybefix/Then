@@ -19,7 +19,10 @@ type Geometry struct {
 	// Paged uses explicit insets and measure for a sheet's text area.
 	Paged                                        bool
 	PageInlineStart, PageMeasure, PageBlockInset float32
-	Horizontal, LineNumbers                      bool
+	// SecondLine starts the second text column on a two-column sheet.
+	SecondLine                 int
+	SecondScroll, ColumnStride float32
+	Horizontal, LineNumbers    bool
 	// NoPadding removes the outer Padding/margins for compact embedded layouts (e.g. sidenotes).
 	NoPadding bool
 	Layout    *Layout
@@ -152,7 +155,18 @@ func (g Geometry) LineStart(line int) float32 {
 		float32(before.headingEmHundredths)*(.01*g.Size*headingLineHeight)
 }
 
+// ForLine returns a single column's local coordinate system.
+func (g Geometry) ForLine(line int) Geometry {
+	if g.SecondLine > 0 && line >= g.SecondLine {
+		g.Scroll = g.SecondScroll
+		g.PageInlineStart += g.ColumnStride
+	}
+	g.SecondLine = 0
+	return g
+}
+
 func (g Geometry) Cell(column, row int) ui.Rect {
+	g = g.ForLine(column)
 	level := g.heading(column)
 	inline, _ := g.inlineArea()
 	advance := g.Advance() * HeadingScale(level)

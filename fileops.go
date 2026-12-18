@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
@@ -18,27 +19,33 @@ import (
 // WorkspaceSidebar.tsx, and offerToDiscardStaleImports in src/App.tsx.
 
 const (
-	createFileTitle   = "新規ファイルを作成"
-	createFolderTitle = "新規フォルダを作成"
-	renameTitle       = "名前を変更"
-	deleteTitle       = "項目を削除"
-	staleImportTitle  = "途中で終わった取り込みがあります"
-	busyFileOpToast   = "別のファイル操作の完了を待ってください"
-	selfMoveToast     = "フォルダを自分自身の中へ移動できません"
-	fileTreeRowMenu   = "のメニュー"
+	createFileTitle            = "新規ファイルを作成"
+	createFolderTitle          = "新規フォルダを作成"
+	createMaterialsFolderTitle = "素材フォルダを作成"
+	renameTitle                = "名前を変更"
+	deleteTitle                = "項目を削除"
+	staleImportTitle           = "途中で終わった取り込みがあります"
+	busyFileOpToast            = "別のファイル操作の完了を待ってください"
+	selfMoveToast              = "フォルダを自分自身の中へ移動できません"
+	fileTreeRowMenu            = "のメニュー"
 )
 
 type fileDialog struct {
 	open             bool
-	kind             string // "file", "folder", "rename", "delete", "stale"
+	kind             string // "file", "folder", "materialsFolder", "rename", "delete", "stale", "transfer"
 	value, extension string
 	folder           string // where a new entry goes
 	templates        []document.Template
 	templateID       string // "" = none, otherwise Template.ID
 	path, name       string // the entry renamed or deleted
 	isFolder         bool
+	isReference      bool
 	message, detail  string
 	library          string
+	transferPaths    []string
+	transferDests    []document.TransferDestination
+	transferDest     string
+	transferMode     string // "copy" or "move"
 	err              string
 	focus            bool
 }
@@ -102,11 +109,55 @@ func (a *application) askCreateFolder(folder string) {
 	a.bumpModals()
 }
 
+func (a *application) askCreateMaterialsFolder() {
+	if a.busy || a.project == nil {
+		return
+	}
+	a.fileDialog = fileDialog{open: true, kind: "materialsFolder", value: "素材", focus: true}
+	a.bumpModals()
+}
+
 func (a *application) askRename(entry document.ProjectEntry) {
 	if a.busy {
 		return
 	}
 	a.fileDialog = fileDialog{open: true, kind: "rename", value: entry.Name, path: entry.Path, name: entry.Name, isFolder: entry.Folder, focus: true}
+	a.bumpModals()
+}
+
+func (a *application) askRenameReference(entry document.ProjectEntry) {
+	if a.busy {
+		return
+	}
+	a.fileDialog = fileDialog{open: true, kind: "rename", value: entry.Name, path: entry.Path, name: entry.Name, isReference: true, focus: true}
+	a.bumpModals()
+}
+
+func (a *application) askTransferEntries(paths []string) {
+	if a.busy || a.project == nil || len(paths) == 0 {
+		return
+	}
+	dests := document.LibraryTransferDestinations(a.project.Path)
+	if len(dests) == 0 {
+		return
+	}
+	dedup := make([]string, 0, len(paths))
+	for _, p := range paths {
+		if p != "" && !slices.ContainsFunc(dedup, func(seen string) bool { return samePath(seen, p) }) {
+			dedup = append(dedup, p)
+		}
+	}
+	if len(dedup) == 0 {
+		return
+	}
+	a.fileDialog = fileDialog{
+		open:          true,
+		kind:          "transfer",
+		transferPaths: dedup,
+		transferDests: dests,
+		transferDest:  dests[0].Path,
+		transferMode:  "copy",
+	}
 	a.bumpModals()
 }
 
@@ -174,7 +225,7 @@ func (a *application) submitFileDialog() {
 		d.open = false
 		a.bumpModals()
 		a.createFile(d.folder, base+"."+d.extension, templateID)
-	case "folder", "rename":
+	case "folder", "materialsFolder", "rename":
 		if strings.TrimSpace(d.value) == "" {
 			d.err = "名前を入力してください"
 			a.bumpModals()
@@ -182,9 +233,12 @@ func (a *application) submitFileDialog() {
 		}
 		d.open = false
 		a.bumpModals()
-		if d.kind == "folder" {
+		switch d.kind {
+		case "folder":
 			a.createFolder(d.folder, d.value)
-		} else {
+		case "materialsFolder":
+			a.createMaterialsFolder(d.value)
+		default:
 			a.renameEntry(d.path, d.name, d.isFolder, d.value)
 		}
 	case "delete":
@@ -195,6 +249,25 @@ func (a *application) submitFileDialog() {
 		d.open = false
 		a.bumpModals()
 		a.discardStaleImports(d.library)
+	case "transfer":
+		destPath := d.transferDest
+		var destLabel string
+		for _, dest := range d.transferDests {
+			if samePath(dest.Path, destPath) {
+				destPath, destLabel = dest.Path, dest.Label
+				break
+			}
+		}
+		if destLabel == "" {
+			d.err = "送り先を選択してください"
+			a.bumpModals()
+			return
+		}
+		paths := slices.Clone(d.transferPaths)
+		move := d.transferMode == "move"
+		d.open = false
+		a.bumpModals()
+		a.transferEntries(paths, destPath, destLabel, move)
 	}
 }
 
@@ -229,6 +302,7 @@ func (a *application) createFile(folder, name, templateID string) {
 		a.fileOpFailed("ファイルを作成できませんでした", err)
 		return
 	}
+	delete(a.collapsedFolders, folder)
 	a.refreshProject()
 	text, file, err := document.Read(path)
 	if err != nil {
@@ -246,8 +320,227 @@ func (a *application) createFolder(folder, name string) {
 		a.fileOpFailed("フォルダを作成できませんでした", err)
 		return
 	}
+	delete(a.collapsedFolders, folder)
 	a.refreshProject()
 	a.showToast("「" + strings.TrimSpace(name) + "」を作成しました")
+}
+
+func materialsFolderErrorToast(err error, name string) string {
+	switch {
+	case errors.Is(err, document.ErrMaterialsFolderExists):
+		return "この作品にはもう素材フォルダがあります"
+	case errors.Is(err, document.ErrFolderAlreadyExists):
+		return "「" + name + "」はもうあります。別の名前にしてください"
+	case errors.Is(err, document.ErrInvalidMaterialsFolder):
+		return "「" + name + "」は素材フォルダの名前に使えません"
+	default:
+		return "素材フォルダを作れませんでした"
+	}
+}
+
+func (a *application) createMaterialsFolder(name string) {
+	if a.project == nil {
+		return
+	}
+	trimmed := strings.TrimSpace(name)
+	path, err := document.CreateMaterialsFolder(a.project.Path, trimmed)
+	if err != nil {
+		a.fileOpFailed(materialsFolderErrorToast(err, trimmed), err)
+		return
+	}
+	delete(a.collapsedFolders, path)
+	a.refreshProject()
+	a.showToast("「" + trimmed + "」を素材フォルダとして作成しました")
+}
+
+func (a *application) setMaterialsFolder(folderPath string) {
+	if a.project == nil {
+		return
+	}
+	name := filepath.Base(folderPath)
+	if err := document.SetMaterialsFolder(a.project.Path, folderPath); err != nil {
+		a.fileOpFailed(materialsFolderErrorToast(err, name), err)
+		return
+	}
+	delete(a.collapsedFolders, folderPath)
+	a.refreshProject()
+	a.showToast("「" + name + "」を素材フォルダにしました")
+}
+
+func (a *application) importReferences() {
+	if a.busy || a.project == nil || a.showOpenDialog == nil {
+		return
+	}
+	root := a.project.Path
+	a.busy = true
+	a.bumpModals()
+	go func() {
+		paths, err := a.showOpenDialog(mygo.OpenDialogOptions{
+			Parent:   a.window,
+			Title:    "資料を取り込む",
+			Multiple: true,
+			Filters: []mygo.FileFilter{
+				{Name: "資料（画像・PDF・テキスト）", Extensions: []string{"png", "jpg", "jpeg", "webp", "pdf", "txt", "md"}},
+			},
+		})
+		if err != nil || len(paths) == 0 {
+			a.postFileResult(func() {
+				defer a.finishFileAction()
+				if err != nil {
+					a.fileOpFailed("資料を追加できませんでした", err)
+				}
+			})
+			return
+		}
+		res, importErr := document.ImportReferenceFiles(root, paths)
+		a.postFileResult(func() {
+			a.finishFileAction()
+			if importErr != nil {
+				a.fileOpFailed("資料を追加できませんでした", importErr)
+				return
+			}
+			if len(res.Paths) == 0 && len(res.Failures) == 0 {
+				return
+			}
+			a.refreshProject()
+			if len(res.Paths) > 0 {
+				if a.project != nil && a.project.Materials != nil {
+					delete(a.collapsedFolders, a.project.Materials.Path)
+				}
+				delete(a.collapsedFolders, filepath.Dir(res.Paths[0]))
+				first := res.Paths[0]
+				switch strings.ToLower(filepath.Ext(first)) {
+				case ".txt", ".md":
+					a.openPath(first, nil)
+				default:
+					a.openTreeReference(first)
+				}
+			}
+			switch {
+			case len(res.Failures) > 0 && len(res.Paths) > 0:
+				a.status = res.Failures[0].Message
+				a.showToast(fmt.Sprintf("%d件追加、%d件失敗しました", len(res.Paths), len(res.Failures)))
+			case len(res.Failures) > 0:
+				a.status = res.Failures[0].Message
+				a.showToast("資料を追加できませんでした")
+			default:
+				a.status = ""
+				a.showToast(fmt.Sprintf("%d件の資料を追加しました", len(res.Paths)))
+			}
+		})
+	}()
+}
+
+func transferShownName(path string) string {
+	base := filepath.Base(path)
+	ext := strings.ToLower(filepath.Ext(base))
+	if (ext == ".md" || ext == ".txt") && len(base) > len(ext) {
+		return base[:len(base)-len(ext)]
+	}
+	return base
+}
+
+func transferDialogTitle(paths []string) string {
+	if len(paths) == 1 {
+		return "「" + transferShownName(paths[0]) + "」を移動・コピー"
+	}
+	return fmt.Sprintf("%d件を移動・コピー", len(paths))
+}
+
+func transferSuccessMessage(paths []string, destLabel string, move bool) string {
+	what := fmt.Sprintf("%d件", len(paths))
+	if len(paths) == 1 {
+		what = "「" + transferShownName(paths[0]) + "」"
+	}
+	verb := "コピー"
+	if move {
+		verb = "移動"
+	}
+	return what + "を" + destLabel + "へ" + verb + "しました"
+}
+
+func transferUndoMessage(res document.TransferUndoResult) string {
+	kept := ""
+	if res.Skipped > 0 {
+		kept = fmt.Sprintf("（送り先で変更された%d件は戻していません）", res.Skipped)
+	}
+	if len(res.Undone) == 0 {
+		return "元に戻せませんでした" + kept
+	}
+	return "元に戻しました" + kept
+}
+
+func (a *application) transferEntries(paths []string, targetRoot, destLabel string, move bool) {
+	if a.project == nil || len(paths) == 0 {
+		return
+	}
+	sourceRoot := a.project.Path
+	if a.afterProjectAutosaves(func() { a.transferEntries(paths, targetRoot, destLabel, move) }) {
+		return
+	}
+	for _, p := range paths {
+		if err := a.saveTabsUnder(p); err != nil {
+			a.fileOpFailed("移動・コピーできませんでした", err)
+			return
+		}
+	}
+	res, err := document.TransferProjectEntries(sourceRoot, targetRoot, paths, move)
+	if err != nil {
+		a.fileOpFailed("移動・コピーできませんでした", err)
+		a.refreshProject()
+		return
+	}
+	if move {
+		activeGone := false
+		for _, entry := range res.Entries {
+			if a.active != nil && a.active.file.Path != "" && sameOrInside(a.active.file.Path, entry.OldPath) {
+				activeGone = true
+			}
+			for _, tab := range slices.Clone(a.tabs) {
+				if tab.file.Path != "" && sameOrInside(tab.file.Path, entry.OldPath) {
+					a.dropTab(tab)
+				}
+			}
+			a.closed = slices.DeleteFunc(a.closed, func(f document.File) bool { return sameOrInside(f.Path, entry.OldPath) })
+			a.retargetTreePaths(entry.OldPath, "")
+			a.retargetProofreadIgnored(entry.OldPath, "")
+		}
+		a.refreshProject()
+		if activeGone && a.project != nil {
+			if files := a.project.TextFiles(); len(files) > 0 {
+				a.openPath(files[0].Path, func(tab *manuscriptTab) {
+					if pristine := a.pristineTabOther(tab); pristine != nil {
+						a.removeTab(pristine)
+					}
+				})
+			}
+		}
+	} else {
+		a.refreshProject()
+	}
+	a.status = ""
+	entries := slices.Clone(res.Entries)
+	a.showToastAction(transferSuccessMessage(paths, destLabel, move), "元に戻す", func() {
+		a.undoTransferEntries(sourceRoot, targetRoot, entries, move)
+	})
+}
+
+func (a *application) undoTransferEntries(sourceRoot, targetRoot string, entries []document.TransferredEntry, move bool) {
+	if a.busy {
+		return
+	}
+	trash := ""
+	if a.statePath != "" {
+		trash = document.TrashFolderFor(filepath.Dir(a.statePath), targetRoot)
+	}
+	res, err := document.UndoTransferProjectEntries(sourceRoot, targetRoot, entries, move, trash)
+	if err != nil {
+		a.fileOpFailed("元に戻せませんでした", err)
+		return
+	}
+	a.refreshProject()
+	a.status = ""
+	a.showToast(transferUndoMessage(res))
 }
 
 // saveTabsUnder saves the dirty tabs of path (and inside it) before it moves,
@@ -312,7 +605,7 @@ func (a *application) renameEntry(path, name string, folder bool, entered string
 		return
 	}
 	next := strings.TrimSpace(entered)
-	if !folder {
+	if !folder && !isReferenceFileExt(name) {
 		next = document.WithSourceExtension(entered, name)
 	}
 	if next == name {
@@ -536,15 +829,50 @@ func (a *application) entryMenu(m *ui.Menu, entry document.ProjectEntry) {
 		m.Item("フォルダを追加").Disabled(disabled).OnClick(func() {
 			a.askCreateFolder(entry.Path)
 		})
+		if a.canImportReferencesIn(entry.Path) {
+			m.Item("資料を取り込む").Disabled(disabled).OnClick(func() {
+				a.importReferences()
+			})
+		}
+		if a.project != nil && a.project.Materials == nil &&
+			!samePath(a.project.Path, a.project.LibraryRoot) &&
+			samePath(filepath.Dir(entry.Path), a.project.Path) {
+			m.Item("素材フォルダにする").Disabled(disabled).OnClick(func() {
+				a.setMaterialsFolder(entry.Path)
+			})
+		}
 	}
 	m.Item("リネーム").Disabled(disabled).OnClick(func() {
 		a.askRename(entry)
 	})
+	if a.canTransferTreePath(entry.Path, entry.Folder) {
+		m.Item("移動・コピー").Disabled(disabled).OnClick(func() {
+			a.askTransferEntries(a.transferPathsFor(entry.Path))
+		})
+	}
 	if !a.isMaterialsFolder(entry.Path) {
 		m.Item("削除").Disabled(disabled).OnClick(func() {
 			a.askDelete(entry)
 		})
 	}
+}
+
+func (a *application) referenceMenu(m *ui.Menu, entry document.ProjectEntry) {
+	disabled := a.busy
+	m.Item("開く").Disabled(disabled).OnClick(func() {
+		a.openTreeReference(entry.Path)
+	})
+	m.Item("リネーム").Disabled(disabled).OnClick(func() {
+		a.askRenameReference(entry)
+	})
+	if a.canTransferTreePath(entry.Path, false) {
+		m.Item("移動・コピー").Disabled(disabled).OnClick(func() {
+			a.askTransferEntries(a.transferPathsFor(entry.Path))
+		})
+	}
+	m.Item("削除").Disabled(disabled).OnClick(func() {
+		a.askDelete(entry)
+	})
 }
 
 func (a *application) sectionMenu(m *ui.Menu, folder string) {
@@ -554,10 +882,76 @@ func (a *application) sectionMenu(m *ui.Menu, folder string) {
 	m.Item("フォルダを追加").Disabled(a.busy).OnClick(func() {
 		a.askCreateFolder(folder)
 	})
+	if a.isMaterialsFolder(folder) {
+		m.Item("資料を取り込む").Disabled(a.busy).OnClick(func() {
+			a.importReferences()
+		})
+		entry := *a.project.Materials
+		m.Item("リネーム").Disabled(a.busy).OnClick(func() {
+			a.askRename(entry)
+		})
+	}
+}
+
+func (a *application) emptyMaterialsSectionMenu(m *ui.Menu) {
+	m.Item("素材フォルダを作成").Disabled(a.busy).OnClick(func() {
+		a.askCreateMaterialsFolder()
+	})
+	m.Item("資料を取り込む").Disabled(a.busy).OnClick(func() {
+		a.importReferences()
+	})
+}
+
+func isReferenceFileExt(name string) bool {
+	switch strings.ToLower(filepath.Ext(name)) {
+	case ".png", ".jpg", ".jpeg", ".webp", ".pdf":
+		return true
+	default:
+		return false
+	}
 }
 
 func (a *application) isMaterialsFolder(path string) bool {
 	return a.project != nil && a.project.Materials != nil && samePath(a.project.Materials.Path, path)
+}
+
+func (a *application) isInMaterials(path string) bool {
+	return a.project != nil && a.project.Materials != nil && sameOrInside(path, a.project.Materials.Path)
+}
+
+func (a *application) canImportReferencesIn(folderPath string) bool {
+	if a.project == nil {
+		return false
+	}
+	if samePath(a.project.Path, a.project.LibraryRoot) {
+		return true
+	}
+	return a.isInMaterials(folderPath)
+}
+
+func (a *application) canTransferTreePath(path string, isFolder bool) bool {
+	if a.project == nil || isFolder || len(document.LibraryTransferDestinations(a.project.Path)) == 0 {
+		return false
+	}
+	if samePath(a.project.Path, a.project.LibraryRoot) {
+		return true
+	}
+	return a.isInMaterials(path)
+}
+
+func (a *application) transferPathsFor(path string) []string {
+	if a.treeSelect.has(path) && len(a.treeSelect.paths) >= 2 {
+		var out []string
+		for _, candidate := range a.treeSelect.inOrder(path) {
+			if a.canTransferTreePath(candidate, false) {
+				out = append(out, candidate)
+			}
+		}
+		if len(out) > 0 {
+			return out
+		}
+	}
+	return []string{path}
 }
 
 // rowDropZone is Tauri's updateDropTargetFromPoint for one row: a folder's
@@ -701,9 +1095,12 @@ func (a *application) fileDialogs() {
 	}
 	p := portalColors()
 	size := c.Size()
-	title := map[string]string{"file": createFileTitle, "folder": createFolderTitle, "rename": renameTitle,
+	title := map[string]string{"file": createFileTitle, "folder": createFolderTitle, "materialsFolder": createMaterialsFolderTitle, "rename": renameTitle,
 		"delete": deleteTitle, "stale": staleImportTitle}[d.kind]
-	confirm := map[string]string{"file": "作成", "folder": "作成", "rename": "変更", "delete": "削除", "stale": "削除"}[d.kind]
+	if d.kind == "transfer" {
+		title = transferDialogTitle(d.transferPaths)
+	}
+	confirm := map[string]string{"file": "作成", "folder": "作成", "materialsFolder": "作成", "rename": "変更", "delete": "削除", "stale": "削除", "transfer": "実行"}[d.kind]
 	openSig := bindDialogOpen(&d.open, func() {
 		a.bumpModals()
 	})
@@ -727,7 +1124,7 @@ func (a *application) fileDialogs() {
 			ui.Column().Style(s.Padding(14), s.Gap(12)).Children(func() {
 				errSig := bindField(&d.err)
 				switch d.kind {
-				case "file", "folder", "rename":
+				case "file", "folder", "materialsFolder", "rename":
 					label := "フォルダ名"
 					placeholder := ""
 					switch {
@@ -735,6 +1132,10 @@ func (a *application) fileDialogs() {
 						label, placeholder = "テキストファイル名", "例: chapter-01"
 					case d.kind == "folder":
 						placeholder = "例: 第一章"
+					case d.kind == "materialsFolder":
+						placeholder = "例: 素材"
+					case d.isReference:
+						label = "ファイル名"
 					case !d.isFolder:
 						label = "テキストファイル名"
 					}
@@ -804,6 +1205,42 @@ func (a *application) fileDialogs() {
 							ui.Text("選択したテキストを、そのまま新規ファイルの本文へコピーします").Style(s.FontSize(11), s.LineHeight(1.5), s.TextColor(s.Palette.TextMuted))
 						})
 					}
+				case "transfer":
+					ui.Column().Style(s.Gap(6)).Children(func() {
+						ui.Text("送り先").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted)).Role(ui.RoleNone)
+						options := make([]string, len(d.transferDests))
+						selected := ""
+						for i, dest := range d.transferDests {
+							options[i] = dest.Label
+							if samePath(dest.Path, d.transferDest) {
+								selected = dest.Label
+							}
+						}
+						if selected == "" && len(options) > 0 {
+							selected = options[0]
+							d.transferDest = d.transferDests[0].Path
+						}
+						destSig := ui.NewSignal(selected)
+						ui.Select(destSig, options).Label("送り先").Style(s.Height(34), s.Width(s.Fill)).OnChange(func() {
+							cur := destSig.Peek()
+							for _, dest := range d.transferDests {
+								if dest.Label == cur {
+									d.transferDest = dest.Path
+									break
+								}
+							}
+						})
+					})
+					ui.Column().Style(s.Gap(6)).Children(func() {
+						ui.Text("方法").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+						modeSig := bindField(&d.transferMode)
+						ui.RadioGroup(func() {
+							ui.Column().Style(s.Gap(8)).Children(func() {
+								ui.Radio(modeSig, "copy", "コピー（元に残す）").Style(s.FontSize(13))
+								ui.Radio(modeSig, "move", "移動（元から取り除く）").Style(s.FontSize(13))
+							})
+						})
+					})
 				default:
 					ui.Text(d.message).Style(s.FontSize(14), s.LineHeight(1.6))
 					ui.Text(d.detail).Style(s.FontSize(12), s.LineHeight(1.6), s.TextColor(s.Palette.TextMuted))

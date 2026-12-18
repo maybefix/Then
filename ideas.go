@@ -525,23 +525,26 @@ func (a *application) ideaSurfaces() (ground, card, hovered, capture s.Color) {
 	base := a.ideaBaseColor()
 	if t.Dark {
 		if a.palette.sidebarGrad != nil {
-			ground = s.Hex("#ffffff").Alpha(.02)
+			ground = s.Hex("#000000").Alpha(.14)
 		} else {
-			ground = s.Hex("#ffffff").Alpha(.025).Over(base)
+			ground = s.Hex("#000000").Alpha(.14).Over(base)
 		}
-		card = s.Hex("#ffffff").Alpha(.06).Over(base)
-		hovered = s.Hex("#ffffff").Alpha(.095).Over(base)
-		capture = s.Hex("#ffffff").Alpha(.045).Over(base)
+		card = base
+		hovered = s.Hex("#ffffff").Alpha(.05).Over(base)
+		capture = s.Hex("#000000").Alpha(.16).Over(base)
 		return ground, card, hovered, capture
 	}
 	if a.palette.sidebarGrad != nil {
-		ground = s.Hex("#000000").Alpha(.02)
-	} else {
-		ground = base.Alpha(.65).Over(t.Surface)
+		ground = s.Hex("#000000").Alpha(.024)
+		card = s.Hex("#ffffff").Alpha(.55).Over(base)
+		hovered = s.Hex("#ffffff").Alpha(.75).Over(base)
+		capture = s.Hex("#000000").Alpha(.028).Over(base)
+		return ground, card, hovered, capture
 	}
-	card = s.Palette.Surface
-	hovered = s.Hex("#ffffff").Alpha(.6).Over(t.Surface)
-	capture = s.Hex("#000000").Alpha(.025).Over(base)
+	ground = s.Hex("#000000").Alpha(.022).Over(base)
+	card = base
+	hovered = s.Hex("#ffffff").Alpha(.45).Over(base)
+	capture = s.Hex("#000000").Alpha(.028).Over(base)
 	return ground, card, hovered, capture
 }
 

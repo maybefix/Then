@@ -20,6 +20,7 @@ type pageView struct {
 	current        int
 	starts         []int // start of each page, followed by the end of the document
 	breaks         []int
+	seconds        []int
 	revision       uint64
 	block, pitch   float32
 	lines          int
@@ -27,6 +28,10 @@ type pageView struct {
 }
 
 func (e *Editor) sizePage() {
+	if e.paperActive() {
+		e.placePaper()
+		return
+	}
 	g, page := &e.geometry, &e.pages
 	margin := float32(0)
 	if g.Width >= 480 && g.Height >= 360 {
@@ -81,7 +86,17 @@ func (e *Editor) updatePages() {
 		lines = e.manuscript.Lines
 	}
 	flow := e.pageFlow()
-	e.layoutPages(flow, block, lines)
+	if e.paperActive() {
+		s := e.paper
+		block = s.Width - s.Inner - s.Outer
+		if g.Horizontal {
+			block = s.Height - s.Top - s.Bottom
+		}
+		e.layoutPages(e.paperFlow(), block, 0)
+		e.placePaper()
+	} else {
+		e.layoutPages(flow, block, lines)
+	}
 	first, _ := p.lineRange()
 	g.Scroll = flow.LineStart(first)
 	e.scroll.offset = g.Scroll
@@ -90,6 +105,7 @@ func (e *Editor) updatePages() {
 
 func (e *Editor) pageFlow() vertical.Geometry {
 	flow := e.geometry
+	flow.SecondLine = 0
 	flow.Paged, flow.Scroll, flow.PageBlockInset = true, 0, 0
 	return flow
 }
@@ -104,9 +120,10 @@ func (e *Editor) layoutPages(flow vertical.Geometry, block float32, lines int) {
 		}
 		p.revision, p.block, p.pitch, p.lines = revision, block, pitch, lines
 		p.starts = append(p.starts[:0], 0)
+		p.seconds = p.seconds[:0]
 		p.breaks = e.layout.PageBreaks(p.breaks[:0])
 		total := e.layout.Columns()
-		for first := 0; first < total; {
+		columnEnd := func(first, stop int) int {
 			end := min(total, first+lines)
 			if lines == 0 || e.layout.HasPageBreaks() {
 				limit := flow.LineStart(first) + block
@@ -117,10 +134,22 @@ func (e *Editor) layoutPages(flow vertical.Geometry, block float32, lines int) {
 					return flow.LineStart(first+i+1) > limit+.001
 				})
 			}
+			return min(stop, max(first+1, end))
+		}
+		for first := 0; first < total; {
+			stop := total
 			if i := sort.SearchInts(p.breaks, first+1); i < len(p.breaks) {
-				end = min(end, p.breaks[i])
+				stop = p.breaks[i]
 			}
-			first = max(first+1, end)
+			first = columnEnd(first, stop)
+			if e.paperActive() && e.paper.TwoColumns {
+				second := 0
+				if first < stop {
+					second = first
+					first = columnEnd(first, stop)
+				}
+				p.seconds = append(p.seconds, second)
+			}
 			p.starts = append(p.starts, first)
 		}
 		if total == 0 {
@@ -165,6 +194,13 @@ func (e *Editor) setPage(index int) {
 		return
 	}
 	p.current, p.panX, p.panY = index, 0, 0
+	if e.paperActive() {
+		cols, _, w, h := e.paperGrid()
+		p.panY = float32(index/cols) * h
+		if float32(cols)*w+paperGap > e.geometry.Width {
+			p.panX = float32(index%cols) * w
+		}
+	}
 	e.sizePage()
 	e.updatePages()
 	e.syncPageSig()
@@ -175,6 +211,10 @@ func (e *Editor) setPage(index int) {
 }
 
 func (e *Editor) revealOnSheet(column int) {
+	if e.paperActive() {
+		e.revealPaper(column)
+		return
+	}
 	g, p := e.geometry, &e.pages
 	if p.sheet.W <= g.Width && p.sheet.H <= g.Height {
 		return
@@ -193,6 +233,14 @@ func (e *Editor) revealOnSheet(column int) {
 }
 
 func (e *Editor) pageWheel(ev ui.ScrollEvent) bool {
+	if e.paperStrip() {
+		if ev.Mods&ui.Shift != 0 && ev.DX == 0 {
+			e.panPaper(ev.DY, 0)
+		} else {
+			e.panPaper(ev.DX, ev.DY)
+		}
+		return true
+	}
 	if ev.DY > -3 && ev.DY < 3 {
 		return ev.DX != 0 || ev.DY != 0
 	}
@@ -211,9 +259,26 @@ func (e *Editor) pageWheel(ev ui.ScrollEvent) bool {
 }
 
 func (e *Editor) hit(x, y float32) (int, int) {
+	if e.paperStrip() && len(e.pages.starts) >= 2 {
+		current := e.pages.current
+		e.paperPage(e.paperAt(x, y))
+		defer e.paperPage(current)
+	}
 	if e.geometry.Paged {
 		first, end := e.pages.lineRange()
 		g := e.geometry
+		if g.SecondLine > 0 {
+			point := y
+			if g.Horizontal {
+				point = x
+			}
+			if point >= g.PageInlineStart+(g.PageMeasure+g.ColumnStride)/2 {
+				first = g.SecondLine
+			} else {
+				end = g.SecondLine
+			}
+			g = g.ForLine(first)
+		}
 		caret, _ := e.caret()
 		for _, column := range []int{caret, first, end - 1, end - 2} {
 			if column < first || column >= end || !e.layout.IsPageBreakColumn(column) {
@@ -230,7 +295,7 @@ func (e *Editor) hit(x, y float32) (int, int) {
 				return column, e.layout.RowAt(column, (point-inline)/g.Advance())
 			}
 		}
-		return e.geometry.HitLines(x, y, first, end)
+		return g.HitLines(x, y, first, end)
 	}
 	return e.geometry.Hit(x, y, e.layout.Columns())
 }
@@ -250,7 +315,9 @@ func (e *Editor) drawPage(p *ui.Painter, bounds ui.Rect, focused bool, theme *ui
 	for _, glyph := range label {
 		width = max(width, glyph.X+glyph.Advance)
 	}
-	p.Glyphs(label, sheet.X+sheet.W-12-width, sheet.Y+sheet.H-10, theme.TextMuted)
+	if !e.paperActive() || e.paper.Bottom*e.paper.Scale >= 22 {
+		p.Glyphs(label, sheet.X+sheet.W-12-width, sheet.Y+sheet.H-10, theme.TextMuted)
+	}
 	if m := e.manuscript; m != nil {
 		if m.Grid {
 			p.Clip(clip, 0, func() {

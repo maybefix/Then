@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"thennative/internal/document"
 )
 
 func saveThemeVerifyPNG(t *testing.T, v *ui.Tester, dir, name string) {
@@ -181,5 +182,202 @@ func TestFluentTaskbarChipBorders(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestLightThemesPanelEditorContrast(t *testing.T) {
+	skip := map[string]bool{
+		"blossom-light":       true,
+		"modus-light":         true,
+		"console-light":       true,
+		"mono-press-light":    true,
+		"fluent-light":        true,
+		"acrylic-glass-light": true,
+		"glass-light":         true,
+	}
+	checked := 0
+	for _, def := range themeCatalog {
+		if def.dark || skip[def.id] {
+			continue
+		}
+		checked++
+		if def.editorBg == "" || def.editorText == "" || def.sidebarBg == "" {
+			t.Fatalf("%s missing explicit editorBg/editorText/sidebarBg: %+v", def.id, def)
+		}
+		surface := hexContrastRatio(def.editorBg, def.sidebarBg)
+		if surface < 1.03 || surface > 1.09 {
+			t.Errorf("%s editor(%s) vs sidebar(%s) surface ratio = %.3f, want 1.03..1.09", def.id, def.editorBg, def.sidebarBg, surface)
+		}
+		edText := hexContrastRatio(def.editorText, def.editorBg)
+		panelText := hexContrastRatio(def.text, def.sidebarBg)
+		panelMuted := hexContrastRatio(def.textMuted, def.sidebarBg)
+		if panelText < 7.0 {
+			t.Errorf("%s panel text %s on %s = %.2f, want >= 7.00", def.id, def.text, def.sidebarBg, panelText)
+		}
+		if panelMuted < 4.5 {
+			t.Errorf("%s panel textMuted %s on %s = %.2f, want >= 4.50", def.id, def.textMuted, def.sidebarBg, panelMuted)
+		}
+		if edText <= panelText {
+			t.Errorf("%s editor text contrast (%.2f) should exceed panel text contrast (%.2f)", def.id, edText, panelText)
+		}
+	}
+	if checked < 30 {
+		t.Fatalf("expected >= 30 standard light themes checked, got %d", checked)
+	}
+
+	shotDir := os.Getenv("THEN_LIGHT_CONTRAST_SHOTS")
+	fx := newSessionFixture(t)
+	h := startSessionWork(t, portalModes[0], fx)
+	a, v := h.app, h.view
+	a.settings.horizontal = false
+	v.Resize(1280, 740)
+	v.SetScale(1)
+	tab1 := h.open(fx.first)
+	h.open(fx.second)
+	a.selectTab(tab1)
+	a.openPanel(&a.panels.outline)
+	a.snapPanel(&a.panels.outline, snapLeft)
+	a.openPanel(&a.panels.ideas)
+	a.snapPanel(&a.panels.ideas, snapRight)
+	v.Frame()
+
+	for _, id := range []string{"default", "standard", "coral-light", "minimal-light", "workbench-light", "promise-light", "islands-light", "flat-light"} {
+		a.theme = id
+		a.refreshUI()
+		v.Frame()
+		v.Frame()
+
+		left, ok := v.Find(outlinePanelTitle + "パネル")
+		if !ok {
+			t.Fatalf("%s: outline panel missing", id)
+		}
+		body, ok := v.Find("縦書き本文")
+		if !ok {
+			t.Fatalf("%s: manuscript body missing", id)
+		}
+		img := v.Image()
+		panelColor := img.At(int(left.X+left.W-12), int(left.Y+left.H-12))
+		editorColor := img.At(int(body.X+24), int(body.Y+24))
+		if panelColor == editorColor {
+			t.Errorf("%s: docked panel color (%v) equals editor background (%v)", id, panelColor, editorColor)
+		}
+		saveThemeVerifyPNG(t, v, shotDir, id+".png")
+	}
+}
+
+func TestDarkThemesPanelEditorContrast(t *testing.T) {
+	skip := map[string]bool{
+		"night-library-dark": true,
+		"blossom-dark":       true,
+		"fluent-dark":        true,
+		"acrylic-glass-dark": true,
+		"glass-dark":         true,
+		"modus-dark":         true,
+		"console-dark":       true,
+		"tui-plum-dark":      true,
+	}
+	editorDarkThemes := map[string]bool{
+		"graphite-dark":  true,
+		"umber-dark":     true,
+		"bronze-dark":    true,
+		"moss-dark":      true,
+		"violet-dark":    true,
+		"rose-dark":      true,
+		"aplil-dark":     true,
+		"flat-dark":      true,
+		"cinematic-dark": true,
+		"drive-dark":     true,
+	}
+	checked := 0
+	for _, def := range themeCatalog {
+		if !def.dark || skip[def.id] {
+			continue
+		}
+		checked++
+		if def.editorBg == "" || def.editorText == "" || def.sidebarBg == "" {
+			t.Fatalf("%s missing explicit editorBg/editorText/sidebarBg: %+v", def.id, def)
+		}
+		surface := hexContrastRatio(def.editorBg, def.sidebarBg)
+		if surface < 1.04 || surface > 1.095 {
+			t.Errorf("%s editor(%s) vs sidebar(%s) surface ratio = %.3f, want 1.04..1.095", def.id, def.editorBg, def.sidebarBg, surface)
+		}
+		edBrighter := hexContrastRatio(def.editorBg, "#000000") > hexContrastRatio(def.sidebarBg, "#000000")
+		if editorDarkThemes[def.id] && edBrighter {
+			t.Errorf("%s expected editor darker than panel, got editor=%s sidebar=%s", def.id, def.editorBg, def.sidebarBg)
+		}
+		if !editorDarkThemes[def.id] && !edBrighter {
+			t.Errorf("%s expected editor brighter than panel, got editor=%s sidebar=%s", def.id, def.editorBg, def.sidebarBg)
+		}
+		edText := hexContrastRatio(def.editorText, def.editorBg)
+		panelText := hexContrastRatio(def.text, def.sidebarBg)
+		panelMuted := hexContrastRatio(def.textMuted, def.sidebarBg)
+		if edText < 12.5 {
+			t.Errorf("%s editor text %s on %s = %.2f, want >= 12.50", def.id, def.editorText, def.editorBg, edText)
+		}
+		if panelText < 8.5 {
+			t.Errorf("%s panel text %s on %s = %.2f, want >= 8.50", def.id, def.text, def.sidebarBg, panelText)
+		}
+		if panelMuted < 4.5 {
+			t.Errorf("%s panel textMuted %s on %s = %.2f, want >= 4.50", def.id, def.textMuted, def.sidebarBg, panelMuted)
+		}
+		if edText <= panelText+2.0 {
+			t.Errorf("%s editor text contrast (%.2f) should clearly exceed panel text contrast (%.2f)", def.id, edText, panelText)
+		}
+		if def.topbarGrad == nil {
+			if def.topbarText != def.text || def.topbarTextMuted != def.textMuted {
+				t.Errorf("%s uniform header should keep topbarText==text and topbarTextMuted==textMuted", def.id)
+			}
+		}
+	}
+	if checked != 27 {
+		t.Fatalf("expected 27 standard dark themes checked, got %d", checked)
+	}
+
+	shotDir := os.Getenv("THEN_DARK_CONTRAST_SHOTS")
+	fx := newSessionFixture(t)
+	h := startSessionWork(t, portalModes[0], fx)
+	a, v := h.app, h.view
+	a.settings.horizontal = false
+	v.Resize(1280, 740)
+	v.SetScale(1)
+	tab1 := h.open(fx.first)
+	h.open(fx.second)
+	a.selectTab(tab1)
+	a.ideas.scope = a.project.Path
+	a.ideas.filter = ideaInbox
+	a.ideas.posts = []document.Post{
+		{ID: "p1", At: "2026-12-16T08:10:00+09:00", Body: "エディタ面とパネル面のコントラスト比を見直し、本文に自然と視線が向かう配色を確認する。"},
+		{ID: "p2", At: "2026-12-15T21:45:00+09:00", Body: "アイデアパネルのカードも主張しすぎない明るさに揃える。"},
+	}
+	a.openPanel(&a.panels.outline)
+	a.snapPanel(&a.panels.outline, snapLeft)
+	a.openPanel(&a.panels.ideas)
+	a.snapPanel(&a.panels.ideas, snapRight)
+	v.Frame()
+
+	for _, id := range []string{
+		"dark", "minimal-dark", "orchestrating-dark", "paper-dark", "promise-dark",
+		"graphite-dark", "bronze-dark", "moss-dark", "aplil-dark", "flat-dark",
+	} {
+		a.theme = id
+		a.refreshUI()
+		v.Frame()
+		v.Frame()
+
+		left, ok := v.Find(outlinePanelTitle + "パネル")
+		if !ok {
+			t.Fatalf("%s: outline panel missing", id)
+		}
+		body, ok := v.Find("縦書き本文")
+		if !ok {
+			t.Fatalf("%s: manuscript body missing", id)
+		}
+		img := v.Image()
+		panelColor := img.At(int(left.X+left.W-12), int(left.Y+left.H-12))
+		editorColor := img.At(int(body.X+24), int(body.Y+24))
+		if panelColor == editorColor {
+			t.Errorf("%s: docked panel color (%v) equals editor background (%v)", id, panelColor, editorColor)
+		}
+		saveThemeVerifyPNG(t, v, shotDir, id+".png")
 	}
 }

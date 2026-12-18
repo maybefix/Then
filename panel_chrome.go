@@ -10,21 +10,19 @@ type panelColors struct {
 }
 
 func (a *application) workspacePanelColors() panelColors {
-	if a.palette.def.tui && (!a.palette.def.dark || a.palette.def.tuiFrame) {
-		t := ui.Current().Theme()
-		return panelColors{t.Surface, t.SurfaceHover, t.Border, t.Text, t.TextMuted, t.Accent}
-	}
 	return panelTheme()
 }
 
 func panelTheme() panelColors {
-	c := ui.Current()
-	if c.Theme().Dark {
-		return panelColors{s.Hex("#252c31"), s.Hex("#2a3136"), s.Hex("#566168"),
-			s.Hex("#d9dee1"), s.Hex("#7f898f"), s.Hex("#fcfcfc")}
+	t := ui.Current().Theme()
+	return panelColors{
+		sidebar:      t.Surface,
+		strong:       t.SurfaceHover,
+		border:       t.Border,
+		secondary:    t.Text,
+		faint:        t.TextMuted,
+		accentStrong: t.Accent,
 	}
-	return panelColors{s.Hex("#f5f7fa"), s.Hex("#f4f6f9"), s.Hex("#bcc5d1"),
-		s.Hex("#3d4b61"), s.Hex("#929dad"), s.Hex("#0f2c46")}
 }
 
 func panelButton(label string, width, height float32, disabled bool) ui.Element {

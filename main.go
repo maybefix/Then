@@ -19,6 +19,9 @@ func init() {
 }
 
 func main() {
+	if pluginChild() {
+		return
+	}
 	text, status := "", ""
 	var file document.File
 	opened := len(os.Args) > 1

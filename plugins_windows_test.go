@@ -19,6 +19,15 @@ import (
 	"thennative/internal/plugin/ticket"
 )
 
+// Exercise MyGo accessibility and widget layout directly. TestProcessPlugins
+// separately covers the same plugins with the production IPC transport.
+func initLocalViewTests(a *application) {
+	a.plugins.initialized = true
+	for _, impl := range officialPlugins() {
+		a.registerNativePlugin(impl)
+	}
+	a.reloadNativePlugins()
+}
 func writeNativePluginShot(t *testing.T, name string, img image.Image) {
 	t.Helper()
 	dir := filepath.Join(".tmp", "native-plugins-20261201")
@@ -118,7 +127,7 @@ func TestNativePluginHostPermissionsAndAnchors(t *testing.T) {
 		t.Fatalf("screen without manifest icon must fail: %v", err)
 	}
 
-	// 2. Single-active plugin panel minimization rule.
+	// 2. Views from the same plugin stay open independently.
 	if _, err := fullPlugin.host.RegisterToolView(plugin.View{ID: "v1", Title: "V1"}, func() {}); err != nil {
 		t.Fatal(err)
 	}
@@ -134,8 +143,8 @@ func TestNativePluginHostPermissionsAndAnchors(t *testing.T) {
 	if err := fullPlugin.host.OpenView("v2"); err != nil {
 		t.Fatal(err)
 	}
-	if a.pluginPanelWindow("plugin:test.full:v2").status != panelOpen || a.pluginPanelWindow("plugin:test.full:v1").status != panelMinimized {
-		t.Fatal("opening v2 must minimize v1")
+	if a.pluginPanelWindow("plugin:test.full:v2").status != panelOpen || a.pluginPanelWindow("plugin:test.full:v1").status != panelOpen {
+		t.Fatal("opening v2 must leave v1 open")
 	}
 
 	// 3. Selection, anchors create/debounce/reveal/retarget/delete, moveCursor across files.
@@ -251,7 +260,7 @@ func TestNativeTicketPluginEndToEndWithPNGs(t *testing.T) {
 	}
 	a.setProject(project)
 	tabA := a.addTab(bodyA, docA)
-	a.initNativePlugins()
+	initLocalViewTests(a)
 
 	view := ui.NewTester(a.view, 980, 680)
 	view.UseScreenReader()
@@ -280,22 +289,54 @@ func TestNativeTicketPluginEndToEndWithPNGs(t *testing.T) {
 	view.Frame()
 	view.Type("プラグイン")
 	view.Frame()
-	clickLabel("プラグインを管理…")
+	clickLabel("プラグインストア…")
 	view.Frame()
 	if !a.plugins.managerOpen {
 		t.Fatal("plugin manager did not open")
 	}
-	writeNativePluginShot(t, "native-plugin-manager-light", view.Image())
+	writeNativePluginShot(t, "store-20261214-light", view.Image())
+	clickLabel("伏線管理の詳細")
+	view.Frame()
+	if _, ok := view.Find("永続アンカー"); !ok {
+		t.Fatal("missing permission")
+	}
+	writeNativePluginShot(t, "store-20261214-detail", view.Image())
+	clickLabel("一覧に戻る")
+	view.Frame()
+	view.Resize(452, 610)
+	view.Frame()
+	writeNativePluginShot(t, "store-20261214-narrow", view.Image())
+	view.Resize(980, 680)
+	view.Frame()
+	a.plugins.store.query.Set("草")
+	view.Frame()
+	if _, ok := view.AccessByRole(ui.RoleButton, "Ticketの詳細"); ok {
+		t.Fatal("keyword filter failed")
+	}
+	if _, ok := view.AccessByRole(ui.RoleButton, "執筆セッションの詳細"); !ok {
+		t.Fatal("keyword match missing")
+	}
+	a.plugins.store.query.Set("")
+	view.Frame()
 	a.theme = "dark"
 	a.refreshUI()
 	view.Frame()
-	writeNativePluginShot(t, "native-plugin-manager-dark", view.Image())
+	writeNativePluginShot(t, "store-20261214-dark", view.Image())
 	a.theme = "default"
 	a.refreshUI()
 	view.Frame()
 	clickLabel("閉じる")
 	view.Frame()
 
+	clickLabel("パネル一覧")
+	view.Frame()
+	clickLabel("プラグイン")
+	view.Frame()
+	if !a.plugins.managerOpen {
+		t.Fatal("launcher did not open store")
+	}
+	clickLabel("閉じる")
+	view.Frame()
 	// 3. Select "追跡" in editor -> press Ctrl+Alt+T -> global native "チケット詳細" modal opens OVER editor!
 	tabA.editor.SelectMatch(document.Match{Start: 3, End: 5})
 	view.Frame()
@@ -374,7 +415,7 @@ func TestNativeTicketPluginEndToEndWithPNGs(t *testing.T) {
 	view.Frame()
 	clickLabel("Ticketを無効にする")
 	view.Frame()
-	if a.enabledNativePluginCount() != 0 || len(a.plugins.statusItems) != 0 || a.plugins.screenOpen {
+	if a.enabledNativePluginCount() != 2 || len(a.plugins.statusItems) != 0 || a.plugins.screenOpen {
 		t.Fatalf("disabling Ticket failed: enabled=%d status=%d screen=%v", a.enabledNativePluginCount(), len(a.plugins.statusItems), a.plugins.screenOpen)
 	}
 	reloadedState, err := loadAppState(statePath)
@@ -386,9 +427,25 @@ func TestNativeTicketPluginEndToEndWithPNGs(t *testing.T) {
 	}
 
 	// Re-enable Ticket -> #001 status item immediately returns!
+	clickLabel("追加できる")
+	view.Frame()
+	if _, ok := view.AccessByRole(ui.RoleButton, "伏線管理の詳細"); ok {
+		t.Fatal("enabled item in available list")
+	}
+	writeNativePluginShot(t, "store-20261214-add", view.Image())
 	clickLabel("Ticketを有効にする")
 	view.Frame()
-	if a.enabledNativePluginCount() != 1 || len(a.plugins.statusItems) != 1 {
+	if a.enabledNativePluginCount() != 3 || len(a.plugins.statusItems) != 1 {
 		t.Fatalf("re-enabling Ticket did not reload status item: enabled=%d status=%+v", a.enabledNativePluginCount(), a.plugins.statusItems)
+	}
+	clickLabel("有効")
+	view.Frame()
+	clickLabel("執筆セッションを開く")
+	view.Frame()
+	if a.plugins.managerOpen {
+		t.Fatal("store stayed open")
+	}
+	if _, ok := view.Find("執筆を開始"); !ok {
+		t.Fatal("session panel missing")
 	}
 }
