@@ -78,6 +78,9 @@ func (a *application) tablePaletteView() {
 			)
 			paletteKey, filterKey := "command palette", "command filter"
 			paletteTitle, filterLabel, placeholder, emptyLabel := "コマンドパレット", "コマンド検索", "コマンドを検索…", "一致するコマンドがありません"
+			if !s.textTemplates && !a.isNoteTab(s.tab) {
+				placeholder = "コマンドを検索…　現在の編集表示：" + a.settings.display().name
+			}
 			if s.textTemplates {
 				paletteKey, filterKey = "text template palette", "text template filter"
 				paletteTitle, filterLabel, placeholder, emptyLabel = insertTextTemplateLabel, "文章テンプレートを検索", "タイトル・本文・フォルダーを検索…", "一致する文章テンプレートがありません"
@@ -285,6 +288,17 @@ func (a *application) tablePaletteView() {
 					command{label: saveTextTemplateLabel + "…", reason: selectionReason, app: a.registerSelectedTextTemplate},
 					command{label: "文章テンプレートパネルを開く", app: func() { a.openPanel(&a.panels.textTemplates) }, stay: true},
 				)
+				if !a.isNoteTab(s.tab) {
+					current := a.settings.display()
+					for _, d := range editingDisplays {
+						detail := d.detail(a.settings)
+						if current == d {
+							detail = "使用中 · " + detail
+						}
+						all = append(all, command{label: "編集表示：" + d.name, subtitle: d.description, hint: detail, searchText: "表示形式 レイアウト " + d.keywords + " " + d.description, stay: true, app: func() { a.switchEditingDisplay(d) }})
+					}
+				}
+				all = append(all, command{label: "編集表示の設定を開く", subtitle: "本文方向・文字サイズ・字詰め・用紙サイズを調整します。", searchText: "表示形式 レイアウト 本文方向 文字サイズ 字詰め 用紙サイズ 余白 段間 設定", app: func() { a.openSettings(); a.settingsTab = editingDisplayTab }})
 			}
 
 			filterCommands := func(raw string) []command {

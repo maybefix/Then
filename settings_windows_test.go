@@ -16,7 +16,7 @@ func TestBodySettingsDirectionAndManuscriptWidth(t *testing.T) {
 	app.settings.manuscript = true
 	tab := app.addTab("灯台。\n波音。", document.File{})
 	view := ui.NewTester(app.view, 960, 680)
-	for _, label := range []string{"設定", "本文", "縦書き", "横書き"} {
+	for _, label := range []string{"設定", "編集表示", "縦書き", "横書き"} {
 		if err := view.Click(label); err != nil {
 			t.Fatal(err)
 		}
@@ -27,15 +27,11 @@ func TestBodySettingsDirectionAndManuscriptWidth(t *testing.T) {
 	if _, ok := view.Find("横書き本文"); !ok || !app.settings.horizontal || !tab.settings.horizontal {
 		t.Fatal("本文方向 did not change the editor")
 	}
-	if _, ok := view.Find("文字表示幅（横書き） 83%（720px）"); !ok {
-		t.Fatal("the horizontal measure was not displayed")
+	if _, ok := view.Find("1行の字数"); !ok {
+		t.Fatal("missing manuscript settings")
 	}
-	for _, label := range []string{"文字表示幅（縦書き）", "文字表示幅（横書き）"} {
-		slider, ok := view.Find(label)
-		if !ok {
-			t.Fatalf("measure slider %q missing", label)
-		}
-		view.ClickAt(ui.Point{X: slider.X + slider.W/4, Y: slider.Y + slider.H/2})
+	if _, ok := view.Find("文字表示幅（横書き）"); ok {
+		t.Fatal("inapplicable width slider visible")
 	}
 	if app.settings.verticalWidth != 71 || app.settings.horizontalWidth != 83 {
 		t.Fatal("the manuscript measure control changed a normal measure")
@@ -58,7 +54,7 @@ func TestSettingsNarrowKeyboardNavigation(t *testing.T) {
 	for range 3 {
 		view.Key(0, ui.KeyDown)
 	}
-	if item, ok := view.AccessByRole(ui.RoleTab, "原稿用紙"); !ok || !item.Selected {
+	if item, ok := view.AccessByRole(ui.RoleTab, "編集表示"); !ok || !item.Selected {
 		t.Fatal("keyboard did not select the manuscript settings")
 	}
 	if _, ok := view.Find("閉じる"); !ok {

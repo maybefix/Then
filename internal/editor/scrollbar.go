@@ -19,7 +19,7 @@ func (e *Editor) WritingViewBound(disabled func() bool) {
 func (e *Editor) writingView(staticDisabled bool, disabled func() bool) {
 	e.ensureSignals()
 	ui.DynamicOn(func() editorViewMode { return e.viewMode.Get() }, func(mode editorViewMode) {
-		if mode.paged && mode.verticalPageFlow {
+		if mode.paged && mode.verticalPageFlow && !mode.paper {
 			e.gutterRight, e.gutterBottom = false, false
 			e.viewInner(staticDisabled, disabled, mode)
 			return
@@ -52,6 +52,9 @@ func (e *Editor) viewInner(staticDisabled bool, disabled func() bool, mode edito
 		if mode.paged {
 			ui.Box().Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0), s.Overflow(s.Clip)).Children(func() {
 				e.canvasView(staticDisabled, disabled)
+				if mode.paper {
+					return
+				}
 				if disabled != nil {
 					e.pageButtons(disabled)
 				} else {
@@ -68,6 +71,15 @@ func (e *Editor) viewInner(staticDisabled bool, disabled func() bool, mode edito
 }
 
 func (e *Editor) scrollbar(bounds ui.Rect, style ui.ScrollbarStyle) ui.Scrollbar {
+	if e.paperStrip() {
+		cols, _, w, _ := e.paperGrid()
+		width := float32(cols)*w + paperGap
+		offset := e.pages.panX
+		if !e.geometry.Horizontal {
+			offset = max(0, width-e.geometry.Width) - offset
+		}
+		return ui.Scrollbar{Box: bounds, Horizontal: true, View: e.geometry.Width, Content: width, Offset: offset, Style: style}
+	}
 	if e.geometry.Paged {
 		view := e.geometry.Width
 		travel := float32(max(0, len(e.pages.starts)-2)) * (e.pages.sheet.W + pageGap)
@@ -176,6 +188,13 @@ func (e *Editor) scrollbarPointer(ev ui.PointerEvent, style ui.ScrollbarStyle) {
 		point = ev.X - inset
 	}
 	bar := e.scrollbar(bounds, style)
+	move := func(offset float32) {
+		if e.paperStrip() {
+			e.panPaper(offset-bar.Offset, 0)
+			return
+		}
+		e.SetScrollUnit(float64(offset / (bar.Content - bar.View)))
+	}
 	switch ev.Kind {
 	case ui.PointerPress:
 		if ev.Button != 0 || !bar.Scrolls() {
@@ -184,7 +203,7 @@ func (e *Editor) scrollbarPointer(ev ui.PointerEvent, style ui.ScrollbarStyle) {
 		e.scroll.follow = caretFollow{}
 		start, length := bar.Thumb()
 		if point < start || point > start+length {
-			if e.geometry.Paged {
+			if e.geometry.Paged && !e.paperStrip() {
 				delta := 1
 				if point > start {
 					delta = -1
@@ -196,14 +215,14 @@ func (e *Editor) scrollbarPointer(ev ui.PointerEvent, style ui.ScrollbarStyle) {
 			if point > start {
 				delta = bar.View
 			}
-			e.SetScrollUnit(float64((bar.Offset + delta) / (bar.Content - bar.View)))
+			move(bar.Offset + delta)
 			return
 		}
 		e.scroll.grab, e.scroll.dragging = point-start, true
 		e.repaint()
 	case ui.PointerMove:
 		if e.scroll.dragging && bar.Scrolls() {
-			e.SetScrollUnit(float64(bar.OffsetAt(point-e.scroll.grab) / (bar.Content - bar.View)))
+			move(bar.OffsetAt(point - e.scroll.grab))
 		}
 	case ui.PointerRelease, ui.PointerCancel:
 		if (ev.Kind == ui.PointerCancel || ev.Button == 0) && e.scroll.dragging {

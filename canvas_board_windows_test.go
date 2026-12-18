@@ -225,6 +225,7 @@ func TestCanvasCreateEditAndConnect(t *testing.T) {
 	if !maps.Equal(a.home.boardSelection, map[string]bool{"lamp": true, "right": true}) {
 		t.Fatalf("shift click: %v", a.home.boardSelection)
 	}
+	h.click("送る")
 	h.click("投稿にする")
 	if len(a.ideas.posts) != 2 || a.home.board.Cards[1].Type != "post" || a.home.board.Cards[2].Type != "post" {
 		t.Fatalf("posts: %+v", a.home.board.Cards)
@@ -460,6 +461,7 @@ func TestCanvasManuscriptFromCards(t *testing.T) {
 	a.selectBoardCard("left", false)
 	a.selectBoardCard("right", true)
 	h.view.Frame()
+	h.click("送る")
 	h.click("この順で原稿を作る")
 	h.find("作る先")
 	if got := a.home.view.manuscript.order; !slices.Equal(got, []string{"left", "right"}) {
@@ -495,6 +497,7 @@ func TestCanvasManuscriptFromCards(t *testing.T) {
 	a.selectBoardCard("left", false)
 	a.selectBoardCard("lamp", true)
 	h.view.Frame()
+	h.click("送る")
 	h.click("この順で原稿を作る")
 	h.click("1本の原稿につなげる")
 	h.view.Key(ui.Cmd, ui.KeyA)
@@ -585,5 +588,76 @@ func TestCanvasThreads(t *testing.T) {
 	h.view.Frame()
 	if c := card("right"); c.ThreadParent != "" {
 		t.Fatalf("child kept a deleted parent: %+v", c)
+	}
+}
+
+func TestCanvasSendMenuAndPortDragConnect(t *testing.T) {
+	shotDir := os.Getenv("THEN_CANVAS_CONNECT_SHOTS")
+	h, _ := openCanvasFixture(t, canvasSample)
+	a := h.app
+
+	// 1. Selecting a card shows the send dropdown and edge ports, without the old connect button in the bar.
+	a.selectBoardCard("left", false)
+	h.view.Frame()
+	h.find("送る")
+	if _, ok := h.view.Find("このカードから接続線を引く"); ok {
+		t.Fatal("connect button should be removed from the floating bar")
+	}
+	if _, ok := h.view.Find("投稿にする"); ok {
+		t.Fatal("direct 投稿にする button should be inside the 送る menu")
+	}
+	saveFixShot(t, h.view, shotDir, "01-card-selected-ports.png")
+
+	// 2. Clicking 「送る」 opens the menu with 「投稿にする」 and 「この順で原稿を作る」.
+	h.click("送る")
+	h.find("投稿にする")
+	h.find("この順で原稿を作る")
+	saveFixShot(t, h.view, shotDir, "02-send-menu-open.png")
+	h.view.Key(0, ui.KeyEscape)
+	h.view.Frame()
+
+	// 3. Dragging from the right port of "lamp" to the left side of "right" previews and creates an arrow edge.
+	beforeEdges := len(a.home.board.Edges)
+	a.selectBoardCard("lamp", false)
+	h.view.Frame()
+	lampPort := h.find("灯台の灯りをの右辺から接続線を引く")
+	startPt := ui.Point{X: lampPort.X + lampPort.W/2, Y: lampPort.Y + lampPort.H/2}
+	rightCard := a.home.board.Cards[1]
+	targetAnchor := canvasPortCenter(rightCard, "left")
+	tx, ty := canvasAt(t, h, targetAnchor)
+	endPt := ui.Point{X: tx, Y: ty}
+
+	h.view.Press(startPt, 0)
+	h.view.MoveTo(endPt)
+	h.view.Frame()
+	if a.home.view.drag.kind != "connect" || a.home.view.drag.fromID != "lamp" || a.home.view.drag.toID != "right" {
+		t.Fatalf("connect drag preview state = %+v", a.home.view.drag)
+	}
+	saveFixShot(t, h.view, shotDir, "03-port-drag-preview.png")
+
+	h.view.Release(endPt)
+	h.view.Frame()
+	if len(a.home.board.Edges) != beforeEdges+1 {
+		t.Fatalf("edge not created by port drag: before=%d after=%d", beforeEdges, len(a.home.board.Edges))
+	}
+	created := a.home.board.Edges[len(a.home.board.Edges)-1]
+	if created.FromNode != "lamp" || created.FromSide != "right" || created.ToNode != "right" || created.ToSide != "left" || created.Connector != "arrow" {
+		t.Fatalf("unexpected created edge: %+v", created)
+	}
+	saveFixShot(t, h.view, shotDir, "04-port-connected.png")
+
+	// 4. Dragging a port to empty canvas cancels without adding an edge.
+	a.selectBoardCard("lamp", false)
+	h.view.Frame()
+	lampPort = h.find("灯台の灯りをの右辺から接続線を引く")
+	startPt = ui.Point{X: lampPort.X + lampPort.W/2, Y: lampPort.Y + lampPort.H/2}
+	emptyX, emptyY := canvasAt(t, h, canvasPoint{20, 420})
+	h.view.Press(startPt, 0)
+	h.view.MoveTo(ui.Point{X: emptyX, Y: emptyY})
+	h.view.Frame()
+	h.view.Release(ui.Point{X: emptyX, Y: emptyY})
+	h.view.Frame()
+	if len(a.home.board.Edges) != beforeEdges+1 {
+		t.Fatalf("empty drop should not add an edge: %d", len(a.home.board.Edges))
 	}
 }

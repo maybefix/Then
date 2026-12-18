@@ -68,11 +68,20 @@ func (e *Editor) draw(p *ui.Painter, bounds ui.Rect, focused bool, theme *ui.The
 		} else {
 			band.Y, band.H = 0, bounds.H
 		}
+		if g.ColumnStride > 0 {
+			start, length := g.ForLine(caretColumn).InlineStart()
+			if g.Horizontal {
+				band.X, band.W = start, length
+			} else {
+				band.Y, band.H = start, length
+			}
+		}
 		band.X += bounds.X
 		band.Y += bounds.Y
 		p.Fill(band, accent.Alpha(.07), 0)
 	}
 	for col := first; col < end; col++ {
+		g := g.ForLine(col)
 		column := e.layout.Column(snapshot, col)
 		if column.Table != nil && column.Table.Kind == "rule" {
 			continue
@@ -311,6 +320,9 @@ func (e *Editor) draw(p *ui.Painter, bounds ui.Rect, focused bool, theme *ui.The
 	if m := e.manuscript; m != nil && m.Boundaries && !g.Paged {
 		e.drawPageEnds(p, bounds, first, end, m, accent.Alpha(.62))
 	}
+	if snapshot.Len() == 0 {
+		e.drawPlaceholder(p, bounds, theme)
+	}
 	if focused {
 		col, row := e.caret()
 		if col >= first && col < end {
@@ -322,6 +334,37 @@ func (e *Editor) draw(p *ui.Painter, bounds ui.Rect, focused bool, theme *ui.The
 	}
 	e.stats.Draw, e.stats.DrawOK = start.Elapsed()
 	e.stats.DrawCells = count
+}
+
+func (e *Editor) drawPlaceholder(p *ui.Painter, bounds ui.Rect, theme *ui.Theme) {
+	if e.placeholder == "" || e.marked != nil {
+		return
+	}
+	g := e.geometry
+	g.Layout = nil
+	rows := max(1, g.Rows())
+	size := e.glyphs.font.Size
+	color := theme.TextMuted
+	col, row := 0, 0
+	for _, r := range e.placeholder {
+		if r == '\n' {
+			col++
+			row = 0
+			continue
+		}
+		if row >= rows {
+			col++
+			row = 0
+		}
+		if ch := string(r); strings.TrimSpace(ch) != "" {
+			rect := g.Cell(col, row)
+			rect.X += bounds.X
+			rect.Y += bounds.Y
+			glyph := e.glyphs.get(ch)
+			drawGlyph(p, glyph, size, rect.X+rect.W/2, rect.Y+(rect.H-size)/2, color)
+		}
+		row++
+	}
 }
 
 // drawManuscriptCells is the manuscript grid of one line (Then's
@@ -554,7 +597,11 @@ func (e *Editor) drawLineNumber(p *ui.Painter, bounds, r ui.Rect, line int, colo
 		last := glyphs[len(glyphs)-1]
 		width = last.X + last.Advance
 	}
-	inlineStart, _ := e.geometry.InlineStart()
+	g := e.geometry.ForLine(line)
+	if g.PageInlineStart != e.geometry.PageInlineStart && g.ColumnStride-g.PageMeasure < max(22, width+12) {
+		return
+	}
+	inlineStart, _ := g.InlineStart()
 	// Place the numeral's center about 18 DIP above the column, as in Tauri.
 	x, y := r.X+(r.W-width)/2, inlineStart-14
 	if e.geometry.Horizontal {

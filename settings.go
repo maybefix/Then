@@ -32,8 +32,8 @@ func (a *application) settingsView() {
 	}{
 		{"外観", "アプリ", a.appearanceSettings},
 		{"ファイルと起動", "", a.fileSettings},
-		{"本文", "執筆", a.bodySettings},
-		{"原稿用紙", "", a.manuscriptSettings},
+		{"フォントと行間", "執筆", a.bodySettings},
+		{"編集表示", "", a.editingDisplaySettings},
 		{"執筆サポート", "", a.writingSupportSettings},
 		{"キャンバス", "ツール", a.canvasSettings},
 		{"Then について", "情報", a.aboutSettings},
@@ -540,7 +540,6 @@ func (a *application) bodySettings() {
 		a.bumpApp()
 	}
 
-	ui.Text("フォント").Style(style.FontWeight(600))
 	ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 		ui.Text("本文フォント").Style(style.Width(88))
 		ui.Select(bindField(&s.family, applyBody), a.fonts).Style(style.Grow(1), style.MinWidth(0)).Label("本文フォント")
@@ -572,7 +571,41 @@ func (a *application) bodySettings() {
 		})
 	})
 	ui.Box().Style(style.Height(1), style.Width(style.Fill), style.Background(style.Palette.Border))
-	ui.Text("文字組みとページ").Style(style.FontWeight(600))
+	ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+		ui.Text("行間").Style(style.Width(88))
+		ui.NumberInput(bindField(&s.lineHeight, applyBody), 1.4, 2.4, .05).Style(style.Width(112)).Label("行間")
+	})
+
+	ui.Text("本文方向・文字サイズ・字詰めは「編集表示」で変更できます。").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+}
+
+func (a *application) editingDisplaySettings() {
+	s := &a.settings
+	applyBody := func() { a.applyAllEditorSettings(); a.bumpApp() }
+	names := make([]string, 0, len(editingDisplays))
+	for _, d := range editingDisplays {
+		names = append(names, d.name)
+	}
+	modeSig := ui.NewSignal(s.display().name)
+	ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+		ui.Text("表示形式").Style(style.Width(88))
+		ui.Select(modeSig, names).Label("表示形式").Style(style.Grow(1), style.MinWidth(0)).OnChange(func() {
+			for _, d := range editingDisplays {
+				if d.name == modeSig.Peek() {
+					a.switchEditingDisplay(d)
+					return
+				}
+			}
+		})
+	})
+	ui.Text(func() string {
+		for _, d := range editingDisplays {
+			if d.name == modeSig.Get() {
+				return d.description
+			}
+		}
+		return ""
+	}).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 	ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 		ui.Text("本文方向").Style(style.Width(88))
 		direction := "縦書き"
@@ -585,51 +618,57 @@ func (a *application) bodySettings() {
 			applyBody()
 		})
 	})
-	ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-		ui.Text("文字サイズ").Style(style.Width(88))
-		ui.NumberInput(bindField(&s.size, applyBody), 12, 24, 1).Style(style.Width(112)).Label("文字サイズ")
+
+	ui.Box().Style(style.Height(1), style.Width(style.Fill), style.Background(style.Palette.Border))
+	ui.DynamicOn(modeSig.Get, func(name string) {
+		switch name {
+		case "用紙編集":
+			s.paper.controls(applyBody)
+		case "原稿用紙（連続）", "原稿用紙（ページ）":
+			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+				ui.Text("原稿用紙の文字サイズ").Style(style.Width(134))
+				ui.NumberInput(bindField(&s.msSize, applyBody), 12, 40, 1).Style(style.Width(112)).Label("原稿用紙の文字サイズ")
+			})
+			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+				ui.Text("1行の字数").Style(style.Width(134))
+				ui.NumberInput(bindField(&s.msChars, applyBody), 5, 80, 1).Style(style.Width(112)).Label("1行の字数")
+			})
+			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+				ui.Text("1ページの行数").Style(style.Width(134))
+				ui.NumberInput(bindField(&s.msLines, applyBody), 5, 80, 1).Style(style.Width(112)).Label("1ページの行数")
+			})
+			ui.Checkbox(bindField(&s.msGrid, applyBody), "罫線を表示")
+
+			if name == "原稿用紙（連続）" {
+				ui.Checkbox(bindField(&s.msBoundaries, applyBody), "ページ境界を表示")
+			}
+		default:
+			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+				ui.Text("文字サイズ").Style(style.Width(88))
+				ui.NumberInput(bindField(&s.size, applyBody), 12, 24, 1).Style(style.Width(112)).Label("文字サイズ")
+			})
+			measureSlider := func(key, label string, value *float64, horizontal bool) {
+				sig := bindField(value, applyBody)
+				ui.Column().Key(key).Style(style.Width(style.Fill), style.Gap(4)).Children(func() {
+					ui.Text(func() string {
+						v := sig.Get()
+						if limit, ok := a.editorMeasureLimit(horizontal); ok {
+							px := int(math.Round(float64(limit) * v / 100))
+							return fmt.Sprintf("%s %.0f%%（%dpx）", label, v, px)
+						}
+						return fmt.Sprintf("%s %.0f%%", label, v)
+					})
+					ui.StepSlider(sig, 30, 100, 1).Style(style.Width(style.Fill)).Label(label)
+				})
+			}
+
+			measureSlider("measure-vertical", "文字表示幅（縦書き）", &s.verticalWidth, false)
+			measureSlider("measure-horizontal", "文字表示幅（横書き）", &s.horizontalWidth, true)
+		}
 	})
-	if s.manuscript {
-		ui.Text("原稿用紙では「原稿用紙の文字サイズ」を使用します").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
-	}
-	ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-		ui.Text("行間").Style(style.Width(88))
-		ui.NumberInput(bindField(&s.lineHeight, applyBody), 1.4, 2.4, .05).Style(style.Width(112)).Label("行間")
-	})
-	measureSlider := func(key, label string, value *float64, horizontal bool) {
-		sig := bindField(value, applyBody)
-		ui.Column().Key(key).Style(style.Width(style.Fill), style.Gap(4)).Children(func() {
-			ui.Text(func() string {
-				v := sig.Get()
-				if limit, ok := a.editorMeasureLimit(horizontal); ok {
-					px := int(math.Round(float64(limit) * v / 100))
-					return fmt.Sprintf("%s %.0f%%（%dpx）", label, v, px)
-				}
-				return fmt.Sprintf("%s %.0f%%", label, v)
-			}).Disabled(s.manuscript)
-			ui.StepSlider(sig, 30, 100, 1).Style(style.Width(style.Fill)).Label(label).Disabled(s.manuscript)
-		})
-	}
-	measureSlider("measure-vertical", "文字表示幅（縦書き）", &s.verticalWidth, false)
-	measureSlider("measure-horizontal", "文字表示幅（横書き）", &s.horizontalWidth, true)
-	if s.manuscript {
-		ui.Text("原稿用紙では「原稿用紙」の字詰め・行数を使用します").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
-	} else {
-		ui.Text("縦書きは縦幅、横書き（資料ノートを含む）は横幅として個別に適用されます").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
-	}
-	mode := "連続表示"
-	if s.paged {
-		mode = "ページ表示"
-	}
-	modeSig := ui.NewSignal(mode)
-	ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-		ui.Text("編集表示").Style(style.Width(88))
-		ui.Select(modeSig, []string{"連続表示", "ページ表示"}).Style(style.Grow(1), style.MinWidth(0)).Label("編集表示").OnChange(func() {
-			s.paged = modeSig.Peek() == "ページ表示"
-			applyBody()
-		})
-	})
-	ui.Show(func() bool { return modeSig.Get() == "ページ表示" }, func() {
+	ui.Show(func() bool {
+		return modeSig.Get() == "ページ表示" || modeSig.Get() == "原稿用紙（ページ）"
+	}, func() {
 		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 			ui.Text("ページ送り").Style(style.Width(88))
 			direction := "横（右から左）"
@@ -643,6 +682,7 @@ func (a *application) bodySettings() {
 			})
 		})
 	})
+	ui.Text("Ctrl+P で「編集表示」を検索すると、原稿から直接切り替えられます。").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 }
 
 func (a *application) writingSupportSettings() {
@@ -701,42 +741,4 @@ func (a *application) writingSupportSettings() {
 	ui.Checkbox(bindField(&s.countWhitespace, applySupport), "文字数に空白を含める")
 	ui.Checkbox(bindField(&s.countCode, applySupport), "文字数にコードを含める")
 	ui.Text("``` で囲んだコードブロックと ` で囲んだ行内コード").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
-}
-
-func (a *application) manuscriptSettings() {
-	s := &a.settings
-	applyMS := func() {
-		a.applyAllEditorSettings()
-		a.bumpApp()
-	}
-	// Then's ManuscriptSettings, same words and ranges.
-	ui.Text("原稿用紙のレイアウト").Style(style.FontWeight(600))
-	mode := "使用しない"
-	if s.manuscript {
-		mode = "使用する"
-	}
-	modeSig := ui.NewSignal(mode)
-	ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-		ui.Text("原稿用紙").Style(style.Width(88))
-		ui.Select(modeSig, []string{"使用しない", "使用する"}).Style(style.Grow(1), style.MinWidth(0)).Label("原稿用紙").OnChange(func() {
-			s.manuscript = modeSig.Peek() == "使用する"
-			applyMS()
-		})
-	})
-	ui.Show(func() bool { return modeSig.Get() == "使用する" }, func() {
-		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-			ui.Text("原稿用紙の文字サイズ").Style(style.Width(134))
-			ui.NumberInput(bindField(&s.msSize, applyMS), 12, 40, 1).Style(style.Width(112)).Label("原稿用紙の文字サイズ")
-		})
-		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-			ui.Text("1行の字数").Style(style.Width(134))
-			ui.NumberInput(bindField(&s.msChars, applyMS), 5, 80, 1).Style(style.Width(112)).Label("1行の字数")
-		})
-		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-			ui.Text("1ページの行数").Style(style.Width(134))
-			ui.NumberInput(bindField(&s.msLines, applyMS), 5, 80, 1).Style(style.Width(112)).Label("1ページの行数")
-		})
-		ui.Checkbox(bindField(&s.msGrid, applyMS), "罫線を表示")
-		ui.Checkbox(bindField(&s.msBoundaries, applyMS), "ページ境界を表示").Disabled(s.paged)
-	})
 }

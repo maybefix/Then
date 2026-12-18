@@ -47,6 +47,7 @@ type toastAction struct {
 func (a *application) showToastAction(message, label string, run func()) {
 	a.toast, a.toastAction = message, &toastAction{label, run}
 	a.bumpStatus()
+	a.bumpModals()
 }
 
 // --- loading ----------------------------------------------------------------

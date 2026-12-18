@@ -26,6 +26,7 @@ type appSignals struct {
 	taskbar     *ui.Signal[uint64] // bottom panel toggle bar
 	status      *ui.Signal[uint64] // status bar (save state, char count, toast, plugin items)
 	adjLinks    *ui.Signal[uint64] // adjacent manuscript link pills (edge visibility only)
+	split       *ui.Signal[uint64] // split-pane divider width
 	modals      *ui.Signal[uint64] // dialogs, modals, palettes, prompts
 	screen      *ui.Signal[uint64] // secondary screens (portal, setup, scopeHome, corkboard, canvas, export, checkpoint)
 	wakeCancel  func()
@@ -45,6 +46,7 @@ func (a *application) ensureSignals() {
 	a.ui.taskbar = ui.NewSignal(uint64(0))
 	a.ui.status = ui.NewSignal(uint64(0))
 	a.ui.adjLinks = ui.NewSignal(uint64(0))
+	a.ui.split = ui.NewSignal(uint64(0))
 	a.ui.modals = ui.NewSignal(uint64(0))
 	a.ui.screen = ui.NewSignal(uint64(0))
 	if a.tabScroll == nil {
@@ -73,6 +75,7 @@ func (a *application) bumpApp() {
 	bumpSig(a.ui.taskbar)
 	bumpSig(a.ui.status)
 	bumpSig(a.ui.adjLinks)
+	bumpSig(a.ui.split)
 	bumpSig(a.ui.screen)
 }
 
@@ -83,6 +86,7 @@ func (a *application) bumpPanels()   { bumpSig(a.ui.panels) }
 func (a *application) bumpTaskbar()  { bumpSig(a.ui.taskbar) }
 func (a *application) bumpStatus()   { bumpSig(a.ui.status) }
 func (a *application) bumpAdjLinks() { bumpSig(a.ui.adjLinks) }
+func (a *application) bumpSplit()    { bumpSig(a.ui.split) }
 func (a *application) bumpModals() {
 	bumpSig(a.ui.modals)
 	if a.ui.ready {

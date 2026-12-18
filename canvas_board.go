@@ -5,6 +5,7 @@ import (
 	"maps"
 	"math"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -197,7 +198,7 @@ func (v *canvasViewState) isDoubleClick(c *ui.Context, target string, pos canvas
 // canvasDrag is a drag in progress: the cards it moves or resizes show where
 // they go, and the board is written once, as the pointer lets go.
 type canvasDrag struct {
-	kind       string // "pan", "node", "resize" or "marquee"
+	kind       string // "pan", "node", "resize", "marquee" or "connect"
 	ids        map[string]bool
 	dx, dy     float32 // world DIPs for node and resize
 	start, end canvasPoint
@@ -210,6 +211,10 @@ type canvasDrag struct {
 	primary      string
 	canThread    bool
 	threadTarget string
+	// connect port drag state (kind == "connect").
+	fromID, fromSide string
+	toID, toSide     string
+	worldEnd         canvasPoint
 }
 
 func (v *canvasViewState) world(x, y float32) canvasPoint {
@@ -392,13 +397,13 @@ var canvasHelpLines = []string{
 	"カード移動: カード面をそのままドラッグ",
 	"サイズ変更: カードの四隅をドラッグ",
 	"グループ: グループツール (G) で余白をクリック",
-	"接続線: 接続線ツール (E) で元のカード、先のカードの順にクリック",
+	"接続線: カード四辺の丸をドラッグ、または接続線ツール (E) で元のカード、先のカードの順にクリック",
 	"範囲選択: Shift / Ctrl を押しながら余白をドラッグ",
 	"追加選択: Shift / Ctrl を押しながらクリック",
 	"パン: 余白をドラッグ",
 	"ズーム: ホイール（カーソル位置を中心に拡縮）",
 	"取り消し: Ctrl+Z ／ やり直し: Ctrl+Y",
-	"選択中の操作: カード上部のツールバーから複製・接続・送信・削除",
+	"選択中の操作: カード上部のツールバーから表示設定・複製・送る（投稿／原稿）・削除",
 }
 
 func (a *application) canvasViewport(pal canvasColors) {
@@ -990,7 +995,7 @@ func (a *application) canvasCard(pal canvasColors, board document.CanvasBoardInf
 				bgCol = pal.nodeBgActive
 			}
 		}
-		if a.home.boardFrom == card.ID {
+		if a.home.boardFrom == card.ID || (v.drag.kind == "connect" && v.drag.toID == card.ID) {
 			borderCol = pal.success
 			shadows = []mygostyle.BoxShadow{{X: 0, Y: 0, Blur: 0, Spread: 3, Color: pal.success.Alpha(.3)}}
 		}
@@ -1040,13 +1045,13 @@ func (a *application) canvasCard(pal canvasColors, board document.CanvasBoardInf
 			if title := strings.TrimSpace(stored.Title); title != "" {
 				ui.Text(stored.Title).Key("title").Style(mygostyle.FontSize(15), mygostyle.FontWeight(750), mygostyle.LineHeight(1.35), mygostyle.TextColor(pal.text), mygostyle.Width(mygostyle.Fill), mygostyle.MinWidth(0), mygostyle.Margin(0, 0, 8, 0), mygostyle.NoShrink(true)).Role(ui.RoleNone)
 			}
+			if a.canvasVertical(stored) {
+				a.canvasVerticalText(stored.ID, stored.Text, a.canvasCardFont(stored), false)
+				return
+			}
 			body, ink := stored.Text, pal.text
 			if body == "" {
 				body, ink = "アイデアを書く…", pal.textSecondary
-			}
-			if a.canvasVertical(stored) {
-				a.canvasVerticalText(stored.ID, body, a.canvasCardFont(stored), stored.Text == "", false)
-				return
 			}
 			ui.ScrollView().Key("text").Style(mygostyle.Grow(1), mygostyle.MinHeight(0), mygostyle.Width(mygostyle.Fill)).TrackScroll(a.scrollState("canvas:card:" + board.Path + ":" + stored.ID)).Children(func() {
 				ui.Text(body).Style(mygostyle.FontSize(14), mygostyle.LineHeight(1.55), mygostyle.TextColor(ink), mygostyle.Width(mygostyle.Fill), mygostyle.MinWidth(0)).Role(ui.RoleNone)
@@ -1063,6 +1068,10 @@ func (a *application) canvasCard(pal canvasColors, board document.CanvasBoardInf
 	})
 	if stored.Type == "group" || !disabled {
 		a.canvasCorners4(pal, hoveredSig, stored, disabled)
+	}
+	if !disabled && v.editing != stored.ID {
+		hasThreadChildren := slices.ContainsFunc(board.Cards, func(c document.CanvasCard) bool { return c.ThreadParent == stored.ID })
+		a.canvasConnectPorts(pal, hoveredSig, stored, hasThreadChildren)
 	}
 }
 
@@ -1207,7 +1216,7 @@ func (a *application) canvasTextEditor(pal canvasColors, board document.CanvasBo
 		if a.canvasVertical(card) {
 			// The body's own vertical editor, as writing-mode: vertical-rl
 			// turns the card's textarea.
-			ce := a.canvasVerticalText(card.ID, v.draft, a.canvasCardFont(card), false, true)
+			ce := a.canvasVerticalText(card.ID, v.draft, a.canvasCardFont(card), true)
 			ce.editor.OnChange = func() {
 				if v.editing == card.ID {
 					v.draft = ce.editor.Text().String()
@@ -1669,6 +1678,132 @@ func (a *application) canvasCorners4(pal canvasColors, hoveredSig *ui.Signal[boo
 	}
 }
 
+// canvasConnectPorts draws draggable edge connection ports on the four sides of
+// a card. Ports appear when the card is hovered or selected, or while dragging
+// a connection from another card, so cards can be linked without cluttering the
+// floating action bar.
+func (a *application) canvasConnectPorts(pal canvasColors, hoveredSig *ui.Signal[bool], stored document.CanvasCard, hasThreadChildren bool) {
+	v := &a.home.view
+	sides := []struct{ id, label string }{
+		{"top", "上辺"}, {"right", "右辺"}, {"bottom", "下辺"}, {"left", "左辺"},
+	}
+	cardName := cmpOr(strings.TrimSpace(stored.Title), firstLine(stored.Text), strings.TrimSpace(stored.Label), strings.TrimSpace(stored.Name), "カード")
+	for _, side := range sides {
+		if hasThreadChildren && side.id == "bottom" {
+			continue
+		}
+		side := side
+		portHovered := ui.NewSignal(false)
+		portVisible := func() bool {
+			_ = v.selSig.Get()
+			_ = v.dragSig.Get()
+			return a.home.boardSelection[stored.ID] || hoveredSig.Get() || portHovered.Get() || v.drag.kind == "connect"
+		}
+		key := "port:" + stored.ID + ":" + side.id
+		port := ui.Box().Key(key).
+			Role(ui.RoleButton).Label(cardName+"の"+side.label+"から接続線を引く").
+			Tooltip("ドラッグして他のカードと接続").
+			Hidden(func() bool { return !portVisible() }).
+			Style(
+				mygostyle.Position(mygostyle.Absolute),
+				mygostyle.Width(18), mygostyle.Height(18),
+				mygostyle.Cursor(mygostyle.CursorPointer),
+				mygostyle.Dynamic(func() mygostyle.Attr {
+					_ = v.dragSig.Get()
+					c := canvasPortCenter(v.placed(stored), side.id)
+					return mygostyle.Of(mygostyle.Left(c.x-9), mygostyle.Top(c.y-9))
+				}),
+			).
+			OnHover(func(in bool) { portHovered.Set(in) }).
+			Draw(func(p *ui.Painter, r ui.Rect) {
+				isSource := v.drag.kind == "connect" && v.drag.fromID == stored.ID && v.drag.fromSide == side.id
+				isTarget := v.drag.kind == "connect" && v.drag.toID == stored.ID && v.drag.toSide == side.id
+				size := float32(10)
+				if p.Hovered() || isSource || isTarget {
+					size = 12
+				}
+				circle := ui.Rect{
+					X: r.X + (r.W-size)/2,
+					Y: r.Y + (r.H-size)/2,
+					W: size,
+					H: size,
+				}
+				fill := pal.nodeBg
+				stroke := pal.accent
+				switch {
+				case isTarget:
+					fill, stroke = pal.success, pal.nodeBg
+				case isSource || p.Hovered():
+					fill, stroke = pal.accent, pal.nodeBg
+				}
+				p.Fill(circle, fill, size/2)
+				p.Border(circle, stroke, 1.8, size/2)
+			})
+		port.OnPointer(func(ev ui.PointerEvent) {
+			boardPtr := a.home.board
+			if boardPtr == nil || a.navigationDisabled() {
+				return
+			}
+			board := *boardPtr
+			vp := v.portPoint(ev.Window)
+			v.pointer = vp
+			switch ev.Kind {
+			case ui.PointerPress:
+				if ev.Button != 0 {
+					return
+				}
+				v.press = key
+				a.finishCanvasEdit(board)
+				if a.home.board != nil {
+					board = *a.home.board
+				}
+				c := canvasPortCenter(v.placed(stored), side.id)
+				v.drag = canvasDrag{
+					kind:     "connect",
+					fromID:   stored.ID,
+					fromSide: side.id,
+					start:    vp,
+					worldEnd: c,
+				}
+				v.bumpDrag()
+			case ui.PointerMove:
+				if v.press != key || v.drag.kind != "connect" {
+					return
+				}
+				wp := v.world(vp.x, vp.y)
+				v.drag.worldEnd = wp
+				hidden := hiddenThreadCards(board.Cards)
+				placed := v.placedCards(board.Cards)
+				v.drag.toID, v.drag.toSide = findConnectTarget(placed, hidden, stored.ID, wp, 22/max(v.zoom, 0.25))
+				v.bumpDrag()
+			case ui.PointerRelease, ui.PointerCancel:
+				if v.press != key {
+					return
+				}
+				d := v.drag
+				v.press, v.drag = "", canvasDrag{}
+				v.bumpDrag()
+				if ev.Kind == ui.PointerCancel || d.kind != "connect" || d.toID == "" || d.toID == d.fromID {
+					return
+				}
+				edge := document.CanvasEdge{
+					FromNode:  d.fromID,
+					FromSide:  d.fromSide,
+					ToNode:    d.toID,
+					ToSide:    d.toSide,
+					Connector: "arrow",
+				}
+				if a.applyBoardChanges(board, nil, &document.CanvasEdgeChange{After: edge}, nil) {
+					a.home.boardSelection, a.home.boardEdge = map[string]bool{d.toID: true}, ""
+					v.status = "接続線を作成しました"
+					v.bumpSelection()
+					a.bumpScreen()
+				}
+			}
+		})
+	}
+}
+
 func (a *application) canvasEdges(pal canvasColors) {
 	v := &a.home.view
 	railInk := pal.accent.Mix(pal.borderStrong, .36)
@@ -1747,6 +1882,32 @@ func (a *application) canvasEdges(pal canvasColors) {
 					p.Text(layout, x+o[0], y+o[1], pal.boardBg)
 				}
 				p.Text(layout, x, y, pal.textSecondary)
+			}
+		}
+		if v.drag.kind == "connect" {
+			if from, ok := cards[v.drag.fromID]; ok {
+				var k canvasCurve
+				ink := pal.accentStrong
+				if to, ok := cards[v.drag.toID]; ok && v.drag.toID != v.drag.fromID {
+					k = canvasEdgeCurve(from, to, document.CanvasEdge{
+						FromNode: from.ID, FromSide: v.drag.fromSide,
+						ToNode: to.ID, ToSide: v.drag.toSide,
+					})
+					ink = pal.success
+				} else {
+					k = canvasDraftEdgeCurve(from, v.drag.fromSide, v.drag.worldEnd)
+				}
+				var path ui.Path
+				path.MoveTo(r.X+k.start.x, r.Y+k.start.y).CubeTo(r.X+k.p1.x, r.Y+k.p1.y, r.X+k.p2.x, r.Y+k.p2.y, r.X+k.end.x, r.Y+k.end.y)
+				p.StrokePath(&path, 3, ink)
+				dx, dy := k.end.x-k.p2.x, k.end.y-k.p2.y
+				if length := float32(math.Hypot(float64(dx), float64(dy))); length > 0 {
+					ux, uy := dx/length, dy/length
+					bx, by := k.end.x-ux*14, k.end.y-uy*14
+					var head ui.Path
+					head.MoveTo(r.X+bx-uy*5.5, r.Y+by+ux*5.5).LineTo(r.X+k.end.x, r.Y+k.end.y).LineTo(r.X+bx+uy*5.5, r.Y+by-ux*5.5)
+					p.StrokePath(&head, 3, ink)
+				}
 			}
 		}
 	})
@@ -1959,11 +2120,7 @@ func (a *application) canvasFloatingBar(pal canvasColors, board document.CanvasB
 		}
 		items = append(items, 110, 7, 32)
 	} else {
-		items = append(items, 32, 32)
-		if len(storedSelected) == 1 {
-			items = append(items, 32)
-		}
-		items = append(items, 7, 32, 32, 7, 32)
+		items = append(items, 32, 32, 7, boardSendMenuWidth, 7, 32)
 	}
 	barWidth := float32(10 + 3*(len(items)-1))
 	for _, item := range items {
@@ -1982,7 +2139,7 @@ func (a *application) canvasFloatingBar(pal canvasColors, board document.CanvasB
 			anchor = curve.mid
 		}
 		sx, sy := anchor.x*v.zoom+v.pan.x, anchor.y*v.zoom+v.pan.y
-		return min(max(sx, 170), max(170, v.width-170)), max(10, sy-52)
+		return min(max(sx, 170), max(170, v.width-170)), max(10, sy-56)
 	}
 	bar := ui.Row().Key("floating bar").Style(
 		mygostyle.Position(mygostyle.Absolute),

@@ -59,7 +59,7 @@ func TestBodySettingsMeasurePx(t *testing.T) {
 	if err := view.Click("設定"); err != nil {
 		t.Fatal(err)
 	}
-	if err := view.Click("本文"); err != nil {
+	if err := view.Click("編集表示"); err != nil {
 		t.Fatal(err)
 	}
 	wantVLabel := fmt.Sprintf("文字表示幅（縦書き） 75%%（%dpx）", wantVPx)

@@ -1,5 +1,37 @@
 # Then Go版の全面互換計画
 
+## 素材とキャンバスの操作（2026年12月18日）
+
+Go 版では素材の取り込みと作品間の移動・コピーをツリーから行える。キャンバスでは「送る」メニューと四辺の接続ポートに操作を分けた。TestMaterialsImportAndEntryTransfer と TestCanvasSendMenuAndPortDragConnect が対象。今回の統合では固定版 Tauri との実機比較は行っていない。
+
+## 階層メニューのポインター移動（2026年12月16日）
+
+固定版 6b8766b の EditorContextMenu.tsx は hoverGroup と deferPointerChange を使用。Go 版は MyGo v1.0.0-beta.4 の ui/menu.go にある towardSubmenu と menuAimGrace を利用する。直前のポインター位置と子メニューの手前の両角から移動方向を判断し、隣の項目で停止した場合は最後の移動から300 msで切り替える。範囲外への移動とクリックは即時に反映する。
+
+通常・連続編集の「独自記法」「行の操作」「文章テンプレート」「プラグイン」と、テンプレートカードのメニューボタンは既に共通描画。カードの右クリック2か所も PopoverMenu に変更した。階層のないメニューは変更していない。TestEditorMenuAim は左右への展開、斜め移動中の猶予更新、到着、直下への移動、停止、クリックを確認。TestTextTemplateMenuAim はカード2状態で「削除…」を横切り「フォルダーへ移動」の末尾まで移動。画像は .tmp/menu-aim-20261216/。連続編集・プラグインは呼び出し経路をコードで確認。実機の操作感は未確認。
+
+## 編集表示の設定とコマンドパレット（2026年12月15日）
+
+固定版 6b8766b の BodySettings.tsx と ManuscriptSettings.tsx で別指定だったページ表示と原稿用紙を、Go 版では組み合わせて選ぶ。既存の保存キーと字数・行数の範囲は維持。用紙編集を含む5形式の説明・設定値を Ctrl+P に表示し、編集表示の設定へ直接移動できる。資料ノートは従来の横書き連続表示を維持し、切替コマンドを出さない（コード確認）。TestEditingDisplayPalette は原稿保持・全形式の保存再読込・設定への移動を検証。PNG は .tmp/editing-display-20261215/。
+
+## 用紙編集の操作バー（2026年12月15日）
+
+Go 独自の用紙編集で、切替と倍率操作に既存の panelButton を使い、用紙幅と全体への調整は説明付きのアイコンにした。StepSlider は描画だけを差し替え、入力処理を維持した。TestPaperToolbarDocked と .tmp/paper-toolbar-20261215/ の Standard・Console ダークで確認。組版・本文入力・スクロールの変更はない。
+
+## 用紙編集の2段組と倍率操作（2026年12月15日）
+
+固定版 6b8766b の src/export/linkedDocument.ts の column-fill:auto と column-gap、LinkedExportScreen.tsx の段間指定を参照した。Go 版は用紙編集でも本文の長さから段間を引いて二等分し、縦は上→下、横は左→右に流す。明示的な改ページは残りの段を飛ばす。段間は既定8 mm、0〜15 mm。先の1段組の制限を解消した。PDF・DOCX の設定は独立している。
+
+通常タブの下に倍率（10〜300%）、幅・全体への調整、見開きと段組みの切替を追加。横バーの移動量は見開き全幅と本文ペイン幅の差から求める。TestPaperColumnsAndPan で両方向の2段目への入力・明示改ページ・幅560でのドラッグ後の編集、TestPaperToolbarDocked で左右ドック使用時の操作、TestPaperSettings で段間の復元を確認。画像は .tmp/paper-columns-20261215/。Windows の実機 IME は未確認。
+
+## 用紙編集（2026年12月15日）
+
+固定版 6b8766b の src/components/dialogs/BodySettings.tsx の連続表示とページ表示を維持し、Go 版に editorDisplayMode=paper と editorPaper を追加した。用紙寸法は出力用の PageDimensions と共有する。組版時は 96 DIP/inch 換算の本文幅・文字サイズで行分割とページ分割を行い、描画と座標変換に倍率を反映する。原稿ファイルの内容・改ページ記法は変更しない。
+
+TestPaperEditing は通常タブの縦横、画面寸法と倍率変更、見開きの2枚目への入力、スクロール、旧表示への復帰を検証する。TestPaperSettings は設定の保存・再読込と設定画面を検証する。画像は .tmp/paper-20261215/。複数ファイルの連続編集では既存のページ単位の送りを使う（コード確認）。出力との改行一致、複数ファイルを通した見開き、実機 IME の候補位置は未検証。
+
+TestPaperFormats では A4・A5・B5・B6・A6・132 × 210 mm の各用紙について、縦書き・横書きで 55% と 150% の総ページ数を比較した。用紙編集は1段組。通常タブでは既存のページ送りボタンが次の用紙の本文に重なるため非表示にした。ページ移動はホイール、PageUp・PageDown で行う。
+
 ## 公式・外部プラグインのプロセス分離（2026年12月15日）
 
 固定版 6b8766b の src/plugins/types.ts と pluginHostActions.ts の権限確認・登録を参考にした。Go 版では共通の pluginsdk.Serve と標準入出力の IPC を使用する。公式3件は Then の子プロセス、外部は OS・CPU 別の .thenplugin 内の実行ファイルを起動する。旧 JavaScript、WebAssembly、JSON 版は非互換。SDK の権限は OS 上のアクセスを制限しない。公開カタログ、自動更新、署名検証は未実装。

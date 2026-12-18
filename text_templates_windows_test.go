@@ -493,6 +493,60 @@ func TestTextTemplateTargetsActiveManuscript(t *testing.T) {
 	}
 }
 
+func TestTextTemplateMenuAim(t *testing.T) {
+	fx := newSessionFixture(t)
+	if _, err := document.UpdateTextTemplates(fx.library, func(data *document.TextTemplates) error {
+		data.Folders = []string{"序章", "第一章", "第二章", "終章"}
+		data.Entries = []document.TextTemplate{{ID: "opening", Title: "冒頭の情景", Body: "港の朝。"}}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h := startSessionWork(t, portalModes[0], fx)
+	h.openAuxPanel(textTemplatesTitle)
+	v := h.view
+	for _, state := range []string{"collapsed", "expanded"} {
+		if state == "expanded" {
+			h.clickRole(ui.RoleButton, "冒頭の情景")
+		}
+		card, ok := v.AccessByRole(ui.RoleButton, "冒頭の情景")
+		if !ok {
+			t.Fatal("template missing")
+		}
+		v.RightClickAt(ui.Point{X: card.Bounds.X + 10, Y: card.Bounds.Y + card.Bounds.H/2})
+		row, ok := v.Find("フォルダーへ移動")
+		if !ok {
+			t.Fatal("missing folder menu", state)
+		}
+		v.MoveTo(ui.Point{X: row.X + row.W/2, Y: row.Y + row.H/2})
+		dest, ok := v.AccessByRole(ui.RoleMenuItemRadio, "終章")
+		if !ok {
+			t.Fatal("missing destination", state, v.Texts())
+		}
+		del, ok := v.Find("削除…")
+		if !ok {
+			t.Fatal("missing delete")
+		}
+		x := row.X + row.W - 6
+		if dest.Bounds.X < row.X {
+			x = row.X + 6
+		}
+		v.MoveTo(ui.Point{X: x, Y: del.Y + del.H/2})
+		if _, ok := v.AccessByRole(ui.RoleMenuItemRadio, "終章"); !ok {
+			t.Fatal("crossing delete closed menu", state)
+		}
+		v.MoveTo(ui.Point{X: dest.Bounds.X + dest.Bounds.W/2, Y: dest.Bounds.Y + dest.Bounds.H/2})
+		v.Advance(400 * time.Millisecond)
+		if _, ok := v.AccessByRole(ui.RoleMenuItemRadio, "終章"); !ok {
+			t.Fatal("submenu closed after arrival", state)
+		}
+		savePanelDockPNG(t, v, os.Getenv("THEN_MENU_AIM_PNG"), state+".png")
+		v.Key(0, ui.KeyEscape)
+		v.Key(0, ui.KeyEscape)
+		v.Frame()
+	}
+}
+
 func TestTextTemplateEditorContextMenu(t *testing.T) {
 	fx := newSessionFixture(t)
 	h := startSessionWork(t, portalModes[0], fx)

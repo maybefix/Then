@@ -320,6 +320,72 @@ func uniqueReferenceImportPath(dir, fileName string) string {
 	}
 }
 
+// ReferenceImportFailure reports one file that could not be imported.
+type ReferenceImportFailure struct {
+	Path    string
+	Message string
+}
+
+// ReferenceImportResult is the batch outcome of ImportReferenceFiles.
+type ReferenceImportResult struct {
+	Files    []CanvasReferenceFile
+	Paths    []string
+	Failures []ReferenceImportFailure
+}
+
+// ImportReferenceFiles copies selected reference files (txt, md, png, jpg,
+// jpeg, webp, pdf) into root's reference folder (<materials>/資料 for a work,
+// creating and registering "素材" when missing; or <referencesFolder> for a
+// library root), matching Tauri's pick_reference_files.
+func ImportReferenceFiles(root string, sourcePaths []string) (ReferenceImportResult, error) {
+	var result ReferenceImportResult
+	if len(sourcePaths) == 0 {
+		return result, nil
+	}
+	absRoot, err := filepath.Abs(root)
+	if err != nil {
+		return result, err
+	}
+	if info, err := os.Stat(absRoot); err != nil || !info.IsDir() {
+		return result, errors.New("フォルダがありません: " + absRoot)
+	}
+	var importsDir string
+	for _, src := range sourcePaths {
+		if !isSupportedReferenceExt(src) {
+			result.Failures = append(result.Failures, ReferenceImportFailure{Path: src, Message: "対応していないファイル形式です"})
+			continue
+		}
+		info, err := os.Stat(src)
+		if err != nil || !info.Mode().IsRegular() {
+			msg := "ファイルが見つかりません"
+			if err != nil {
+				msg = err.Error()
+			}
+			result.Failures = append(result.Failures, ReferenceImportFailure{Path: src, Message: msg})
+			continue
+		}
+		if importsDir == "" {
+			importsDir, err = referencesFolderForImport(absRoot)
+			if err != nil {
+				return result, err
+			}
+		}
+		dst := uniqueReferenceImportPath(importsDir, filepath.Base(src))
+		if err := copyReferenceFile(src, dst); err != nil {
+			result.Failures = append(result.Failures, ReferenceImportFailure{Path: src, Message: err.Error()})
+			continue
+		}
+		refInfo, err := ReferenceFileInfo(absRoot, dst)
+		if err != nil {
+			result.Failures = append(result.Failures, ReferenceImportFailure{Path: src, Message: err.Error()})
+			continue
+		}
+		result.Files = append(result.Files, refInfo)
+		result.Paths = append(result.Paths, dst)
+	}
+	return result, nil
+}
+
 func copyReferenceFile(src, dst string) error {
 	in, err := os.Open(src)
 	if err != nil {

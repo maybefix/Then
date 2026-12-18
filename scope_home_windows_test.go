@@ -228,3 +228,146 @@ func TestLibraryHomeSplitColorThemes(t *testing.T) {
 		})
 	}
 }
+
+func TestBreadcrumbsNoBookIconAndHeadingOverflowPosition(t *testing.T) {
+	fx := newSessionFixture(t)
+	nestedDir := filepath.Join(fx.work, "01-第一部", "02-第二章", "03-第三節")
+	if err := os.MkdirAll(nestedDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	deepFile := filepath.Join(nestedDir, "Then開発ログ.txt")
+	content := "# ThenがGoで進化する……\n\n冒頭。\n\n## Wordみたいなページ表示を導入していく\n\n中盤。\n\n### 細かな調整\n\n本文。\n"
+	if err := os.WriteFile(deepFile, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	shallowDir := filepath.Join(fx.work, "02_ログ")
+	if err := os.MkdirAll(shallowDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	shallowFile := filepath.Join(shallowDir, "ログ.txt")
+	if err := os.WriteFile(shallowFile, []byte("# ThenがGoで進化する……\n\n冒頭。\n\n## Wordみたいなページ表示を導入していく\n\n本文。\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	h := startSessionWork(t, portalModes[0], fx)
+	h.view.Resize(1280, 740)
+	h.view.SetScale(1)
+	shotDir := os.Getenv("THEN_BREADCRUMB_FIX_SHOTS")
+	saveShot := func(name string) {
+		if shotDir == "" {
+			return
+		}
+		if err := os.MkdirAll(shotDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		f, err := os.Create(filepath.Join(shotDir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		if err := png.Encode(f, h.view.Image()); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// 1. Shallow folder + 2 headings in a wide window:
+	//    No project book icon, no stray overflow under project, both H1 and H2 visible.
+	h.open(shallowFile)
+	h.app.active.editor.JumpToLine(5)
+	h.app.bumpTopbar()
+	h.view.Frame()
+	h.view.Frame()
+
+	projBtn, ok := h.view.AccessByRole(ui.RoleButton, "プロジェクトを切り替え")
+	if !ok {
+		t.Fatal("missing project switcher button")
+	}
+	// Project switcher button should be text-only (no 15px book icon + 6px gap widening it).
+	// For "海辺の試料作品" (7 CJK chars @ 12px ≈ 84px + 14px padding ≈ 98px), with icon it would be >= 119px.
+	if projBtn.Bounds.W > 112 {
+		t.Fatalf("project breadcrumb button width = %.1f, looks like book icon is still rendered", projBtn.Bounds.W)
+	}
+	if _, ok := h.view.AccessByRole(ui.RoleButton, "省略されたパンくずを表示"); ok {
+		t.Fatal("unexpected path overflow button when only 1 folder is in trail")
+	}
+	if _, ok := h.view.AccessByRole(ui.RoleButton, "省略された見出しを表示"); ok {
+		t.Fatal("unexpected heading overflow button for 2 headings in wide window")
+	}
+	h1Btn, ok := h.view.AccessByRole(ui.RoleButton, "ThenがGoで進化する…… のアウトライン")
+	if !ok {
+		t.Fatal("expected H1 heading visible in wide window")
+	}
+	h2Btn, ok := h.view.AccessByRole(ui.RoleButton, "Wordみたいなページ表示を導入していく のアウトライン")
+	if !ok {
+		t.Fatal("expected H2 heading visible in wide window")
+	}
+	if h1Btn.Bounds.X >= h2Btn.Bounds.X {
+		t.Fatalf("expected H1 (%.1f) left of H2 (%.1f)", h1Btn.Bounds.X, h2Btn.Bounds.X)
+	}
+	saveShot("01-wide-two-headings.png")
+
+	// 2. Medium width (width=960, available=517): H1 folds into heading overflow AFTER the file, NOT after project.
+	h.view.Resize(960, 740)
+	h.view.Frame()
+	h.view.Frame()
+	if _, ok := h.view.AccessByRole(ui.RoleButton, "省略されたパンくずを表示"); ok {
+		t.Fatal("unexpected project-level path overflow button when only H1 heading is folded")
+	}
+	folderBtn, ok := h.view.AccessByRole(ui.RoleButton, "02_ログ の項目")
+	if !ok {
+		t.Fatal("expected folder crumb visible at medium width")
+	}
+	headOverflow, ok := h.view.AccessByRole(ui.RoleButton, "省略された見出しを表示")
+	if !ok {
+		t.Fatal("expected heading overflow button at medium width")
+	}
+	h2Btn, ok = h.view.AccessByRole(ui.RoleButton, "Wordみたいなページ表示を導入していく のアウトライン")
+	if !ok {
+		t.Fatal("expected H2 visible at medium width")
+	}
+	if headOverflow.Bounds.X <= folderBtn.Bounds.X+folderBtn.Bounds.W || headOverflow.Bounds.X >= h2Btn.Bounds.X {
+		t.Fatalf("heading overflow (%.1f) must sit after folder/file (folder end %.1f) and before H2 (%.1f)",
+			headOverflow.Bounds.X, folderBtn.Bounds.X+folderBtn.Bounds.W, h2Btn.Bounds.X)
+	}
+	h.click("省略された見出しを表示")
+	h.find("ThenがGoで進化する……")
+	saveShot("02-medium-heading-overflow-open.png")
+	h.clickRole(ui.RoleButton, "ThenがGoで進化する……")
+	if got := h.app.active.editor.CaretLine(); got != 0 {
+		t.Fatalf("clicking folded H1 jumped to line %d, want 0", got)
+	}
+
+	// 3. Deeply nested folders (3 folders) + 3 headings in a wide window:
+	//    Folder overflow sits after project; heading overflow sits after file.
+	h.view.Resize(1280, 740)
+	h.open(deepFile)
+	h.app.active.editor.JumpToLine(9)
+	h.app.bumpTopbar()
+	h.view.Frame()
+	h.view.Frame()
+
+	projBtn, _ = h.view.AccessByRole(ui.RoleButton, "プロジェクトを切り替え")
+	pathOverflow, ok := h.view.AccessByRole(ui.RoleButton, "省略されたパンくずを表示")
+	if !ok {
+		t.Fatal("expected path overflow for 3 nested folders")
+	}
+	midFolder, ok := h.view.AccessByRole(ui.RoleButton, "02-第二章 の項目")
+	if !ok {
+		t.Fatal("expected 02-第二章 folder crumb")
+	}
+	headOverflow, ok = h.view.AccessByRole(ui.RoleButton, "省略された見出しを表示")
+	if !ok {
+		t.Fatal("expected heading overflow for 3 heading levels")
+	}
+	h3Btn, ok := h.view.AccessByRole(ui.RoleButton, "細かな調整 のアウトライン")
+	if !ok {
+		t.Fatal("expected H3 crumb")
+	}
+	if !(projBtn.Bounds.X < pathOverflow.Bounds.X && pathOverflow.Bounds.X < midFolder.Bounds.X && midFolder.Bounds.X < headOverflow.Bounds.X && headOverflow.Bounds.X < h3Btn.Bounds.X) {
+		t.Fatalf("breadcrumb order invalid: proj=%.1f pathOverflow=%.1f folder=%.1f headOverflow=%.1f h3=%.1f",
+			projBtn.Bounds.X, pathOverflow.Bounds.X, midFolder.Bounds.X, headOverflow.Bounds.X, h3Btn.Bounds.X)
+	}
+	h.click("省略された見出しを表示")
+	h.find("ThenがGoで進化する……")
+	saveShot("03-deep-both-overflows-open.png")
+}

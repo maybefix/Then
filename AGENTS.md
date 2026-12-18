@@ -104,7 +104,27 @@
   - 中身は `writingSettings`（app.go）、画面は settings.go です。
   - 保存は settings_state.go で、Tauri の `EditorSettings` と同じキー名を使います。設定を足したら、ここにも足してください。
 
-## 現在地（2026年12月15日）
+## 現在地（2026年12月18日）
+
+- 用紙編集、素材の取り込みと移動、分割幅の調整、キャンバス操作の変更を main への統合対象にまとめ、入門資料を追加した。
+
+- キャンバスのカード上部フローティングバーで「投稿にする（→）」と接続線ボタンが誤爆しやすかった問題を改善（案 A + 案 C）。バーから接続線ボタンと直接の `→` ボタンを外し、出力系を「送る ▾」メニューボタン（「投稿にする」「この順で原稿を作る」）に統合。あわせてカードの四辺にホバー／選択／接続ドラッグ時だけ現れる接続ポート（丸ハンドル）を追加し、ポートからのドラッグ＆ドロップ（リアルタイムのベジェ曲線プレビュー・ポート／カード本体スナップ付き）で他のカードへ接続線を引けるようにした（`idea_board_selection.go`・`idea_board_edges.go`・`canvas_board.go`・`canvas_board_windows_test.go`）。`TestCanvasSendMenuAndPortDragConnect`・`TestCanvasManuscriptFromCards`・`TestCanvasThreads` と `.tmp/canvas-send-ports-20261217/` で確認。
+
+- ファイルツリーの「資料を取り込む」「移動・コピー」（省略記号「…」なし）を実装。素材見出し（未設定・設定済み両方）・素材内サブフォルダ・ライブラリ直下フォルダの右クリックメニューから画像・PDF・テキストを `<素材>/資料`（またはライブラリ直下 `資料`）へ取り込み、資料パネルで開くようにした。また素材内のノート・画像・PDF（およびライブラリ直下のファイル・資料）の右クリックメニューから同じライブラリ内の別作品・ライブラリ直下へコピー／移動でき、複数選択の一括送信・同時送信ファイル間の `@[[...]]` パスリンク書き換え・トーストからの「元に戻す」・資料行の右クリックメニュー（開く／リネーム／移動・コピー／削除）にも対応（`internal/document/canvas_references.go`・`internal/document/entry_transfer.go`・`internal/document/fileops.go`・`checkpoint.go`・`fileops.go`・`project_tree.go`）。`TestImportReferenceFiles`・`TestTransferProjectEntriesAndUndo`・`TestMaterialsImportAndEntryTransfer` と `.tmp/materials-transfer-20261217/` で確認。
+
+- ファイルツリーの「素材」で右クリックメニューからフォルダを作れなかった不具合と、左右分割時のペイン幅変更が即時反映されなかった不具合を修正。素材フォルダ未設定の作品では「素材」見出しに「素材フォルダを作る」ボタンと右クリックメニュー「素材フォルダを作成」を追加し、作品直下の既存フォルダの右クリックメニューに「素材フォルダにする」を追加。素材フォルダ設定済みの「素材」見出し右クリックには「ファイルを追加」「フォルダを追加」「リネーム」を出し、作成先が折りたたまれていても自動展開するようにした（`internal/document/fileops.go`・`fileops.go`・`project_tree.go`）。左右分割は `a.ui.split` シグナルと動的スタイル関数（左ペイン幅・ディバイダ位置・値・検索ポップオーバー位置）でリサイズし、ドラッグ中・矢印キー・ダブルクリックが即時反映されるようにした（`reactive.go`・`split.go`・`app.go`・`panels.go`）。`TestMaterialsFolderCreateAndSet`・`TestMaterialsTreeRightClickAndFolderCreation`・`TestSplitPaneWidthUpdatesImmediately` と `.tmp/materials-split-20261217/` で確認。
+
+- キャンバスの縦書きカードで空カードのプレースホルダー「アイデアを書く…」が本文に混入して非編集時にも編集可能になり、消して入力すると半透明グレー表示になる不具合を修正。`internal/editor` に描画専用の `SetPlaceholder` と非対話表示 `DisplayView` を追加し、`canvas_vertical.go`・`canvas_board.go` で使用。`TestCanvasVerticalEmptyCardPlaceholder`・`TestPlaceholderAndDisplayView` と `.tmp/canvas-vertical-placeholder-20261216/` で確認。
+
+- 階層メニューは MyGo の PopoverMenu / PopoverMenuButton に統一。文章テンプレートの折りたたみ・展開時の右クリックも対象。TestEditorMenuAim・TestTextTemplateMenuAim と .tmp/menu-aim-20261216/ で確認。
+
+- 「設定 → 編集表示」に原稿用紙を含む5形式を集約。「フォントと行間」は別項目。Ctrl+P から使用中の形式を確認し、各形式への切替と詳細設定の表示ができる。TestEditingDisplayPalette と .tmp/editing-display-20261215/ で確認。
+
+- 用紙編集の操作バーをパネル共通のボタン、テーマ色、細い倍率スライダーに変更。TestPaperToolbarDocked と .tmp/paper-toolbar-20261215/ の docked.png、dark.png で確認。
+
+- codex/paper-editing で用紙編集の縦横2段組・段間指定、通常タブの倍率操作と横スクロールを追加。TestPaperColumnsAndPan・TestPaperToolbarDocked と .tmp/paper-columns-20261215/ で確認。
+
+- main の 57a195c から codex/paper-editing を作成。従来のページ表示を残し、通常タブの用紙編集を追加した。paper_settings.go・internal/editor/paper.go、TestPaperEditing・TestPaperSettings、PNG は .tmp/paper-20261215/。
 
 - プラグインパネルを複数同時に開けるようにした。初期位置は既存パネルとの重なりを抑える。TestOfficialIPC と .tmp/native-plugins-20261201/ipc-multi-saved-20261215.png で伏線管理と執筆セッションの併用を確認。
 
@@ -280,6 +300,18 @@
   - ページ送りは Tauri が滑らかにスクロールし、Go は用紙単位で即時に切り替える。
 
 ## 次の作業
+
+- Windows 実機で素材の一括移動後のリンクと取り消し、キャンバスの接続ポートの操作感を確認する。
+
+- 階層メニューの斜め移動は実機の高 DPI・タッチパッドでも操作感を確認する。
+
+- 編集表示のパレットは狭い実機で長いカスタム用紙情報の省略位置を確認する。
+
+- 用紙編集の操作バーは実機の高 DPI と狭い分割ペインで操作性を確認する。
+
+- 2段組の段境界での実機 IME と、複数ファイルの連続編集への表示操作の拡張を確認する。
+
+- 用紙編集の改ページ際で実機 IME を確認する。複数ファイルの連続編集は既存のページ送りのまま。出力設定との連動は別途検討する。
 
 - 狭い実機画面でプラグインを3枚以上並べたときの操作感を確認する。
 

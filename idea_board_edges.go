@@ -89,6 +89,72 @@ func canvasEdgeCurve(from, to document.CanvasCard, edge document.CanvasEdge) can
 	return canvasCurve{start, p1, p2, end, canvasPoint{(start.x + end.x) / 2, (start.y + end.y) / 2}}
 }
 
+func canvasPortCenter(card document.CanvasCard, side string) canvasPoint {
+	anchor, normal := canvasAnchor(card, side)
+	return canvasPoint{anchor.x + normal.x*4, anchor.y + normal.y*4}
+}
+
+func canvasDraftEdgeCurve(from document.CanvasCard, fromSide string, end canvasPoint) canvasCurve {
+	startAnchor, sn := canvasAnchor(from, fromSide)
+	start := canvasPoint{startAnchor.x + sn.x*6, startAnchor.y + sn.y*6}
+	distance := float32(math.Hypot(float64(end.x-start.x), float64(end.y-start.y)))
+	offset := max(36, min(140, distance*.4))
+	p1 := canvasPoint{start.x + sn.x*offset, start.y + sn.y*offset}
+	p2 := canvasPoint{end.x - (end.x-start.x)*.25, end.y - (end.y-start.y)*.25}
+	return canvasCurve{start, p1, p2, end, canvasPoint{(start.x + end.x) / 2, (start.y + end.y) / 2}}
+}
+
+// findConnectTarget resolves which card (and side) a dragged connection
+// endpoint snaps to: first checking nearby edge ports, then any card body
+// under the pointer.
+func findConnectTarget(cards []document.CanvasCard, hidden map[string]bool, fromID string, wp canvasPoint, portRadius float32) (toID, toSide string) {
+	sides := []string{"top", "right", "bottom", "left"}
+	bestDist := portRadius
+	for _, card := range cards {
+		if card.ID == fromID || hidden[card.ID] {
+			continue
+		}
+		for _, side := range sides {
+			c := canvasPortCenter(card, side)
+			d := float32(math.Hypot(float64(wp.x-c.x), float64(wp.y-c.y)))
+			if d <= bestDist {
+				bestDist = d
+				toID, toSide = card.ID, side
+			}
+		}
+	}
+	if toID != "" {
+		return toID, toSide
+	}
+	const margin = float32(8)
+	// Prefer non-group cards over background groups, topmost (later in slice) first.
+	for pass := 0; pass < 2; pass++ {
+		wantGroup := pass == 1
+		for i := len(cards) - 1; i >= 0; i-- {
+			card := cards[i]
+			if card.ID == fromID || hidden[card.ID] || (card.Type == "group") != wantGroup {
+				continue
+			}
+			w, h := canvasCardSize(card)
+			if wp.x < card.X-margin || wp.x > card.X+w+margin || wp.y < card.Y-margin || wp.y > card.Y+h+margin {
+				continue
+			}
+			bestSide := "left"
+			best := float32(math.Inf(1))
+			for _, side := range sides {
+				anchor, _ := canvasAnchor(card, side)
+				d := float32(math.Hypot(float64(wp.x-anchor.x), float64(wp.y-anchor.y)))
+				if d < best {
+					best = d
+					bestSide = side
+				}
+			}
+			return card.ID, bestSide
+		}
+	}
+	return "", ""
+}
+
 // at returns the curve's point at t.
 func (k canvasCurve) at(t float32) canvasPoint {
 	u := 1 - t
