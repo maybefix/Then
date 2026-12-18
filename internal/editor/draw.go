@@ -320,6 +320,9 @@ func (e *Editor) draw(p *ui.Painter, bounds ui.Rect, focused bool, theme *ui.The
 	if m := e.manuscript; m != nil && m.Boundaries && !g.Paged {
 		e.drawPageEnds(p, bounds, first, end, m, accent.Alpha(.62))
 	}
+	if snapshot.Len() == 0 {
+		e.drawPlaceholder(p, bounds, theme)
+	}
 	if focused {
 		col, row := e.caret()
 		if col >= first && col < end {
@@ -331,6 +334,37 @@ func (e *Editor) draw(p *ui.Painter, bounds ui.Rect, focused bool, theme *ui.The
 	}
 	e.stats.Draw, e.stats.DrawOK = start.Elapsed()
 	e.stats.DrawCells = count
+}
+
+func (e *Editor) drawPlaceholder(p *ui.Painter, bounds ui.Rect, theme *ui.Theme) {
+	if e.placeholder == "" || e.marked != nil {
+		return
+	}
+	g := e.geometry
+	g.Layout = nil
+	rows := max(1, g.Rows())
+	size := e.glyphs.font.Size
+	color := theme.TextMuted
+	col, row := 0, 0
+	for _, r := range e.placeholder {
+		if r == '\n' {
+			col++
+			row = 0
+			continue
+		}
+		if row >= rows {
+			col++
+			row = 0
+		}
+		if ch := string(r); strings.TrimSpace(ch) != "" {
+			rect := g.Cell(col, row)
+			rect.X += bounds.X
+			rect.Y += bounds.Y
+			glyph := e.glyphs.get(ch)
+			drawGlyph(p, glyph, size, rect.X+rect.W/2, rect.Y+(rect.H-size)/2, color)
+		}
+		row++
+	}
 }
 
 // drawManuscriptCells is the manuscript grid of one line (Then's

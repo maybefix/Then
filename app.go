@@ -606,7 +606,7 @@ func (a *application) view() {
 						case 2:
 							a.continuousView(sz.Width)
 						case 4:
-							a.documentPanes(ck.tab, sz.Width)
+							a.documentPanes(ck.tab, 0, true)
 						case 5:
 							ui.Dynamic(func() {
 								_ = a.ui.screen.Get()
@@ -723,9 +723,7 @@ func (a *application) view() {
 							colors := a.palette
 							renderDocumentOrHome := func(inset float32) {
 								if ck.mode == 4 && ck.tab != nil {
-									_, _, _, width := a.peekStageSize()
-									cw := max(0, width-inset)
-									a.documentPanes(ck.tab, cw)
+									a.documentPanes(ck.tab, inset, false)
 								} else if ck.mode == 5 && a.project != nil {
 									ui.Dynamic(func() {
 										_ = a.ui.screen.Get()

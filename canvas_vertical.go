@@ -16,6 +16,8 @@ type canvasCardEditor struct {
 	used       bool
 }
 
+const canvasCardPlaceholder = "アイデアを書く…"
+
 func (v *canvasViewState) cardEditor(id, text, font string) *canvasCardEditor {
 	if v.cardEditors == nil {
 		v.cardEditors = map[string]*canvasCardEditor{}
@@ -25,6 +27,7 @@ func (v *canvasViewState) cardEditor(id, text, font string) *canvasCardEditor {
 		ce = &canvasCardEditor{editor: editor.New(text, font, 14), text: text, font: font}
 		ce.editor.SetPassive(true)
 		ce.editor.SetTransparentBackground(true)
+		ce.editor.SetPlaceholder(canvasCardPlaceholder)
 		// The card's own 12 DIPs pad it, so the text starts at the edge.
 		ce.editor.SetViewOptions(editor.ViewOptions{LineHeight: 1.55, Measure: 1, BlockInset: .01})
 		v.cardEditors[id] = ce
@@ -50,19 +53,26 @@ func (v *canvasViewState) pruneCardEditors() {
 	}
 }
 
-// canvasVerticalText shows the text of a vertical card. Unless the card is
-// being edited, a shield over the text leaves presses to the card, so it is
-// selected and dragged as a horizontal card is.
-func (a *application) canvasVerticalText(id, text, font string, placeholder, editing bool) *canvasCardEditor {
+// canvasVerticalText shows the text of a vertical card. Outside edit mode,
+// DisplayView renders the typeset text non-interactively so presses, drags,
+// and double-clicks go to the card just as they do on a horizontal card.
+func (a *application) canvasVerticalText(id, text, font string, editing bool) *canvasCardEditor {
 	ce := a.home.view.cardEditor(id, text, font)
+	if !editing {
+		ce.editor.OnChange = nil
+		if ce.editor.Text().String() != text {
+			ce.editor.Load(text)
+		}
+	}
 	area := ui.Box().Key("vertical text").Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
-	if placeholder {
-		area.Style(s.Opacity(float32(.62)))
+	if !editing {
+		area.PassThrough(true)
 	}
 	area.Children(func() {
-		ce.editor.View(false)
-		if !editing {
-			ui.Box().Key("shield").Style(s.Position(s.Absolute), s.Width(s.Fill), s.Height(s.Fill))
+		if editing {
+			ce.editor.View(false)
+		} else {
+			ce.editor.DisplayView()
 		}
 	})
 	return ce

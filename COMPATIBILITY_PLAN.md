@@ -1,5 +1,9 @@
 # Then Go版の全面互換計画
 
+## 素材とキャンバスの操作（2026年12月18日）
+
+Go 版では素材の取り込みと作品間の移動・コピーをツリーから行える。キャンバスでは「送る」メニューと四辺の接続ポートに操作を分けた。TestMaterialsImportAndEntryTransfer と TestCanvasSendMenuAndPortDragConnect が対象。今回の統合では固定版 Tauri との実機比較は行っていない。
+
 ## 階層メニューのポインター移動（2026年12月16日）
 
 固定版 6b8766b の EditorContextMenu.tsx は hoverGroup と deferPointerChange を使用。Go 版は MyGo v1.0.0-beta.4 の ui/menu.go にある towardSubmenu と menuAimGrace を利用する。直前のポインター位置と子メニューの手前の両角から移動方向を判断し、隣の項目で停止した場合は最後の移動から300 msで切り替える。範囲外への移動とクリックは即時に反映する。

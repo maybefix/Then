@@ -2,6 +2,8 @@
 
 Then は、縦書きと横書きで原稿を書ける執筆アプリです。タイプライタースクロールで入力している行を画面の一定位置に保ちながら、原稿、アイデア、資料を一つの作品フォルダーで管理できます。
 
+[はじめての Then（PDF）](Then-Quickstart.pdf) では、原稿の作成から編集、保存までを紹介します。
+
 ## ダウンロード
 
 Windows x64 向けのインストーラー（EXE）は GitHub Releases から入手できます。0.8.1 からは、設定の「Then について」で使用中のバージョンと更新の有無を確認できます。 [最新のリリース](https://github.com/maybefix/Then/releases/latest) · [クイックスタート](docs/QUICKSTART.md) · [配布とインストール](DISTRIBUTION.md)

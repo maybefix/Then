@@ -123,32 +123,56 @@ func (a *application) projectTreeSection(path, title, icon string, entries []tre
 	tab *manuscriptTab, disabled bool) {
 	colors := a.workspacePanelColors()
 	expanded := !a.collapsedFolders[path]
-	var header ui.Element
-	if path == "" {
-		header = ui.Row().Key(title)
-	} else {
-		header = ui.ButtonBase().Key(title).Role(ui.RoleTreeItem).Level(1).Label(title).Expanded(expanded).
-			Disabled(disabled).FocusRingOffset(-2).OnClick(func() {
-			if a.handleCorkboardFolderClick(path) {
-				return
-			}
-			a.toggleFolder(path)
-		})
-	}
-	header.Style(
+	header := ui.Row().Key(title).Style(
 		s.Width(s.Fill), s.Height(26), s.NoShrink(true), s.Margin(10, 0, 4),
 		s.Padding(0, 12, 0, 12), s.Gap(5), s.Align(s.Center), s.Justify(s.Start),
-	).Children(func() {
-		panelIcon(icon, 14, colors.secondary)
-		ui.Text(title).Style(s.FontSize(12), s.FontWeight(690), s.TextColor(s.Palette.Text), s.SingleLine(true), s.Grow(1)).Role(ui.RoleNone)
-		if path != "" && a.treeData.indexed {
+	)
+	if !disabled {
+		if path != "" {
+			header.ContextMenu(func(m *ui.Menu) { a.sectionMenu(m, path) })
+			a.treeFolderDrop(header, path)
+		} else if title == "素材" {
+			header.ContextMenu(func(m *ui.Menu) { a.emptyMaterialsSectionMenu(m) })
+		}
+	}
+	header.Children(func() {
+		if path == "" {
+			ui.Row().Role(ui.RoleTreeItem).Level(1).Label(title).Style(
+				s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Gap(5), s.Align(s.Center), s.Justify(s.Start),
+			).Children(func() {
+				panelIcon(icon, 14, colors.secondary)
+				ui.Text(title).Style(s.FontSize(12), s.FontWeight(690), s.TextColor(s.Palette.Text), s.SingleLine(true), s.Grow(1)).Role(ui.RoleNone)
+			})
+			if title == "素材" {
+				ui.ButtonBase().Key("create materials folder").Role(ui.RoleButton).Label("素材フォルダを作る").
+					Disabled(disabled).FocusRingOffset(-2).
+					Style(
+						s.Height(20), s.NoShrink(true), s.Padding(0, 7), s.Radius(4),
+						s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+						s.Align(s.Center), s.Justify(s.Center),
+						styleHoverPressed(s.Background(colors.strong)),
+					).Children(func() {
+					ui.Text("素材フォルダを作る").Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true)).Role(ui.RoleNone)
+				}).OnClick(a.askCreateMaterialsFolder)
+			}
+			return
+		}
+		ui.ButtonBase().Key("toggle").Role(ui.RoleTreeItem).Level(1).Label(title).Expanded(expanded).
+			Disabled(disabled).FocusRingOffset(-2).
+			Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Gap(5), s.Align(s.Center), s.Justify(s.Start)).
+			OnClick(func() {
+				if a.handleCorkboardFolderClick(path) {
+					return
+				}
+				a.toggleFolder(path)
+			}).Children(func() {
+			panelIcon(icon, 14, colors.secondary)
+			ui.Text(title).Style(s.FontSize(12), s.FontWeight(690), s.TextColor(s.Palette.Text), s.SingleLine(true), s.Grow(1)).Role(ui.RoleNone)
+		})
+		if a.treeData.indexed {
 			treeCount(count)
 		}
 	})
-	if path != "" && !disabled {
-		header.ContextMenu(func(m *ui.Menu) { a.sectionMenu(m, path) })
-		a.treeFolderDrop(header, path)
-	}
 	if !expanded {
 		return
 	}
@@ -397,6 +421,7 @@ func (a *application) projectTreeRows(entries []treeRow, depth int, tab *manuscr
 			})
 			if !disabled {
 				if data.reference {
+					row.ContextMenu(func(m *ui.Menu) { a.referenceMenu(m, entry) })
 					row.Drag(treeDrag{path: entry.Path, paths: []string{entry.Path}, reference: true})
 					a.dragToDetachedCanvas(row)
 				} else {

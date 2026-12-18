@@ -84,6 +84,7 @@ type Editor struct {
 	links                editorLinks
 	linePress            linkPress
 	notice               string // a toast for the app, see TakeNotice
+	placeholder          string
 	notationRequest      *NotationRequest
 	tidyRequest          *TidyRequest
 	pluginMenuItems      []PluginMenuItem
@@ -280,6 +281,17 @@ func (e *Editor) GainedFocus() bool { return e.gainedFocus }
 // SetPassive keeps a newly shown editor from taking the focus (the other
 // pane of a split, Tauri's focusOnMount={false}).
 func (e *Editor) SetPassive(passive bool) { e.passive = passive }
+
+// SetPlaceholder sets muted placeholder text drawn when the document is empty
+// and no IME composition is active. The placeholder is purely visual and never
+// enters the document text.
+func (e *Editor) SetPlaceholder(text string) {
+	if e.placeholder == text {
+		return
+	}
+	e.placeholder = text
+	e.repaint()
+}
 
 // SelectedText is the selected text.
 func (e *Editor) SelectedText() string {
@@ -771,6 +783,33 @@ func (e *Editor) View(disabled bool) {
 
 func (e *Editor) ViewBound(disabled func() bool) {
 	e.view(false, disabled)
+}
+
+// DisplayView renders the editor's typeset text without focus, pointer, key,
+// scroll, drop, or context-menu handling so an enclosing control (such as a
+// canvas card outside edit mode) receives all interaction.
+func (e *Editor) DisplayView() {
+	e.ensureSignals()
+	e.ctx = ui.Current()
+	e.hadFocus = false
+	e.focusRequested = false
+	attrs := []s.Attr{s.Grow(1), s.Overflow(s.Clip), s.MinWidth(0), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill)}
+	if !e.transparentBg {
+		attrs = append(attrs, s.Background(s.Palette.Surface))
+	}
+	ui.Box().
+		PassThrough(true).
+		Role(ui.RoleNone).
+		Style(attrs...).
+		Ref(&e.canvas).
+		Draw(func(p *ui.Painter, bounds ui.Rect) {
+			e.paneWidth, e.paneHeight = bounds.W, bounds.H
+			e.resize(bounds.W, bounds.H)
+			theme := p.Theme()
+			p.Clip(bounds, 0, func() {
+				e.draw(p, bounds, false, theme)
+			})
+		})
 }
 
 func (e *Editor) view(staticDisabled bool, disabled func() bool) {

@@ -700,11 +700,17 @@ func (a *application) panelLayer(tab *manuscriptTab, dock dockLayout, width, hei
 		return a.quickFindOpen && tab != nil
 	}, func() {
 		liveQuickFind := func() (popoverWidth, right float32) {
+			_ = a.ui.split.Get()
 			_, _, ld, cw := a.currentStageSize()
 			popoverWidth, right = min(452, max(0, cw-28)), ld.rightPush+14
 			if a.splitActive() {
+				inset := float32(0)
+				if a.palette.floatingCard && !a.focusMode && !a.palette.def.glass {
+					inset = 16
+				}
+				_, activeInset, activeWidth := a.splitPaneMetrics(max(0, cw-inset))
 				// Inside the active pane, as Tauri's .editorFrame[data-split] .editorFindPopover.
-				popoverWidth, right = min(452, max(0, a.activePaneWidth-16)), ld.rightPush+a.activePaneInset+8
+				popoverWidth, right = min(452, max(0, activeWidth-16)), ld.rightPush+activeInset+8
 			}
 			return popoverWidth, right
 		}
@@ -884,9 +890,7 @@ func (a *application) floatingPanel(panel *panelWindow, dock dockLayout, title, 
 		}
 	case a.palette.sidebarGrad != nil:
 		boxAttrs = append(boxAttrs, ui.GradientFill(*a.palette.sidebarGrad))
-	case a.palette.defaultFolio && isDocked && a.palette.def.sidebarBg != "":
-		boxAttrs = append(boxAttrs, s.Background(s.Hex(a.palette.def.sidebarBg)))
-	case a.palette.def.tui && (!a.palette.def.dark || a.palette.def.tuiFrame):
+	case a.palette.def.sidebarBg != "":
 		boxAttrs = append(boxAttrs, s.Background(s.Hex(a.palette.def.sidebarBg)))
 	default:
 		boxAttrs = append(boxAttrs, s.Background(s.Palette.Background))
@@ -918,8 +922,6 @@ func (a *application) floatingPanel(panel *panelWindow, dock dockLayout, title, 
 	} else if dockCard {
 		if !dockPushed {
 			applyThemeShadow(box, a.palette.def.shadowPopover)
-		} else {
-			applyThemeShadow(box, a.palette.def.shadowCard)
 		}
 	} else if isDocked {
 		if !dockPushed {
@@ -980,7 +982,7 @@ func (a *application) floatingPanel(panel *panelWindow, dock dockLayout, title, 
 			icon = "textTemplate"
 		}
 		if panel == &a.panels.outline {
-			headerHeight, headerBackground, separator = 35, s.Palette.Background, 0
+			headerHeight, headerBackground, separator = 35, s.Transparent, 0
 		}
 		if a.palette.defaultFolio && isDocked {
 			headerBackground = s.Transparent
