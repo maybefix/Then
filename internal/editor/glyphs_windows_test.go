@@ -323,7 +323,7 @@ func TestVerticalFullwidthEqualsOrientation(t *testing.T) {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		sample := "前文\n＝＝＝\nジャン゠バルジャン\n後文"
+		sample := "文：；！？\n＜＞｜￣\n〝文〟〰\n─━│–\n前文\n＝＝＝\nジャン゠バルジャン\n後文"
 		for _, mode := range []struct {
 			name       string
 			horizontal bool
@@ -363,4 +363,21 @@ func inkBoundsThreshold(pixels image.Image, rect image.Rectangle, threshold uint
 		}
 	}
 	return bounds
+}
+
+func TestVerticalSymbolOrientation(t *testing.T) {
+	for _, family := range []string{platform.DefaultFont(), "MS Mincho", "Yu Gothic"} {
+		e := New("文：；", family, 40)
+		newTester(e).Image()
+		for _, r := range "：；＜＞━│┌" {
+			if e.glyphs.get(string(r)).placement != sideways || e.tcyGlyphs[tcyText].get(string(r)).placement != upright {
+				t.Errorf("%s %c orientation", family, r)
+			}
+		}
+		for _, r := range "｜￣〝〞〟〰｢｣‐‑‒–‗․‹›‾⁅⁆" {
+			if fallbackFor(r) != sideways {
+				t.Errorf("%c fallback", r)
+			}
+		}
+	}
 }

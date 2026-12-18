@@ -22,7 +22,7 @@ const (
 
 // These glyphs can have different punctuation shapes or kana positioning in
 // vertical composition. Body text keeps its ordinary upright glyphs.
-const verticalForms = "ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶｧｨｩｪｫｯｬｭｮ！？：；・々〻"
+const verticalForms = "ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶｧｨｩｪｫｯｬｭｮ！？・々〻"
 
 type glyph struct {
 	shaped    []ui.Glyph
@@ -67,12 +67,13 @@ func (c *glyphCache) get(text string) glyph {
 	return g
 }
 
-// isRotatedVertical reports non-narrow characters whose UAX #50
-// Vertical_Orientation property is R (rotated 90 degrees clockwise under
-// CSS text-orientation: mixed, without applying OpenType vert).
+// isRotatedVertical bypasses OpenType vert for marks that must rotate.
 func isRotatedVertical(r rune) bool {
+	// Force rotation even for fonts with upright colon and semicolon forms.
+	if strings.ContainsRune("：；＜＞", r) || (0x2500 <= r && r <= 0x257F) {
+		return true
+	}
 	return (0x2190 <= r && r <= 0x21FF) || // Arrows (← ↑ → ↓ ↔ ⇒ ⇔ ...)
-		r == '─' || // Box Drawings Light Horizontal (U+2500)
 		r == 0x2794 || (0x2798 <= r && r <= 0x27AF) || (0x27B1 <= r && r <= 0x27BE) || // Dingbats arrows
 		(0x27F0 <= r && r <= 0x27FF) || // Supplemental Arrows-A
 		(0x2900 <= r && r <= 0x297F) || // Supplemental Arrows-B
@@ -88,7 +89,7 @@ func fallbackFor(r rune) glyphPlacement {
 		return cornerRing
 	case r == '．':
 		return cornerDot
-	case strings.ContainsRune("「」『』（）《》〈〉【】〔〕〖〗〘〙〚〛｛｝［］｟｠()[]{}—―…‥〜～ー－＿ｰ“”‘’＝゠", r):
+	case strings.ContainsRune("「」『』（）《》〈〉【】〔〕〖〗〘〙〚〛｛｝［］｟｠()[]{}—―…‥〜～ー－＿ｰ“”‘’＝゠｜￣〝〞〟〰｢｣‐‑‒–‗․‹›‾⁅⁆", r):
 		return sideways
 	default:
 		return upright

@@ -1,5 +1,9 @@
 # Then Go版の全面互換計画
 
+## 2026-12-19 縦書き記号
+
+固定版 6b8766b の manuscriptLayout.ts と canvas.css の mixed をコードで確認。Windows ICU の縦向き属性を参考に不等号、罫線、引用符、ダッシュ類の処理を補った。全角コロンとセミコロンはフォントによる差を避けて常に回転するため、ブラウザーの縦字形とは異なる場合がある。全 Unicode の自動判定と実機比較は未実施。
+
 ## 素材とキャンバスの操作（2026年12月18日）
 
 Go 版では素材の取り込みと作品間の移動・コピーをツリーから行える。キャンバスでは「送る」メニューと四辺の接続ポートに操作を分けた。TestMaterialsImportAndEntryTransfer と TestCanvasSendMenuAndPortDragConnect が対象。今回の統合では固定版 Tauri との実機比較は行っていない。
