@@ -17,6 +17,7 @@ func TestTabSwitchRetainsStrip(t *testing.T) {
 	measure := func(count int) int {
 		t.Helper()
 		a := &application{theme: "promise-light", settings: defaultWritingSettings()}
+		a.state.setSetting("documentTabsDisplayMode", tabsDisplayAlways)
 		for i := range count {
 			a.addTab("灯台。", document.File{Path: fmt.Sprintf("原稿%d.md", i)})
 		}
@@ -46,6 +47,7 @@ func TestSelectedTabOnColoredHeader(t *testing.T) {
 	for _, id := range []string{"promise-light", "promise-dark", "workbench-light", "air-light"} {
 		t.Run(id, func(t *testing.T) {
 			a := &application{theme: id, settings: defaultWritingSettings()}
+			a.state.setSetting("documentTabsDisplayMode", tabsDisplayAlways)
 			a.addTab("港。", document.File{Path: "岬.md"})
 			tab := a.addTab("灯台。", document.File{Path: "灯台の朝.md"})
 			v := ui.NewTester(a.view, 1050, 640)

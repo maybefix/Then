@@ -254,6 +254,7 @@ type application struct {
 	settingsTab                                 int
 	busy, allowClose                            bool
 	status                                      string
+	showTitleTabs                               bool
 	breadcrumb                                  breadcrumbState
 	home                                        scopeHomeState
 	corkboard                                   corkboardState
@@ -425,6 +426,9 @@ func (a *application) stageSizeFor(sz ui.Size) (width, areaHeight float32, dock 
 	headerHeight := float32(topbarHeight) + tabsHeight
 	if showTabs && !hoverTabs {
 		headerHeight = a.pinnedHeight(tabsHeight) + breadcrumbBarHeight
+		if a.documentTabsDisplayMode() == tabsDisplayToggle {
+			headerHeight = a.pinnedHeight(tabsHeight) + max(breadcrumbBarHeight, tabsHeight)
+		}
 	}
 	width = sz.Width
 	areaHeight = max(0, sz.Height-headerHeight-a.footerHeight())
@@ -621,20 +625,22 @@ func (a *application) view() {
 			}
 
 			type headerKey struct {
-				pinned, backdrop, acrylic bool
-				theme, font               string
-				height                    float32
-				caption                   ui.TitleBar
+				pinned, backdrop, acrylic, toggle, expanded bool
+				theme, font                                 string
+				height                                      float32
+				caption                                     ui.TitleBar
 			}
 			ui.DynamicOn(func() headerKey {
 				_ = a.ui.app.Get()
 				_ = c.Vibrancy().Get()
 				showTabs, hoverTabs, _ := a.showTabsInWriteMode()
 				pinned := showTabs && !hoverTabs && !sk.exportStudio && !sk.checkpointStudio && !sk.pluginScreen
-				return headerKey{pinned, a.palette.backdrop, a.palette.acrylicOn(), a.palette.def.id, a.uiFontFamily(), a.documentTabsHeight(), c.TitleBar().Get()}
+				return headerKey{pinned, a.palette.backdrop, a.palette.acrylicOn(), a.documentTabsDisplayMode() == tabsDisplayToggle, a.showTitleTabs, a.palette.def.id, a.uiFontFamily(), a.documentTabsHeight(), c.TitleBar().Get()}
 			}, func(k headerKey) {
 				a.topbar(k.pinned, k.caption)
-				if k.pinned {
+				if k.pinned && k.toggle && k.expanded {
+					a.tabbar(a.palette.tabs, false, false)
+				} else if k.pinned {
 					a.workspaceBreadcrumbBar()
 				}
 			})
@@ -1021,7 +1027,9 @@ func (a *application) topbar(pinnedTabs bool, title ui.TitleBar) {
 				chromeButton("menu", "ファイルメニュー", 24, 24, a.busy).
 					Disabled(func() bool { _ = a.ui.app.Get(); return a.busy }).
 					PopoverMenuButton(a.fileMenu)
-				if pinnedTabs {
+				if pinnedTabs && a.documentTabsDisplayMode() == tabsDisplayToggle {
+					a.documentTitle()
+				} else if pinnedTabs {
 					a.tabbar(pal.tabs, false, true)
 				} else {
 					a.reactiveBreadcrumbs(title.Left+title.Right, false)
@@ -1125,6 +1133,39 @@ func (a *application) fileMenu(m *ui.Menu) {
 	})
 }
 
+func (a *application) documentTitle() {
+	ui.Row().Style(style.Grow(1), style.MinWidth(0), style.Justify(style.Center), style.Align(style.Center)).DragWindow().Children(func() {
+		ui.Dynamic(func() {
+			_ = a.ui.tabs.Get()
+			label, chevron := "タブを表示", writingIcons["chevronDown"]
+			if a.showTitleTabs {
+				label, chevron = "パンくずを表示", canvasGlyphs["chevronUp"]
+			}
+			name := "Then"
+			if a.active != nil {
+				name = a.active.name()
+			}
+			ui.ButtonBase().Role(ui.RoleButton).Label(label).Tooltip(name+" — "+label).Style(style.MaxWidth(320), style.MinWidth(0), style.Shrink(1), style.Height(26), style.Align(style.Center), style.Padding(0, 8), style.Gap(7), style.Radius(5), style.Hover(style.Background(style.Palette.SurfaceHover))).OnClick(func() {
+				a.showTitleTabs = !a.showTitleTabs
+				if a.showTitleTabs {
+					a.revealTab = a.active
+				}
+				a.bumpApp()
+			}).Children(func() {
+				ui.Text(name).Style(style.FontSize(12), style.MinWidth(0), style.Shrink(1), style.SingleLine(true), style.Ellipsis("…"), style.TextColor(style.Palette.Text))
+				if n := len(a.visibleTabs()) - 1; n > 0 {
+					ui.Text(fmt.Sprintf("+%d", n)).Style(style.NoShrink(true), style.FontSize(11), style.TextColor(style.Palette.TextMuted))
+				}
+				ui.Icon(chevron).Style(style.Width(13), style.Height(13), style.NoShrink(true), style.TextColor(style.Palette.TextMuted))
+			})
+		})
+	})
+	chromeButton("plus", "新しいタブ", 24, 24, a.busy).Disabled(func() bool { _ = a.ui.tabs.Get(); return a.busy }).OnClick(func() {
+		a.showTitleTabs = true
+		a.addTab("", document.File{})
+		a.bumpApp()
+	})
+}
 func (a *application) hoverTabbar(background style.Color) {
 	// A 6 DIP trigger strip expands into the full tab bar over the writing area while hovered or
 	// focused, staying beneath modals.
@@ -1157,6 +1198,9 @@ func (a *application) hoverTabbar(background style.Color) {
 
 func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 	barH := a.documentTabsHeight()
+	if !overlay && !inHeader {
+		barH = max(breadcrumbBarHeight, barH)
+	}
 	pal := a.palette
 	roundedTabs := a.palette.floatingCard && !a.focusMode && !overlay
 	// Default (light) and Fluent join the selected tab to the breadcrumb surface below.
@@ -1444,6 +1488,9 @@ func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 				})
 			})
 		})
+		if !overlay && !inHeader {
+			return
+		}
 		plusH := min(float32(26), max(18, innerH-4))
 		plusBtn := chromeButton("plus", "新しいタブ", 34, plusH, a.busy).Disabled(func() bool { _ = a.ui.tabs.Get(); return a.busy })
 		if roundedTabs {

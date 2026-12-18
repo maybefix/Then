@@ -157,3 +157,31 @@ func TestPanelTaskbarLabelModes(t *testing.T) {
 		t.Fatal("icon-only switch did not restore the panel")
 	}
 }
+
+func TestTitleNavigation(t *testing.T) {
+	fx := newSessionFixture(t)
+	h := startSessionWithTabs(t, portalModes[0], fx, tabsDisplayToggle)
+	h.view.Resize(1100, 680)
+	h.open(fx.third)
+	h.settle()
+	before := h.box("縦書き本文")
+	h.box("パンくず")
+	saveAppearancePNG(t, h.view, "title-crumbs.png")
+	h.click("タブを表示")
+	h.settle()
+	if _, ok := h.view.AccessByRole(ui.RoleTab, h.app.active.name()); !ok {
+		t.Fatal("active tab missing")
+	}
+	if after := h.box("縦書き本文"); after.Y != before.Y {
+		t.Fatal("editor moved")
+	}
+	saveAppearancePNG(t, h.view, "title-tabs.png")
+	h.click("パンくずを表示")
+	h.box("パンくず")
+	h.view.Resize(480, 460)
+	h.settle()
+	h.click("新しいタブ")
+	h.settle()
+	h.box("パンくずを表示")
+	saveAppearancePNG(t, h.view, "title-small.png")
+}

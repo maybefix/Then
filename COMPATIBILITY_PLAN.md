@@ -1338,3 +1338,8 @@ MyGo Tester で、別タブで離す・操作を取り消す・背景タブを�
 ## 脚注と側注（2026年12月12日）
 
 固定版 `6b8766b` に脚注記法はなく、Go 独自の機能として追加した。脚注のない原稿では、投稿用テキスト・DOCX・Vivliostyle HTML の出力が固定版とバイト単位で一致することを既存の照合テストで確かめた。記法の解析・採番は `internal/notation/footnotes_test.go`、組版は `internal/vertical/footnotes_test.go`、側注の編集は `internal/editor/sidenote_windows_test.go`・`sidenote_app_windows_test.go`、出力は `internal/export/footnotes_test.go` で確かめた。PNG は `.tmp/sidenote-20261212/` と `.tmp/vivliostyle-footnotes-20261212/`。Windows 実機での側注の日本語 IME と WebView2 からの PDF 出力は未確認。
+
+
+## 2026年12月19日　ファイル名による表示切り替え
+
+固定版の常時表示・ホバー表示を残し、添付HTMLに合わせてファイル名でパンくずとタブを切り替える方式を追加した。配色とタブの操作はPR #93の実装を使用。TestTitleNavigation で往復操作、新規タブ、本文の位置を検証する。通常幅と幅480の描画を確認。OSのタイトルバーのドラッグは実機確認が残る。
