@@ -326,6 +326,7 @@ func (a *application) showPanelTaskbarLabels() bool {
 }
 
 const (
+	tabsDisplayToggle = "toggle"
 	tabsDisplayAlways = "always"
 	tabsDisplayHover  = "hover"
 )
@@ -381,7 +382,7 @@ func (a *application) fileSettings() {
 			a.state.setSettingBool("showDocumentTabs", showTabsSig.Peek())
 			a.bumpApp()
 		})
-		ui.Text("開いている文書をパンくずの下に表示します").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.Padding(0, 0, 0, 26))
+		ui.Text("開いている文書をタブで切り替えます").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.Padding(0, 0, 0, 26))
 	})
 	tabsDisabled := func() bool { return !showTabsSig.Get() }
 	tabIconsSig := ui.NewSignal(a.showDocumentTabIcons())
@@ -391,15 +392,22 @@ func (a *application) fileSettings() {
 	})
 	ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 		const alwaysLabel, hoverLabel = "常に表示", "上端にカーソルを寄せたときだけ表示"
+		const toggleLabel = "ファイル名で切り替え"
 		displayMode := alwaysLabel
+		if a.documentTabsDisplayMode() == tabsDisplayToggle {
+			displayMode = toggleLabel
+		}
 		if a.documentTabsDisplayMode() == tabsDisplayHover {
 			displayMode = hoverLabel
 		}
 		displayModeSig := ui.NewSignal(displayMode)
 		ui.Text("タブバーの表示方法").Style(style.Width(136))
-		ui.Select(displayModeSig, []string{alwaysLabel, hoverLabel}).Style(style.Grow(1), style.MinWidth(0)).
+		ui.Select(displayModeSig, []string{toggleLabel, alwaysLabel, hoverLabel}).Style(style.Grow(1), style.MinWidth(0)).
 			Label("タブバーの表示方法").Disabled(tabsDisabled).OnChange(func() {
 			value := tabsDisplayAlways
+			if displayModeSig.Peek() == toggleLabel {
+				value = tabsDisplayToggle
+			}
 			if displayModeSig.Peek() == hoverLabel {
 				value = tabsDisplayHover
 			}
@@ -477,11 +485,14 @@ func (a *application) showDocumentTabs() bool {
 	return a.state.settingBool("showDocumentTabs", true)
 }
 
-// documentTabsDisplayMode is Then's documentTabsDisplayMode ("always" or "hover").
+// documentTabsDisplayMode is Then's documentTabsDisplayMode ("toggle", "always" or "hover").
 func (a *application) documentTabsDisplayMode() string {
+	if _, ok := a.state.settings["documentTabsDisplayMode"]; !ok {
+		return tabsDisplayToggle
+	}
 	var mode string
 	if raw, ok := a.state.settings["documentTabsDisplayMode"]; ok && json.Unmarshal(raw, &mode) == nil &&
-		(mode == tabsDisplayHover || mode == tabsDisplayAlways) {
+		(mode == tabsDisplayToggle || mode == tabsDisplayHover || mode == tabsDisplayAlways) {
 		return mode
 	}
 	return tabsDisplayAlways

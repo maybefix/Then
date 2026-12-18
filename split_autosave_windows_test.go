@@ -22,8 +22,13 @@ import (
 // startSessionWork opens the sample work directly, as a restart would.
 func startSessionWork(t *testing.T, mode portalMode, fx sessionFixture) *portalHarness {
 	t.Helper()
+	// Existing session tests operate on the always-visible tab strip.
+	return startSessionWithTabs(t, mode, fx, tabsDisplayAlways)
+}
+func startSessionWithTabs(t *testing.T, mode portalMode, fx sessionFixture, display string) *portalHarness {
+	t.Helper()
 	data, _ := json.Marshal(map[string]any{"lastWorkspacePath": fx.work, "lastFilePath": fx.first,
-		"recentWorkspaces": []workspaceRecord{fx.record()}, "settings": map[string]any{"skipStartupPortal": true}})
+		"recentWorkspaces": []workspaceRecord{fx.record()}, "settings": map[string]any{"skipStartupPortal": true, "documentTabsDisplayMode": display}})
 	writeSessionState(t, fx, string(data))
 	h := newSessionHarness(t, mode, fx)
 	if h.app.portalOpen() || h.app.active == nil || h.app.active.file.Path != fx.first {

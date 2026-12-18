@@ -63,7 +63,7 @@ func TestWritingViewRoundTrip(t *testing.T) {
 			if app.palette.floatingCard {
 				inset = dockCardGap + app.palette.cardBorderWidth
 			}
-			headerHeight := float32(tabbarHeight + breadcrumbBarHeight)
+			headerHeight := float32(2 * tabbarHeight) // Title and switchable navigation rows.
 			stageHeight := float32(mode.height-workspaceFooterHeight) - headerHeight
 			if body, ok := view.Find("縦書き本文"); !ok || body.X != inset || body.Y != headerHeight+inset ||
 				body.W != float32(mode.width)-2*inset || body.H != stageHeight-10-2*inset {

@@ -157,3 +157,60 @@ func TestPanelTaskbarLabelModes(t *testing.T) {
 		t.Fatal("icon-only switch did not restore the panel")
 	}
 }
+
+func TestTitleNavigation(t *testing.T) {
+	fx := newSessionFixture(t)
+	h := startSessionWithTabs(t, portalModes[0], fx, tabsDisplayToggle)
+	h.view.Resize(1100, 680)
+	h.open(fx.third)
+	h.settle()
+	before := h.box("縦書き本文")
+	h.box("パンくず")
+	saveAppearancePNG(t, h.view, "title-crumbs.png")
+	h.click("タブを表示")
+	h.settle()
+	if _, ok := h.view.AccessByRole(ui.RoleTab, h.app.active.name()); !ok {
+		t.Fatal("active tab missing")
+	}
+	if after := h.box("縦書き本文"); after.Y != before.Y {
+		t.Fatal("editor moved")
+	}
+	saveAppearancePNG(t, h.view, "title-tabs.png")
+	h.click("パンくずを表示")
+	h.box("パンくず")
+	h.view.Resize(480, 460)
+	h.settle()
+	h.click("新しいタブ")
+	h.settle()
+	h.box("パンくずを表示")
+	saveAppearancePNG(t, h.view, "title-small.png")
+}
+
+func TestTitleTabsJoinWorkspace(t *testing.T) {
+	for _, theme := range []string{"default", "fluent-light", "fluent-dark"} {
+		t.Run(theme, func(t *testing.T) {
+			fx := newSessionFixture(t)
+			h := startSessionWithTabs(t, portalModes[0], fx, tabsDisplayToggle)
+			h.view.Resize(980, 540)
+			h.open(fx.third)
+			h.app.theme = theme
+			h.app.refreshUI()
+			h.settle()
+			h.click("タブを表示")
+			h.settle()
+			saveAppearancePNG(t, h.view, "title-"+theme+".png")
+			tab, ok := h.view.AccessByRole(ui.RoleTab, h.app.active.name())
+			if !ok {
+				t.Fatal("missing active tab")
+			}
+			img := h.view.Image()
+			x, y := int(tab.Bounds.X+5), int(h.app.pinnedHeight(tabbarHeight)+tabbarHeight)
+			fill := img.RGBAAt(x, y-4)
+			for i := y - 2; i <= y+1; i++ {
+				if got := img.RGBAAt(x, i); got != fill {
+					t.Fatalf("seam at (%d,%d): %v, want %v", x, i, got, fill)
+				}
+			}
+		})
+	}
+}

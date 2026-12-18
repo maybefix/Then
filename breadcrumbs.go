@@ -69,7 +69,11 @@ func (a *application) reactiveBreadcrumbs(captionWidth float32, belowTabs bool) 
 }
 
 func (a *application) workspaceBreadcrumbBar() {
-	bar := ui.Row().Key("workspace breadcrumb bar").Style(s.Height(breadcrumbBarHeight), s.NoShrink(true), s.Align(s.Center),
+	height := float32(breadcrumbBarHeight)
+	if a.documentTabsDisplayMode() == tabsDisplayToggle {
+		height = max(height, a.documentTabsHeight())
+	}
+	bar := ui.Row().Key("workspace breadcrumb bar").Style(s.Height(height), s.NoShrink(true), s.Align(s.Center),
 		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border), s.Background(a.palette.canvasBg))
 	if a.palette.def.glass {
 		bar.Style(s.BorderWidth(0))

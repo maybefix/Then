@@ -95,7 +95,7 @@ func TestFloatingPanels(t *testing.T) {
 			}
 			click("ファイル・見出しを開く")
 			left := find(outline)
-			stageTop := float32(tabbarHeight + breadcrumbBarHeight)
+			stageTop := float32(2 * tabbarHeight) // Title and switchable navigation rows.
 			drag(find(outline+"を移動"), -8, -8)
 			if edge := find(outline); edge.X != 0 || edge.Y != stageTop {
 				t.Fatalf("outline did not snap to the workspace edge: %+v", edge)
