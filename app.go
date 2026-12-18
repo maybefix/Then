@@ -1203,8 +1203,8 @@ func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 	}
 	pal := a.palette
 	roundedTabs := a.palette.floatingCard && !a.focusMode && !overlay
-	// Default (light) and Fluent join the selected tab to the breadcrumb surface below.
-	connectedTabs := inHeader && roundedTabs && (a.palette.defaultFolio || a.palette.fluent)
+	// Both pinned layouts join the selected tab to the surface below.
+	connectedTabs := roundedTabs && (a.palette.defaultFolio || a.palette.fluent)
 	coloredHeader := inHeader && (pal.topbarGrad != nil || pal.def.topbarText != pal.def.text || pal.def.topbarCaptionDark != pal.def.dark)
 	topPad := float32(5)
 	if barH <= 28 {
@@ -1212,8 +1212,10 @@ func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 	}
 	rowBg := background
 	if roundedTabs {
-		if a.palette.defaultFolio {
-			rowBg = a.palette.topbarBg
+		if connectedTabs && pal.backdrop {
+			rowBg = style.Transparent
+		} else if connectedTabs {
+			rowBg = pal.topbarBg
 		} else {
 			rowBg = a.palette.canvasBg
 		}

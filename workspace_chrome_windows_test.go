@@ -185,3 +185,32 @@ func TestTitleNavigation(t *testing.T) {
 	h.box("パンくずを表示")
 	saveAppearancePNG(t, h.view, "title-small.png")
 }
+
+func TestTitleTabsJoinWorkspace(t *testing.T) {
+	for _, theme := range []string{"default", "fluent-light", "fluent-dark"} {
+		t.Run(theme, func(t *testing.T) {
+			fx := newSessionFixture(t)
+			h := startSessionWithTabs(t, portalModes[0], fx, tabsDisplayToggle)
+			h.view.Resize(980, 540)
+			h.open(fx.third)
+			h.app.theme = theme
+			h.app.refreshUI()
+			h.settle()
+			h.click("タブを表示")
+			h.settle()
+			saveAppearancePNG(t, h.view, "title-"+theme+".png")
+			tab, ok := h.view.AccessByRole(ui.RoleTab, h.app.active.name())
+			if !ok {
+				t.Fatal("missing active tab")
+			}
+			img := h.view.Image()
+			x, y := int(tab.Bounds.X+5), int(h.app.pinnedHeight(tabbarHeight)+tabbarHeight)
+			fill := img.RGBAAt(x, y-4)
+			for i := y - 2; i <= y+1; i++ {
+				if got := img.RGBAAt(x, i); got != fill {
+					t.Fatalf("seam at (%d,%d): %v, want %v", x, i, got, fill)
+				}
+			}
+		})
+	}
+}
