@@ -108,6 +108,7 @@ func (a *application) rememberBesidePosition() {
 }
 
 func (a *application) showTabBeside(tab *manuscriptTab) {
+	tab.panelOnly = false
 	current := a.active
 	if current == nil || a.blankUntitled(current) {
 		a.selectTab(tab)

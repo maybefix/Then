@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
@@ -129,7 +130,91 @@ func TestWritingTreeNavigation(t *testing.T) {
 			}
 			shot("both-closed")
 			portal.click("素材")
+			h.reveal(note)
+			rect := h.row(note).Bounds
+			h.view.RightClickAt(ui.Point{X: rect.X + rect.W/2, Y: rect.Y + rect.H/2})
+			if err := h.view.ChooseMenuItem("パネルで開く"); err != nil {
+				t.Fatal(err)
+			}
+			portal.settle()
+			a := portal.app
+			if a.active != original || len(a.visibleTabs()) != 1 || len(a.references) != 1 {
+				t.Fatal("panel replaced the active manuscript")
+			}
+			ref := a.references[0]
+			portal.click("ノート本文 メモ.md")
+			h.view.Type("追記")
+			h.view.Frame()
+			if !strings.Contains(ref.note.editor.Text().String(), "追記") || !ref.note.editor.Dirty() {
+				t.Fatal("panel input did not update the document")
+			}
+			a.autosaveDelay = autosaveDelay
+			ref.note.save.editedAt = a.now().Add(-2 * autosaveDelay)
+			a.runAutosaves()
+			deadline := time.After(5 * time.Second)
+			for ref.note.save.autosaving {
+				select {
+				case apply := <-portal.updates:
+					apply()
+				case <-deadline:
+					t.Fatal("note autosave timed out")
+				}
+			}
+			a.autosaveDelay = 0
+			if saved, _, err := document.Read(note); err != nil || saved != ref.body || ref.note.editor.Dirty() {
+				t.Fatalf("note save: %q %v", saved, err)
+			}
+			a.openTreeReference(imagePath)
+			h.view.Frame()
+			a.openTreeReference(pdf)
+			h.view.Frame()
+			a.openNotePanel(note)
+			h.view.Frame()
+			if len(a.references) != 3 {
+				t.Fatal("expected one panel per file")
+			}
+			for _, path := range []string{note, imagePath, pdf} {
+				portal.find(filepath.Base(path) + "（表示中）")
+			}
+			shot("multi")
+			secondPDF := filepath.Join(base, "別紙.pdf")
+			if err := os.WriteFile(secondPDF, []byte(writingTreePDF()), 0600); err != nil {
+				t.Fatal(err)
+			}
+			a.openTreeReference(rootImage)
+			a.openTreeReference(secondPDF)
+			if len(a.references) != 5 || a.references[3].image == nil || a.references[4].pages != 1 {
+				t.Fatal("second image or PDF replaced existing panel")
+			}
+			a.references[4].zoom = 2
+			a.hidePanel(&a.references[3].panel, panelClosed)
+			if a.references[2].zoom != 1 || a.references[3].zoom != 2 {
+				t.Fatal("PDF state was not independent")
+			}
+			a.hidePanel(&a.references[3].panel, panelClosed)
+			a.hidePanel(&a.references[2].panel, panelClosed)
+			a.hidePanel(&a.references[1].panel, panelClosed)
+			a.hidePanel(&ref.panel, panelMinimized)
+			h.view.Frame()
 			rowClick(note)
+			if a.active != ref.note {
+				t.Fatal("tab did not reuse the panel document")
+			}
+			a.active.editor.ReplaceSearchBody("タブからの変更")
+			a.openNotePanel(note)
+			h.view.Frame()
+			if ref.body != "タブからの変更" {
+				t.Fatal("panel missed tab edit")
+			}
+			a.closeTab(ref.note)
+			h.view.Frame()
+			if a.active != original || ref.panel.status != panelOpen || !ref.note.panelOnly {
+				t.Fatal("closing tab lost panel")
+			}
+			a.selectTab(ref.note)
+			a.active.editor.ReplaceSearchBody("# メモ\n\n灯台の調査。\n")
+			a.hidePanel(&ref.panel, panelClosed)
+			h.view.Frame()
 			openedNote := portal.app.active
 			if openedNote == original || openedNote.file.Path != note || strings.Contains(strings.Join(h.view.Texts(), "\n"), "進捗: 完了") {
 				t.Fatal("material note did not open as an ordinary tab without a progress marker")
@@ -137,7 +222,7 @@ func TestWritingTreeNavigation(t *testing.T) {
 			shot("note")
 			rowClick(imagePath)
 			portal.find("資料 灯台.pngパネル")
-			if portal.app.active != openedNote || portal.app.treeReference.image == nil {
+			if portal.app.active != openedNote || portal.app.references[0].image == nil {
 				t.Fatal("material image did not open over the current note")
 			}
 			shot("reference")
@@ -146,12 +231,12 @@ func TestWritingTreeNavigation(t *testing.T) {
 			portal.find("資料 海図.pdfパネル")
 			portal.find("1 / 1")
 			portal.find("PDF の 1 ページ目")
-			if portal.app.active != openedNote || len(portal.app.visibleTabs()) != 2 || portal.app.treeReference.image == nil {
+			if portal.app.active != openedNote || len(portal.app.visibleTabs()) != 2 || portal.app.references[0].image == nil {
 				t.Fatal("PDF navigation replaced the manuscript editor")
 			}
 			shot("pdf")
 			portal.click("拡大")
-			if portal.app.treeReference.zoom <= 1 {
+			if portal.app.references[0].zoom <= 1 {
 				t.Fatal("PDF zoom did not change")
 			}
 			portal.click("資料パネルを閉じる")

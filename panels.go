@@ -2,6 +2,7 @@ package main
 
 import (
 	"math"
+	"path/filepath"
 	"slices"
 	"thennative/internal/plugin"
 
@@ -135,11 +136,11 @@ func (a *application) activeComposing() bool {
 
 // Prefer opposite edges to keep the manuscript visible. If space is tight,
 // keep the new title bar accessible and minimize overlap with existing panels.
-func nextPluginFrame(w, h float32, occupied []ui.Rect) ui.Rect {
+func nextPanelFrame(w, h, width, height float32, occupied []ui.Rect) ui.Rect {
 	best := ui.Rect{}
 	score := float32(math.MaxFloat32)
 	consider := func(x, y float32) {
-		r := fitPanel(ui.Rect{X: max(0, x), Y: y, W: 340, H: 460}, w, h)
+		r := fitPanel(ui.Rect{X: max(0, x), Y: y, W: width, H: height}, w, h)
 		var overlap float32
 		for _, o := range occupied {
 			dx := max(0, min(r.X+r.W, o.X+o.W)-max(r.X, o.X))
@@ -150,16 +151,18 @@ func nextPluginFrame(w, h float32, occupied []ui.Rect) ui.Rect {
 			best, score = r, overlap
 		}
 	}
-	for _, x := range []float32{w - 356, 16, 0, w - 340} {
+	for _, x := range []float32{w - width - 16, 16, 0, w - width} {
 		consider(x, occupied[0].Y)
 	}
 	for _, o := range occupied {
-		consider(o.X-352, o.Y)
+		consider(o.X-width-12, o.Y)
 		consider(o.X+o.W+12, o.Y)
+		consider(o.X, o.Y+o.H+8)
+		consider(o.X, o.Y-height-8)
 	}
 	if score > 0 {
 		consider(16, 16)
-		consider(w-356, 16)
+		consider(w-width-16, 16)
 	}
 	return best
 }
@@ -168,16 +171,22 @@ func (a *application) openPanel(panel *panelWindow) {
 	if a.navigationDisabled() {
 		return
 	}
-	if panel.status != panelOpen && panel.frame.W == 0 && !panel.snap.isSnapped() && a.ui.ctx != nil && a.isPluginPanel(panel) {
+	ref := a.referenceForPanel(panel)
+	if panel.status != panelOpen && panel.frame.W == 0 && !panel.snap.isSnapped() && a.ui.ctx != nil && (a.isPluginPanel(panel) || ref != nil) {
 		w, h, _, _ := a.peekStageSize()
 		var occupied []ui.Rect
 		for _, other := range a.panels.order {
-			if other != panel && other.status == panelOpen && other.shown.W > 0 && a.isPluginPanel(other) {
+			if other != panel && other.status == panelOpen && other.shown.W > 0 && (a.isPluginPanel(other) || ref != nil) {
 				occupied = append(occupied, other.shown)
 			}
 		}
 		if len(occupied) > 0 {
-			panel.frame = nextPluginFrame(w, h, occupied)
+			pw, ph := float32(340), float32(460)
+			if ref != nil {
+				frame := ref.defaultFrame()
+				pw, ph = frame.W, frame.H
+			}
+			panel.frame = nextPanelFrame(w, h, pw, ph, occupied)
 		}
 	}
 	a.reconcilePanelSnapOnOpen(panel)
@@ -222,8 +231,8 @@ func (a *application) hidePanel(panel *panelWindow, status panelStatus) {
 	} else if panel == &a.panels.scene {
 		a.scenePane.picker = materialPicker{}
 	}
-	if status == panelClosed && panel == &a.treeReference.panel {
-		a.treeReference = treeReference{}
+	if status == panelClosed {
+		a.releaseReference(panel)
 	}
 	a.bumpDock()
 	a.bumpPanels()
@@ -251,6 +260,7 @@ func (a *application) panelTaskbar() {
 	labelWidths := make([]float32, len(items))
 	gaps := float32(max(0, len(items)-1)) * taskGap
 	labelStripWidth := gaps
+	fileStripWidth := gaps + float32(len(items))*iconWidth
 	compactWidth := gaps + float32(len(items))*iconWidth
 	clocks := make([]plugin.ClockChip, len(items))
 	compactWidths := make([]float32, len(items))
@@ -275,8 +285,13 @@ func (a *application) panelTaskbar() {
 			}
 		}
 		labelStripWidth += labelWidths[i]
+		if item.reference {
+			fileStripWidth += labelWidths[i] - iconWidth
+		}
 	}
-	showLabels := ui.NewMemo(func() bool { return a.showPanelTaskbarLabels() && labelStripWidth <= widthAvailable() })
+	showLabels := ui.NewMemo(func() bool {
+		return a.showPanelTaskbarLabels() && labelStripWidth <= widthAvailable()
+	})
 	compact := ui.NewMemo(func() bool { return !a.showPanelTaskbarLabels() && compactWidth <= widthAvailable() })
 	taskbar := ui.Row().Key("panel switches").Style(s.MinWidth(0), s.Height(s.Fill), s.Gap(4), s.Align(s.Center))
 	taskbar.Children(func() {
@@ -365,6 +380,9 @@ func (a *application) panelTaskbar() {
 			if showLabels.Get() {
 				return s.Px(labelStripWidth)
 			}
+			if a.showPanelTaskbarLabels() {
+				return s.Px(fileStripWidth)
+			}
 			if compact.Get() {
 				return s.Px(compactWidth)
 			}
@@ -425,10 +443,11 @@ func (a *application) panelTaskbar() {
 					if clock.Active {
 						label = clock.Tip
 					}
-					task := panelButton(label+state, 0, taskH, disabled).Key(panel).
+					task := panelButton(label+state, 0, taskH, disabled).Key(panel).Tooltip(label).
 						Expanded(shown).Style(taskAttrs...)
+					showTitle := func() bool { return showLabels.Get() || item.reference && a.showPanelTaskbarLabels() }
 					task.Style(s.Width(func() s.Length {
-						if showLabels.Get() {
+						if showTitle() {
 							return s.Px(labelWidths[i])
 						}
 						if compact.Get() {
@@ -476,7 +495,7 @@ func (a *application) panelTaskbar() {
 						} else {
 							panelIcon(item.icon, 14, ink)
 						}
-						ui.Show(showLabels.Get, func() {
+						ui.Show(showTitle, func() {
 							ui.Text(item.title).Style(s.FontSize(labelSize), s.TextColor(ink), s.SingleLine(true), s.NoShrink(true)).Role(ui.RoleNone)
 						})
 						if shown && a.palette.topbarAccentGrad != nil {
@@ -531,6 +550,7 @@ func (a *application) panelToggleAll() {
 }
 
 type panelItem struct {
+	reference       bool
 	panel           *panelWindow
 	title, icon     string
 	customIcon      *ui.SVG
@@ -569,8 +589,8 @@ func (a *application) panelItems() []panelItem {
 
 func (a *application) taskPanelItems() []panelItem {
 	items := a.panelItems()
-	if a.treeReference.panel.status != panelClosed {
-		return append(items, panelItem{panel: &a.treeReference.panel, title: "資料", icon: "file"})
+	for _, r := range a.references {
+		items = append(items, panelItem{reference: true, panel: &r.panel, title: filepath.Base(r.path), icon: "file"})
 	}
 	return items
 }
@@ -688,7 +708,9 @@ func (a *application) panelLayer(tab *manuscriptTab, dock dockLayout, width, hei
 		a.floatingPanel(pw, dock, v.view.Title, v.view.Title+"パネルを閉じる", frame, width, height, disabled,
 			func(_ ui.Element, _ float32) { a.pluginToolPanelBody(v) })
 	}
-	a.treeReferencePanel(dock, width, height, disabled)
+	for _, r := range a.references {
+		a.treeReferencePanel(r, dock, width, height, disabled)
+	}
 	a.dockSplitters(dock, width, height, disabled)
 	ui.Dynamic(func() {
 		_ = p.ensureDragSig().Get()
@@ -966,8 +988,10 @@ func (a *application) floatingPanel(panel *panelWindow, dock dockLayout, title, 
 		}
 		icon, heading, ink := "search", title, s.Palette.Text
 		switch panel {
-		case &a.treeReference.panel:
-			icon = "file"
+		default:
+			if a.referenceForPanel(panel) != nil {
+				icon = "file"
+			}
 		case &a.panels.scene:
 			icon = "scene"
 		case &a.panels.connections:

@@ -363,7 +363,7 @@ func TestMaterialsImportAndEntryTransfer(t *testing.T) {
 	h.reveal(notePath)
 	rNote := h.row(notePath).Bounds
 	portal.view.RightClickAt(ui.Point{X: rNote.X + rNote.W/2, Y: rNote.Y + rNote.H/2})
-	if got := portal.view.Menu(); !reflect.DeepEqual(got, []string{"開く", "隣のペインで開く", "リネーム", "移動・コピー", "削除"}) {
+	if got := portal.view.Menu(); !reflect.DeepEqual(got, []string{"開く", "パネルで開く", "隣のペインで開く", "リネーム", "移動・コピー", "削除"}) {
 		t.Fatalf("material note menu = %v", got)
 	}
 	portal.view.CloseMenu()

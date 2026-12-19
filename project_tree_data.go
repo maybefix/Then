@@ -199,13 +199,23 @@ func (a *application) retargetTreePaths(from, to string) {
 	a.collapsedFolders = retargetTreeMap(a.collapsedFolders, from, to)
 	a.collapsedFileOutlines = retargetTreeMap(a.collapsedFileOutlines, projectSearchPath(from), treePathKey(to))
 	a.treeHeadingCollapsed = retargetTreeMap(a.treeHeadingCollapsed, projectSearchPath(from), treePathKey(to))
-	if sameOrInside(a.treeReference.path, from) {
+	for i := len(a.references) - 1; i >= 0; i-- {
+		r := a.references[i]
+		if !sameOrInside(r.path, from) {
+			continue
+		}
 		if to == "" {
-			a.closeTreeReference()
-		} else if next, ok := retargetPath(a.treeReference.path, from, to); ok {
-			a.treeReference.path = next
+			a.hidePanel(&r.panel, panelClosed)
+		} else if next, ok := retargetPath(r.path, from, to); ok {
+			r.path = next
+			if r.job != nil {
+				a.loadTreeReference(r, r.page)
+			}
+			a.bumpTaskbar()
+			a.bumpPanels()
 		}
 	}
+
 }
 
 func treePathKey(path string) string {

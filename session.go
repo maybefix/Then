@@ -246,7 +246,7 @@ func (tab *manuscriptTab) restoreTabViewport(view *viewportState) {
 func (a *application) scopeTabs(scope string) []*manuscriptTab {
 	var tabs []*manuscriptTab
 	for _, tab := range a.tabs {
-		if tab.scope != "" && samePath(tab.scope, scope) && tab.file.Path != "" {
+		if !tab.panelOnly && tab.scope != "" && samePath(tab.scope, scope) && tab.file.Path != "" {
 			tabs = append(tabs, tab)
 		}
 	}

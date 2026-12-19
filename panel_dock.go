@@ -242,8 +242,8 @@ func (a *application) allPanelWindows() []*panelWindow {
 	for _, rv := range a.plugins.views {
 		list = append(list, a.pluginPanelWindow(pluginPanelID(rv.view.PluginID, rv.view.ID)))
 	}
-	if a.treeReference.panel.status != panelClosed || a.treeReference.panel.snap.isSnapped() {
-		list = append(list, &a.treeReference.panel)
+	for _, r := range a.references {
+		list = append(list, &r.panel)
 	}
 	return list
 }

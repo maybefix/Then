@@ -21,6 +21,7 @@ func (a *application) selectTab(tab *manuscriptTab) {
 		a.active.editor.UnmarkText()
 		a.rememberTabPosition(a.active)
 	}
+	tab.panelOnly = false
 	a.followTabSwitch(a.active, tab)
 	a.active, a.revealTab, a.status = tab, tab, ""
 	a.breadcrumb.open = false
@@ -83,12 +84,12 @@ func (a *application) focusManuscript() {
 }
 
 func (a *application) visibleTabs() []*manuscriptTab {
-	if !a.libraryGate || a.project == nil {
-		return a.tabs
-	}
 	var tabs []*manuscriptTab
 	for _, tab := range a.tabs {
-		if tab == a.active || tab.scope == "" || samePath(tab.scope, a.project.Path) {
+		if tab.panelOnly {
+			continue
+		}
+		if !a.libraryGate || a.project == nil || tab == a.active || tab.scope == "" || samePath(tab.scope, a.project.Path) {
 			tabs = append(tabs, tab)
 		}
 	}
@@ -202,7 +203,9 @@ func (a *application) setProject(project *document.Project) {
 		a.home.canvas = false
 		a.corkboard = corkboardState{}
 		a.closeContinuousMode()
-		a.closeTreeReference()
+		for len(a.references) > 0 {
+			a.hidePanel(&a.references[0].panel, panelClosed)
+		}
 		a.loadTreeCollapse(project)
 	}
 	a.project, a.status = project, ""
@@ -323,6 +326,11 @@ func (a *application) save(saveAs bool) {
 				a.noteRecovery(tab)
 				a.updateTreeTab(tab)
 				if saveAs {
+					for _, r := range a.references {
+						if r.note == tab {
+							r.path = saved.Path
+						}
+					}
 					a.invalidateTreeData()
 				}
 				a.projectSearch.invalidateDisk()
@@ -337,6 +345,14 @@ func (a *application) save(saveAs bool) {
 func (a *application) closeTab(tab *manuscriptTab) {
 	if a.busy || tab == nil {
 		return
+	}
+	for _, r := range a.references {
+		if r.note == tab && len(a.visibleTabs()) > 1 {
+			index := slices.Index(a.visibleTabs(), tab)
+			tab.panelOnly = true
+			a.leaveTab(tab, index)
+			return
+		}
 	}
 	if !tab.editor.Dirty() {
 		a.removeTab(tab)
@@ -370,6 +386,13 @@ func (a *application) removeTab(tab *manuscriptTab) {
 }
 
 func (a *application) detachTab(tab *manuscriptTab, index int) {
+	for _, r := range a.references {
+		if r.note == tab {
+			tab.panelOnly = false
+			a.hidePanel(&r.panel, panelClosed)
+			break
+		}
+	}
 	a.rememberTabPosition(tab)
 	if tab.save.recoveryDir != "" && a.recovery != nil {
 		// The person chose what to keep (Tauri's forgetDocumentJournal).
@@ -379,6 +402,9 @@ func (a *application) detachTab(tab *manuscriptTab, index int) {
 	visible := a.visibleTabs()
 	visibleIndex := slices.Index(visible, tab)
 	a.tabs = slices.Delete(a.tabs, index, index+1)
+	a.leaveTab(tab, visibleIndex)
+}
+func (a *application) leaveTab(tab *manuscriptTab, visibleIndex int) {
 	for scope, selected := range a.scopeActive {
 		if selected == tab {
 			delete(a.scopeActive, scope)
@@ -396,7 +422,7 @@ func (a *application) detachTab(tab *manuscriptTab, index int) {
 	}
 	a.active, a.revealTab = nil, nil
 	a.quickFindOpen, a.quickFind.focus = false, false
-	if visible = a.visibleTabs(); len(visible) > 0 {
+	if visible := a.visibleTabs(); len(visible) > 0 {
 		a.selectTab(visible[min(max(0, visibleIndex), len(visible)-1)])
 	} else if a.project == nil {
 		a.addTab("", document.File{})

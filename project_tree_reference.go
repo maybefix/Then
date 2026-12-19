@@ -4,9 +4,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
+
+	"thennative/internal/document"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -18,6 +21,8 @@ import (
 
 type treeReference struct {
 	panel       panelWindow
+	note        *manuscriptTab
+	body        string
 	path        string
 	image       *ui.Bitmap
 	job         *byte
@@ -32,16 +37,74 @@ var referencePDFPool = sync.OnceValues(func() (pdfium.Pool, error) {
 	})
 })
 
-func (a *application) closeTreeReference() {
-	a.hidePanel(&a.treeReference.panel, panelClosed)
+func (a *application) referenceForPanel(p *panelWindow) *treeReference {
+	for _, r := range a.references {
+		if &r.panel == p {
+			return r
+		}
+	}
+	return nil
+}
+
+func (a *application) releaseReference(p *panelWindow) {
+	r := a.referenceForPanel(p)
+	if r == nil {
+		return
+	}
+	r.job = nil
+	a.references = slices.DeleteFunc(a.references, func(other *treeReference) bool { return other == r })
+	a.panels.order = slices.DeleteFunc(a.panels.order, func(other *panelWindow) bool { return other == p })
+	if tab := r.note; tab != nil && tab.panelOnly {
+		// Keep an unsaved note accessible even with autosave disabled or a conflict.
+		if tab.editor.Dirty() || tab.save.autosaving {
+			tab.panelOnly = false
+			a.bumpTabs()
+		} else {
+			a.dropTab(tab)
+		}
+	}
+}
+
+func (a *application) revealReference(path string) bool {
+	if a.navigationDisabled() {
+		return true
+	}
+	for _, r := range a.references {
+		if samePath(path, r.path) {
+			a.openPanel(&r.panel)
+			return true
+		}
+	}
+	return false
+}
+
+func (a *application) openNotePanel(path string) {
+	if a.revealReference(path) {
+		return
+	}
+	tab := a.openTabForPath(path)
+	if tab == nil {
+		body, file, err := document.Read(path)
+		if err != nil {
+			a.showToast("ノートを開けませんでした")
+			return
+		}
+		tab = a.newTab(body, file)
+		tab.panelOnly = true
+		a.insertTabAfter(tab, a.active)
+	}
+	r := &treeReference{path: path, note: tab, body: tab.editor.Text().String()}
+	a.references = append(a.references, r)
+	a.openPanel(&r.panel)
 }
 
 func (a *application) openTreeReference(path string) {
-	r := &a.treeReference
-	if !samePath(r.path, path) || r.panel.status == panelClosed {
-		*r = treeReference{path: path, zoom: 1}
-		a.loadTreeReference(0)
+	if a.revealReference(path) {
+		return
 	}
+	r := &treeReference{path: path, zoom: 1}
+	a.references = append(a.references, r)
+	a.loadTreeReference(r, 0)
 	a.openPanel(&r.panel)
 }
 
@@ -49,8 +112,7 @@ func (r *treeReference) isPDF() bool {
 	return strings.EqualFold(filepath.Ext(r.path), ".pdf")
 }
 
-func (a *application) loadTreeReference(page int) {
-	r := &a.treeReference
+func (a *application) loadTreeReference(r *treeReference, page int) {
 	path, isPDF, job := r.path, r.isPDF(), new(byte)
 	r.image, r.job, r.failed = nil, job, false
 	load := func() {
@@ -127,16 +189,26 @@ func readReferencePDF(path string, page int) (*ui.Bitmap, int, error) {
 	return ui.NewBitmap(result.Result.Image), count.PageCount, nil
 }
 
-func (a *application) treeReferencePanel(dock dockLayout, width, height float32, disabled bool) {
-	r := &a.treeReference
+func (r *treeReference) defaultFrame() ui.Rect {
+	frame := ui.Rect{X: 72, Y: 96, W: 360, H: 260}
+	if r.note != nil {
+		frame.H = 360
+	}
+	if r.isPDF() {
+		frame.W, frame.H = 320, 280
+	}
+	return frame
+}
+
+func (a *application) treeReferencePanel(r *treeReference, dock dockLayout, width, height float32, disabled bool) {
 	if r.panel.status != panelOpen {
 		return
 	}
 	title := "資料 " + filepath.Base(r.path)
-	frame := ui.Rect{X: 72, Y: 96, W: 360, H: 260}
-	if r.isPDF() {
-		frame.W, frame.H = 320, 280
+	if r.note != nil {
+		title = "ノート " + filepath.Base(r.path)
 	}
+	frame := r.defaultFrame()
 	activeFrame := frame
 	if dockRect, _, _, _, isDocked := dock.rectFor(&r.panel, width, height); isDocked && !(r.panel.dragging && r.panel.dragTornOff) {
 		activeFrame = dockRect
@@ -147,8 +219,17 @@ func (a *application) treeReferencePanel(dock dockLayout, width, height float32,
 	}
 	actual := fitPanel(activeFrame, width, height)
 	a.floatingPanel(&r.panel, dock, title, "資料パネルを閉じる", frame, width, height, disabled, func(_ ui.Element, _ float32) {
+		if r.note != nil {
+			ed := r.note.editor
+			body := bindFieldSynced(&r.body, a.ui.status, func() {
+				ed.UnmarkText()
+				ed.ReplaceSearchBody(r.body)
+			})
+			ui.TextArea(body).Label("ノート本文 "+filepath.Base(r.path)).Disabled(disabled).Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.FontSize(15), s.LineHeight(1.65), s.Padding(10))
+			return
+		}
 		if r.isPDF() {
-			a.pdfReferenceToolbar(disabled)
+			a.pdfReferenceToolbar(r, disabled)
 		}
 		if r.image == nil {
 			label := "読み込み中..."
@@ -175,17 +256,16 @@ func (a *application) treeReferencePanel(dock dockLayout, width, height float32,
 	})
 }
 
-func (a *application) pdfReferenceToolbar(disabled bool) {
-	r := &a.treeReference
+func (a *application) pdfReferenceToolbar(r *treeReference, disabled bool) {
 	ui.Row().Style(s.Height(30), s.NoShrink(true), s.Gap(5), s.Padding(0, 8), s.Align(s.Center)).Children(func() {
 		blocked := disabled || r.job != nil || r.image == nil
-		homeButton("前", 23, 11, blocked || r.page <= 0).OnClick(func() { a.loadTreeReference(r.page - 1); a.bumpPanels() })
+		homeButton("前", 23, 11, blocked || r.page <= 0).OnClick(func() { a.loadTreeReference(r, r.page-1); a.bumpPanels() })
 		pages := "—"
 		if r.pages > 0 {
 			pages = fmt.Sprintf("%d / %d", r.page+1, r.pages)
 		}
 		ui.Text(pages).Style(s.FontSize(11), s.SingleLine(true), s.NoShrink(true))
-		homeButton("次", 23, 11, blocked || r.page+1 >= r.pages).OnClick(func() { a.loadTreeReference(r.page + 1); a.bumpPanels() })
+		homeButton("次", 23, 11, blocked || r.page+1 >= r.pages).OnClick(func() { a.loadTreeReference(r, r.page+1); a.bumpPanels() })
 		ui.Box().Style(s.Grow(1))
 		homeButton("−", 23, 11, blocked || r.zoom <= .5).Label("縮小").OnClick(func() { r.zoom = max(.5, r.zoom-.25); a.bumpPanels() })
 		homeButton("+", 23, 11, blocked || r.zoom >= 3).Label("拡大").OnClick(func() { r.zoom = min(3, r.zoom+.25); a.bumpPanels() })

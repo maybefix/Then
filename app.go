@@ -71,6 +71,7 @@ func defaultWritingSettings() writingSettings {
 }
 
 type manuscriptTab struct {
+	panelOnly         bool
 	scope             string
 	editor            *editor.Editor
 	file              document.File
@@ -216,7 +217,7 @@ type application struct {
 	treeFilter                      treeProgress
 	collapsedFileOutlines           map[string]bool
 	treeHeadingCollapsed            map[string]map[outlineHeadingKey]bool
-	treeReference                   treeReference
+	references                      []*treeReference
 	treeSelect                      treeSelection
 	selectedTreeHeadings            []headingLocation
 	ideas                           ideaPane
