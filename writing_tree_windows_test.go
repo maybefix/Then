@@ -131,6 +131,10 @@ func TestWritingTreeNavigation(t *testing.T) {
 			shot("both-closed")
 			portal.click("素材")
 			portal.click("原稿")
+			portal.app.settings.sidenoteMode = true
+			portal.app.settings.showComments = true
+			portal.app.settings.lineHeight = 1.5
+			portal.app.applyAllEditorSettings()
 			h.reveal(draft)
 			draftRow := h.row(draft).Bounds
 			h.view.RightClickAt(ui.Point{X: draftRow.X + draftRow.W/2, Y: draftRow.Y + draftRow.H/2})
@@ -146,6 +150,21 @@ func TestWritingTreeNavigation(t *testing.T) {
 			shot("manuscript-panel")
 			portal.app.hidePanel(&manuscript.panel, panelClosed)
 			h.view.Frame()
+			h.reveal(cape)
+			other := h.row(cape).Bounds
+			h.view.RightClickAt(ui.Point{X: other.X + other.W/2, Y: other.Y + other.H/2})
+			if err := h.view.ChooseMenuItem("パネルで開く"); err != nil {
+				t.Fatal(err)
+			}
+			portal.settle()
+			panel := portal.app.references[0]
+			if !panel.tab.panelOnly || !samePath(panel.path, cape) || portal.app.active != original || !panel.settings.sidenoteMode {
+				t.Fatal("unopened manuscript did not open independently with sidenotes")
+			}
+			shot("other-manuscript")
+			portal.app.hidePanel(&panel.panel, panelClosed)
+			h.view.Frame()
+			h.reveal(draft)
 			portal.click("原稿")
 			h.reveal(note)
 			rect := h.row(note).Bounds

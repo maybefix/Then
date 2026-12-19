@@ -106,6 +106,8 @@
 
 ## 現在地（2026年12月19日）
 
+- 縦書きで側注モードまたはコメント非表示を使う場合のパネル初期化クラッシュを修正。NewMirror で先に行位置を計算する。TestMirrorInitialFolding・TestWritingTreeNavigation と .tmp/panel-crash-1219/native-result.txt.png で確認。
+
 - ノートと原稿の編集パネルは本文と同じ Editor の NewMirror を使用。原稿は本文の書字方向、ノートは横書き。TestPanelMirrorMarkdownAndComposition・TestWritingTreeNavigation・TestContinuousEditingMode と .tmp/note-md-1219/ で確認。
 
 - 行間変更後に側注が以前の位置に残る問題を修正。TestSidenoteFollowsLineHeight と .tmp/spacing-1219/ で縦横を確認。
@@ -312,6 +314,8 @@
   - ページ送りは Tauri が滑らかにスクロールし、Go は用紙単位で即時に切り替える。
 
 ## 次の作業
+
+- 編集パネルの検証では、縦書きと側注モードの併用、タブにない原稿の右クリック、開いた後の入力を含める。
 
 - Windows 実機で、同じ原稿をタブとパネルで開き、日本語変換中のフォーカス切替とスクロール位置を確認する。
 

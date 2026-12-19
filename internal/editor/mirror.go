@@ -37,6 +37,9 @@ func (e *Editor) NewMirror() *Editor {
 	if e.glyphs.font.Family != "" {
 		m.SetFonts(e.glyphs.font.Family, e.boldGlyphs.font.Family, e.glyphs.font.Size)
 	}
+	// Like New, build the initial line index before SetViewOptions can
+	// locate the caret to preserve its position when folding notes or comments.
+	m.resize(e.geometry.Width, e.geometry.Height)
 	if v, ok := e.ViewportState(); ok {
 		m.RestoreViewport(v)
 	}

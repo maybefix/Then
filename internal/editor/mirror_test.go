@@ -133,3 +133,18 @@ func TestPanelMirrorMarkdownAndComposition(t *testing.T) {
 	}
 	panel.DetachMirror()
 }
+
+func TestMirrorInitialFolding(t *testing.T) {
+	for _, src := range []string{"", "本文", "本文[^a]\n// コメント\n[^a]: 脚注"} {
+		for _, options := range []ViewOptions{{SidenoteMode: true}, {HideComments: true}, {HideComments: true, SidenoteMode: true}, {Horizontal: true, SidenoteMode: true}} {
+			tab := New(src, "MS Mincho", 16)
+			panel := tab.NewMirror()
+			panel.SetViewOptions(options)
+			panel.resize(360, 320)
+			if panel.Lines() < 1 || panel.Text().String() != src || tab.Dirty() {
+				t.Fatalf("initial folding changed %q with %+v", src, options)
+			}
+			panel.DetachMirror()
+		}
+	}
+}

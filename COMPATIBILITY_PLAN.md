@@ -1,5 +1,11 @@
 # Then Go版の全面互換計画
 
+## 2026-12-19 縦書きの原稿パネル起動時のクラッシュ
+
+前回の確認は側注オフの原稿で、初期設定による折りたたみを見落とした。側注オン・縦書きで右クリックから開き、修正前の TestWritingTreeNavigation で実ログ3件と同じ SetViewOptions → caretBlockPoint → Layout.Columns の範囲外参照を再現。NewMirror の行位置を設定適用前に初期化した。修正後は全 Go テストを通し、開いている原稿と未開封の原稿の両方を確認。TestMirrorInitialFolding で空文書・脚注あり／なし・コメント非表示も確認した。
+
+.tmp/panel-crash-1219/ に before.log、all.log、描画 PNG を保存。Windows では別設定の検証用ビルドから openTextPanel を直接呼び、CapturePage で縦書き原稿2枚と側注1件を確認した。右クリックの選択は MyGo Tester で実施。配布版インストール後の手動操作は未実施。
+
 ## 2026-12-19 編集パネルの組版と原稿対応
 
 素材ノートの TextArea を本文と同じ Editor に変更し、原稿にも「パネルで開く」を追加。固定版 6b8766b の markdownTables.ts にある表を含め、記法の解析・表示は Go 本文の既存実装を共有する。独立パネルの編集は Go 版の拡張。ノートは横書き、原稿は本文の書字方向に追従。パネルではスクロール表示を使い、原稿用紙・ページ表示・タイプライタースクロールは適用しない。
