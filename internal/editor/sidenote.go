@@ -79,6 +79,8 @@ type sidenoteState struct {
 	gutterW, gutterH float32
 	horizontal       bool
 	fontSize         float32
+	bodyPitch        float32
+	bodyPadding      float32
 	paged            bool
 	pageCurrent      int
 	openDefLine      int
@@ -241,6 +243,8 @@ func (e *Editor) syncSidenotes(gutterW, gutterH float32) {
 		st.gutterH == gutterH &&
 		st.horizontal == horizontal &&
 		st.fontSize == fontSize &&
+		st.bodyPitch == e.geometry.Pitch() &&
+		st.bodyPadding == e.geometry.BlockPadding() &&
 		st.paged == e.geometry.Paged &&
 		st.pageCurrent == e.pages.current &&
 		st.openDefLine == openDef &&
@@ -255,6 +259,9 @@ func (e *Editor) syncSidenotes(gutterW, gutterH float32) {
 	st.gutterH = gutterH
 	st.horizontal = horizontal
 	st.fontSize = fontSize
+	// LineStart changes with body spacing even when the text wraps identically.
+	st.bodyPitch = e.geometry.Pitch()
+	st.bodyPadding = e.geometry.BlockPadding()
 	st.paged = e.geometry.Paged
 	st.pageCurrent = e.pages.current
 	st.openDefLine = openDef
