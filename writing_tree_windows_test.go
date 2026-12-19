@@ -130,6 +130,23 @@ func TestWritingTreeNavigation(t *testing.T) {
 			}
 			shot("both-closed")
 			portal.click("素材")
+			portal.click("原稿")
+			h.reveal(draft)
+			draftRow := h.row(draft).Bounds
+			h.view.RightClickAt(ui.Point{X: draftRow.X + draftRow.W/2, Y: draftRow.Y + draftRow.H/2})
+			if err := h.view.ChooseMenuItem("パネルで開く"); err != nil {
+				t.Fatal(err)
+			}
+			portal.settle()
+			manuscript := portal.app.references[0]
+			portal.find("原稿本文 海辺の記録.md")
+			if manuscript.tab != original || manuscript.settings.horizontal != portal.app.settings.horizontal || manuscript.settings.typewriter {
+				t.Fatal("manuscript panel settings or shared document")
+			}
+			shot("manuscript-panel")
+			portal.app.hidePanel(&manuscript.panel, panelClosed)
+			h.view.Frame()
+			portal.click("原稿")
 			h.reveal(note)
 			rect := h.row(note).Bounds
 			h.view.RightClickAt(ui.Point{X: rect.X + rect.W/2, Y: rect.Y + rect.H/2})
@@ -142,17 +159,33 @@ func TestWritingTreeNavigation(t *testing.T) {
 				t.Fatal("panel replaced the active manuscript")
 			}
 			ref := a.references[0]
+			if !ref.settings.horizontal || ref.settings.typewriter || ref.settings.guide || ref.settings.smoothTypewriter {
+				t.Fatal("unexpected panel settings")
+			}
+			shot("formatted")
+			ref.view.SetTextSelection(ui.TextInputRange{Start: 2, End: 4})
+			ref.view.RequestRuby()
+			h.view.Frame()
+			if a.notation.view != ref.view || a.notation.request.Text != "メモ" {
+				t.Fatal("ruby dialog targeted wrong editor")
+			}
+			h.view.Type("めも")
+			portal.click("反映")
+			if !strings.Contains(ref.tab.editor.Text().String(), "[メモ(rb,めも)]") || a.active != original {
+				t.Fatal("ruby was not applied in panel")
+			}
+			shot("ruby")
 			portal.click("ノート本文 メモ.md")
 			h.view.Type("追記")
 			h.view.Frame()
-			if !strings.Contains(ref.note.editor.Text().String(), "追記") || !ref.note.editor.Dirty() {
+			if !strings.Contains(ref.tab.editor.Text().String(), "追記") || !ref.tab.editor.Dirty() {
 				t.Fatal("panel input did not update the document")
 			}
 			a.autosaveDelay = autosaveDelay
-			ref.note.save.editedAt = a.now().Add(-2 * autosaveDelay)
+			ref.tab.save.editedAt = a.now().Add(-2 * autosaveDelay)
 			a.runAutosaves()
 			deadline := time.After(5 * time.Second)
-			for ref.note.save.autosaving {
+			for ref.tab.save.autosaving {
 				select {
 				case apply := <-portal.updates:
 					apply()
@@ -161,14 +194,14 @@ func TestWritingTreeNavigation(t *testing.T) {
 				}
 			}
 			a.autosaveDelay = 0
-			if saved, _, err := document.Read(note); err != nil || saved != ref.body || ref.note.editor.Dirty() {
+			if saved, _, err := document.Read(note); err != nil || saved != ref.view.Text().String() || ref.tab.editor.Dirty() {
 				t.Fatalf("note save: %q %v", saved, err)
 			}
 			a.openTreeReference(imagePath)
 			h.view.Frame()
 			a.openTreeReference(pdf)
 			h.view.Frame()
-			a.openNotePanel(note)
+			a.openTextPanel(note)
 			h.view.Frame()
 			if len(a.references) != 3 {
 				t.Fatal("expected one panel per file")
@@ -197,21 +230,21 @@ func TestWritingTreeNavigation(t *testing.T) {
 			a.hidePanel(&ref.panel, panelMinimized)
 			h.view.Frame()
 			rowClick(note)
-			if a.active != ref.note {
+			if a.active != ref.tab {
 				t.Fatal("tab did not reuse the panel document")
 			}
 			a.active.editor.ReplaceSearchBody("タブからの変更")
-			a.openNotePanel(note)
+			a.openTextPanel(note)
 			h.view.Frame()
-			if ref.body != "タブからの変更" {
+			if ref.view.Text().String() != "タブからの変更" {
 				t.Fatal("panel missed tab edit")
 			}
-			a.closeTab(ref.note)
+			a.closeTab(ref.tab)
 			h.view.Frame()
-			if a.active != original || ref.panel.status != panelOpen || !ref.note.panelOnly {
+			if a.active != original || ref.panel.status != panelOpen || !ref.tab.panelOnly {
 				t.Fatal("closing tab lost panel")
 			}
-			a.selectTab(ref.note)
+			a.selectTab(ref.tab)
 			a.active.editor.ReplaceSearchBody("# メモ\n\n灯台の調査。\n")
 			a.hidePanel(&ref.panel, panelClosed)
 			h.view.Frame()

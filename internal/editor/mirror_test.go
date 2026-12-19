@@ -101,3 +101,35 @@ func TestMirrorSharedDocumentEditsSelectionsUndoAndLoad(t *testing.T) {
 		t.Fatalf("standalone primary selection = %q, want 替え", got)
 	}
 }
+
+func TestPanelMirrorMarkdownAndComposition(t *testing.T) {
+	const src = "# 見出し\n**強調**と[東京(rb,とうきょう)]\n本文"
+	tab := New(src, "MS Mincho", 16)
+	panel := tab.NewMirror()
+	panel.SetPanelLabel("ノート本文")
+	panel.SetViewOptions(ViewOptions{Horizontal: true})
+	panel.resize(400, 360)
+	col := panel.layout.Column(panel.Text(), 0)
+	if col.Heading != 1 || len(col.Cells) != 3 {
+		t.Fatalf("heading %#v", col)
+	}
+	if got := panel.layout.Column(panel.Text(), 1); len(got.Cells) != 5 {
+		t.Fatalf("formatted inline cells: %#v", got.Cells)
+	}
+	panel.ActivateShared()
+	panel.JumpToLine(2)
+	panel.SetMarkedText(nil, "かな", ui.TextInputRange{End: 2})
+	if !tab.Composing() || tab.CommittedText().String() != src {
+		t.Fatal("tab exposed panel preedit for saving")
+	}
+	panel.UnmarkText()
+	if tab.Composing() || !strings.Contains(tab.Text().String(), "かな") {
+		t.Fatal("panel did not commit")
+	}
+	tab.ActivateShared()
+	tab.command("undo")
+	if panel.Text().String() != src {
+		t.Fatal("shared undo failed")
+	}
+	panel.DetachMirror()
+}

@@ -72,6 +72,18 @@ func TestContinuousEditingMode(t *testing.T) {
 				t.Fatalf("material file leaked into continuous mode: %q", sec.path)
 			}
 		}
+		sec := h.app.continuous.sections[1]
+		if sec.owned {
+			h.app.openTextPanel(sec.path)
+			ref := h.app.references[0]
+			if ref.tab != sec.tab || sec.owned {
+				t.Fatal("panel duplicated continuous section")
+			}
+			h.app.hidePanel(&ref.panel, panelClosed)
+			if !sec.owned || h.app.openTabForPath(sec.path) != nil {
+				t.Fatal("panel left duplicate tab")
+			}
+		}
 		// Document tab bar should be hidden in continuous mode.
 		if _, ok := h.view.AccessNamed("新しいタブ"); ok {
 			t.Fatal("document tab bar should be hidden in continuous mode")

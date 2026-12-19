@@ -54,6 +54,7 @@ func (e *Editor) DetachMirror() {
 	shared.peers = slices.DeleteFunc(shared.peers, func(p *Editor) bool { return p == e })
 	if shared.owner == e {
 		e.UnmarkText()
+		e.sidenoteUnmarkText()
 		if len(shared.peers) > 0 {
 			shared.peers[0].claimSelection()
 		} else {
@@ -90,6 +91,7 @@ func (e *Editor) claimSelection() {
 	}
 	if prev := e.shared.owner; prev != nil {
 		prev.UnmarkText()
+		prev.sidenoteUnmarkText()
 		prev.peerSel = prev.doc.Selection
 		prev.peerUpstream = prev.upstream
 		prev.peerTableCol = prev.tableColumn
@@ -162,4 +164,21 @@ func mapSpliceOffset(old, current ui.TextSnapshot, offset int) int {
 	default:
 		return max(0, min(min(newEnd, max(prefix, offset)), newLen))
 	}
+}
+
+// SetPanelLabel identifies an independently focused panel view. Outside the
+// editing field, show the formatted version of every line.
+func (e *Editor) SetPanelLabel(label string) {
+	if e.panelLabel != label {
+		e.panelLabel = label
+		e.showSourceLine()
+	}
+}
+
+// A tab rebuild must not take selection or IME ownership from a document panel.
+func (e *Editor) panelOwner() *Editor {
+	if e.shared != nil && e.shared.owner != nil && e.shared.owner.panelLabel != "" {
+		return e.shared.owner
+	}
+	return nil
 }

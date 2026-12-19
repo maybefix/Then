@@ -136,11 +136,6 @@ func (a *application) wireEditor(tab *manuscriptTab) {
 	wasDirty := ed.Dirty()
 	lastStart, lastEnd := ed.EdgeVisibility()
 	ed.OnChange = func() {
-		for _, r := range a.references {
-			if r.note == tab {
-				r.body = ed.Text().String()
-			}
-		}
 		a.trackEdits()
 		a.runAutosaves()
 		a.syncPluginHost()
@@ -211,6 +206,11 @@ func (a *application) applyAllEditorSettings() {
 		a.applyTabSettings(beside)
 	}
 	a.applyMirrorSettings(a.active)
+	for _, r := range a.references {
+		if r.view != nil {
+			a.applyTextPanelSettings(r)
+		}
+	}
 }
 
 // scheduleWake runs autosaves/toasts/background timers on the UI thread after d.

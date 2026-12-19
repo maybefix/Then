@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thennative/internal/document"
+	"thennative/internal/editor"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -21,8 +22,10 @@ import (
 
 type treeReference struct {
 	panel       panelWindow
-	note        *manuscriptTab
-	body        string
+	tab         *manuscriptTab
+	view        *editor.Editor
+	settings    writingSettings
+	scale       float64
 	path        string
 	image       *ui.Bitmap
 	job         *byte
@@ -51,15 +54,26 @@ func (a *application) releaseReference(p *panelWindow) {
 	if r == nil {
 		return
 	}
+	if r.view != nil {
+		r.view.DetachMirror()
+	}
 	r.job = nil
 	a.references = slices.DeleteFunc(a.references, func(other *treeReference) bool { return other == r })
 	a.panels.order = slices.DeleteFunc(a.panels.order, func(other *panelWindow) bool { return other == p })
-	if tab := r.note; tab != nil && tab.panelOnly {
-		// Keep an unsaved note accessible even with autosave disabled or a conflict.
+	if tab := r.tab; tab != nil && tab.panelOnly {
+		// Keep an unsaved document accessible even with autosave disabled or a conflict.
 		if tab.editor.Dirty() || tab.save.autosaving {
 			tab.panelOnly = false
 			a.bumpTabs()
 		} else {
+			for _, sec := range a.continuous.sections {
+				if sec.tab == tab {
+					sec.owned = true
+					tab.panelOnly = false
+					a.tabs = slices.DeleteFunc(a.tabs, func(t *manuscriptTab) bool { return t == tab })
+					return
+				}
+			}
 			a.dropTab(tab)
 		}
 	}
@@ -78,22 +92,45 @@ func (a *application) revealReference(path string) bool {
 	return false
 }
 
-func (a *application) openNotePanel(path string) {
+func (a *application) openTextPanel(path string) {
 	if a.revealReference(path) {
 		return
 	}
 	tab := a.openTabForPath(path)
+	// Reuse unsaved edits from a continuous section before reading the disk.
+	if tab == nil && a.continuous.open {
+		for _, sec := range a.continuous.sections {
+			if sec.owned && sec.tab != nil && samePath(sec.path, path) {
+				tab = sec.tab
+				sec.owned = false
+				tab.panelOnly = true
+				a.insertTabAfter(tab, a.active)
+				break
+			}
+		}
+	}
 	if tab == nil {
 		body, file, err := document.Read(path)
 		if err != nil {
-			a.showToast("ノートを開けませんでした")
+			a.showToast("ファイルを開けませんでした")
 			return
 		}
 		tab = a.newTab(body, file)
 		tab.panelOnly = true
 		a.insertTabAfter(tab, a.active)
 	}
-	r := &treeReference{path: path, note: tab, body: tab.editor.Text().String()}
+	r := &treeReference{path: path, tab: tab, view: tab.editor.NewMirror()}
+	r.view.OnChange = func() {
+		if fn := tab.editor.OnChange; fn != nil {
+			fn()
+		}
+	}
+	r.view.OnNotice = a.showToast
+	r.view.OnRequest = func() {
+		a.takeNotationRequest(tab, r.view)
+		a.takeTidyRequest(tab, r.view)
+	}
+	a.applyTextPanelSettings(r)
 	a.references = append(a.references, r)
 	a.openPanel(&r.panel)
 }
@@ -191,7 +228,7 @@ func readReferencePDF(path string, page int) (*ui.Bitmap, int, error) {
 
 func (r *treeReference) defaultFrame() ui.Rect {
 	frame := ui.Rect{X: 72, Y: 96, W: 360, H: 260}
-	if r.note != nil {
+	if r.tab != nil {
 		frame.H = 360
 	}
 	if r.isPDF() {
@@ -204,10 +241,14 @@ func (a *application) treeReferencePanel(r *treeReference, dock dockLayout, widt
 	if r.panel.status != panelOpen {
 		return
 	}
-	title := "資料 " + filepath.Base(r.path)
-	if r.note != nil {
-		title = "ノート " + filepath.Base(r.path)
+	kind := "資料"
+	if r.tab != nil {
+		kind = "ノート"
+		if a.panelManuscript(r) {
+			kind = "原稿"
+		}
 	}
+	title := kind + " " + filepath.Base(r.path)
 	frame := r.defaultFrame()
 	activeFrame := frame
 	if dockRect, _, _, _, isDocked := dock.rectFor(&r.panel, width, height); isDocked && !(r.panel.dragging && r.panel.dragTornOff) {
@@ -219,13 +260,11 @@ func (a *application) treeReferencePanel(r *treeReference, dock dockLayout, widt
 	}
 	actual := fitPanel(activeFrame, width, height)
 	a.floatingPanel(&r.panel, dock, title, "資料パネルを閉じる", frame, width, height, disabled, func(_ ui.Element, _ float32) {
-		if r.note != nil {
-			ed := r.note.editor
-			body := bindFieldSynced(&r.body, a.ui.status, func() {
-				ed.UnmarkText()
-				ed.ReplaceSearchBody(r.body)
-			})
-			ui.TextArea(body).Label("ノート本文 "+filepath.Base(r.path)).Disabled(disabled).Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.FontSize(15), s.LineHeight(1.65), s.Padding(10))
+		if r.tab != nil {
+			a.applyTextPanelSettings(r)
+			r.view.SetPanelLabel(kind + "本文 " + filepath.Base(r.path))
+			a.configureDocumentLinks(r.tab, r.view)
+			r.view.WritingView(disabled)
 			return
 		}
 		if r.isPDF() {
@@ -270,4 +309,19 @@ func (a *application) pdfReferenceToolbar(r *treeReference, disabled bool) {
 		homeButton("−", 23, 11, blocked || r.zoom <= .5).Label("縮小").OnClick(func() { r.zoom = max(.5, r.zoom-.25); a.bumpPanels() })
 		homeButton("+", 23, 11, blocked || r.zoom >= 3).Label("拡大").OnClick(func() { r.zoom = min(3, r.zoom+.25); a.bumpPanels() })
 	})
+}
+
+func (a *application) panelManuscript(r *treeReference) bool {
+	return a.project != nil && !samePath(a.project.Path, a.project.LibraryRoot) && a.project.FileRole(r.path) == "manuscript"
+}
+
+func (a *application) applyTextPanelSettings(r *treeReference) {
+	settings := a.effectiveTabSettings(r.tab)
+	if !a.panelManuscript(r) {
+		settings.horizontal = true
+	}
+	settings.paged, settings.paperMode, settings.manuscript = false, false, false
+	settings.typewriter, settings.smoothTypewriter, settings.guide = false, false, false
+	settings.horizontalWidth, settings.verticalWidth = 100, 90
+	applyEditorSettings(r.view, &r.settings, &r.scale, settings, a.uiScale())
 }

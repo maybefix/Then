@@ -13,6 +13,7 @@ import (
 // Then's 原稿を整える dialog (ManuscriptTidyModal.tsx): it previews the
 // counts on the text it opened on and applies them as one edit.
 type tidyDialogState struct {
+	view          *editor.Editor
 	open          bool
 	tab           *manuscriptTab
 	request       editor.TidyRequest
@@ -25,17 +26,21 @@ type tidyDialogState struct {
 
 func (a *application) takeTidyRequests() {
 	for _, tab := range a.allTrackedTabs() {
-		request, ok := tab.editor.TakeTidyRequest()
-		if !ok || a.tidy.open || a.notation.open {
-			continue
-		}
-		scope := "document"
-		if request.Selection {
-			scope = "selection"
-		}
-		a.tidy = tidyDialogState{open: true, tab: tab, request: request, indent: true, space: true, scope: scope}
-		a.bumpModals()
+		a.takeTidyRequest(tab, tab.editor)
 	}
+}
+
+func (a *application) takeTidyRequest(tab *manuscriptTab, view *editor.Editor) {
+	request, ok := view.TakeTidyRequest()
+	if !ok || a.tidy.open || a.notation.open {
+		return
+	}
+	scope := "document"
+	if request.Selection {
+		scope = "selection"
+	}
+	a.tidy = tidyDialogState{open: true, tab: tab, view: view, request: request, indent: true, space: true, scope: scope}
+	a.bumpModals()
 }
 
 func (s *tidyDialogState) preview() notation.TidyResult {
@@ -65,10 +70,10 @@ func (a *application) tidyDialog() {
 	colors := portalColors()
 	size := c.Size()
 	closeDialog := func() {
-		tab := s.tab
+		tab, view := s.tab, s.view
 		*s = tidyDialogState{}
-		if tab == a.active {
-			tab.editor.Focus()
+		if a.dialogEditorAvailable(tab, view) {
+			view.Focus()
 		}
 		a.bumpModals()
 	}
@@ -131,8 +136,8 @@ func (a *application) tidyDialog() {
 				setupButton(colors, "キャンセル", false, false).Style(style.MinWidth(88)).OnClick(closeDialog)
 				setupButton(colors, "整える", changes == 0, true).Style(style.MinWidth(88)).OnClick(func() {
 					if changes > 0 {
-						if s.tab == a.active {
-							s.tab.editor.ApplyTidy(s.request.Text, result)
+						if a.dialogEditorAvailable(s.tab, s.view) {
+							s.view.ApplyTidy(s.request.Text, result)
 						}
 						closeDialog()
 					}

@@ -35,7 +35,7 @@ func (a *application) writingEditor(tab *manuscriptTab) {
 	a.writingEditorInstance(tab, tab.editor)
 }
 
-func (a *application) writingEditorInstance(tab *manuscriptTab, ed *editor.Editor) {
+func (a *application) configureDocumentLinks(tab *manuscriptTab, ed *editor.Editor) {
 	index := a.links.index
 	file, indexed := index.File(tab.file.Path)
 	enabled := a.project != nil && tab.file.Path != "" && within(tab.file.Path, a.project.Path) && (index == nil || indexed)
@@ -43,6 +43,10 @@ func (a *application) writingEditorInstance(tab *manuscriptTab, ed *editor.Edito
 		a.activateBodyLink(tab, link)
 	})
 	ed.SetImages(tab.file.Path, a.editorImage)
+}
+
+func (a *application) writingEditorInstance(tab *manuscriptTab, ed *editor.Editor) {
+	a.configureDocumentLinks(tab, ed)
 	ed.OnSidenoteSizeChange = func(horizontal bool, size float32) {
 		z := a.uiScale()
 		px := math.Round(float64(size) * z)

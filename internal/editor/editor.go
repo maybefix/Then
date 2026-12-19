@@ -79,6 +79,7 @@ type Editor struct {
 	pendingView          *ViewportState
 	typewriterGuide      bool
 	hadFocus, passive    bool
+	panelLabel           string
 	gainedFocus          bool
 	stats                metrics.Sample
 	links                editorLinks
@@ -135,6 +136,9 @@ func (e *Editor) Text() ui.TextSnapshot { return e.doc.Text() }
 // CommittedText lets auxiliary views reuse their indexes while IME preedit
 // changes the working buffer. The editor still lays out and draws the preedit.
 func (e *Editor) CommittedText() ui.TextSnapshot {
+	if owner := e.panelOwner(); owner != nil && owner != e {
+		return owner.CommittedText()
+	}
 	if e.marked != nil {
 		return e.marked.base.Text
 	}
@@ -228,7 +232,7 @@ func (e *Editor) setNotice(msg string) {
 	}
 }
 
-func (e *Editor) Dirty() bool { return e.doc.Dirty() || e.marked != nil || e.sidenote.marked != nil }
+func (e *Editor) Dirty() bool { return e.doc.Dirty() || e.Composing() }
 func (e *Editor) MarkSaved() {
 	e.pending = nil
 	e.doc.MarkSaved()
@@ -269,7 +273,12 @@ func (e *Editor) Rename() {
 }
 
 // Composing reports an IME composition in progress.
-func (e *Editor) Composing() bool { return e.marked != nil || e.sidenote.marked != nil }
+func (e *Editor) Composing() bool {
+	if owner := e.panelOwner(); owner != nil && owner != e {
+		return owner.Composing()
+	}
+	return e.marked != nil || e.sidenote.marked != nil
+}
 
 // HasFocus reports whether the text field (or its sidenote editor) had the
 // keyboard focus in the last frame it was built.
@@ -734,7 +743,7 @@ func (e *Editor) changed(start metrics.Instant, change document.Change, changed 
 }
 
 func (e *Editor) showSourceLine() {
-	if (e.continuousMode && e.passive) || e.sidenote.hadFocus {
+	if (e.continuousMode && e.passive) || e.sidenote.hadFocus || (e.panelLabel != "" && !e.hadFocus) {
 		e.layout.SetSourceLines(-1, -1, -1)
 		return
 	}
@@ -848,13 +857,16 @@ type PostTextDrop struct{ ID, Body, Card string }
 func (e *Editor) canvasView(staticDisabled bool, disabled func() bool) {
 	c := ui.Current()
 	e.ctx = c
-	if !e.passive {
+	if !e.passive && e.panelOwner() == nil {
 		e.claimSelection()
 	}
 	e.syncShared()
 	label := "縦書き本文"
 	if e.geometry.Horizontal {
 		label = "横書き本文"
+	}
+	if e.panelLabel != "" {
+		label = e.panelLabel
 	}
 	attrs := []s.Attr{s.Grow(1), s.Overflow(s.Clip), s.MinWidth(0), s.MinHeight(0), s.Cursor(s.CursorText)}
 	if !e.transparentBg {
@@ -888,6 +900,12 @@ func (e *Editor) canvasView(staticDisabled bool, disabled func() bool) {
 		OnFocus(func(focused bool) {
 			e.gainedFocus = focused && !e.hadFocus
 			e.hadFocus = focused
+			if focused && (e.panelLabel != "" || e.panelOwner() != nil) {
+				e.claimSelection()
+			}
+			if !focused && e.panelLabel != "" {
+				e.showSourceLine()
+			}
 			if !focused {
 				e.clearSuggest()
 				if !e.sidenote.hadFocus {

@@ -316,7 +316,7 @@ func TestFileTreeOperations(t *testing.T) {
 			view.CloseMenu()
 			r = h.row(filepath.Join(body, "02-岬.md")).Bounds
 			view.RightClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
-			if got := view.Menu(); !reflect.DeepEqual(got, []string{"開く", "隣のペインで開く", "リネーム", "削除"}) {
+			if got := view.Menu(); !reflect.DeepEqual(got, []string{"開く", "パネルで開く", "隣のペインで開く", "リネーム", "削除"}) {
 				t.Fatalf("file menu %v", got)
 			}
 			view.CloseMenu()

@@ -9,6 +9,7 @@ import (
 // Then's notation dialog (App.tsx's notationModal): ルビ asks for the
 // reading, 文章方向 for the alignment of the lines.
 type notationDialogState struct {
+	view    *editor.Editor
 	open    bool
 	tab     *manuscriptTab
 	request editor.NotationRequest
@@ -26,13 +27,17 @@ var directionOptions = []struct{ value, label, description string }{
 // takeNotationRequests opens the dialog an editor command asked for.
 func (a *application) takeNotationRequests() {
 	for _, tab := range a.allTrackedTabs() {
-		request, ok := tab.editor.TakeNotationRequest()
-		if !ok || a.notation.open {
-			continue
-		}
-		a.notation = notationDialogState{open: true, tab: tab, request: request, reading: request.Reading, focus: true}
-		a.bumpModals()
+		a.takeNotationRequest(tab, tab.editor)
 	}
+}
+
+func (a *application) takeNotationRequest(tab *manuscriptTab, view *editor.Editor) {
+	request, ok := view.TakeNotationRequest()
+	if !ok || a.notation.open {
+		return
+	}
+	a.notation = notationDialogState{open: true, tab: tab, view: view, request: request, reading: request.Reading, focus: true}
+	a.bumpModals()
 }
 
 func (a *application) notationDialog() {
@@ -52,10 +57,10 @@ func (a *application) notationDialog() {
 		title, label = "行指示", "行指示を選択"
 	}
 	closeDialog := func() {
-		tab := s.tab
+		tab, view := s.tab, s.view
 		*s = notationDialogState{}
-		if tab == a.active {
-			tab.editor.Focus()
+		if a.dialogEditorAvailable(tab, view) {
+			view.Focus()
 		}
 		a.bumpModals()
 	}
@@ -101,7 +106,7 @@ func (a *application) notationDialog() {
 					})
 					choice.OnClick(func() {
 						if a.notationTarget() {
-							s.tab.editor.ApplyDirection(s.request.From, s.request.To, opt.value)
+							s.view.ApplyDirection(s.request.From, s.request.To, opt.value)
 						}
 						closeDialog()
 					})
@@ -123,7 +128,7 @@ func (a *application) notationDialog() {
 						closeDialog()
 						return
 					}
-					err, done := s.tab.editor.ApplyRuby(s.request.From, s.request.To, s.reading)
+					err, done := s.view.ApplyRuby(s.request.From, s.request.To, s.reading)
 					if done {
 						closeDialog()
 						return
@@ -152,12 +157,18 @@ func (a *application) notationDialog() {
 	})
 }
 
-// notationTarget switches to the dialog's tab, as Then's dialog acts on
-// the editor it opened from.
-func (a *application) notationTarget() bool {
-	if a.notation.tab != a.active {
-		a.notation.open = false
-		return false
+func (a *application) dialogEditorAvailable(tab *manuscriptTab, view *editor.Editor) bool {
+	if view == tab.editor {
+		return tab == a.active
 	}
-	return true
+	for _, r := range a.references {
+		if r.tab == tab && r.view == view && r.panel.status == panelOpen {
+			return true
+		}
+	}
+	return false
+}
+
+func (a *application) notationTarget() bool {
+	return a.dialogEditorAvailable(a.notation.tab, a.notation.view)
 }

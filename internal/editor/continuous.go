@@ -907,7 +907,9 @@ func (cv *ContinuousView) canvasView(staticDisabled bool, disabled func() bool, 
 	if ed == nil {
 		return
 	}
-	ed.claimSelection()
+	if ed.panelOwner() == nil {
+		ed.claimSelection()
+	}
 	for i := range cv.sections {
 		cv.sections[i].Editor.ctx = c
 		cv.sections[i].Editor.ensureSignals()

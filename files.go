@@ -327,7 +327,7 @@ func (a *application) save(saveAs bool) {
 				a.updateTreeTab(tab)
 				if saveAs {
 					for _, r := range a.references {
-						if r.note == tab {
+						if r.tab == tab {
 							r.path = saved.Path
 						}
 					}
@@ -347,7 +347,7 @@ func (a *application) closeTab(tab *manuscriptTab) {
 		return
 	}
 	for _, r := range a.references {
-		if r.note == tab && len(a.visibleTabs()) > 1 {
+		if r.tab == tab && len(a.visibleTabs()) > 1 {
 			index := slices.Index(a.visibleTabs(), tab)
 			tab.panelOnly = true
 			a.leaveTab(tab, index)
@@ -387,7 +387,7 @@ func (a *application) removeTab(tab *manuscriptTab) {
 
 func (a *application) detachTab(tab *manuscriptTab, index int) {
 	for _, r := range a.references {
-		if r.note == tab {
+		if r.tab == tab {
 			tab.panelOnly = false
 			a.hidePanel(&r.panel, panelClosed)
 			break

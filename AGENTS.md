@@ -106,6 +106,8 @@
 
 ## 現在地（2026年12月19日）
 
+- ノートと原稿の編集パネルは本文と同じ Editor の NewMirror を使用。原稿は本文の書字方向、ノートは横書き。TestPanelMirrorMarkdownAndComposition・TestWritingTreeNavigation・TestContinuousEditingMode と .tmp/note-md-1219/ で確認。
+
 - 行間変更後に側注が以前の位置に残る問題を修正。TestSidenoteFollowsLineHeight と .tmp/spacing-1219/ で縦横を確認。
 
 - 素材ノートの「パネルで開く」と画像・PDFの複数表示を追加。ファイル名をタスクバーに表示し、ノートは panelOnly のタブで既存の保存処理を共有する。TestWritingTreeNavigation と .tmp/refs-1219/ で確認。
@@ -310,6 +312,8 @@
   - ページ送りは Tauri が滑らかにスクロールし、Go は用紙単位で即時に切り替える。
 
 ## 次の作業
+
+- Windows 実機で、同じ原稿をタブとパネルで開き、日本語変換中のフォーカス切替とスクロール位置を確認する。
 
 - Windows 実機で長い原稿をスクロールしたまま行間を変更し、側注の追従を確認する。
 

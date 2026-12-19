@@ -817,8 +817,8 @@ func (a *application) entryMenu(m *ui.Menu, entry document.ProjectEntry) {
 			a.openContinuousMode(entry.Path)
 		})
 	}
-	if !entry.Folder && (a.isInMaterials(entry.Path) || a.project != nil && samePath(a.project.Path, a.project.LibraryRoot)) {
-		m.Item("パネルで開く").Disabled(disabled).OnClick(func() { a.openNotePanel(entry.Path) })
+	if !entry.Folder {
+		m.Item("パネルで開く").Disabled(disabled).OnClick(func() { a.openTextPanel(entry.Path) })
 	}
 	if !entry.Folder && a.writingMode() {
 		m.Item("隣のペインで開く").Disabled(disabled).OnClick(func() {

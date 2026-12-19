@@ -1,5 +1,11 @@
 # Then Go版の全面互換計画
 
+## 2026-12-19 編集パネルの組版と原稿対応
+
+素材ノートの TextArea を本文と同じ Editor に変更し、原稿にも「パネルで開く」を追加。固定版 6b8766b の markdownTables.ts にある表を含め、記法の解析・表示は Go 本文の既存実装を共有する。独立パネルの編集は Go 版の拡張。ノートは横書き、原稿は本文の書字方向に追従。パネルではスクロール表示を使い、原稿用紙・ページ表示・タイプライタースクロールは適用しない。
+
+TestPanelMirrorMarkdownAndComposition で見出し・強調・ルビ、変換中の文字列と確定文の区別、共有 Undo を確認。TestWritingTreeNavigation でパネルへのルビ反映、自動保存、縦横の描画を、TestContinuousEditingMode で連続編集との文書共有を確認した。PNG は .tmp/note-md-1219/。実機 IME と隔離 Tauri の比較は未実施。
+
 ## 2026-12-19 行間変更時の側注
 
 Go 版の側注配置で、改行位置が変わらなくても本文の行送り・余白が変われば参照位置を再計算する。固定版 6b8766b に同等の側注表示は見当たらず、Go 版の回帰テストで確認した。TestSidenoteFollowsLineHeight は同じ原稿で行間を 1.5 → 2.5 → 1.5 倍に変更する。修正前は縦横とも4行目の参照位置が 140px に移った後も側注が 92px に残った。修正後の PNG は .tmp/spacing-1219/spacing-*.png。
