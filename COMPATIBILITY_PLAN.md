@@ -1,5 +1,11 @@
 # Then Go版の全面互換計画
 
+## 2026-12-19 原稿・ノートパネルで保存後に IME が切れる問題
+
+Windows の postFileResult は処理後に bumpAll を呼ぶ。従来のテストではこの更新を省いていた。保存中に次の変換を始めて全体更新すると、修正前は HasFocus が true のまま MyGo の TextInputActive と Focused が false になった。原稿とノートの入力欄を ui.For で保持し、リンク索引はパネルにも直接反映する。
+
+TestPanelIMEDuringSave でノート・別原稿・本文と同じ原稿・右ドックの入力クライアント同一性、未確定入力の継続と保存内容を確認。Windows の隔離ビルドでは原稿とノートに WM_CHAR で「春朝花」を送り、各文字の自動保存後に IMR_DOCUMENTFEED の応答が 52 → 54 → 56 → 58 バイトとなることを確認した。候補一覧の手動操作は未確認。記録は .tmp/panel-ime-1219/。
+
 ## 2026-12-19 縦書きの原稿パネル起動時のクラッシュ
 
 前回の確認は側注オフの原稿で、初期設定による折りたたみを見落とした。側注オン・縦書きで右クリックから開き、修正前の TestWritingTreeNavigation で実ログ3件と同じ SetViewOptions → caretBlockPoint → Layout.Columns の範囲外参照を再現。NewMirror の行位置を設定適用前に初期化した。修正後は全 Go テストを通し、開いている原稿と未開封の原稿の両方を確認。TestMirrorInitialFolding で空文書・脚注あり／なし・コメント非表示も確認した。

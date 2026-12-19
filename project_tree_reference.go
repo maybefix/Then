@@ -325,3 +325,35 @@ func (a *application) applyTextPanelSettings(r *treeReference) {
 	settings.horizontalWidth, settings.verticalWidth = 100, 90
 	applyEditorSettings(r.view, &r.settings, &r.scale, settings, a.uiScale())
 }
+
+// Keep the mounted text input client across file callbacks. Recreating it
+// with the rest of the panel layer disconnects the OS input method mid-edit.
+func (a *application) textPanelLayer() {
+	type item struct {
+		ref                          *treeReference
+		path, theme                  string
+		zone                         panelSnapZone
+		pushed, disabled, manuscript bool
+	}
+	visible := func() []item {
+		_ = a.ui.app.Get()
+		_ = a.ui.dock.Get()
+		if a.active == nil && a.project == nil {
+			return nil
+		}
+		w, h, dock, _ := a.peekStageSize()
+		var list []item
+		for _, r := range a.references {
+			if r.view == nil || r.panel.status != panelOpen {
+				continue
+			}
+			_, zone, _, pushed, _ := dock.rectFor(&r.panel, w, h)
+			list = append(list, item{ref: r, path: r.path, theme: a.palette.def.id, zone: zone, pushed: pushed, disabled: a.navigationDisabled(), manuscript: a.panelManuscript(r)})
+		}
+		return list
+	}
+	ui.For(visible, func(it item) *treeReference { return it.ref }, func(it item) {
+		w, h, dock, _ := a.peekStageSize()
+		a.treeReferencePanel(it.ref, dock, w, h, it.disabled)
+	})
+}

@@ -26,6 +26,11 @@ func (a *application) syncEditorLinks() {
 	for _, tab := range a.allTrackedTabs() {
 		apply(tab, tab.editor)
 	}
+	for _, r := range a.references {
+		if r.view != nil {
+			apply(r.tab, r.view)
+		}
+	}
 	if a.sameFileSplit() && a.split != nil && a.split.mirror != nil {
 		apply(a.active, a.split.mirror)
 	}

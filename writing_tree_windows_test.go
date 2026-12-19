@@ -375,3 +375,83 @@ func writingTreePDF() string {
 	fmt.Fprintf(&pdf, "xref\n0 5\n0000000000 65535 f \n%strailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n", offsets.String(), pdf.Len())
 	return pdf.String()
 }
+
+func TestPanelIMEDuringSave(t *testing.T) {
+	for _, name := range []string{"note", "manuscript", "active", "docked"} {
+		t.Run(name, func(t *testing.T) {
+			fx := newSessionFixture(t)
+			if err := os.WriteFile(filepath.Join(fx.work, ".then", "project.json"), []byte("{\"schemaVersion\":1,\"materialsFolder\":\"資料\"}"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			h := startSessionWithTabs(t, portalModes[0], fx, tabsDisplayToggle)
+			a := h.app
+			a.settings.sidenoteMode = true
+			a.settings.horizontal = false
+			a.applyAllEditorSettings()
+			a.openPanel(&a.panels.outline)
+			h.view.Frame()
+			path, kind := fx.second, "原稿"
+			if name == "note" {
+				path, kind = filepath.Join(fx.work, "資料", "メモ.txt"), "ノート"
+			} else if name == "active" {
+				path = fx.first
+			}
+			a.openTextPanel(path)
+			h.view.Frame()
+			r := a.references[0]
+			if name == "docked" {
+				a.snapPanel(&r.panel, snapRight)
+				h.view.Frame()
+			}
+			label := kind + "本文 " + filepath.Base(path)
+			h.click(label)
+			client := h.view.TextInputState().Client
+			check := func(step string) {
+				t.Helper()
+				if client == nil || client != h.view.TextInputState().Client {
+					t.Fatalf("%s: input client replaced", step)
+				}
+				active, off := h.view.TextInputActive()
+				if !active || off || !h.view.Focused(label) || !r.view.HasFocus() {
+					t.Fatalf("%s active=%v disabled=%v focused=%v editor=%v", step, active, off, h.view.Focused(label), r.view.HasFocus())
+				}
+			}
+			check("click")
+			h.view.Compose("はる", 2)
+			check("compose")
+			h.view.Type("春")
+			check("commit")
+			a.autosave(r.tab)
+			h.view.Compose("あ", 1)
+			check("next compose")
+			deadline := time.After(5 * time.Second)
+			for r.tab.save.autosaving {
+				select {
+				case apply := <-h.updates:
+					apply()
+					// Mirror main.go: the native postFileResult invalidates the entire app.
+					a.bumpAll()
+					h.view.Frame()
+					check("async completion")
+				case <-deadline:
+					t.Fatal("save timed out")
+				}
+			}
+			if !r.view.Composing() {
+				t.Fatal("lost active preedit")
+			}
+			h.view.Compose("あさ", 2)
+			check("after save")
+			h.view.Type("朝")
+			check("second commit")
+			if !strings.Contains(r.view.Text().String(), "春朝") {
+				t.Fatal("composition interrupted")
+			}
+			saved, _, err := document.Read(path)
+			if err != nil || !strings.Contains(saved, "春") || strings.Contains(saved, "春あ") {
+				t.Fatalf("save during composition: %v", err)
+			}
+			writingTreeShot(t, h, "ime-"+name)
+		})
+	}
+}

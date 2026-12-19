@@ -106,6 +106,8 @@
 
 ## 現在地（2026年12月19日）
 
+- 保存完了時の bumpAll でパネルの IME が切れる問題を修正。textPanelLayer は ui.For で入力欄を保持する。TestPanelIMEDuringSave と .tmp/panel-ime-1219/ で確認。
+
 - 縦書きで側注モードまたはコメント非表示を使う場合のパネル初期化クラッシュを修正。NewMirror で先に行位置を計算する。TestMirrorInitialFolding・TestWritingTreeNavigation と .tmp/panel-crash-1219/native-result.txt.png で確認。
 
 - ノートと原稿の編集パネルは本文と同じ Editor の NewMirror を使用。原稿は本文の書字方向、ノートは横書き。TestPanelMirrorMarkdownAndComposition・TestWritingTreeNavigation・TestContinuousEditingMode と .tmp/note-md-1219/ で確認。
@@ -314,6 +316,8 @@
   - ページ送りは Tauri が滑らかにスクロールし、Go は用紙単位で即時に切り替える。
 
 ## 次の作業
+
+- 日本語 IME の候補一覧を開いた状態で原稿・ノートパネルの自動保存をまたぎ、候補選択と確定を実機で確認する。
 
 - 編集パネルの検証では、縦書きと側注モードの併用、タブにない原稿の右クリック、開いた後の入力を含める。
 

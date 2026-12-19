@@ -709,7 +709,9 @@ func (a *application) panelLayer(tab *manuscriptTab, dock dockLayout, width, hei
 			func(_ ui.Element, _ float32) { a.pluginToolPanelBody(v) })
 	}
 	for _, r := range a.references {
-		a.treeReferencePanel(r, dock, width, height, disabled)
+		if r.view == nil {
+			a.treeReferencePanel(r, dock, width, height, disabled)
+		}
 	}
 	a.dockSplitters(dock, width, height, disabled)
 	ui.Dynamic(func() {
@@ -822,6 +824,7 @@ func (a *application) floatingPanel(panel *panelWindow, dock dockLayout, title, 
 	}
 	panel.shown = actual
 	liveFrame := func() ui.Rect {
+		_ = a.ui.dock.Get()
 		_ = a.panels.ensureDragSig().Get()
 		w, h, liveDock, _ := a.currentStageSize()
 		if isDocked && !(panel.dragging && panel.dragTornOff) {
@@ -842,6 +845,7 @@ func (a *application) floatingPanel(panel *panelWindow, dock dockLayout, title, 
 		return r
 	}
 	liveZ := func() int {
+		_ = a.ui.dock.Get()
 		_ = a.panels.ensureDragSig().Get()
 		switch {
 		case panel.dragging && (!panel.dragFromSnap || panel.dragTornOff):

@@ -858,6 +858,7 @@ func (a *application) view() {
 					width, areaHeight, dock, _ := a.peekStageSize()
 					a.panelLayer(a.currentEditingTab(), dock, width, areaHeight)
 				})
+				a.textPanelLayer()
 			})
 
 			ui.DynamicOn(func() bool { _ = a.ui.app.Get(); return a.palette.def.glass }, func(bool) { a.workspaceFooter() })
