@@ -111,7 +111,7 @@ func (a *application) fileTreeHeading(path string, heading notation.Heading, ind
 		if a.palette.defaultFolio {
 			rowAttrs = append(rowAttrs, s.Padding(0, 30, 0, max(0, indent-6)), s.Radius(6))
 			if selected || chosen {
-				rowAttrs = append(rowAttrs, s.TextColor(colors.accentStrong), s.Background(t.Accent.Alpha(.11).Over(s.Hex(a.palette.def.sidebarBg))))
+				rowAttrs = append(rowAttrs, s.TextColor(colors.accentStrong), s.Background(s.Hex(defaultFolioSelectedBg)))
 			} else {
 				rowAttrs = append(rowAttrs, s.TextColor(s.Palette.TextMuted), s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)))
 			}

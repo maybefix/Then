@@ -6,12 +6,16 @@ import (
 )
 
 // Default (light) theme — Seamless Folio:
-// Four-tier cool-slate hierarchy (outer shell #dde3ec -> connected active tab
-// & workspace layer #eef2f7 -> docked panels #fafbfd -> pure white manuscript
+// Four-tier icy-blue hierarchy (outer shell #c7e0ec -> connected active tab
+// & workspace layer #eef6f9 -> docked panels #f8fbfd -> pure white manuscript
 // sheet #ffffff) that works consistently across Windows, macOS, and Linux
 // without depending on OS backdrop materials.
 
-const defaultFolioCanvasBg = "#eef2f7"
+const (
+	defaultFolioCanvasBg = "#eef6f9"
+	// Selected rows take the shell's icy blue: a navy tint turns violet beside it.
+	defaultFolioSelectedBg = "#d3e6f0"
+)
 
 func isDefaultFolioTheme(id string) bool { return id == "default" }
 
@@ -29,14 +33,14 @@ func defaultFolioPill(p *ui.Painter, r ui.Rect, accent s.Color, horizontal bool)
 }
 
 // defaultFolioSelectedRow styles a selected row in Seamless Folio's file tree:
-// rounded inset surface with a soft cobalt-slate tint and a vertical accent pill.
+// rounded inset surface in the shell's icy blue and a vertical accent pill.
 func defaultFolioSelectedRow(row ui.Element, t *ui.Theme, sidebarBg s.Color, strong bool) {
-	alpha := float32(.07)
+	alpha := float32(.6)
 	if strong {
-		alpha = .11
+		alpha = 1
 	}
 	accent := t.Accent
-	row.Style(s.Background(accent.Alpha(alpha).Over(sidebarBg)), s.Radius(6))
+	row.Style(s.Background(s.Hex(defaultFolioSelectedBg).Alpha(alpha).Over(sidebarBg)), s.Radius(6))
 	if strong {
 		row.Draw(func(p *ui.Painter, r ui.Rect) { defaultFolioPill(p, r, accent, false) })
 	}

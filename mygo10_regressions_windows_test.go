@@ -95,7 +95,7 @@ func TestRegressionAccentBlendNotGray(t *testing.T) {
 		blackBlend := th.Resolve(style.RGBA(0, 0, 0, .1).Over(th.Background))
 		if app.palette.defaultFolio {
 			sb := style.Hex(app.palette.def.sidebarBg)
-			want = th.Resolve(th.Accent.Alpha(.11).Over(sb))
+			want = th.Resolve(style.Hex(defaultFolioSelectedBg))
 			blackBlend = th.Resolve(style.RGBA(0, 0, 0, .11).Over(sb))
 		}
 		img := view.Image()

@@ -33,7 +33,7 @@ func saveThemeVerifyPNG(t *testing.T, v *ui.Tester, dir, name string) {
 
 func TestDefaultLightSeamlessFolio(t *testing.T) {
 	def := getThemeDefinition("default")
-	for _, bg := range []string{def.bg, def.sidebarBg, defaultFolioCanvasBg, def.topbarBg, def.tabs, def.status, def.surfaceHover} {
+	for _, bg := range []string{def.bg, def.sidebarBg, defaultFolioCanvasBg, def.topbarBg, def.tabs, def.status, def.surfaceHover, defaultFolioSelectedBg} {
 		if r := hexContrastRatio(def.text, bg); r < 7.0 {
 			t.Fatalf("default text %s on %s contrast = %.2f, want >= 7.00", def.text, bg, r)
 		}
@@ -46,6 +46,10 @@ func TestDefaultLightSeamlessFolio(t *testing.T) {
 	}
 	if r := hexContrastRatio(def.accent, def.bg); r < 4.5 {
 		t.Fatalf("default accent %s on %s contrast = %.2f, want >= 4.50", def.accent, def.bg, r)
+	}
+
+	if r := hexContrastRatio(def.accent, defaultFolioSelectedBg); r < 4.5 {
+		t.Fatalf("default accent on selected row contrast = %.2f, want >= 4.50", r)
 	}
 
 	// Default dark remains unchanged (non-folio).
@@ -102,11 +106,11 @@ func TestDefaultLightSeamlessFolio(t *testing.T) {
 		t.Fatalf("expected tab, breadcrumb and dock in order: tab=%+v breadcrumb=%+v dock=%+v", selected.Bounds, crumbs, left)
 	}
 
-	// Docked panel uses sidebarBg (#fafbfd), distinct from pure white manuscript (#ffffff).
+	// Docked panel uses sidebarBg (#f8fbfd), distinct from pure white manuscript (#ffffff).
 	body := find("縦書き本文")
 	img := v.Image()
 	seamX, seamY := int(selected.Bounds.X+selected.Bounds.W/2), int(crumbs.Y)
-	folio := color.RGBA{R: 0xee, G: 0xf2, B: 0xf7, A: 0xff}
+	folio := color.RGBA{R: 0xee, G: 0xf6, B: 0xf9, A: 0xff}
 	if tab, trail := img.RGBAAt(seamX, seamY-1), img.RGBAAt(seamX, seamY); tab != folio || trail != folio {
 		t.Errorf("selected tab and breadcrumb should share the folio surface at their seam: tab=%v breadcrumb=%v", tab, trail)
 	}

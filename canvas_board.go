@@ -44,6 +44,12 @@ func canvasPalette(def themeDefinition) canvasColors {
 	mix := func(a mygostyle.Color, p float32, b mygostyle.Color) mygostyle.Color { return a.Mix(b, 1-p) }
 	bgRoot, bgPrimary := hex(def.status, def.bg), hex(def.bg, "#ffffff")
 	bgSecondary, bgPanel := hex(def.tabs, def.bg), hex(def.surface, def.bg)
+	boardBg := mix(bgRoot, .86, bgSecondary)
+	if isDefaultFolioTheme(def.id) {
+		// The board is white like the manuscript; the shell blue stays outside it.
+		bgRoot = mygostyle.Hex(defaultFolioCanvasBg)
+		boardBg = mygostyle.Hex("#ffffff")
+	}
 	panelStrong := hex(def.surfaceHover, def.surface)
 	borderSubtle, borderStrong := hex(def.border, "#dce1e8"), hex(def.scrollbar, def.border)
 	text, muted := hex(def.text, "#172033"), hex(def.textMuted, def.text)
@@ -60,7 +66,7 @@ func canvasPalette(def themeDefinition) canvasColors {
 		toolbarBorder:  borderSubtle.Alpha(.78),
 		toolbarControl: mix(panelStrong, .82, bgRoot),
 		controlHover:   mix(accentSoft, .68, panelStrong),
-		boardBg:        mix(bgRoot, .86, bgSecondary),
+		boardBg:        boardBg,
 		gridMinor:      text.Alpha(.07),
 		gridMajor:      text.Alpha(.11),
 		titleBg:        mix(bgPrimary, .88, bgRoot),
