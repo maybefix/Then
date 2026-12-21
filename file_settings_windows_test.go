@@ -92,7 +92,7 @@ func TestFileSettingsOutlineGuidesAndDocumentTabs(t *testing.T) {
 
 	// Open File & Startup settings and capture the full category.
 	h.click("設定")
-	h.click("ファイルと起動")
+	h.click("画面構成")
 	saveSettingsPNG(t, h.view, "go-file-settings-all.png")
 
 	// Toggle showOutlineGuides off.
@@ -114,7 +114,7 @@ func TestFileSettingsOutlineGuidesAndDocumentTabs(t *testing.T) {
 
 	// Hide document tabs: tab bar disappears and display mode selector disables.
 	h.click("設定")
-	h.click("ファイルと起動")
+	h.click("画面構成")
 	h.click("タブを表示")
 	if h.app.showDocumentTabs() {
 		t.Fatal("showDocumentTabs did not turn off")
@@ -141,7 +141,7 @@ func TestFileSettingsOutlineGuidesAndDocumentTabs(t *testing.T) {
 
 	// Re-enable document tabs and switch display mode to hover.
 	h.click("設定")
-	h.click("ファイルと起動")
+	h.click("画面構成")
 	h.click("タブを表示")
 	h.click("常に表示")
 	h.click("上端にカーソルを寄せたときだけ表示")
@@ -218,7 +218,7 @@ func TestFileSettingsColorizeFileTreeNames(t *testing.T) {
 	saveSettingsPNG(t, h.view, "tree-name-color-off.png")
 
 	h.click("設定")
-	h.click("ファイルと起動")
+	h.click("画面構成")
 	saveSettingsPNG(t, h.view, "file-settings-tree-name-color.png")
 	h.click("ファイルツリーのファイル名を進捗の色で表示")
 	if !h.app.colorizeFileTreeNames() || !h.app.state.settingBool("colorizeFileTreeNames", false) {
@@ -237,7 +237,7 @@ func TestFileSettingsColorizeFileTreeNames(t *testing.T) {
 	}
 
 	h.click("設定")
-	h.click("ファイルと起動")
+	h.click("画面構成")
 	h.click("ファイルツリーのファイル名を進捗の色で表示")
 	if h.app.colorizeFileTreeNames() {
 		t.Fatal("colorizeFileTreeNames did not turn back off")
@@ -285,7 +285,7 @@ func TestFileSettingsTreeCountsOnInteraction(t *testing.T) {
 	setConditional := func() {
 		t.Helper()
 		h.click("設定")
-		h.click("ファイルと起動")
+		h.click("画面構成")
 		h.click(label)
 		saveSettingsPNG(t, h.view, "file-tree-count-settings.png")
 		h.view.Key(0, ui.KeyEscape)
@@ -390,7 +390,7 @@ func TestDocumentTabIconsSetting(t *testing.T) {
 	saveSettingsPNG(t, h.view, "tab-icons-off.png")
 
 	h.click("設定")
-	h.click("ファイルと起動")
+	h.click("画面構成")
 	h.click("タブにファイルの種類のアイコンを表示")
 	if !h.app.showDocumentTabIcons() {
 		t.Fatal("showDocumentTabIcons did not turn on")
@@ -408,7 +408,7 @@ func TestDocumentTabIconsSetting(t *testing.T) {
 	}
 
 	h.click("設定")
-	h.click("ファイルと起動")
+	h.click("画面構成")
 	h.click("タブにファイルの種類のアイコンを表示")
 	h.view.Key(0, ui.KeyEscape)
 	h.view.MoveTo(ui.Point{X: 500, Y: 600})

@@ -215,7 +215,38 @@ func (a *application) retargetTreePaths(from, to string) {
 			a.bumpPanels()
 		}
 	}
-
+	if len(a.state.ReferencePanels) > 0 {
+		changed := false
+		for key, refs := range a.state.ReferencePanels {
+			var nextRefs []persistedReferencePanel
+			updated := false
+			for _, ref := range refs {
+				if !sameOrInside(ref.Path, from) {
+					nextRefs = append(nextRefs, ref)
+					continue
+				}
+				updated = true
+				if to != "" {
+					if next, ok := retargetPath(ref.Path, from, to); ok {
+						ref.Path = next
+						nextRefs = append(nextRefs, ref)
+					}
+				}
+			}
+			if !updated {
+				continue
+			}
+			changed = true
+			if len(nextRefs) == 0 {
+				delete(a.state.ReferencePanels, key)
+			} else {
+				a.state.ReferencePanels[key] = nextRefs
+			}
+		}
+		if changed {
+			a.session.signature = ""
+		}
+	}
 }
 
 func treePathKey(path string) string {

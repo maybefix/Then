@@ -326,7 +326,7 @@ func (a *application) jumpToProjectMatch(group projectSearchGroup, match documen
 	a.openPath(group.entry.Path, func(tab *manuscriptTab) {
 		if tab != nil {
 			if a.projectSearch.scope == searchLibrary && a.project != group.project {
-				a.setProject(group.project)
+				a.setProjectWithReferences(group.project)
 			}
 			text := tab.editor.Text()
 			if text == group.text || text.String() == group.text.String() {

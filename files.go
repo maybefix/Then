@@ -176,11 +176,26 @@ func (a *application) openProject() {
 				return
 			}
 			if project != nil {
-				a.setProject(project)
+				a.setProjectWithReferences(project)
 				a.projectSearch.invalidateDisk()
 			}
 		})
 	}()
+}
+
+func (a *application) setProjectWithReferences(project *document.Project) {
+	changed := a.project == nil || projectSearchPath(a.project.Path) != projectSearchPath(project.Path)
+	if !changed {
+		a.setProject(project)
+		return
+	}
+	a.session.restoring = true
+	defer func() {
+		a.restoreWorkspaceReferences(project)
+		a.session.restoring = false
+		a.syncSession()
+	}()
+	a.setProject(project)
 }
 
 func (a *application) setProject(project *document.Project) {
@@ -193,6 +208,10 @@ func (a *application) setProject(project *document.Project) {
 		}
 	}()
 	if changed {
+		if a.project != nil {
+			a.saveWorkspaceReferences(a.project.Path)
+			a.session.signature = ""
+		}
 		for _, entry := range a.plugins.entries {
 			if hook, ok := entry.impl.(interface{ BeforeWorkspaceChange() }); ok && entry.active {
 				hook.BeforeWorkspaceChange()

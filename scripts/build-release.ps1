@@ -122,7 +122,7 @@ Then $Version (Windows x64)
    ※ Tauri 版 Then (%LocalAppData%\Then / %AppData%\local.then) は一切変更しません。
 
 3. Tauri 版 Then からの設定・履歴の引き継ぎ
-   起動ポータル、または「設定 → ファイルと起動」の「Tauri 版から引き継ぐ…」から
+   起動ポータル、または「設定 → 起動とツール」の「Tauri 版から引き継ぐ…」から
    引き継ぎたい項目だけを選んでコピーできます（Tauri 版のファイルは読み取り専用）。
 
 4. PDF 書き出し用の任意フォント

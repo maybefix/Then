@@ -59,7 +59,7 @@ func TestBodySettingsMeasurePx(t *testing.T) {
 	if err := view.Click("設定"); err != nil {
 		t.Fatal(err)
 	}
-	if err := view.Click("編集表示"); err != nil {
+	if err := view.Click("本文表示"); err != nil {
 		t.Fatal(err)
 	}
 	wantVLabel := fmt.Sprintf("文字表示幅（縦書き） 75%%（%dpx）", wantVPx)
@@ -147,12 +147,24 @@ func TestAppearanceSettingsAndThemePicker(t *testing.T) {
 	}
 	for _, want := range []string{
 		"テーマ", "Default", "白とネイビー", "テーマを選ぶ",
-		"フォントとサイズ", "UIフォント", "作品一覧・スタート画面のフォント", "UI表示サイズ",
-		"画面の表示", "集中表示で完全フルスクリーンを使用", "タイトルバーとWindowsのタスクバーも隠します",
+		"UIフォントとサイズ", "UIフォント", "作品一覧・スタート画面のフォント", "UI表示サイズ",
 	} {
 		if _, ok := view.Find(want); !ok {
 			t.Fatalf("appearance settings missing %q", want)
 		}
+	}
+	if err := view.Click("画面構成"); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"パネルバーと集中表示", "集中表示で完全フルスクリーンを使用", "タイトルバーとWindowsのタスクバーも隠します",
+	} {
+		if _, ok := view.Find(want); !ok {
+			t.Fatalf("workspace settings missing %q", want)
+		}
+	}
+	if err := view.Click("外観"); err != nil {
+		t.Fatal(err)
 	}
 	saveAppearancePNG(t, view, "go-appearance-settings.png")
 

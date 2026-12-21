@@ -300,11 +300,11 @@ func TestTauriMigrationSettingsEntryRollbackAndNarrowPalette(t *testing.T) {
 	view := ui.NewTester(a.view, 960, 680)
 	view.Frame()
 
-	// Entry via Settings -> ファイルと起動
+	// Entry via Settings -> 起動とツール
 	a.openSettings()
 	view.Frame()
-	if err := view.Click("ファイルと起動"); err != nil {
-		t.Fatalf("click file settings tab: %v", err)
+	if err := view.Click("起動とツール"); err != nil {
+		t.Fatalf("click startup & tools settings tab: %v", err)
 	}
 	view.Frame()
 	if !view.HasText("Tauri 版 Then からの引き継ぎ") {

@@ -455,3 +455,433 @@ func TestPanelIMEDuringSave(t *testing.T) {
 		})
 	}
 }
+
+func TestReferencePanelsPersistAcrossLibrariesAndRestart(t *testing.T) {
+	const imageData = "iVBORw0KGgoAAAANSUhEUgAAAEAAAAAsCAIAAABaPSmoAAAAgklEQVR4nO3PoQ2AQBBE0WuFRqiDUAQNQTHXAgqLx6ERCBybEMwwXO4nX+/OS3ndii7ZFwBwLwDgXgDAvQCAewEA94LfAea+fQgAgJeAY19uFQO4igDRIwAAAAAAUDmgm7KiCBA9AgCgekAzjIoiQPQIAAAAmrufBcAdAHcA3AFwdwKHX1FHmCxFHgAAAABJRU5ErkJggg=="
+	imageBytes, err := base64.StdEncoding.DecodeString(imageData)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pdfBytes := writingTreePDF()
+	shotDir := os.Getenv("THEN_REF_PERSIST_SHOTS")
+	shot := func(h *portalHarness, label string) {
+		t.Helper()
+		if shotDir == "" {
+			return
+		}
+		if err := os.MkdirAll(shotDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		h.view.MoveTo(ui.Point{X: 0, Y: 0})
+		h.view.Frame()
+		f, err := os.Create(filepath.Join(shotDir, label+".png"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = png.Encode(f, h.view.Image())
+		if closeErr := f.Close(); err != nil || closeErr != nil {
+			t.Fatalf("capture %s: %v, close: %v", label, err, closeErr)
+		}
+	}
+
+	fx := newSessionFixture(t)
+	libA := fx.library
+	workA := fx.work
+	libB := filepath.Join(fx.base, "別のライブラリ")
+	workB := filepath.Join(libB, "別作品")
+
+	imgA := filepath.Join(workA, "資料", "灯台.png")
+	pdfA := filepath.Join(workA, "資料", "海図.pdf")
+	noteA := filepath.Join(workA, "資料", "メモ.md")
+	rootImgA := filepath.Join(libA, "資料", "共通地図.png")
+	rootImgB := filepath.Join(libB, "資料", "別地図.png")
+
+	writePortalTree(t, libA, map[string]string{
+		"海辺の試料作品/.then/project.json": `{"schemaVersion":1,"materialsFolder":"資料"}`,
+		"海辺の試料作品/資料/メモ.md":           "# 資料メモ\n\n潮の満ち引きを記録。\n",
+		"海辺の試料作品/資料/灯台.png":          string(imageBytes),
+		"海辺の試料作品/資料/海図.pdf":          pdfBytes,
+		"資料/共通地図.png":                string(imageBytes),
+	})
+	writePortalTree(t, libB, map[string]string{
+		".then/library.json":     `{"schemaVersion":1,"name":"別のライブラリ"}`,
+		"別作品/.then/project.json": `{"schemaVersion":1}`,
+		"別作品/01-別本文.md":          "# 別本文\n\n別のライブラリの物語。\n",
+		"資料/別地図.png":             string(imageBytes),
+	})
+
+	h := startSessionWork(t, portalModes[0], fx)
+	a := h.app
+	original := a.active
+	if original == nil || !samePath(original.file.Path, fx.first) {
+		t.Fatalf("expected %s active, got %v", fx.first, original)
+	}
+
+	findRef := func(app *application, path string) *treeReference {
+		for _, r := range app.references {
+			if samePath(r.path, path) {
+				return r
+			}
+		}
+		return nil
+	}
+
+	// Open 4 reference panels in workA: floating image, right-docked zoomed PDF,
+	// minimized panelOnly note, and manuscript panel sharing the active tab.
+	a.openTreeReference(imgA)
+	imgRef := findRef(a, imgA)
+	if imgRef == nil {
+		t.Fatal("image panel did not open")
+	}
+	imgFrame := ui.Rect{X: 88, Y: 72, W: 340, H: 250}
+	imgRef.panel.frame = imgFrame
+
+	a.openTreeReference(pdfA)
+	pdfRef := findRef(a, pdfA)
+	if pdfRef == nil {
+		t.Fatal("PDF panel did not open")
+	}
+	a.snapPanel(&pdfRef.panel, snapRight)
+	pdfRef.zoom = 1.5
+
+	a.openTextPanel(noteA)
+	noteRef := findRef(a, noteA)
+	if noteRef == nil || !noteRef.tab.panelOnly {
+		t.Fatal("note panel did not open as panelOnly")
+	}
+	a.hidePanel(&noteRef.panel, panelMinimized)
+	noteRef.panel.restore = true
+
+	a.openTextPanel(fx.first)
+	msRef := findRef(a, fx.first)
+	if msRef == nil || msRef.tab != original {
+		t.Fatal("manuscript panel did not share active tab")
+	}
+	h.view.Frame()
+	shot(h, "01-workA-before-switch")
+
+	// Move to library A root: workA panels close cleanly; open a library-level reference.
+	a.openWorkspace(libA)
+	h.settle()
+	if !samePath(a.project.Path, libA) || len(a.references) != 0 {
+		t.Fatalf("moving to libA root left references open: project=%s refs=%d", a.project.Path, len(a.references))
+	}
+	a.openTreeReference(rootImgA)
+	h.view.Frame()
+	if r := findRef(a, rootImgA); r == nil || r.panel.status != panelOpen {
+		t.Fatalf("libA root reference did not open: ref=%+v", r)
+	}
+
+	// Cross into a completely different library B: libA panels close cleanly.
+	a.openWorkspace(libB)
+	h.settle()
+	if !samePath(a.project.Path, libB) || len(a.references) != 0 {
+		t.Fatalf("moving to libB left references open: project=%s refs=%d", a.project.Path, len(a.references))
+	}
+	a.openTreeReference(rootImgB)
+	h.view.Frame()
+	if findRef(a, rootImgB) == nil {
+		t.Fatal("libB reference did not open")
+	}
+	shot(h, "02-libB-with-own-ref")
+
+	// Also visit workB inside libB, which has no reference panels.
+	a.openWorkspace(workB)
+	h.settle()
+	if !samePath(a.project.Path, workB) || len(a.references) != 0 {
+		t.Fatalf("moving to workB left references open: refs=%d", len(a.references))
+	}
+
+	// Return to libA root: its reference panel reappears.
+	a.openWorkspace(libA)
+	h.settle()
+	if !samePath(a.project.Path, libA) || len(a.references) != 1 || findRef(a, rootImgA) == nil || findRef(a, rootImgA).image == nil {
+		t.Fatalf("returning to libA root did not restore its reference panel: project=%s key=%q refs=%d saved=%+v", a.project.Path, workspaceTabsKey(libA), len(a.references), a.state.ReferencePanels)
+	}
+	shot(h, "03-libA-root-restored")
+
+	// Return to workA: all 4 reference panels reappear with their states intact.
+	a.openWorkspace(workA)
+	h.settle()
+	if !samePath(a.project.Path, workA) || len(a.references) != 4 {
+		t.Fatalf("returning to workA restored %d panels, want 4", len(a.references))
+	}
+	if r := findRef(a, imgA); r == nil || r.panel.status != panelOpen || r.panel.frame != imgFrame || r.image == nil {
+		t.Fatalf("restored image panel mismatch: %+v", r)
+	}
+	if r := findRef(a, pdfA); r == nil || r.panel.status != panelOpen || r.panel.snap != snapRight || r.zoom != 1.5 || r.image == nil || r.pages != 1 {
+		t.Fatalf("restored PDF panel mismatch: %+v", r)
+	}
+	if r := findRef(a, noteA); r == nil || r.panel.status != panelMinimized || !r.panel.restore || r.tab == nil || !r.tab.panelOnly {
+		t.Fatalf("restored note panel mismatch: %+v", r)
+	}
+	if len(a.visibleTabs()) != 1 {
+		t.Fatalf("restored panelOnly note leaked into visibleTabs: %d", len(a.visibleTabs()))
+	}
+	restoredMs := findRef(a, fx.first)
+	if restoredMs == nil || restoredMs.panel.status != panelOpen || restoredMs.tab != original {
+		t.Fatalf("restored manuscript panel did not share active tab: %+v", restoredMs)
+	}
+	original.editor.ReplaceSearchBody("同期確認の本文")
+	if restoredMs.view.Text().String() != "同期確認の本文" {
+		t.Fatal("restored manuscript panel mirror did not stay synced with tab")
+	}
+	shot(h, "04-workA-restored")
+
+	// Closing a panel forgets it; deleting a file while away skips it quietly.
+	a.hidePanel(&findRef(a, imgA).panel, panelClosed)
+	h.view.Frame()
+	a.openWorkspace(libB)
+	h.settle()
+	if len(a.references) != 1 || findRef(a, rootImgB) == nil {
+		t.Fatalf("returning to libB did not restore its reference panel: refs=%d", len(a.references))
+	}
+	if err := os.Remove(noteA); err != nil {
+		t.Fatal(err)
+	}
+	a.openWorkspace(workA)
+	h.settle()
+	if len(a.references) != 2 || findRef(a, imgA) != nil || findRef(a, noteA) != nil || findRef(a, pdfA) == nil || findRef(a, fx.first) == nil {
+		t.Fatalf("workA after close+delete had unexpected references: %d", len(a.references))
+	}
+
+	// Persist across full application restart.
+	h.closeWindow()
+	raw := rawState(t, fx.statePath)
+	savedByWS, ok := raw["referencePanelsByWorkspace"].(map[string]any)
+	if !ok || savedByWS[workspaceTabsKey(workA)] == nil || savedByWS[workspaceTabsKey(libA)] == nil || savedByWS[workspaceTabsKey(libB)] == nil {
+		t.Fatalf("app-state.json missing referencePanelsByWorkspace entries: %v", raw["referencePanelsByWorkspace"])
+	}
+
+	restarted := newSessionHarness(t, portalModes[0], fx)
+	ra := restarted.app
+	if ra.portalOpen() || !samePath(ra.project.Path, workA) {
+		t.Fatalf("restart did not reopen workA: portal=%v project=%v", ra.portalOpen(), ra.project)
+	}
+	if len(ra.references) != 2 {
+		t.Fatalf("restart restored %d reference panels, want 2", len(ra.references))
+	}
+	if r := findRef(ra, pdfA); r == nil || r.panel.status != panelOpen || r.panel.snap != snapRight || r.zoom != 1.5 || r.image == nil {
+		t.Fatalf("restart PDF panel mismatch: %+v", r)
+	}
+	if r := findRef(ra, fx.first); r == nil || r.panel.status != panelOpen || r.tab != ra.active {
+		t.Fatalf("restart manuscript panel did not reuse restored active tab: %+v", r)
+	}
+	if len(ra.visibleTabs()) != 1 {
+		t.Fatalf("restart duplicated manuscript tab: %d", len(ra.visibleTabs()))
+	}
+	shot(restarted, "05-workA-after-restart")
+}
+
+func writingTreeMultiPagePDF(pages int) string {
+	const drawing = "0 0.3 0.7 rg 30 40 240 120 re f\n"
+	var pdf, offsets strings.Builder
+	pdf.WriteString("%PDF-1.4\n")
+	var kids []string
+	for i := 0; i < pages; i++ {
+		kids = append(kids, fmt.Sprintf("%d 0 R", 3+i))
+	}
+	contentObj := 3 + pages
+	objects := []string{
+		"<< /Type /Catalog /Pages 2 0 R >>",
+		fmt.Sprintf("<< /Type /Pages /Count %d /Kids [%s] >>", pages, strings.Join(kids, " ")),
+	}
+	for i := 0; i < pages; i++ {
+		objects = append(objects, fmt.Sprintf("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents %d 0 R >>", contentObj))
+	}
+	objects = append(objects, fmt.Sprintf("<< /Length %d >>\nstream\n%sendstream", len(drawing), drawing))
+	for i, object := range objects {
+		fmt.Fprintf(&offsets, "%010d 00000 n \n", pdf.Len())
+		fmt.Fprintf(&pdf, "%d 0 obj\n%s\nendobj\n", i+1, object)
+	}
+	fmt.Fprintf(&pdf, "xref\n0 %d\n0000000000 65535 f \n%strailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n",
+		len(objects)+1, offsets.String(), len(objects)+1, pdf.Len())
+	return pdf.String()
+}
+
+func TestReferencePanelPersistenceEdgeCases(t *testing.T) {
+	const imageData = "iVBORw0KGgoAAAANSUhEUgAAAEAAAAAsCAIAAABaPSmoAAAAgklEQVR4nO3PoQ2AQBBE0WuFRqiDUAQNQTHXAgqLx6ERCBybEMwwXO4nX+/OS3ndii7ZFwBwLwDgXgDAvQCAewEA94LfAea+fQgAgJeAY19uFQO4igDRIwAAAAAAUDmgm7KiCBA9AgCgekAzjIoiQPQIAAAAmrufBcAdAHcA3AFwdwKHX1FHmCxFHgAAAABJRU5ErkJggg=="
+	imageBytes, err := base64.StdEncoding.DecodeString(imageData)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shotDir := os.Getenv("THEN_REF_PERSIST_SHOTS")
+	shot := func(h *portalHarness, label string) {
+		t.Helper()
+		if shotDir == "" {
+			return
+		}
+		if err := os.MkdirAll(shotDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		h.view.MoveTo(ui.Point{X: 0, Y: 0})
+		h.view.Frame()
+		f, err := os.Create(filepath.Join(shotDir, label+".png"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = png.Encode(f, h.view.Image())
+		if closeErr := f.Close(); err != nil || closeErr != nil {
+			t.Fatalf("capture %s: %v, close: %v", label, err, closeErr)
+		}
+	}
+
+	fx := newSessionFixture(t)
+	libA := fx.library
+	workA := fx.work
+	libB := filepath.Join(fx.base, "Booksライブラリ")
+
+	imgA := filepath.Join(workA, "資料", "灯台.png")
+	pdfA := filepath.Join(workA, "資料", "海図.pdf")
+	noteA := filepath.Join(workA, "資料", "メモ.md")
+	outsideImg := filepath.Join(libB, "資料", "外部.png")
+
+	writePortalTree(t, libA, map[string]string{
+		"海辺の試料作品/.then/project.json": `{"schemaVersion":1,"materialsFolder":"資料"}`,
+		"海辺の試料作品/資料/メモ.md":           "# メモ\n\n元のメモ内容。\n",
+		"海辺の試料作品/資料/灯台.png":          string(imageBytes),
+		"海辺の試料作品/資料/海図.pdf":          writingTreeMultiPagePDF(2),
+	})
+	writePortalTree(t, libB, map[string]string{
+		".then/library.json": `{"schemaVersion":1,"name":"Booksライブラリ"}`,
+		"資料/外部.png":          string(imageBytes),
+	})
+
+	h := startSessionWork(t, portalModes[0], fx)
+	a := h.app
+	findRef := func(path string) *treeReference {
+		for _, r := range a.references {
+			if samePath(r.path, path) {
+				return r
+			}
+		}
+		return nil
+	}
+
+	// 1. Dock two reference panels on the right (top & bottom) without prior
+	// floating frames, open PDF on page 2, and open a panelOnly note.
+	a.openTreeReference(imgA)
+	imgRef := findRef(imgA)
+	imgRef.panel.frame = ui.Rect{}
+	a.snapPanel(&imgRef.panel, snapRightTop)
+
+	a.openTreeReference(pdfA)
+	pdfRef := findRef(pdfA)
+	pdfRef.panel.frame = ui.Rect{}
+	a.snapPanel(&pdfRef.panel, snapRightBottom)
+	a.loadTreeReference(pdfRef, 1)
+	if pdfRef.page != 1 || pdfRef.pages != 2 {
+		t.Fatalf("expected 2-page PDF on page 2, got page=%d pages=%d", pdfRef.page, pdfRef.pages)
+	}
+
+	a.openTextPanel(noteA)
+	h.view.Frame()
+
+	// 2. Move to Books library and dock the Search panel full-height on the right.
+	a.openWorkspace(libB)
+	h.settle()
+	a.openPanel(&a.panels.search)
+	a.snapPanel(&a.panels.search, snapRight)
+	h.view.Frame()
+	if a.panels.search.status != panelOpen || a.panels.search.snap != snapRight {
+		t.Fatalf("search panel did not dock full-right in Books: status=%v snap=%v", a.panels.search.status, a.panels.search.snap)
+	}
+
+	// 3. External changes while away:
+	//    - Shrink PDF from 2 pages to 1 page.
+	//    - Edit note content externally.
+	//    - Inject out-of-scope and mismatched-type entries into saved state.
+	if err := os.WriteFile(pdfA, []byte(writingTreeMultiPagePDF(1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(noteA, []byte("# メモ\n\n外部エディタで更新されたメモ。\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	workAKey := workspaceTabsKey(workA)
+	a.state.ReferencePanels[workAKey] = append(a.state.ReferencePanels[workAKey],
+		persistedReferencePanel{Path: outsideImg, Text: false, Status: "open"},
+		persistedReferencePanel{Path: imgA, Text: true, Status: "open"},
+		persistedReferencePanel{Path: noteA, Text: false, Status: "open"},
+	)
+
+	// 4. Return to workA:
+	//    - Books's full-right Search panel must NOT be shrunk or evicted.
+	//    - Both previously right-docked references fall back to floating without
+	//      overlapping identically at the default position.
+	//    - Shrunk PDF falls back safely from page 2 to page 1 (index 0).
+	//    - Note loads the externally updated content.
+	//    - Out-of-scope / mismatched entries are skipped.
+	a.openWorkspace(workA)
+	h.settle()
+	if a.panels.search.status != panelOpen || a.panels.search.snap != snapRight {
+		t.Fatalf("existing right-docked Search panel was altered on return: status=%v snap=%v", a.panels.search.status, a.panels.search.snap)
+	}
+	if len(a.references) != 3 {
+		t.Fatalf("expected 3 valid restored references, got %d", len(a.references))
+	}
+	if findRef(outsideImg) != nil {
+		t.Fatal("out-of-scope reference panel was restored")
+	}
+	rImg := findRef(imgA)
+	rPDF := findRef(pdfA)
+	rNote := findRef(noteA)
+	if rImg == nil || rPDF == nil || rNote == nil {
+		t.Fatalf("missing expected references: img=%v pdf=%v note=%v", rImg != nil, rPDF != nil, rNote != nil)
+	}
+	if rImg.panel.snap != snapNone || rPDF.panel.snap != snapNone {
+		t.Fatalf("conflicting references should fall back to floating: img=%v pdf=%v", rImg.panel.snap, rPDF.panel.snap)
+	}
+	if rImg.panel.frame == rPDF.panel.frame && rImg.panel.frame.W > 0 {
+		t.Fatalf("floating fallback panels overlapped identically: %+v", rImg.panel.frame)
+	}
+	if rPDF.failed || rPDF.image == nil || rPDF.pages != 1 || rPDF.page != 0 {
+		t.Fatalf("shrunk PDF did not fall back to last valid page: failed=%v img=%v page=%d pages=%d", rPDF.failed, rPDF.image != nil, rPDF.page, rPDF.pages)
+	}
+	if !strings.Contains(rNote.view.Text().String(), "外部エディタで更新されたメモ。") {
+		t.Fatalf("restored note did not pick up external edit: %q", rNote.view.Text().String())
+	}
+	shot(h, "06-edge-dock-conflict-and-external")
+
+	// 5. External modification conflict on an open panelOnly note triggers the
+	// conflict prompt even while the main manuscript tab is active.
+	if err := os.WriteFile(noteA, []byte("# メモ\n\nさらに別の外部変更。\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rNote.tab.editor.ReplaceSearchBody("# メモ\n\nThen側での追記。\n")
+	a.autosave(rNote.tab)
+	deadline := time.After(5 * time.Second)
+	for rNote.tab.save.autosaving {
+		select {
+		case apply := <-h.updates:
+			apply()
+		case <-deadline:
+			t.Fatal("panelOnly conflict autosave timed out")
+		}
+	}
+	h.view.Frame()
+	if !a.prompt.open || a.prompt.kind != "conflict" || a.prompt.tab != rNote.tab {
+		t.Fatalf("external conflict on panelOnly note did not open prompt: open=%v kind=%q tabMatch=%v", a.prompt.open, a.prompt.kind, a.prompt.tab == rNote.tab)
+	}
+	a.answerPrompt("primary")
+	h.view.Frame()
+	if !strings.Contains(rNote.view.Text().String(), "さらに別の外部変更。") {
+		t.Fatalf("reloading conflicted panelOnly note did not update mirror: %q", rNote.view.Text().String())
+	}
+
+	// 6. Complementary dock slot (Search snapRightTop + PDF snapRightBottom)
+	// still docks cleanly together without clobbering Search.
+	a.snapPanel(&a.panels.search, snapRightTop)
+	a.snapPanel(&rPDF.panel, snapRightBottom)
+	h.view.Frame()
+	a.openWorkspace(libB)
+	h.settle()
+	a.openWorkspace(workA)
+	h.settle()
+	if a.panels.search.snap != snapRightTop {
+		t.Fatalf("search snap changed: %v", a.panels.search.snap)
+	}
+	if r := findRef(pdfA); r == nil || r.panel.snap != snapRightBottom {
+		t.Fatalf("complementary right-bottom PDF did not re-dock: %+v", r)
+	}
+	shot(h, "07-edge-complementary-dock")
+}

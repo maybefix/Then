@@ -139,6 +139,12 @@ func (a *application) enterProject(project *document.Project, lastFile string, s
 	ideaNotice := a.migrateWorkspaceIdeas(project)
 	switched := a.project == nil || !samePath(a.project.Path, project.Path)
 	if switched {
+		a.session.restoring = true
+		defer func() {
+			a.restoreWorkspaceReferences(project)
+			a.session.restoring = false
+			a.syncSession()
+		}()
 		if a.project == nil && a.pristineTab() != nil {
 			a.tabs = nil
 		}

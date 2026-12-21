@@ -138,6 +138,7 @@ func TestPanelTaskbarLabelModes(t *testing.T) {
 	v.Frame()
 	checkNames(true)
 	h.click("設定")
+	h.click("画面構成")
 	for _, node := range v.AccessAll() {
 		if node.Name == "パネルバーの表示" && node.Value == "名前を表示" {
 			v.ClickAt(ui.Point{X: node.Bounds.X + node.Bounds.W/2, Y: node.Bounds.Y + node.Bounds.H/2})

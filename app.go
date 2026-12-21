@@ -251,6 +251,7 @@ type application struct {
 	quickFindOpen                               bool
 	searchOptions                               document.SearchOptions
 	settingsOpen, showPath                      bool
+	settingsQuery                               string
 	updateCheck                                 updateCheck
 	settingsTab                                 int
 	busy, allowClose                            bool
@@ -313,6 +314,7 @@ type application struct {
 	tauriMigration       tauriMigrationState
 	tauriStatePath       func() string
 	tablePalette         tablePaletteState
+	recentCommands       []string
 	notation             notationDialogState
 	tidy                 tidyDialogState
 	toast                string
@@ -1599,50 +1601,99 @@ func (a *application) screenModeIcon() string {
 	}
 }
 
+func (a *application) switchToWriteMode() {
+	a.commitCorkboardEdit()
+	a.closeContinuousMode()
+	a.checkpoints.studio = nil
+	a.closeExportStudio()
+	a.closePluginScreen()
+	a.home.canvas = false
+	a.corkboard.open = false
+	a.bumpApp()
+	a.focusManuscript()
+}
+
+func (a *application) switchToContinuousMode() {
+	if a.project == nil {
+		return
+	}
+	a.commitCorkboardEdit()
+	a.checkpoints.studio = nil
+	a.closeExportStudio()
+	a.closePluginScreen()
+	a.home.canvas = false
+	a.corkboard.open = false
+	a.openContinuousMode("")
+}
+
+func (a *application) switchToCorkboardMode() {
+	if a.project == nil {
+		return
+	}
+	a.closeContinuousMode()
+	a.checkpoints.studio = nil
+	a.closeExportStudio()
+	a.closePluginScreen()
+	a.home.canvas = false
+	a.openCorkboard()
+}
+
+func (a *application) switchToCanvasMode() {
+	if a.project == nil {
+		return
+	}
+	a.commitCorkboardEdit()
+	a.closeContinuousMode()
+	a.checkpoints.studio = nil
+	a.closeExportStudio()
+	a.closePluginScreen()
+	a.corkboard.open = false
+	a.openCanvas()
+}
+
+func (a *application) switchToExportMode() {
+	a.commitCorkboardEdit()
+	a.closeContinuousMode()
+	a.checkpoints.studio = nil
+	a.closePluginScreen()
+	a.home.canvas = false
+	a.corkboard.open = false
+	a.openExportStudio()
+}
+
+func (a *application) switchToCheckpointMode() {
+	if a.project == nil {
+		return
+	}
+	a.commitCorkboardEdit()
+	a.closeContinuousMode()
+	a.closeExportStudio()
+	a.closePluginScreen()
+	a.home.canvas = false
+	a.corkboard.open = false
+	a.openCheckpointStudio("")
+}
+
+func (a *application) switchToPluginScreenMode(screenKey string) {
+	a.commitCorkboardEdit()
+	a.closeContinuousMode()
+	a.checkpoints.studio = nil
+	a.closeExportStudio()
+	a.home.canvas = false
+	a.corkboard.open = false
+	a.openPluginScreen(screenKey)
+}
+
 func (a *application) modeMenu(m *ui.Menu) {
 	isWrite := a.checkpoints.studio == nil && a.exportStudio == nil && !a.home.canvas && !a.corkboard.open && !a.continuous.open && !a.plugins.screenOpen
-	m.Item("本文").Radio(isWrite).OnClick(func() {
-		a.commitCorkboardEdit()
-		a.closeContinuousMode()
-		a.checkpoints.studio = nil
-		a.closeExportStudio()
-		a.closePluginScreen()
-		a.home.canvas = false
-		a.corkboard.open = false
-		a.bumpApp()
-		a.focusManuscript()
-	})
+	m.Item("本文").Radio(isWrite).OnClick(a.switchToWriteMode)
 	if a.project != nil {
-		m.Item("連続編集").Radio(a.continuous.open).OnClick(func() {
-			a.openContinuousMode("")
-		})
-		m.Item("コルクボード").Radio(a.corkboard.open).OnClick(func() {
-			a.closeContinuousMode()
-			a.closePluginScreen()
-			a.openCorkboard()
-		})
+		m.Item("連続編集").Radio(a.continuous.open).OnClick(a.switchToContinuousMode)
+		m.Item("コルクボード").Radio(a.corkboard.open).OnClick(a.switchToCorkboardMode)
 	}
-	m.Item("キャンバス").Radio(a.home.canvas).Disabled(a.project == nil).OnClick(func() {
-		a.commitCorkboardEdit()
-		a.closeContinuousMode()
-		a.checkpoints.studio = nil
-		a.closeExportStudio()
-		a.closePluginScreen()
-		a.corkboard.open = false
-		a.openCanvas()
-	})
-	m.Item("書き出し").Radio(a.exportStudio != nil).OnClick(func() {
-		a.closeContinuousMode()
-		a.openExportStudio()
-	})
-	m.Item("チェックポイント").Radio(a.checkpoints.studio != nil).Disabled(a.project == nil).OnClick(func() {
-		a.commitCorkboardEdit()
-		a.closeContinuousMode()
-		a.closePluginScreen()
-		a.home.canvas = false
-		a.corkboard.open = false
-		a.openCheckpointStudio("")
-	})
+	m.Item("キャンバス").Radio(a.home.canvas).Disabled(a.project == nil).OnClick(a.switchToCanvasMode)
+	m.Item("書き出し").Radio(a.exportStudio != nil).OnClick(a.switchToExportMode)
+	m.Item("チェックポイント").Radio(a.checkpoints.studio != nil).Disabled(a.project == nil).OnClick(a.switchToCheckpointMode)
 	for _, rs := range a.plugins.screens {
 		screen := rs.screen
 		if a.pluginIconForManifest(screen.PluginID, screen.Icon) == nil {
@@ -1650,8 +1701,7 @@ func (a *application) modeMenu(m *ui.Menu) {
 		}
 		screenKey := screen.PluginID + ":" + screen.ID
 		m.Item(screen.Title).Radio(a.plugins.screenOpen && a.plugins.activeScreenKey == screenKey).OnClick(func() {
-			a.closeContinuousMode()
-			a.openPluginScreen(screenKey)
+			a.switchToPluginScreenMode(screenKey)
 		})
 	}
 }

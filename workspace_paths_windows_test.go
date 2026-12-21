@@ -28,7 +28,7 @@ func TestShowWorkspacePaths(t *testing.T) {
 	h.view.Frame()
 
 	h.click("設定")
-	h.click("ファイルと起動")
+	h.click("起動とツール")
 	saveSettingsPNG(t, h.view, "go-file-settings.png")
 	h.click("プロジェクト切替にパスを表示")
 	if h.app.showWorkspacePaths() || h.app.state.settingBool("showWorkspacePaths", true) {

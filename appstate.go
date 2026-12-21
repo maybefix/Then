@@ -39,6 +39,8 @@ type appState struct {
 	// floatingPanels holds what Tauri keeps in the WebView's localStorage
 	// under then:floating-panels:v1, in the same shape.
 	Panels *panelLayout
+	// referencePanelsByWorkspace, keyed by workspaceTabsKey.
+	ReferencePanels map[string][]persistedReferencePanel
 	// proofreadTerms holds global proofreading dictionary terms.
 	ProofreadTerms []proofread.Term
 	// Export settings persisted in app-state.json (Tauri uses localStorage).
@@ -115,6 +117,20 @@ type panelFrame struct {
 	Height float64 `json:"height"`
 }
 
+// persistedReferencePanel stores an open or minimized reference panel
+// (image, PDF, note, or manuscript) per workspace so it reappears when
+// returning to that library or work.
+type persistedReferencePanel struct {
+	Path    string      `json:"path"`
+	Text    bool        `json:"text,omitempty"`
+	Status  string      `json:"status"`
+	Frame   *panelFrame `json:"frame,omitempty"`
+	Snap    string      `json:"snap,omitempty"`
+	Restore bool        `json:"restore,omitempty"`
+	Page    int         `json:"page,omitempty"`
+	Zoom    float64     `json:"zoom,omitempty"`
+}
+
 const (
 	writingVertical   = "vertical-rl"
 	writingHorizontal = "horizontal-tb"
@@ -172,6 +188,7 @@ func (s *appState) UnmarshalJSON(data []byte) error {
 	stateField(raw, "collapsedFolderPathsByWorkspace", &s.CollapsedFolders)
 	stateField(raw, "collapsedOutlinePathsByWorkspace", &s.CollapsedOutlines)
 	stateField(raw, "floatingPanels", &s.Panels)
+	stateField(raw, "referencePanelsByWorkspace", &s.ReferencePanels)
 	var rawTerms []proofread.Term
 	stateField(raw, "proofreadTerms", &rawTerms)
 	if len(rawTerms) > 0 {
@@ -190,6 +207,20 @@ func (s *appState) UnmarshalJSON(data []byte) error {
 	}
 	if len(normalized) > 0 {
 		s.DocumentTabs = normalized
+	}
+	if len(s.ReferencePanels) > 0 {
+		normalizedRefs := make(map[string][]persistedReferencePanel, len(s.ReferencePanels))
+		for key, refs := range s.ReferencePanels {
+			refs = slices.DeleteFunc(refs, func(ref persistedReferencePanel) bool { return ref.Path == "" })
+			if len(refs) > 0 {
+				normalizedRefs[workspaceTabsKey(key)] = refs
+			}
+		}
+		if len(normalizedRefs) > 0 {
+			s.ReferencePanels = normalizedRefs
+		} else {
+			s.ReferencePanels = nil
+		}
 	}
 	s.extra, s.settings = raw, settings
 	return nil
@@ -222,6 +253,7 @@ func (s appState) MarshalJSON() ([]byte, error) {
 	set("collapsedFolderPathsByWorkspace", s.CollapsedFolders, len(s.CollapsedFolders) > 0)
 	set("collapsedOutlinePathsByWorkspace", s.CollapsedOutlines, len(s.CollapsedOutlines) > 0)
 	set("floatingPanels", s.Panels, s.Panels != nil)
+	set("referencePanelsByWorkspace", s.ReferencePanels, len(s.ReferencePanels) > 0)
 	set("proofreadTerms", s.ProofreadTerms, len(s.ProofreadTerms) > 0)
 	set("exportLastLayout", s.ExportLastLayout, s.ExportLastLayout != nil)
 	set("exportPresets", s.ExportPresets, len(s.ExportPresets) > 0)
@@ -399,6 +431,20 @@ func (a *application) rememberImport(source string, report document.ImportReport
 		a.state.LastWorkspacePath = report.ProjectPath
 		if rel, err := filepath.Rel(source, a.state.LastFilePath); err == nil && !strings.HasPrefix(rel, "..") {
 			a.state.LastFilePath = filepath.Join(report.ProjectPath, rel)
+		}
+	}
+	if len(a.state.ReferencePanels) > 0 {
+		oldKey := workspaceTabsKey(source)
+		if refs, ok := a.state.ReferencePanels[oldKey]; ok {
+			updated := make([]persistedReferencePanel, 0, len(refs))
+			for _, ref := range refs {
+				if next, ok := retargetPath(ref.Path, source, report.ProjectPath); ok {
+					ref.Path = next
+				}
+				updated = append(updated, ref)
+			}
+			delete(a.state.ReferencePanels, oldKey)
+			a.state.ReferencePanels[workspaceTabsKey(report.ProjectPath)] = updated
 		}
 	}
 	a.saveState()

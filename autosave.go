@@ -253,14 +253,24 @@ func (a *application) offerPrompts() {
 	if a.portalOpen() {
 		return
 	}
-	if tab := a.currentEditingTab(); tab != nil && tab.save.conflict {
-		if tab.file.Path == "" {
-			tab.save.conflict = false
+	conflictTab := a.currentEditingTab()
+	if conflictTab == nil || !conflictTab.save.conflict {
+		conflictTab = nil
+		for _, r := range a.references {
+			if r.tab != nil && r.panel.status == panelOpen && r.tab.save.conflict {
+				conflictTab = r.tab
+				break
+			}
+		}
+	}
+	if conflictTab != nil {
+		if conflictTab.file.Path == "" {
+			conflictTab.save.conflict = false
 			return
 		}
 		a.prompt = choicePrompt{open: true, kind: "conflict", title: "ほかのアプリでファイルが変更されました",
-			message: "「" + tab.name() + "」", detail: tab.file.Path,
-			primaryLabel: "ファイルの内容を読み込む", secondLabel: "この内容で上書きする", tab: tab}
+			message: "「" + conflictTab.name() + "」", detail: conflictTab.file.Path,
+			primaryLabel: "ファイルの内容を読み込む", secondLabel: "この内容で上書きする", tab: conflictTab}
 	}
 }
 

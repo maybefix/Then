@@ -104,7 +104,11 @@
   - 中身は `writingSettings`（app.go）、画面は settings.go です。
   - 保存は settings_state.go で、Tauri の `EditorSettings` と同じキー名を使います。設定を足したら、ここにも足してください。
 
-## 現在地（2026年12月19日）
+## 現在地（2026年12月20日）
+
+- ライブラリ・作品の移動時および再起動時に、開いていた資料パネル（画像・PDF・ノート・原稿）をワークスペース単位で記憶・復元するようにした（`appstate.go`・`project_tree_reference.go`・`files.go`・`portal.go`・`project_search.go`・`project_tree_data.go`・`session.go`・`autosave.go`）。別ライブラリや別作品へ移動する際は現在の資料パネルの状態（位置・サイズ・ドッキング・最小化・PDF ページ／拡大率・重ね順）を `referencePanelsByWorkspace` に保存してから閉じ、元のライブラリ／作品を開き直すと自動で復元する。ワークスペース切替中の `syncSession` による上書き防止、移動先ライブラリ側で既に配置されているドックパネルを押し潰さずに空きスロットのみ結合／競合時は重なり回避付きフロートへ退避する復元、スコープ外／種別不一致／削除済みファイルのスキップ、PDF ページ減少時の最終ページ退避、復元枚数上限（16件）、`panelOnly` テキストパネルの外部変更競合ダイアログ対応、既存タブとのミラー共有にも対応。`TestReferencePanelsPersistAcrossLibrariesAndRestart`・`TestReferencePanelPersistenceEdgeCases` ほか関連テストと `.tmp/ref-persist-20261220/` で確認。
+
+- コマンドパレットを整理し、設定UIを再編した（`table_palette.go`・`settings.go`・`app.go`・`panels.go`・`editing_display.go`・`help_dialog.go`）。コマンドパレットは本文以外の全画面（キャンバス・コルクボード・書き出し・チェックポイント・プラグイン画面・作品ホーム）からも `Ctrl+P` で開けるようにし、セクション見出し（最近使ったコマンド／この位置の操作／画面を切り替え／パネル／表示・設定／書式・挿入／原稿・作品／プラグイン）、画面モード切替・全パネル開閉・表示補助トグル・設定カテゴリ直通・AND検索・表外の無効コマンド非表示を実装。また矢印キー操作中に `ScrollIntoView` でマウス下に別行が滑り込んで `OnHover` が選択を引き戻す不具合をポインタロック解除方式で修正。設定UIは7カテゴリ（外観／画面構成／フォント・書式／本文表示／執筆サポート／起動とツール／Then について）へ再編し、カード型レイアウト、本文表示の5形式ラジオカード、ヘッダーの横断検索（`Ctrl+F`）、校正パネル／プラグインストアへの導線を実装。`TestPaletteArrowKeysIgnoreStationaryHover`・`TestPaletteScreenSwitchingPanelsAndSettingsIntegration`・`TestSettingsCategoriesSearchAndLinks` ほか関連25テストと `.tmp/palette-settings-20261219/` で確認。
 
 - 保存完了時の bumpAll でパネルの IME が切れる問題を修正。textPanelLayer は ui.For で入力欄を保持する。TestPanelIMEDuringSave と .tmp/panel-ime-1219/ で確認。
 
@@ -316,6 +320,8 @@
   - ページ送りは Tauri が滑らかにスクロールし、Go は用紙単位で即時に切り替える。
 
 ## 次の作業
+
+- Windows 実機で、複数ライブラリや作品を往復した際の資料パネル（画像・PDF・ノート・原稿、ドッキング・最小化含む）の閉じ・復元と再起動復元を確認する。
 
 - 日本語 IME の候補一覧を開いた状態で原稿・ノートパネルの自動保存をまたぎ、候補選択と確定を実機で確認する。
 

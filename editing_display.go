@@ -2,7 +2,7 @@ package main
 
 import "fmt"
 
-const editingDisplayTab = 3
+const editingDisplayTab = settingsTabBodyDisplay
 
 // The stored flags remain compatible with Tauri's independent page and grid settings.
 type editingDisplay struct {

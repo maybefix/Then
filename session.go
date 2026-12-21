@@ -51,6 +51,10 @@ type sessionState struct {
 	// application started. Without one, the first manuscript of a restored
 	// work opens the file panel as before.
 	panelsLoaded bool
+	// restoring suppresses syncSession while switching workspaces so a mid-switch
+	// UI invalidation cannot overwrite the incoming workspace's saved panels
+	// before they are restored.
+	restoring bool
 }
 
 func panelStatusName(status panelStatus) string {
@@ -291,7 +295,7 @@ func sortedKeys(m map[string]bool) []string {
 // writing direction changed since the last write, like Tauri's debounced
 // app-state save. It runs after each frame of the editor.
 func (a *application) syncSession() {
-	if a.statePath == "" || a.portalOpen() {
+	if a.statePath == "" || a.portalOpen() || a.session.restoring {
 		return
 	}
 	a.state.WritingMode = writingModeName(a.settings.horizontal)
@@ -302,10 +306,12 @@ func (a *application) syncSession() {
 		sessions[key] = a.workspaceSession(scope, a.state.DocumentTabs[key])
 	}
 	var folders, outlines []string
+	var refs []persistedReferencePanel
 	if a.project != nil {
 		folders, outlines = sortedKeys(a.collapsedFolders), sortedKeys(a.collapsedFileOutlines)
+		refs = a.currentWorkspaceReferences()
 	}
-	signature, _ := json.Marshal([]any{a.state.WritingMode, a.state.Panels, sessions, folders, outlines, a.state.settings})
+	signature, _ := json.Marshal([]any{a.state.WritingMode, a.state.Panels, sessions, folders, outlines, refs, a.state.settings})
 	if string(signature) == a.session.signature {
 		return
 	}
@@ -340,6 +346,7 @@ func (a *application) syncSession() {
 		}
 		setList(&a.state.CollapsedFolders, folders)
 		setList(&a.state.CollapsedOutlines, outlines)
+		a.setWorkspaceReferences(a.project.Path, refs)
 	}
 	a.saveState()
 }

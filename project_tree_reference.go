@@ -96,6 +96,15 @@ func (a *application) openTextPanel(path string) {
 	if a.revealReference(path) {
 		return
 	}
+	r, err := a.createTextReference(path)
+	if err != nil {
+		a.showToast("ファイルを開けませんでした")
+		return
+	}
+	a.openPanel(&r.panel)
+}
+
+func (a *application) createTextReference(path string) (*treeReference, error) {
 	tab := a.openTabForPath(path)
 	// Reuse unsaved edits from a continuous section before reading the disk.
 	if tab == nil && a.continuous.open {
@@ -112,8 +121,7 @@ func (a *application) openTextPanel(path string) {
 	if tab == nil {
 		body, file, err := document.Read(path)
 		if err != nil {
-			a.showToast("ファイルを開けませんでした")
-			return
+			return nil, err
 		}
 		tab = a.newTab(body, file)
 		tab.panelOnly = true
@@ -132,7 +140,194 @@ func (a *application) openTextPanel(path string) {
 	}
 	a.applyTextPanelSettings(r)
 	a.references = append(a.references, r)
-	a.openPanel(&r.panel)
+	return r, nil
+}
+
+func (a *application) currentWorkspaceReferences() []persistedReferencePanel {
+	if len(a.references) == 0 {
+		return nil
+	}
+	ordered := slices.Clone(a.references)
+	slices.SortStableFunc(ordered, func(x, y *treeReference) int {
+		return slices.Index(a.panels.order, &x.panel) - slices.Index(a.panels.order, &y.panel)
+	})
+	var out []persistedReferencePanel
+	for _, r := range ordered {
+		if r.path == "" || r.panel.status == panelClosed {
+			continue
+		}
+		rec := persistedReferencePanel{
+			Path:    r.path,
+			Text:    r.tab != nil,
+			Status:  panelStatusName(r.panel.status),
+			Snap:    r.panel.snap.name(),
+			Restore: r.panel.restore && r.panel.status == panelMinimized,
+		}
+		if f := r.panel.frame; f.W > 0 && f.H > 0 {
+			rec.Frame = &panelFrame{float64(f.X), float64(f.Y), float64(f.W), float64(f.H)}
+		}
+		if r.tab == nil && r.isPDF() {
+			rec.Page = max(0, r.page)
+			if r.zoom > 0 && r.zoom != 1 {
+				rec.Zoom = float64(r.zoom)
+			}
+		}
+		out = append(out, rec)
+	}
+	return out
+}
+
+func (a *application) setWorkspaceReferences(scope string, refs []persistedReferencePanel) {
+	if scope == "" {
+		return
+	}
+	key := workspaceTabsKey(scope)
+	if len(refs) == 0 {
+		delete(a.state.ReferencePanels, key)
+		return
+	}
+	if a.state.ReferencePanels == nil {
+		a.state.ReferencePanels = map[string][]persistedReferencePanel{}
+	}
+	a.state.ReferencePanels[key] = refs
+}
+
+func (a *application) saveWorkspaceReferences(scope string) {
+	if scope == "" {
+		return
+	}
+	a.setWorkspaceReferences(scope, a.currentWorkspaceReferences())
+}
+
+const maxRestoredReferencePanels = 16
+
+// resolveRestoredReferenceSnap returns a safe snap zone for a restored
+// reference panel without mutating or evicting already-open panels (e.g. a
+// panel docked while working in another library).
+func (a *application) resolveRestoredReferenceSnap(panel *panelWindow, want panelSnapZone) panelSnapZone {
+	if panel == nil || !want.isSnapped() {
+		return snapNone
+	}
+	others := a.openDockedOnSide(want, panel)
+	switch len(others) {
+	case 0:
+		return want
+	case 1:
+		other := others[0]
+		if want.isTop() && other.snap.isBottom() {
+			return want
+		}
+		if want.isBottom() && other.snap.isTop() {
+			return want
+		}
+		return snapNone
+	default:
+		return snapNone
+	}
+}
+
+func (a *application) placeRestoredFloatingReference(r *treeReference, placed []ui.Rect) {
+	if r == nil || r.panel.frame.W > 0 || r.panel.snap.isSnapped() || a.ui.ctx == nil {
+		return
+	}
+	w, h, _, _ := a.peekStageSize()
+	if w <= 0 || h <= 0 {
+		return
+	}
+	occupied := make([]ui.Rect, 0, len(a.panels.order)+len(placed))
+	for _, other := range a.panels.order {
+		if other != &r.panel && other.status == panelOpen && other.shown.W > 0 {
+			occupied = append(occupied, other.shown)
+		}
+	}
+	occupied = append(occupied, placed...)
+	if len(occupied) == 0 {
+		return
+	}
+	def := r.defaultFrame()
+	r.panel.frame = nextPanelFrame(w, h, def.W, def.H, occupied)
+}
+
+func (a *application) restoreWorkspaceReferences(project *document.Project) {
+	if project == nil || project.Path == "" || len(a.state.ReferencePanels) == 0 {
+		return
+	}
+	saved := a.state.ReferencePanels[workspaceTabsKey(project.Path)]
+	if len(saved) == 0 {
+		return
+	}
+	scopeRoot := cmpOr(project.LibraryRoot, project.Path)
+	seen := make(map[string]bool, len(a.references)+len(saved))
+	for _, existing := range a.references {
+		if existing.path != "" {
+			seen[workspaceTabsKey(existing.path)] = true
+		}
+	}
+	var placed []ui.Rect
+	restoredCount := 0
+	for _, rec := range saved {
+		if restoredCount >= maxRestoredReferencePanels {
+			break
+		}
+		if rec.Path == "" || !within(rec.Path, scopeRoot) {
+			continue
+		}
+		if rec.Text == isReferenceFileExt(rec.Path) {
+			continue
+		}
+		pathKey := workspaceTabsKey(rec.Path)
+		if seen[pathKey] {
+			continue
+		}
+		info, err := os.Stat(rec.Path)
+		if err != nil || info.IsDir() {
+			continue
+		}
+		var r *treeReference
+		if rec.Text {
+			r, err = a.createTextReference(rec.Path)
+			if err != nil {
+				continue
+			}
+		} else {
+			zoom := float32(1)
+			if finite(rec.Zoom) && rec.Zoom > 0 {
+				zoom = max(float32(.5), min(float32(3), float32(rec.Zoom)))
+			}
+			page := max(0, rec.Page)
+			r = &treeReference{path: rec.Path, zoom: zoom, page: page}
+			a.references = append(a.references, r)
+			a.loadTreeReference(r, page)
+		}
+		seen[pathKey] = true
+		if f := rec.Frame; f != nil && finite(f.X, f.Y, f.Width, f.Height) && f.Width > 0 && f.Height > 0 {
+			r.panel.frame = ui.Rect{X: float32(f.X), Y: float32(f.Y), W: float32(f.Width), H: float32(f.Height)}
+		}
+		wantSnap := parsePanelSnapZone(rec.Snap)
+		if rec.Status == "minimized" {
+			r.panel.snap = wantSnap
+			r.panel.status = panelMinimized
+			r.panel.restore = rec.Restore
+		} else {
+			r.panel.snap = a.resolveRestoredReferenceSnap(&r.panel, wantSnap)
+			if !r.panel.snap.isSnapped() {
+				a.placeRestoredFloatingReference(r, placed)
+				frame := r.panel.frame
+				if frame.W == 0 {
+					frame = r.defaultFrame()
+				}
+				placed = append(placed, frame)
+			}
+			r.panel.status = panelOpen
+			r.panel.restore = false
+		}
+		a.panels.raise(&r.panel)
+		restoredCount++
+	}
+	if restoredCount > 0 {
+		a.bumpDock()
+		a.bumpPanels()
+	}
 }
 
 func (a *application) openTreeReference(path string) {
@@ -158,6 +353,10 @@ func (a *application) loadTreeReference(r *treeReference, page int) {
 		var err error
 		if isPDF {
 			bitmap, pages, err = readReferencePDF(path, page)
+			if err != nil && page > 0 && pages > 0 && page >= pages {
+				page = pages - 1
+				bitmap, pages, err = readReferencePDF(path, page)
+			}
 		} else {
 			var data []byte
 			if data, err = os.ReadFile(path); err == nil {

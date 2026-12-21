@@ -514,39 +514,46 @@ func (a *application) panelTaskbar() {
 	})
 }
 
-func (a *application) panelToggleAll() {
-	items := a.taskPanelItems()
-	p := &a.panels
-	disabled := a.navigationDisabled()
-	var anyOpen, canRestore bool
-	for _, item := range items {
+func (a *application) panelToggleAllState() (anyOpen, canRestore bool) {
+	for _, item := range a.taskPanelItems() {
 		anyOpen = anyOpen || item.panel.status == panelOpen
 		canRestore = canRestore || item.panel.restore
 	}
+	return anyOpen, canRestore
+}
+
+func (a *application) toggleAllPanels() {
+	items := a.taskPanelItems()
+	p := &a.panels
+	_, canRestore := a.panelToggleAllState()
+	front := p.front()
+	for _, item := range items {
+		panel := item.panel
+		if canRestore {
+			if panel.restore {
+				panel.status, panel.restore = panelOpen, false
+				p.raise(panel)
+			}
+		} else if panel.status == panelOpen {
+			a.hidePanel(panel, panelMinimized)
+			panel.restore = true
+		}
+	}
+	if front != nil && front.status == panelOpen {
+		p.raise(front)
+	}
+	a.bumpDock()
+	a.bumpPanels()
+}
+
+func (a *application) panelToggleAll() {
+	disabled := a.navigationDisabled()
+	anyOpen, canRestore := a.panelToggleAllState()
 	label, symbol := "パネルを一括最小化", "collapse"
 	if canRestore {
 		label, symbol = "パネルを一括復元", "restore"
 	}
-	panelIconButton(symbol, label, 24, 23, 0, disabled || !anyOpen && !canRestore, false).OnClick(func() {
-		front := p.front()
-		for _, item := range items {
-			panel := item.panel
-			if canRestore {
-				if panel.restore {
-					panel.status, panel.restore = panelOpen, false
-					p.raise(panel)
-				}
-			} else if panel.status == panelOpen {
-				a.hidePanel(panel, panelMinimized)
-				panel.restore = true
-			}
-		}
-		if front != nil && front.status == panelOpen {
-			p.raise(front)
-		}
-		a.bumpDock()
-		a.bumpPanels()
-	})
+	panelIconButton(symbol, label, 24, 23, 0, disabled || !anyOpen && !canRestore, false).OnClick(a.toggleAllPanels)
 }
 
 type panelItem struct {
