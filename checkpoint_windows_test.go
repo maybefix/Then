@@ -217,7 +217,7 @@ func TestCheckpointCreateCompareRestore(t *testing.T) {
 			clock.advance(time.Minute)
 			h.app.openCheckpointStudio(list[1].ID)
 			h.view.Frame()
-			h.find("フォルダの並び順が変わっています")
+			h.find("フォルダーの並び順が変わっています")
 			h.find("02-岬.md → 03-港.md")
 			h.revealStudio("並び順だけ戻す")
 			h.click("並び順だけ戻す")
@@ -230,7 +230,7 @@ func TestCheckpointCreateCompareRestore(t *testing.T) {
 			if got := h.app.project.Entries[1].Children; got[0].Name != "02-岬.md" {
 				t.Fatalf("order not restored: %v", got)
 			}
-			h.find("フォルダの並び順を戻しました。直前の状態は「復元前の退避」として保存してあります。")
+			h.find("フォルダーの並び順を戻しました。直前の状態は「復元前の退避」として保存してあります。")
 
 			// The whole work back: a file added since goes to the trash.
 			h.click("本文へ戻る")
@@ -244,7 +244,7 @@ func TestCheckpointCreateCompareRestore(t *testing.T) {
 			h.revealStudio("この時点に戻す")
 			h.click("この時点に戻す")
 			h.find("「2026/11/28 18:00」の時点に戻す")
-			h.find("5ファイルの本文と、フォルダの並び順を 11月28日 18:00 の状態に戻します。保存点のあとで加わった1ファイルはごみ箱へ移します。")
+			h.find("5ファイルの本文と、フォルダーの並び順を 11月28日 18:00 の状態に戻します。保存点のあとで加わった1ファイルはごみ箱へ移します。")
 			h.click("戻す")
 			if _, err := os.Stat(added); !os.IsNotExist(err) {
 				t.Fatal("the added file is still there")

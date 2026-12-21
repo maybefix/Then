@@ -53,7 +53,7 @@ func newPortalFixture(t *testing.T) portalFixture {
 		t.Cleanup(func() { _ = os.RemoveAll(base) })
 	}
 	f := portalFixture{base: base, library: filepath.Join(base, "試料ライブラリ"),
-		outside: filepath.Join(base, "外の作品", "単独の試料作品"), plain: filepath.Join(base, "外の作品", "ただのフォルダ"),
+		outside: filepath.Join(base, "外の作品", "単独の試料作品"), plain: filepath.Join(base, "外の作品", "ただのフォルダー"),
 		parent: filepath.Join(base, "作成先"), other: filepath.Join(base, "別の試料ライブラリ"),
 		deleted: filepath.Join(base, "外の作品", "消えた作品")}
 	f.inLibrary = filepath.Join(f.library, "海辺の試料作品")
@@ -324,7 +324,7 @@ func portalHistory(t *testing.T, mode portalMode) {
 	if item, ok := h.view.AccessNamed("次回から前回のライブラリ・作品を直接開く"); !ok || item.Checked {
 		t.Fatal("skip setting missing or checked")
 	}
-	h.logBounds("portal", "前回の執筆を続ける 海辺の試料作品", "新しい原稿を始める", "フォルダを開く", "履歴を消去",
+	h.logBounds("portal", "前回の執筆を続ける 海辺の試料作品", "新しい原稿を始める", "フォルダーを開く", "履歴を消去",
 		"海辺の試料作品 前回 試料ライブラリ "+fx.inLibrary+" 3分前", "単独の試料作品 取り込みが必要 "+fx.outside+" 2時間前",
 		"試料ライブラリ ライブラリ "+fx.library+" 昨日", "設定", "ヘルプ", "次回から前回のライブラリ・作品を直接開く")
 	h.capture("portal")
@@ -362,7 +362,7 @@ func portalDeleted(t *testing.T, mode portalMode) {
 	h := newPortalHarness(t, mode, fx, appState{SkipStartupPortal: true, LastWorkspacePath: fx.deleted,
 		LastFilePath:     filepath.Join(fx.deleted, "本文.md"),
 		RecentWorkspaces: []workspaceRecord{{fx.deleted, "消えた作品", portalNow.Add(-time.Minute).UnixMilli(), &recordLibrary{"試料ライブラリ", "project"}}, root}})
-	const message = "前回の作業フォルダを開けませんでした。プロジェクトの管理データを読み書きできませんでした。フォルダの状態を確認してください。"
+	const message = "前回の作業フォルダーを開けませんでした。プロジェクトの管理データを読み書きできませんでした。フォルダーの状態を確認してください。"
 	h.find(message)
 	h.find(fx.deleted)
 	h.logBounds("deleted", message+"\n"+fx.deleted, "前回の執筆を続ける 消えた作品")
@@ -402,8 +402,8 @@ func portalSetup(t *testing.T, mode portalMode) {
 	if h.app.setup == nil {
 		t.Fatal("no known library did not open the setup screen")
 	}
-	for _, text := range []string{"はじめに", "ライブラリを準備します", "取り込む作品", "元のフォルダは変更しません",
-		"新しいフォルダ " + filepath.Join(fx.parent, "わたしの作品集") + " を作ります。"} {
+	for _, text := range []string{"はじめに", "ライブラリを準備します", "取り込む作品", "元のフォルダーは変更しません",
+		"新しいフォルダー " + filepath.Join(fx.parent, "わたしの作品集") + " を作ります。"} {
 		h.find(text)
 	}
 	if item, ok := h.view.AccessByRole(ui.RoleTextField, "ライブラリ名"); !ok || item.Value != "わたしの作品集" || h.app.setup.name != "わたしの作品集" {
@@ -413,7 +413,7 @@ func portalSetup(t *testing.T, mode portalMode) {
 		t.Fatal("the outside work is not a selected candidate")
 	}
 	h.logBounds("setup", "ライブラリを準備します", "ライブラリ名", "作成する場所 "+fx.parent, "変更…",
-		"単独の試料作品 "+fx.outside, "＋ ほかの作品フォルダを追加…", "作成済みのライブラリを開く…", "あとで", "作成して1件を取り込む")
+		"単独の試料作品 "+fx.outside, "＋ ほかの作品フォルダーを追加…", "作成済みのライブラリを開く…", "あとで", "作成して1件を取り込む")
 	h.capture("setup")
 	if mode.name != "standard-vertical" {
 		return
@@ -423,14 +423,14 @@ func portalSetup(t *testing.T, mode portalMode) {
 	h.click("単独の試料作品 " + fx.outside)
 	h.picks = []string{fx.other}
 	h.click("変更…")
-	h.find("新しいフォルダ " + filepath.Join(fx.other, "わたしの作品集") + " を作ります。")
+	h.find("新しいフォルダー " + filepath.Join(fx.other, "わたしの作品集") + " を作ります。")
 	h.picks = []string{fx.inLibrary}
-	h.click("＋ ほかの作品フォルダを追加…")
+	h.click("＋ ほかの作品フォルダーを追加…")
 	h.find("「海辺の試料作品」は既にライブラリの中にあります。")
 	h.picks = []string{fx.plain}
-	h.click("＋ ほかの作品フォルダを追加…")
+	h.click("＋ ほかの作品フォルダーを追加…")
 	h.find("作成して2件を取り込む")
-	if item, ok := h.view.AccessNamed("ただのフォルダ " + fx.plain); !ok || !item.Checked {
+	if item, ok := h.view.AccessNamed("ただのフォルダー " + fx.plain); !ok || !item.Checked {
 		t.Fatal("the added folder is not a selected candidate")
 	}
 	h.click("あとで")
@@ -459,7 +459,7 @@ func portalSetupCreate(t *testing.T, mode portalMode) {
 		t.Fatal(err)
 	}
 	h.click("作成して1件を取り込む")
-	h.find("ライブラリを作成できませんでした: 同じ名前のフォルダが既にあります: " + existing)
+	h.find("ライブラリを作成できませんでした: 同じ名前のフォルダーが既にあります: " + existing)
 	h.capture("setup-collision")
 	if entries, _ := os.ReadDir(existing); len(entries) != 0 {
 		t.Fatal("the existing folder was written to")
@@ -468,7 +468,7 @@ func portalSetupCreate(t *testing.T, mode portalMode) {
 	h.view.Key(ui.Cmd, ui.KeyA)
 	h.view.Type("試料の作品集")
 	library := filepath.Join(fx.parent, "試料の作品集")
-	h.find("新しいフォルダ " + library + " を作ります。")
+	h.find("新しいフォルダー " + library + " を作ります。")
 	h.click("作成して1件を取り込む")
 	h.find("完了")
 	h.find("ライブラリを開く")
@@ -503,7 +503,7 @@ func portalSetupExisting(t *testing.T, mode portalMode) {
 	h := newPortalHarness(t, mode, fx, appState{SkipStartupPortal: true, LastWorkspacePath: fx.outside, RecentWorkspaces: []workspaceRecord{outside}})
 	h.picks = []string{fx.plain}
 	h.click("作成済みのライブラリを開く…")
-	h.find("「ただのフォルダ」はライブラリではありません。ライブラリのフォルダを選んでください。")
+	h.find("「ただのフォルダー」はライブラリではありません。ライブラリのフォルダーを選んでください。")
 	h.picks = []string{fx.library}
 	h.click("作成済みのライブラリを開く…")
 	if h.app.portalOpen() || h.app.project == nil || h.app.project.Path != fx.library {
@@ -534,7 +534,7 @@ func portalImportKnown(t *testing.T, mode portalMode, duplicate bool) {
 		t.Fatal("no import choice")
 	}
 	h.find("「単独の試料作品」はライブラリに入っていません。作品はライブラリの中で開きます。")
-	h.find("取り込みでは元のフォルダには書き込まず、ライブラリ内へコピーしてから検証します。")
+	h.find("取り込みでは元のフォルダーには書き込まず、ライブラリ内へコピーしてから検証します。")
 	h.logBounds("import-choice", importChoiceTitle, "「試料ライブラリ」に取り込む", "別のライブラリに取り込む…", "新しいライブラリを作って取り込む…", "キャンセル")
 	h.capture("import-choice" + suffix)
 	libraryBefore := portalHashes(t, fx.library)
@@ -555,8 +555,8 @@ func portalImportKnown(t *testing.T, mode portalMode, duplicate bool) {
 	copy := filepath.Join(fx.library, name)
 	h.find(importDoneTitle)
 	h.find("「" + name + "」をライブラリに取り込みました（5ファイル・チェックポイント0件）。")
-	h.find("元のフォルダはそのまま残っています: " + fx.outside)
-	h.logBounds("imported", importDoneTitle, "元のフォルダを表示", "作品を開く")
+	h.find("元のフォルダーはそのまま残っています: " + fx.outside)
+	h.logBounds("imported", importDoneTitle, "元のフォルダーを表示", "作品を開く")
 	h.capture("imported" + suffix)
 	if !reflect.DeepEqual(portalHashes(t, fx.outside), sourceBefore) || !reflect.DeepEqual(portalHashes(t, copy), sourceBefore) {
 		t.Fatal("source changed or copy differs")
@@ -712,7 +712,7 @@ func portalImportWriteFailure(t *testing.T, mode portalMode) {
 	}
 	h.click("前回の執筆を続ける 単独の試料作品")
 	h.click("「試料ライブラリ」に取り込む")
-	h.find("元のフォルダは変更していません。作成途中のコピーを削除できませんでした: " + leftover)
+	h.find("元のフォルダーは変更していません。作成途中のコピーを削除できませんでした: " + leftover)
 }
 
 func portalOpenFolder(t *testing.T, mode portalMode) {
@@ -720,7 +720,7 @@ func portalOpenFolder(t *testing.T, mode portalMode) {
 	inside, _, root := fx.records()
 	h := newPortalHarness(t, mode, fx, appState{LastWorkspacePath: fx.inLibrary, RecentWorkspaces: []workspaceRecord{inside, root}})
 	h.picks = []string{fx.outside}
-	h.click("フォルダを開く")
+	h.click("フォルダーを開く")
 	h.find(importChoiceTitle)
 	h.picks = []string{fx.plain}
 	h.click("別のライブラリに取り込む…")
@@ -729,7 +729,7 @@ func portalOpenFolder(t *testing.T, mode portalMode) {
 		t.Fatal("a non-library target left the portal")
 	}
 	h.picks = []string{fx.outside, fx.other}
-	h.click("フォルダを開く")
+	h.click("フォルダーを開く")
 	h.click("別のライブラリに取り込む…")
 	h.find(importDoneTitle)
 	h.click("作品を開く")
@@ -762,7 +762,7 @@ func portalOpenFolder(t *testing.T, mode portalMode) {
 	if h.app.setup == nil {
 		t.Fatal("新しいライブラリを作って取り込む did not open setup")
 	}
-	if item, ok := h.view.AccessNamed("ただのフォルダ " + fx.plain); !ok || !item.Checked {
+	if item, ok := h.view.AccessNamed("ただのフォルダー " + fx.plain); !ok || !item.Checked {
 		t.Fatal("the chosen folder is not the setup candidate")
 	}
 	h.click("あとで")

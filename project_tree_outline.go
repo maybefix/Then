@@ -105,11 +105,11 @@ func (a *application) fileTreeHeading(path string, heading notation.Heading, ind
 		label := fmt.Sprintf("H%d %s、%d行目", heading.Level, heading.Title, heading.Line+1)
 		inverted := (selected || chosen) && a.palette.def.tuiFrame && !a.palette.defaultFolio
 		rowAttrs := []s.Attr{
-			s.Width(s.Fill), s.Height(s.Fill), s.Padding(0, 59, 0, indent), s.Gap(5),
+			s.Width(s.Fill), s.Height(s.Fill), s.Padding(0, 36, 0, indent), s.Gap(5),
 			s.Align(s.Center), s.Justify(s.Start),
 		}
 		if a.palette.defaultFolio {
-			rowAttrs = append(rowAttrs, s.Padding(0, 53, 0, max(0, indent-6)), s.Radius(6))
+			rowAttrs = append(rowAttrs, s.Padding(0, 30, 0, max(0, indent-6)), s.Radius(6))
 			if selected || chosen {
 				rowAttrs = append(rowAttrs, s.TextColor(colors.accentStrong), s.Background(t.Accent.Alpha(.11).Over(s.Hex(a.palette.def.sidebarBg))))
 			} else {

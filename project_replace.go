@@ -182,7 +182,7 @@ func (a *application) projectReplaceDialogs() {
 			}
 			values := fmt.Sprintf("検索: %s / 置換: %s", plan.request.query, replacement)
 			ui.Text(values).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0)).Tooltip(values)
-			ui.Text("開いているフォルダ内の本文を保存しながら置換します。").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+			ui.Text("開いているフォルダー内の本文を保存しながら置換します。").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 			ui.Row().Style(style.Gap(8), style.Justify(style.End)).Children(func() {
 				ui.Button("キャンセル").AutoFocus().OnClick(func() { openSig.Set(false) })
 				ui.Button("置換").Style(style.Background(style.Palette.Danger), style.TextColor(style.Hex("#ffffff"))).OnClick(a.startProjectReplace)

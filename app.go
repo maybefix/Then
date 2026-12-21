@@ -252,6 +252,7 @@ type application struct {
 	searchOptions                               document.SearchOptions
 	settingsOpen, showPath                      bool
 	settingsQuery                               string
+	settingsHidden                              map[string]bool // rows the settings search leaves out
 	updateCheck                                 updateCheck
 	settingsTab                                 int
 	busy, allowClose                            bool
@@ -1103,7 +1104,7 @@ func (a *application) fileMenu(m *ui.Menu) {
 	m.Item("ファイルを開く").Shortcut(ui.Cmd, ui.KeyO).OnClick(func() {
 		a.open()
 	})
-	m.Item("フォルダを開く").OnClick(func() {
+	m.Item("フォルダーを開く").OnClick(func() {
 		a.openProject()
 	})
 	m.Separator()
@@ -1565,7 +1566,7 @@ func abs32(v float32) float32 {
 func (a *application) screenModeLabel() string {
 	switch {
 	case a.exportStudio != nil:
-		return "書き出し"
+		return "エクスポート"
 	case a.checkpoints.studio != nil:
 		return "チェックポイント"
 	case a.plugins.screenOpen:
@@ -1692,7 +1693,7 @@ func (a *application) modeMenu(m *ui.Menu) {
 		m.Item("コルクボード").Radio(a.corkboard.open).OnClick(a.switchToCorkboardMode)
 	}
 	m.Item("キャンバス").Radio(a.home.canvas).Disabled(a.project == nil).OnClick(a.switchToCanvasMode)
-	m.Item("書き出し").Radio(a.exportStudio != nil).OnClick(a.switchToExportMode)
+	m.Item("エクスポート").Radio(a.exportStudio != nil).OnClick(a.switchToExportMode)
 	m.Item("チェックポイント").Radio(a.checkpoints.studio != nil).Disabled(a.project == nil).OnClick(a.switchToCheckpointMode)
 	for _, rs := range a.plugins.screens {
 		screen := rs.screen

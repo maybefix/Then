@@ -5,6 +5,7 @@ import (
 	"os"
 	"reflect"
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -93,6 +94,8 @@ func TestCheckpointDiffMatches6b8766b(t *testing.T) {
 		}
 		got.UnchangedCount, got.Plus, got.Minus, got.Summary, got.Empty = d.UnchangedCount, d.Plus, d.Minus, d.Summary, d.Empty
 		want := expected[i]
+		// Then writes フォルダー where Tauri writes フォルダ.
+		want.Summary = strings.ReplaceAll(want.Summary, "フォルダの", "フォルダーの")
 		if len(want.Files) == 0 {
 			want.Files = nil
 		}

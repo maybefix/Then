@@ -130,7 +130,7 @@ func TestProjectSearchComparison(t *testing.T) {
 				return ui.AccessInfo{}, false
 			}
 			launchPanel(t, view, outlinePanelTitle)
-			click("フォルダを開く")
+			click("フォルダーを開く")
 			settle()
 			launchPanel(t, view, searchPanelTitle)
 			panel := find("検索パネル")

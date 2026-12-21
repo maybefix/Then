@@ -123,6 +123,9 @@ func TestSettingsCategoriesSearchAndLinks(t *testing.T) {
 	if !view.HasText("検索結果") || !view.HasText("行番号を表示") {
 		t.Fatalf("settings search for 行番号 did not match: %v", view.Texts())
 	}
+	if view.HasText("改行記号を表示") || !view.HasText("検索結果（1件）") {
+		t.Fatalf("settings search kept unrelated rows: %v", view.Texts())
+	}
 	saveSettingsPNG(t, view, "settings-search-line-numbers.png")
 	if err := view.Click("行番号を表示"); err != nil {
 		t.Fatal(err)

@@ -46,9 +46,9 @@ func (a *application) fileTreeView(tab *manuscriptTab, disabled bool) {
 	project := a.project
 	if project == nil {
 		ui.Row().Style(s.Height(30), s.NoShrink(true), s.Padding(0, 9), s.Gap(8), s.Align(s.Center)).Children(func() {
-			ui.Text("フォルダ未選択").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…"))
-			panelButton("フォルダを開く", 86, 24, disabled).Style(s.Radius(4)).Children(func() {
-				ui.Text("フォルダを開く").Style(s.FontSize(11), s.TextColor(colors.secondary), s.SingleLine(true)).Role(ui.RoleNone)
+			ui.Text("フォルダー未選択").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…"))
+			panelButton("フォルダーを開く", 98, 24, disabled).Style(s.Radius(4)).Children(func() {
+				ui.Text("フォルダーを開く").Style(s.FontSize(11), s.TextColor(colors.secondary), s.SingleLine(true)).Role(ui.RoleNone)
 			}).OnClick(a.openProject)
 		})
 		return
@@ -101,10 +101,12 @@ func (a *application) fileTreeView(tab *manuscriptTab, disabled bool) {
 		}
 		a.ideaTreeSection(disabled)
 	})
-	if !libraryRoot {
+	// The 原稿 heading already shows a work's total; a library has no such heading.
+	if libraryRoot {
+		a.fileTreeSummary(total)
+	} else {
 		a.checkpointSection(disabled)
 	}
-	a.fileTreeSummary(total)
 }
 
 func (a *application) toggleFolder(path string) {
@@ -125,8 +127,11 @@ func (a *application) projectTreeSection(path, title, icon string, entries []tre
 	expanded := !a.collapsedFolders[path]
 	header := ui.Row().Key(title).Style(
 		s.Width(s.Fill), s.Height(26), s.NoShrink(true), s.Margin(10, 0, 4),
-		s.Padding(0, 12, 0, 12), s.Gap(5), s.Align(s.Center), s.Justify(s.Start),
+		s.Padding(0, 36, 0, 12), s.Gap(5), s.Align(s.Center), s.Justify(s.Start),
 	)
+	if path == "" {
+		header.Style(s.Padding(0, 12, 0, 12))
+	}
 	if !disabled {
 		if path != "" {
 			header.ContextMenu(func(m *ui.Menu) { a.sectionMenu(m, path) })
@@ -144,7 +149,7 @@ func (a *application) projectTreeSection(path, title, icon string, entries []tre
 				ui.Text(title).Style(s.FontSize(12), s.FontWeight(690), s.TextColor(s.Palette.Text), s.SingleLine(true), s.Grow(1)).Role(ui.RoleNone)
 			})
 			if title == "素材" {
-				ui.ButtonBase().Key("create materials folder").Role(ui.RoleButton).Label("素材フォルダを作る").
+				ui.ButtonBase().Key("create materials folder").Role(ui.RoleButton).Label("素材フォルダーを作る").
 					Disabled(disabled).FocusRingOffset(-2).
 					Style(
 						s.Height(20), s.NoShrink(true), s.Padding(0, 7), s.Radius(4),
@@ -152,7 +157,7 @@ func (a *application) projectTreeSection(path, title, icon string, entries []tre
 						s.Align(s.Center), s.Justify(s.Center),
 						styleHoverPressed(s.Background(colors.strong)),
 					).Children(func() {
-					ui.Text("素材フォルダを作る").Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true)).Role(ui.RoleNone)
+					ui.Text("素材フォルダーを作る").Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true)).Role(ui.RoleNone)
 				}).OnClick(a.askCreateMaterialsFolder)
 			}
 			return
@@ -196,7 +201,7 @@ func (a *application) fileTreeToolbar(project *document.Project, libraryRoot, di
 		} else {
 			ui.Text(project.Name).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…"))
 		}
-		panelIconButton("folder", "フォルダを開く", 24, 24, 4, disabled, false).OnClick(a.openProject)
+		panelIconButton("folder", "フォルダーを開く", 24, 24, 4, disabled, false).OnClick(a.openProject)
 		label := treeProgressLabels[a.treeFilter]
 		panelButton("進捗で絞り込む："+label, 106, 24, disabled).Style(s.Radius(4), s.Gap(4)).Children(func() {
 			ui.Text(label).Style(s.FontSize(11), s.TextColor(colors.secondary), s.SingleLine(true)).Role(ui.RoleNone)
@@ -295,7 +300,7 @@ func (a *application) fileTreeSummary(total int) {
 }
 
 func (a *application) fileTreeEmpty() {
-	label := "空のフォルダ"
+	label := "空のフォルダー"
 	if a.treeFilter != treeAll {
 		label = treeProgressLabels[a.treeFilter] + "のファイルはありません"
 	}

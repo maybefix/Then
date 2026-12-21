@@ -68,7 +68,7 @@ func TestWritingTreeNavigation(t *testing.T) {
 				portal.settle()
 			}
 			shot := func(label string) { writingTreeShot(t, portal, label) }
-			portal.find("合計 71字")
+			portal.find("71字")
 			portal.find("35字")
 			portal.find("進捗: 執筆中")
 			portal.find("推敲中を含む")
@@ -327,10 +327,10 @@ func TestWritingTreeNavigation(t *testing.T) {
 			h.view.Key(ui.Cmd, ui.KeyEnd)
 			h.view.Type("追")
 			h.view.Frame()
-			portal.find("合計 72字")
+			portal.find("72字")
 			h.view.Key(ui.Cmd, ui.KeyZ)
 			h.view.Frame()
-			portal.find("合計 71字")
+			portal.find("71字")
 			for path, want := range map[string]string{draft: draftText, configPath: string(savedConfig)} {
 				data, err := os.ReadFile(path)
 				if err != nil || !bytes.Equal(data, []byte(want)) {

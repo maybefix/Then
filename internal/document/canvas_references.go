@@ -347,7 +347,7 @@ func ImportReferenceFiles(root string, sourcePaths []string) (ReferenceImportRes
 		return result, err
 	}
 	if info, err := os.Stat(absRoot); err != nil || !info.IsDir() {
-		return result, errors.New("フォルダがありません: " + absRoot)
+		return result, errors.New("フォルダーがありません: " + absRoot)
 	}
 	var importsDir string
 	for _, src := range sourcePaths {

@@ -138,7 +138,7 @@ func TestLibrarySearchComparison(t *testing.T) {
 				t.Fatalf("expected %q disabled=%v", name, disabled)
 			}
 			launchPanel(t, view, outlinePanelTitle)
-			click("フォルダを開く")
+			click("フォルダーを開く")
 			settle()
 			launchPanel(t, view, searchPanelTitle)
 			find("作品内のファイル")
@@ -325,7 +325,7 @@ func TestLibrarySearchComparison(t *testing.T) {
 			click("ライブラリ")
 			settle()
 			folder = t.TempDir()
-			click("フォルダを開く")
+			click("フォルダーを開く")
 			settle()
 			assertDisabled("ライブラリ", true)
 			find("この作品 · 0件・0ファイル")

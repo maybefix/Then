@@ -310,13 +310,13 @@ func TestFileTreeOperations(t *testing.T) {
 			// Create: context menu, defaults, -2, empty and invalid names.
 			r := h.row(body).Bounds
 			view.RightClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
-			if got := view.Menu(); !reflect.DeepEqual(got, []string{"開く", "連続編集で開く", "ファイルを追加", "フォルダを追加", "リネーム", "削除"}) {
+			if got := view.Menu(); !reflect.DeepEqual(got, []string{"開く", "連続編集で開く", "ファイルを追加", "フォルダーを追加", "名前を変更", "削除"}) {
 				t.Fatalf("folder menu %v", got)
 			}
 			view.CloseMenu()
 			r = h.row(filepath.Join(body, "02-岬.md")).Bounds
 			view.RightClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
-			if got := view.Menu(); !reflect.DeepEqual(got, []string{"開く", "パネルで開く", "隣のペインで開く", "リネーム", "削除"}) {
+			if got := view.Menu(); !reflect.DeepEqual(got, []string{"開く", "パネルで開く", "隣のペインで開く", "名前を変更", "削除"}) {
 				t.Fatalf("file menu %v", got)
 			}
 			view.CloseMenu()
@@ -348,17 +348,17 @@ func TestFileTreeOperations(t *testing.T) {
 			}
 			// Launcher's フォルダを追加 and a duplicate.
 			h.click("パネル一覧")
-			h.click("フォルダを追加")
-			if !view.HasText(createFolderTitle) || app.fileDialog.value != "新規フォルダ" {
+			h.click("フォルダーを追加")
+			if !view.HasText(createFolderTitle) || app.fileDialog.value != "新規フォルダー" {
 				t.Fatalf("folder dialog %+v", app.fileDialog)
 			}
 			h.click("作成")
-			h.toast("「新規フォルダ」を作成しました")
+			h.toast("「新規フォルダー」を作成しました")
 			h.click("パネル一覧")
-			h.click("フォルダを追加")
+			h.click("フォルダーを追加")
 			h.click("作成")
-			h.toast("フォルダを作成できませんでした")
-			if !strings.Contains(app.status, filepath.Join(root, "新規フォルダ")) {
+			h.toast("フォルダーを作成できませんでした")
+			if !strings.Contains(app.status, filepath.Join(root, "新規フォルダー")) {
 				t.Fatalf("status %q", app.status)
 			}
 			order, config := projectOrder(t, root)
@@ -375,14 +375,14 @@ func TestFileTreeOperations(t *testing.T) {
 				t.Fatal("edit not dirty")
 			}
 			edited := app.active.editor.Text().String()
-			h.menu(cape, "リネーム")
+			h.menu(cape, "名前を変更")
 			if app.fileDialog.value != "02-岬.md" || !view.HasText("テキストファイル名") {
 				t.Fatalf("rename dialog %+v", app.fileDialog)
 			}
 			h.capture("rename-dialog")
 			h.fill("テキストファイル名", "04-灯台")
 			h.click("変更")
-			h.toast("「02-岬.md」をリネームしました")
+			h.toast("「02-岬.md」の名前を変更しました")
 			renamed := filepath.Join(body, "04-灯台.md")
 			if data, _ := os.ReadFile(renamed); string(data) != edited {
 				t.Fatalf("renamed file %q", data)
@@ -399,7 +399,7 @@ func TestFileTreeOperations(t *testing.T) {
 			view.Type("二度目。")
 			view.Frame()
 			second := app.active.editor.Text().String()
-			h.menu(renamed, "リネーム")
+			h.menu(renamed, "名前を変更")
 			h.fill("テキストファイル名", "03-港")
 			h.click("変更")
 			h.toast("名前を変更できませんでした")
@@ -411,7 +411,7 @@ func TestFileTreeOperations(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			h.menu(renamed, "リネーム")
+			h.menu(renamed, "名前を変更")
 			h.fill("テキストファイル名", "05-波止場")
 			h.click("変更")
 			held.Close()
@@ -421,13 +421,13 @@ func TestFileTreeOperations(t *testing.T) {
 			}
 			h.capture("rename-failed")
 			// Folder rename keeps tabs inside.
-			h.menu(body, "リネーム")
-			if app.fileDialog.value != "10-本文" || !view.HasText("フォルダ名") {
+			h.menu(body, "名前を変更")
+			if app.fileDialog.value != "10-本文" || !view.HasText("フォルダー名") {
 				t.Fatalf("folder rename %+v", app.fileDialog)
 			}
-			h.fill("フォルダ名", "10-本編")
+			h.fill("フォルダー名", "10-本編")
 			h.click("変更")
-			h.toast("「10-本文」をリネームしました")
+			h.toast("「10-本文」の名前を変更しました")
 			body = filepath.Join(root, "10-本編")
 			renamed = filepath.Join(body, "04-灯台.md")
 			if app.active.file.Path != renamed {
@@ -525,7 +525,7 @@ func TestFileTreeOperations(t *testing.T) {
 			}
 			h.capture("deleted")
 			h.menu(body, "削除")
-			if !view.HasText("配下のテキストファイル 3 件、その他ファイル 0 件、フォルダ 1 件をThenのTrashへ移動します。 チェックポイントには影響しません。") {
+			if !view.HasText("配下のテキストファイル 3 件、その他ファイル 0 件、フォルダー 1 件をThenのTrashへ移動します。 チェックポイントには影響しません。") {
 				t.Fatalf("folder delete %+v", app.fileDialog)
 			}
 			h.click("キャンセル")
@@ -560,7 +560,7 @@ func TestStaleImportPrompt(t *testing.T) {
 	h.app.enterProject(project, "", false)
 	h.view.Frame()
 	if !h.view.HasText(staleImportTitle) || !h.view.HasText("完了しなかった取り込みのコピーが1件残っています。削除しますか？") ||
-		!h.view.HasText("取り込み元のフォルダには影響しません。") {
+		!h.view.HasText("取り込み元のフォルダーには影響しません。") {
 		t.Fatalf("stale dialog %+v", h.app.fileDialog)
 	}
 	h.capture("stale-import")

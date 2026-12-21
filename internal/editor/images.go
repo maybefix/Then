@@ -213,7 +213,7 @@ func (e *Editor) drawImagePreview(anchor ui.Rect, span notation.ImageSpan) {
 	case path == "" && e.images.document == "":
 		message = "原稿ファイルを保存すると、相対パスの画像を表示できます"
 	case path == "" || e.images.load == nil:
-		message = "この画像は表示できません（作品フォルダ内の画像か、http/https の URL を指定してください）"
+		message = "この画像は表示できません（作品フォルダー内の画像か、http/https の URL を指定してください）"
 	default:
 		var failed bool
 		bitmap, failed = e.images.load(path)

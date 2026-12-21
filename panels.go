@@ -348,7 +348,7 @@ func (a *application) panelTaskbar() {
 					run         func()
 				}{
 					{"ファイルを追加", "file-plus", a.newDocument},
-					{"フォルダを追加", "folder", func() {
+					{"フォルダーを追加", "folder", func() {
 						if a.project == nil {
 							a.openProject()
 						} else {

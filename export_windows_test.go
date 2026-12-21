@@ -118,11 +118,11 @@ func TestExportStudioPrintDocxPdfAndSubmission(t *testing.T) {
 	h.view.Type("追記テスト。")
 	h.view.Frame()
 
-	// Open Export Studio via the topbar mode switcher ("書き出し").
+	// Open Export Studio via the topbar mode switcher ("エクスポート").
 	h.click("画面モード：本文")
-	item, ok := h.view.AccessByRole(ui.RoleMenuItemRadio, "書き出し")
+	item, ok := h.view.AccessByRole(ui.RoleMenuItemRadio, "エクスポート")
 	if !ok {
-		t.Fatal("書き出し mode menu item missing")
+		t.Fatal("エクスポート mode menu item missing")
 	}
 	h.view.ClickAt(ui.Point{X: item.Bounds.X + item.Bounds.W/2, Y: item.Bounds.Y + item.Bounds.H/2})
 	h.view.Frame()
@@ -300,7 +300,7 @@ func TestExportStudioPrintDocxPdfAndSubmission(t *testing.T) {
 
 	// Dismiss overlay, switch back to light theme, test preset save & submission text mode.
 	h.app.theme = "default"
-	h.click("書き出し画面に戻る")
+	h.click("エクスポート画面に戻る")
 	h.view.Frame()
 
 	s.presetFormOpen = true

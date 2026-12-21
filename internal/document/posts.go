@@ -451,11 +451,11 @@ func (s PostStore) MakeNote(posts []Post, name, body string) (string, func(bool,
 			}
 		}
 		if !filepath.IsLocal(folder) || filepath.Base(folder) != folder {
-			return nil, errors.New("素材フォルダの指定が無効です")
+			return nil, errors.New("素材フォルダーの指定が無効です")
 		}
 		dir := filepath.Join(s.scope, folder)
 		if info, err := os.Lstat(dir); err != nil || !info.IsDir() {
-			return nil, errors.New("素材フォルダを開けませんでした")
+			return nil, errors.New("素材フォルダーを開けませんでした")
 		}
 		for i := 1; ; i++ {
 			filename := name

@@ -84,7 +84,7 @@ func (a *application) exportTopbarView(s *exportStudioState, narrow, compact boo
 		})
 
 		if !compact {
-			ui.Text("書き出し").Style(style.FontSize(16), style.FontWeight(700), style.TextColor(style.Palette.Text), style.NoShrink(true))
+			ui.Text("エクスポート").Style(style.FontSize(16), style.FontWeight(700), style.TextColor(style.Palette.Text), style.NoShrink(true))
 		}
 
 		// Purpose segmented control.
@@ -146,7 +146,7 @@ func (a *application) exportTopbarView(s *exportStudioState, narrow, compact boo
 					}
 				})
 				moreBtn.PopoverMenuButton(func(m *ui.Menu) {
-					m.Item("DOCXで書き出す").Disabled(includedCount == 0 || s.busy).OnClick(func() {
+					m.Item("DOCXをエクスポート").Disabled(includedCount == 0 || s.busy).OnClick(func() {
 						a.runPrintExport(export.FormatDOCX)
 						a.bumpScreen()
 					})
@@ -158,7 +158,7 @@ func (a *application) exportTopbarView(s *exportStudioState, narrow, compact boo
 					})
 				})
 
-				exportPrimaryButton("PDFを書き出す", includedCount == 0 || s.busy, func() {
+				exportPrimaryButton("PDFをエクスポート", includedCount == 0 || s.busy, func() {
 					a.runPrintExport(export.FormatPDF)
 					a.bumpScreen()
 				}).Key("export pdf btn")
@@ -745,7 +745,7 @@ func (a *application) exportPresetSelectorView(s *exportStudioState) {
 		}
 		values := []string{"", "builtin:standard", "builtin:doujin", "builtin:a5-2col", "builtin:a4-horizontal"}
 		if a.state.ExportLastLayout != nil {
-			options = append(options, "前回の書き出し設定")
+			options = append(options, "前回のエクスポート設定")
 			values = append(values, "last")
 		}
 		for _, p := range a.state.ExportPresets {
@@ -1660,7 +1660,7 @@ func (a *application) exportProgressOverlayView(s *exportStudioState) {
 		ui.Column().Key("export progress dlg").Style(style.Width(style.Fill), style.MaxWidth(460), style.Padding(24), style.Gap(12), style.Radius(14), style.Background(style.Palette.
 			Surface), style.BorderWidth(1), style.BorderColor(style.Palette.
 			Border)).Children(func() {
-			ui.Text(strings.ToUpper(string(s.activeFormat))+"を書き出しています").
+			ui.Text(strings.ToUpper(string(s.activeFormat))+"をエクスポートしています").
 				Style(style.FontSize(18), style.FontWeight(700), style.TextColor(style.Palette.Text))
 			ui.Text(s.progressMessage).Style(style.FontSize(14), style.LineHeight(1.6), style.TextColor(style.Palette.TextMuted))
 			pct := float32(max(0, min(100, s.progressPercent))) / 100
@@ -1683,7 +1683,7 @@ func (a *application) exportCompleteOverlayView(s *exportStudioState) {
 		ui.Column().Key("export complete dlg").Style(style.Width(style.Fill), style.MaxWidth(460), style.Padding(24), style.Gap(12), style.Radius(14), style.Background(style.Palette.
 			Surface), style.BorderWidth(1), style.BorderColor(style.Palette.
 			Border)).Children(func() {
-			ui.Text(strings.ToUpper(string(comp.format))+"を書き出しました").
+			ui.Text(strings.ToUpper(string(comp.format))+"をエクスポートしました").
 				Style(style.FontSize(18), style.FontWeight(700), style.TextColor(style.Palette.Text))
 			ui.Textf("%dファイル・全%dページを連結しました。", includedCount, comp.pageCount).
 				Style(style.FontSize(14), style.LineHeight(1.6), style.TextColor(style.Palette.TextMuted))
@@ -1694,7 +1694,7 @@ func (a *application) exportCompleteOverlayView(s *exportStudioState) {
 					a.focusManuscript()
 					a.bumpApp()
 				}).Key("export done close")
-				exportLineButton("書き出し画面に戻る", false, func() {
+				exportLineButton("エクスポート画面に戻る", false, func() {
 					s.completed = nil
 					if s.previewDocToken != "" {
 						s.viewState = "preview-ready"

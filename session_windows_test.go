@@ -429,7 +429,7 @@ func TestRestartRestoresTabsAndPanels(t *testing.T) {
 				t.Fatal(err)
 			}
 			h = newSessionHarness(t, mode, fx)
-			if !h.app.portalOpen() || h.app.portal.alert == nil || !strings.HasPrefix(h.app.portal.alert.message, "前回の作業フォルダを開けませんでした。") {
+			if !h.app.portalOpen() || h.app.portal.alert == nil || !strings.HasPrefix(h.app.portal.alert.message, "前回の作業フォルダーを開けませんでした。") {
 				t.Fatalf("deleted work: portal %v", h.app.portal)
 			}
 			if h.app.settings.horizontal == mode.horizontal {

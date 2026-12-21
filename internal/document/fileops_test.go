@@ -72,10 +72,10 @@ func TestCreateEntries(t *testing.T) {
 	if _, err := CreateTextFile(root, "章/一"); err == nil {
 		t.Fatal("invalid name accepted")
 	}
-	if _, err := CreateFolder(root, "新規フォルダ"); err != nil {
+	if _, err := CreateFolder(root, "新規フォルダー"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := CreateFolder(root, "新規フォルダ"); err == nil {
+	if _, err := CreateFolder(root, "新規フォルダー"); err == nil {
 		t.Fatal("duplicate folder accepted")
 	}
 	if _, err := CreateFolder(root, "a:b"); err == nil {
@@ -284,11 +284,11 @@ func TestMaterialsFolderCreateAndSet(t *testing.T) {
 		".then/project.json": `{"schemaVersion":1,"order":{".":["本編.md"]},"qaUnknown":{"keep":true}}`,
 		"本編.md":              "# 本編\n",
 		"第一章/場面.md":          "# 場面\n",
-		"既存フォルダ/メモ.md":       "# メモ\n",
+		"既存フォルダー/メモ.md":      "# メモ\n",
 	})
 
 	// Existing folder with same name is rejected (not silently adopted).
-	if _, err := CreateMaterialsFolder(root, "既存フォルダ"); !errors.Is(err, ErrFolderAlreadyExists) {
+	if _, err := CreateMaterialsFolder(root, "既存フォルダー"); !errors.Is(err, ErrFolderAlreadyExists) {
 		t.Fatalf("expected ErrFolderAlreadyExists, got %v", err)
 	}
 	if _, ok := readConfig(t, root)["materialsFolder"]; ok {
@@ -343,10 +343,10 @@ func TestMaterialsFolderCreateAndSet(t *testing.T) {
 		t.Fatal("accepted nested folder for SetMaterialsFolder")
 	}
 	// Immediate child folder can be adopted.
-	if err := SetMaterialsFolder(root, filepath.Join(root, "既存フォルダ")); err != nil {
+	if err := SetMaterialsFolder(root, filepath.Join(root, "既存フォルダー")); err != nil {
 		t.Fatal(err)
 	}
-	if readConfig(t, root)["materialsFolder"] != "既存フォルダ" {
+	if readConfig(t, root)["materialsFolder"] != "既存フォルダー" {
 		t.Fatalf("materialsFolder not updated: %v", readConfig(t, root))
 	}
 	// Once adopted, another SetMaterialsFolder is rejected.

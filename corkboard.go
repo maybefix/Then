@@ -559,9 +559,6 @@ func (a *application) corkboardCardView(
 	}
 	status := a.corkboardFileProgress(file.Path)
 	statusInk := progressInk(t.Dark, status)
-	if status == treeTodo || status == treeArchived {
-		statusInk = colors.faint
-	}
 
 	borderColor := style.Palette.Border
 	if selected || editing {
@@ -664,8 +661,11 @@ func (a *application) corkboardCardView(
 				a.openFromCorkboard(file.Path)
 			})
 			statusLabel := treeProgressLabels[status]
-			ui.Text(treeProgressMarkers[status]).Style(style.FontSize(11.5), style.FontWeight(500), style.LineHeight(1), style.TextColor(statusInk), style.NoShrink(true), style.SingleLine(true)).
-				Role(ui.RoleText).Label(statusLabel).Tooltip(statusLabel)
+			ui.Box().Style(style.NoShrink(true)).Role(ui.RoleText).Label(statusLabel).Tooltip(statusLabel).Children(func() {
+				if status != treeAll {
+					panelIcon(treeProgressIcons[status], 14, statusInk)
+				}
+			})
 		})
 
 		// .corkboardSynopsis / .corkboardSynopsisInput

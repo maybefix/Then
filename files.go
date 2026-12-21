@@ -158,12 +158,12 @@ func (a *application) openProject() {
 	if a.libraryGate {
 		// Works open inside a library; others are offered for import (portal.go).
 		a.busy = false
-		a.pickFolder("フォルダを開く", current, a.openWorkspace)
+		a.pickFolder("フォルダーを開く", current, a.openWorkspace)
 		return
 	}
 	go func() {
 		paths, err := a.showOpenDialog(mygo.OpenDialogOptions{
-			Parent: a.window, Title: "フォルダを開く", DefaultPath: current, Directory: true,
+			Parent: a.window, Title: "フォルダーを開く", DefaultPath: current, Directory: true,
 		})
 		var project *document.Project
 		if err == nil && len(paths) != 0 {
@@ -172,7 +172,7 @@ func (a *application) openProject() {
 		a.postFileResult(func() {
 			defer a.finishFileAction()
 			if err != nil {
-				a.status = "フォルダを開けませんでした • " + err.Error()
+				a.status = "フォルダーを開けませんでした • " + err.Error()
 				return
 			}
 			if project != nil {

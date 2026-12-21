@@ -239,6 +239,16 @@ func TestPaletteScreenSwitchingPanelsAndSettingsIntegration(t *testing.T) {
 	if !h.view.HasText("最近使ったコマンド") {
 		t.Fatal("recent commands section did not appear")
 	}
+	seen := map[string]bool{}
+	for _, cmd := range h.app.filterPaletteCommands(h.app.buildPaletteCommands(&h.app.tablePalette), "", true) {
+		if cmd.id != "" && seen[cmd.id] {
+			t.Errorf("command %q is listed twice", cmd.id)
+		}
+		if cmd.id == "screen.write" {
+			t.Error("the screen already shown is offered")
+		}
+		seen[cmd.id] = true
+	}
 	savePalettePNG(t, h.view, "palette-writing-recent.png")
 
 	// Direct jump to a specific Settings category from palette.

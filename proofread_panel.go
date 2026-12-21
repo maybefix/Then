@@ -463,13 +463,13 @@ func (a *application) exportProofreadDictionary() {
 			a.busy = false
 			if err != nil {
 				a.status = err.Error()
-				a.showToast("校正辞書の書き出しに失敗しました")
+				a.showToast("校正辞書をエクスポートできませんでした")
 				a.bumpStatus()
 				a.bumpPanels()
 				return
 			}
 			if path != "" {
-				a.proofread.dictNotice = path + " に書き出しました。"
+				a.proofread.dictNotice = path + " にエクスポートしました。"
 			}
 			a.bumpPanels()
 			a.bumpStatus()
@@ -1277,7 +1277,7 @@ func (a *application) proofreadDictionaryView(text string, hasProject, disabled 
 			Role(ui.RoleGroup).Label("辞書の保存範囲").Children(func() {
 			projTip := "このワークスペースの .then/project.json に保存します"
 			if !hasProject {
-				projTip = "フォルダを開くとプロジェクト辞書を使えます"
+				projTip = "フォルダーを開くとプロジェクト辞書を使えます"
 			}
 			for _, sc := range []struct {
 				scope proofread.TermScope
@@ -1663,7 +1663,7 @@ func (a *application) proofreadDictionaryView(text string, hasProject, disabled 
 									}
 									moveBtn := proofSmallButton(moveLabel, false, disabled || !hasProject).Key("term-move")
 									if !hasProject {
-										moveBtn.Tooltip("フォルダを開くとプロジェクト辞書へ移せます")
+										moveBtn.Tooltip("フォルダーを開くとプロジェクト辞書へ移せます")
 									}
 									moveBtn.OnClick(func() {
 										targetScope := proofread.TermScopeProject

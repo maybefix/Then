@@ -21,7 +21,7 @@ func templateDir(scope, root, profileDir string) (string, error) {
 			return "", errors.New("ワークスペースのテンプレートにはプロジェクトが必要です")
 		}
 		if info, err := os.Stat(root); err != nil || !info.IsDir() {
-			return "", errors.New("プロジェクトフォルダがありません: " + root)
+			return "", errors.New("プロジェクトフォルダーがありません: " + root)
 		}
 		return filepath.Join(root, ".then", "templates"), nil
 	case "profile":
@@ -116,7 +116,7 @@ func RegisterTemplate(root, profileDir, scope, name, extension, content string, 
 // "-2", "-3", ... as in CreateTextFile.
 func CreateTextFileFromTemplate(folder, name, root, profileDir, templateID string) (string, error) {
 	if info, err := os.Stat(folder); err != nil || !info.IsDir() {
-		return "", errors.New("作成先のフォルダがありません: " + folder)
+		return "", errors.New("作成先のフォルダーがありません: " + folder)
 	}
 	templatePath, err := resolveTemplatePath(root, profileDir, templateID)
 	if err != nil {

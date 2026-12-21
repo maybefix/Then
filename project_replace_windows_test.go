@@ -116,7 +116,7 @@ func TestProjectReplaceComparison(t *testing.T) {
 				check(prompt, false)
 			}
 			launchPanel(t, view, outlinePanelTitle)
-			click("フォルダを開く")
+			click("フォルダーを開く")
 			settle()
 			launchPanel(t, view, searchPanelTitle)
 			check("作品内のファイル", false)

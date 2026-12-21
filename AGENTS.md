@@ -104,7 +104,9 @@
   - 中身は `writingSettings`（app.go）、画面は settings.go です。
   - 保存は settings_state.go で、Tauri の `EditorSettings` と同じキー名を使います。設定を足したら、ここにも足してください。
 
-## 現在地（2026年12月20日）
+## 現在地（2026年12月22日）
+
+- 画面の表記を「エクスポート」「名前を変更」「フォルダー」に統一した。「チェックポイント」と「保存点」の使い分けは意図したもので、統一しない。設定検索は一致した項目だけを表示する（`settings_search.go`。設定を足したら `settingsRows` にも足す）。コマンドパレットの初期表示は最近使ったコマンドと表示中の画面を重ねて出さない。作品のファイルツリー下端の合計を外し、字数の右端をそろえた。コルクボードの進捗はツリーと同じアイコンにした。`TestSearchSettingsRows` ほか全パッケージのテストと `.tmp/ui-1222/` で確認。
 
 - ライブラリ・作品の移動時および再起動時に、開いていた資料パネル（画像・PDF・ノート・原稿）をワークスペース単位で記憶・復元するようにした（`appstate.go`・`project_tree_reference.go`・`files.go`・`portal.go`・`project_search.go`・`project_tree_data.go`・`session.go`・`autosave.go`）。別ライブラリや別作品へ移動する際は現在の資料パネルの状態（位置・サイズ・ドッキング・最小化・PDF ページ／拡大率・重ね順）を `referencePanelsByWorkspace` に保存してから閉じ、元のライブラリ／作品を開き直すと自動で復元する。ワークスペース切替中の `syncSession` による上書き防止、移動先ライブラリ側で既に配置されているドックパネルを押し潰さずに空きスロットのみ結合／競合時は重なり回避付きフロートへ退避する復元、スコープ外／種別不一致／削除済みファイルのスキップ、PDF ページ減少時の最終ページ退避、復元枚数上限（16件）、`panelOnly` テキストパネルの外部変更競合ダイアログ対応、既存タブとのミラー共有にも対応。`TestReferencePanelsPersistAcrossLibrariesAndRestart`・`TestReferencePanelPersistenceEdgeCases` ほか関連テストと `.tmp/ref-persist-20261220/` で確認。
 

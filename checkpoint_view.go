@@ -775,7 +775,7 @@ func (a *application) studioOrderCard(changes []document.OrderChange, index int,
 	open := a.cardOpen("order", index)
 	ui.Column().Key("order").Style(style.Width(style.Fill), style.Radius(10), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Background(p.panel), style.Overflow(style.Clip)).Children(func() {
 		ui.Row().Style(style.Padding(6, 12, 6, 6), style.Gap(10), style.Align(style.Center)).Children(func() {
-			toggle := ui.ButtonBase().Label("フォルダの並び順").Expanded(open).Style(
+			toggle := ui.ButtonBase().Label("フォルダーの並び順").Expanded(open).Style(
 				style.Grow(1), style.MinWidth(0), style.Height(36), style.Padding(0, 8), style.Gap(8),
 				style.Radius(6), style.Align(style.Center), style.Justify(style.Start),
 				style.Hover(style.Background(style.Palette.SurfaceHover)),
@@ -786,7 +786,7 @@ func (a *application) studioOrderCard(changes []document.OrderChange, index int,
 					chevron = "chevronDown"
 				}
 				ui.Icon(writingIcons[chevron]).Style(style.Width(13), style.Height(13), style.NoShrink(true), style.TextColor(style.Palette.TextMuted))
-				ui.Text("フォルダの並び順").Style(style.FontSize(14), style.FontWeight(700)).Role(ui.RoleNone)
+				ui.Text("フォルダーの並び順").Style(style.FontSize(14), style.FontWeight(700)).Role(ui.RoleNone)
 				ui.Text("並び順").Style(style.FontSize(11), style.FontWeight(650), style.Padding(2, 8), style.Radius(10), style.Background(p.strong)).Role(ui.RoleNone)
 			}).OnClick(func() { s.open["order"] = !open; a.bumpScreen() })
 			studioButton("並び順だけ戻す", false, false).OnClick(func() {
@@ -838,12 +838,12 @@ func (a *application) studioDialog() {
 				added++
 			}
 		}
-		title, body = "「"+cp.Label+"」の時点に戻す", fmt.Sprintf("%dファイルの本文と、フォルダの並び順を %s の状態に戻します。", cp.FileCount, at)
+		title, body = "「"+cp.Label+"」の時点に戻す", fmt.Sprintf("%dファイルの本文と、フォルダーの並び順を %s の状態に戻します。", cp.FileCount, at)
 		if added > 0 {
 			body += fmt.Sprintf("保存点のあとで加わった%dファイルはごみ箱へ移します。", added)
 		}
 	case "order":
-		title, body = "フォルダの並び順だけ戻す", "本文には手を触れず、フォルダの並び順だけを "+at+" の状態に戻します。"
+		title, body = "フォルダーの並び順だけ戻す", "本文には手を触れず、フォルダーの並び順だけを "+at+" の状態に戻します。"
 	default:
 		title, body = "「"+q.name+"」だけ戻す", "このファイルの本文を "+at+" の状態に戻します。ほかのファイルはそのままです。"
 	}
@@ -872,7 +872,7 @@ func (a *application) studioDialog() {
 			case "all":
 				what = "「" + cp.Label + "」の時点に戻しました。"
 			case "order":
-				what = "フォルダの並び順を戻しました。"
+				what = "フォルダーの並び順を戻しました。"
 			}
 			s.banner = what + "直前の状態は「" + shelterLabel + "」として保存してあります。"
 			s.selected = cp.ID

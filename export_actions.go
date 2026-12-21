@@ -789,7 +789,7 @@ func (a *application) runPrintExport(format export.Format) {
 
 		savePath, err := a.showSaveDialog(mygo.SaveDialogOptions{
 			Parent:      a.window,
-			Title:       strings.ToUpper(ext) + "を書き出す",
+			Title:       strings.ToUpper(ext) + "をエクスポート",
 			DefaultPath: defaultPath,
 			Filters:     []mygo.FileFilter{{Name: desc, Extensions: []string{ext}}},
 		})
@@ -854,7 +854,7 @@ func (a *application) runPrintExport(format export.Format) {
 			cur.progressPercent = 100
 			cur.progressCurrent = pageCount
 			cur.progressTotal = pageCount
-			cur.progressMessage = strings.ToUpper(ext) + "を書き出しました"
+			cur.progressMessage = strings.ToUpper(ext) + "をエクスポートしました"
 			cur.completed = &exportCompletedInfo{
 				path:      savePath,
 				name:      filepath.Base(savePath),
@@ -896,7 +896,7 @@ func (a *application) finishExportError(sessionID string, format export.Format, 
 			kind = "docx-generate"
 		}
 		cur.failureKind = kind
-		cur.failureMessage = strings.ToUpper(string(format)) + "を書き出せませんでした"
+		cur.failureMessage = strings.ToUpper(string(format)) + "をエクスポートできませんでした"
 		cur.failureDetail = err.Error()
 		cur.viewState = "preview-error"
 	})

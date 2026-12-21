@@ -62,11 +62,11 @@ func TestMaterialsTreeRightClickAndFolderCreation(t *testing.T) {
 	h := &fileOpsHarness{t: t, app: portal.app, view: portal.view, root: work, mode: portalModes[0].name, updates: portal.updates}
 
 	// 1. Without a materials folder, the section shows the action button and its context menu creates one or imports references.
-	portal.find("素材フォルダを作る")
+	portal.find("素材フォルダーを作る")
 	matHeader := portal.find("素材")
 	portal.view.RightClickAt(ui.Point{X: matHeader.X + 20, Y: matHeader.Y + matHeader.H/2})
-	if got := portal.view.Menu(); !reflect.DeepEqual(got, []string{"素材フォルダを作成", "資料を取り込む"}) {
-		t.Fatalf("empty materials section menu = %v, want [素材フォルダを作成 資料を取り込む]", got)
+	if got := portal.view.Menu(); !reflect.DeepEqual(got, []string{"素材フォルダーを作成", "資料を取り込む"}) {
+		t.Fatalf("empty materials section menu = %v, want [素材フォルダーを作成 資料を取り込む]", got)
 	}
 	saveFixShot(t, portal.view, shotDir, "01-materials-empty-menu.png")
 	portal.view.CloseMenu()
@@ -76,7 +76,7 @@ func TestMaterialsTreeRightClickAndFolderCreation(t *testing.T) {
 	h.reveal(notesFolder)
 	r := h.row(notesFolder).Bounds
 	portal.view.RightClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
-	if got := portal.view.Menu(); !reflect.DeepEqual(got, []string{"開く", "連続編集で開く", "ファイルを追加", "フォルダを追加", "素材フォルダにする", "リネーム", "削除"}) {
+	if got := portal.view.Menu(); !reflect.DeepEqual(got, []string{"開く", "連続編集で開く", "ファイルを追加", "フォルダーを追加", "素材フォルダーにする", "名前を変更", "削除"}) {
 		t.Fatalf("root folder menu without materials = %v", got)
 	}
 	portal.view.CloseMenu()
@@ -84,8 +84,8 @@ func TestMaterialsTreeRightClickAndFolderCreation(t *testing.T) {
 	// 2. Create the materials folder from the "素材" right-click menu.
 	matHeader = portal.find("素材")
 	portal.view.RightClickAt(ui.Point{X: matHeader.X + 20, Y: matHeader.Y + matHeader.H/2})
-	if err := portal.view.ChooseMenuItem("素材フォルダを作成"); err != nil {
-		t.Fatalf("choose 素材フォルダを作成: %v", err)
+	if err := portal.view.ChooseMenuItem("素材フォルダーを作成"); err != nil {
+		t.Fatalf("choose 素材フォルダーを作成: %v", err)
 	}
 	portal.view.Frame()
 	if !portal.view.HasText(createMaterialsFolderTitle) || portal.app.fileDialog.value != "素材" {
@@ -96,23 +96,23 @@ func TestMaterialsTreeRightClickAndFolderCreation(t *testing.T) {
 	if portal.app.project.Materials == nil || portal.app.project.Materials.Name != "素材" {
 		t.Fatalf("materials folder not created: %+v", portal.app.project.Materials)
 	}
-	portal.missing("素材フォルダを作る")
+	portal.missing("素材フォルダーを作る")
 
 	// 3. Right-click the "素材" header again: now "ファイルを追加", "フォルダを追加", "資料を取り込む", "リネーム" are available.
 	matHeader = portal.find("素材")
 	portal.view.RightClickAt(ui.Point{X: matHeader.X + 20, Y: matHeader.Y + matHeader.H/2})
-	if got := portal.view.Menu(); !reflect.DeepEqual(got, []string{"ファイルを追加", "フォルダを追加", "資料を取り込む", "リネーム"}) {
-		t.Fatalf("materials section menu = %v, want [ファイルを追加 フォルダを追加 資料を取り込む リネーム]", got)
+	if got := portal.view.Menu(); !reflect.DeepEqual(got, []string{"ファイルを追加", "フォルダーを追加", "資料を取り込む", "名前を変更"}) {
+		t.Fatalf("materials section menu = %v, want [ファイルを追加 フォルダーを追加 資料を取り込む 名前を変更]", got)
 	}
 	saveFixShot(t, portal.view, shotDir, "02-materials-section-menu.png")
-	if err := portal.view.ChooseMenuItem("フォルダを追加"); err != nil {
-		t.Fatalf("choose フォルダを追加: %v", err)
+	if err := portal.view.ChooseMenuItem("フォルダーを追加"); err != nil {
+		t.Fatalf("choose フォルダーを追加: %v", err)
 	}
 	portal.view.Frame()
 	if !portal.view.HasText(createFolderTitle) {
 		t.Fatalf("expected create folder dialog, got %+v", portal.app.fileDialog)
 	}
-	h.fill("フォルダ名", "世界観")
+	h.fill("フォルダー名", "世界観")
 	portal.click("作成")
 	portal.settle()
 	subFolder := filepath.Join(work, "素材", "世界観")
@@ -128,14 +128,14 @@ func TestMaterialsTreeRightClickAndFolderCreation(t *testing.T) {
 	// 4. Right-click the subfolder inside materials and create a nested folder as well.
 	r = h.row(subFolder).Bounds
 	portal.view.RightClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
-	if got := portal.view.Menu(); !reflect.DeepEqual(got, []string{"開く", "ファイルを追加", "フォルダを追加", "資料を取り込む", "リネーム", "削除"}) {
+	if got := portal.view.Menu(); !reflect.DeepEqual(got, []string{"開く", "ファイルを追加", "フォルダーを追加", "資料を取り込む", "名前を変更", "削除"}) {
 		t.Fatalf("materials subfolder menu = %v", got)
 	}
-	if err := portal.view.ChooseMenuItem("フォルダを追加"); err != nil {
-		t.Fatalf("choose フォルダを追加: %v", err)
+	if err := portal.view.ChooseMenuItem("フォルダーを追加"); err != nil {
+		t.Fatalf("choose フォルダーを追加: %v", err)
 	}
 	portal.view.Frame()
-	h.fill("フォルダ名", "年表")
+	h.fill("フォルダー名", "年表")
 	portal.click("作成")
 	portal.settle()
 	nestedFolder := filepath.Join(subFolder, "年表")
@@ -161,8 +161,8 @@ func TestMaterialsTreeRightClickAndFolderCreation(t *testing.T) {
 	h.reveal(existing)
 	r = h.row(existing).Bounds
 	portal.view.RightClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
-	if err := portal.view.ChooseMenuItem("素材フォルダにする"); err != nil {
-		t.Fatalf("choose 素材フォルダにする: %v", err)
+	if err := portal.view.ChooseMenuItem("素材フォルダーにする"); err != nil {
+		t.Fatalf("choose 素材フォルダーにする: %v", err)
 	}
 	portal.view.Frame()
 	portal.settle()
@@ -333,7 +333,7 @@ func TestMaterialsImportAndEntryTransfer(t *testing.T) {
 	// 1. Import reference from the empty "素材" section right-click menu.
 	matHeader := portal.find("素材")
 	portal.view.RightClickAt(ui.Point{X: matHeader.X + 20, Y: matHeader.Y + matHeader.H/2})
-	if got := portal.view.Menu(); !reflect.DeepEqual(got, []string{"素材フォルダを作成", "資料を取り込む"}) {
+	if got := portal.view.Menu(); !reflect.DeepEqual(got, []string{"素材フォルダーを作成", "資料を取り込む"}) {
 		t.Fatalf("empty materials menu = %v", got)
 	}
 	if err := portal.view.ChooseMenuItem("資料を取り込む"); err != nil {
@@ -363,7 +363,7 @@ func TestMaterialsImportAndEntryTransfer(t *testing.T) {
 	h.reveal(notePath)
 	rNote := h.row(notePath).Bounds
 	portal.view.RightClickAt(ui.Point{X: rNote.X + rNote.W/2, Y: rNote.Y + rNote.H/2})
-	if got := portal.view.Menu(); !reflect.DeepEqual(got, []string{"開く", "パネルで開く", "隣のペインで開く", "リネーム", "移動・コピー", "削除"}) {
+	if got := portal.view.Menu(); !reflect.DeepEqual(got, []string{"開く", "パネルで開く", "隣のペインで開く", "名前を変更", "移動・コピー", "削除"}) {
 		t.Fatalf("material note menu = %v", got)
 	}
 	portal.view.CloseMenu()
@@ -371,7 +371,7 @@ func TestMaterialsImportAndEntryTransfer(t *testing.T) {
 	h.reveal(importedMap)
 	rMap := h.row(importedMap).Bounds
 	portal.view.RightClickAt(ui.Point{X: rMap.X + rMap.W/2, Y: rMap.Y + rMap.H/2})
-	if got := portal.view.Menu(); !reflect.DeepEqual(got, []string{"開く", "リネーム", "移動・コピー", "削除"}) {
+	if got := portal.view.Menu(); !reflect.DeepEqual(got, []string{"開く", "名前を変更", "移動・コピー", "削除"}) {
 		t.Fatalf("material reference menu = %v", got)
 	}
 	portal.view.CloseMenu()

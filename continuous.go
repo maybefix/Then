@@ -514,8 +514,8 @@ func (a *application) continuousView(width float32) {
 		if empty {
 			emptyBody := func() {
 				ui.Column().Style(style.Grow(1), style.Width(style.Fill), style.Align(style.Center), style.Justify(style.Center), style.Gap(8), style.Padding(24)).Children(func() {
-					ui.Text("このフォルダに原稿がありません").Style(style.FontSize(14), style.FontWeight(600), style.TextColor(style.Palette.Text))
-					ui.Text("ファイル・見出しパネルから別のフォルダを選ぶか、本文モードで原稿を作成してください。").
+					ui.Text("このフォルダーに原稿がありません").Style(style.FontSize(14), style.FontWeight(600), style.TextColor(style.Palette.Text))
+					ui.Text("ファイル・見出しパネルから別のフォルダーを選ぶか、本文モードで原稿を作成してください。").
 						Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 				})
 			}

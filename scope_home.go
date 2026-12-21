@@ -329,7 +329,7 @@ func (a *application) libraryHome(width float32) {
 				})
 				switch {
 				case len(h.works) == 0:
-					ui.Text("まだ作品がありません。「＋ 新しい作品」か、「フォルダを開く」から始めてください。").Style(style.FontSize(13), style.TextColor(style.Palette.TextMuted))
+					ui.Text("まだ作品がありません。「＋ 新しい作品」か、「フォルダーを開く」から始めてください。").Style(style.FontSize(13), style.TextColor(style.Palette.TextMuted))
 				case len(visible) == 0:
 					ui.Text("条件に合う作品はありません。").Style(style.FontSize(13), style.TextColor(style.Palette.TextMuted))
 				case table:
@@ -489,7 +489,7 @@ func (a *application) scopeDialogs() {
 			ui.Column().Style(style.Width(410), style.Gap(12)).Children(func() {
 				ui.Text("新しい作品").Style(style.FontSize(15), style.FontWeight(650)).Role(ui.RoleHeading)
 				ui.Text("作品名").Style(style.FontSize(13))
-				input := ui.TextInput(nameSig).Placeholder("作品のフォルダ名").OnSubmit(create)
+				input := ui.TextInput(nameSig).Placeholder("作品のフォルダー名").OnSubmit(create)
 				input.Label("作品名").Style(style.Height(34)).AutoFocus()
 				ui.Show(func() bool { return errSig.Get() != "" }, func() {
 					ui.Text(errSig).Style(style.FontSize(12), style.TextColor(style.Palette.Danger)).Role(ui.RoleAlert)

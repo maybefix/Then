@@ -33,7 +33,7 @@ func InspectFolder(path string) (FolderInspection, error) {
 		return FolderInspection{}, err
 	}
 	if info, err := os.Stat(root); err != nil || !info.IsDir() {
-		return FolderInspection{}, errors.New("フォルダがありません: " + root)
+		return FolderInspection{}, errors.New("フォルダーがありません: " + root)
 	}
 	result := FolderInspection{Path: root, Name: filepath.Base(root), Kind: "folder"}
 	for candidate := root; ; candidate = filepath.Dir(candidate) {
@@ -239,7 +239,7 @@ func CreateLibraryFolder(parent, name string) (string, error) {
 	}
 	path := filepath.Join(parent, folder)
 	if _, err := os.Lstat(path); err == nil {
-		return "", errors.New("同じ名前のフォルダが既にあります: " + path)
+		return "", errors.New("同じ名前のフォルダーが既にあります: " + path)
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return "", err
 	}
@@ -259,7 +259,7 @@ func CreateLibraryFolder(parent, name string) (string, error) {
 	}
 	if err != nil {
 		if removeErr := os.RemoveAll(path); removeErr != nil {
-			return "", fmt.Errorf("%w。作成途中のフォルダが残っています: %s", err, path)
+			return "", fmt.Errorf("%w。作成途中のフォルダーが残っています: %s", err, path)
 		}
 		return "", err
 	}
@@ -306,7 +306,7 @@ func ImportProject(source, library string) (ImportReport, error) {
 		return fail(err, "")
 	}
 	if info, err := os.Stat(source); err != nil || !info.IsDir() {
-		return fail(errors.New("取り込み元のフォルダがありません"), "")
+		return fail(errors.New("取り込み元のフォルダーがありません"), "")
 	}
 	if !isLibraryRoot(library) {
 		return fail(errors.New("取り込み先のライブラリがありません"), "")
@@ -318,7 +318,7 @@ func ImportProject(source, library string) (ImportReport, error) {
 		return fail(errors.New("この作品は既にライブラリの中にあります"), "")
 	}
 	if within(library, source) || within(source, library) {
-		return fail(errors.New("ライブラリの中のフォルダや、ライブラリを含むフォルダは取り込めません"), "")
+		return fail(errors.New("ライブラリの中のフォルダーや、ライブラリを含むフォルダーは取り込めません"), "")
 	}
 	config, err := readLibraryConfig(library)
 	if err != nil {
@@ -327,7 +327,7 @@ func ImportProject(source, library string) (ImportReport, error) {
 
 	stagingRoot := filepath.Join(library, ".then", "importing")
 	if err := os.MkdirAll(stagingRoot, 0o755); err != nil {
-		return fail(fmt.Errorf("取り込み用のフォルダを作れません: %w", err), "")
+		return fail(fmt.Errorf("取り込み用のフォルダーを作れません: %w", err), "")
 	}
 	staging := filepath.Join(stagingRoot, "import-"+strconv.FormatInt(time.Now().UnixNano(), 10))
 	discard := func(err error, path string) (ImportReport, error) {
@@ -389,7 +389,7 @@ func copyTree(source, target string) error {
 		to := filepath.Join(target, rel)
 		switch {
 		case entry.Type()&fs.ModeSymlink != 0:
-			return errors.New("シンボリックリンクを含むフォルダは取り込めません: " + path)
+			return errors.New("シンボリックリンクを含むフォルダーは取り込めません: " + path)
 		case entry.IsDir():
 			return os.MkdirAll(to, 0o755)
 		case !entry.Type().IsRegular():
@@ -447,7 +447,7 @@ func fingerprintTree(root string) (map[string]fingerprint, int, error) {
 		}
 		switch {
 		case entry.Type()&fs.ModeSymlink != 0:
-			return errors.New("シンボリックリンクを含むフォルダは取り込めません: " + path)
+			return errors.New("シンボリックリンクを含むフォルダーは取り込めません: " + path)
 		case entry.IsDir():
 			folders++
 			return nil
@@ -478,7 +478,7 @@ func verifyCopy(source, copy string) (ImportReport, error) {
 		return report, err
 	}
 	if sourceFolders != copyFolders {
-		return report, fmt.Errorf("フォルダ数が一致しません（元 %d / コピー %d）", sourceFolders, copyFolders)
+		return report, fmt.Errorf("フォルダー数が一致しません（元 %d / コピー %d）", sourceFolders, copyFolders)
 	}
 	if len(sourceFiles) != len(copyFiles) {
 		return report, fmt.Errorf("ファイル数が一致しません（元 %d / コピー %d）", len(sourceFiles), len(copyFiles))

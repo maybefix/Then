@@ -388,7 +388,7 @@ func (a *application) workspaceSwitcher(title string) {
 			}
 		}
 	})
-	a.breadcrumbRow("別のフォルダを開く...", "folder", 0, func() {
+	a.breadcrumbRow("別のフォルダーを開く...", "folder", 0, func() {
 		b.open = false
 		a.bumpTopbar()
 		a.openProject()
@@ -574,15 +574,15 @@ func (a *application) folderBreadcrumb(anchor string) {
 						bumpNav()
 					})
 				}
-				chromeButton("✎", entry.Name+" をリネーム", 23, 24, false).OnClick(func() { b.open = false; a.bumpTopbar(); a.askRename(entry) })
+				chromeButton("✎", entry.Name+" の名前を変更", 23, 24, false).OnClick(func() { b.open = false; a.bumpTopbar(); a.askRename(entry) })
 				chromeButton("×", entry.Name+" を削除", 23, 24, false).OnClick(func() { b.open = false; a.bumpTopbar(); a.askDelete(entry) })
 			})
 		}
 		if len(entries) == 0 {
-			ui.Text("テキストファイルまたはフォルダがありません").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Padding(5, 8))
+			ui.Text("テキストファイルまたはフォルダーがありません").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Padding(5, 8))
 		}
 		a.breadcrumbRow("新規ファイルを作成", "", 0, func() { b.open = false; a.bumpTopbar(); a.askCreateFile(path) }).Key("new-file")
-		a.breadcrumbRow("新規フォルダを作成", "", 0, func() { b.open = false; a.bumpTopbar(); a.askCreateFolder(path) }).Key("new-folder")
+		a.breadcrumbRow("新規フォルダーを作成", "", 0, func() { b.open = false; a.bumpTopbar(); a.askCreateFolder(path) }).Key("new-folder")
 	})
 }
 

@@ -28,10 +28,10 @@ const (
 	importChoiceTitle       = "ライブラリへの取り込みが必要です"
 	importDoneTitle         = "取り込みました"
 	importFailedTitle       = "取り込めませんでした"
-	importUntouchedDetail   = "元のフォルダは変更していません。作成途中のコピーは片付けました。"
-	notLibraryToast         = "選んだフォルダはライブラリではありません"
+	importUntouchedDetail   = "元のフォルダーは変更していません。作成途中のコピーは片付けました。"
+	notLibraryToast         = "選んだフォルダーはライブラリではありません"
 	portalVersion           = "Then"
-	setupFailedRowsTemplate = "%d件を取り込めませんでした。元のフォルダは変更していません。ライブラリを開いたあと、「フォルダを開く」から取り込みをやり直せます。"
+	setupFailedRowsTemplate = "%d件を取り込めませんでした。元のフォルダーは変更していません。ライブラリを開いたあと、「フォルダーを開く」から取り込みをやり直せます。"
 )
 
 type workspaceAlert struct{ message, path string }
@@ -81,7 +81,7 @@ func (a *application) startPortal() {
 	if a.state.SkipStartupPortal && a.state.LastWorkspacePath != "" {
 		switch project, err := a.readWorkspace(a.state.LastWorkspacePath); {
 		case err != nil:
-			a.portal.alert = &workspaceAlert{"前回の作業フォルダを開けませんでした。" + storageErrorMessage(err), a.state.LastWorkspacePath}
+			a.portal.alert = &workspaceAlert{"前回の作業フォルダーを開けませんでした。" + storageErrorMessage(err), a.state.LastWorkspacePath}
 		case project.LibraryRoot == "":
 			a.portal.alert = &workspaceAlert{outsideLibraryMessage, a.state.LastWorkspacePath}
 		default:
@@ -114,7 +114,7 @@ func storageErrorMessage(err error) string {
 	}
 	switch {
 	case has("access is denied", "permission denied", "read-only", "readonly", "os error 5", "アクセスが拒否", "書き込み禁止", "読み取り専用"):
-		return "プロジェクト状態が読み取り専用です。クラウドストレージやフォルダの権限を確認してください。"
+		return "プロジェクト状態が読み取り専用です。クラウドストレージやフォルダーの権限を確認してください。"
 	case has("offline", "placeholder", "cloud file", "network", "オフライン", "利用できません"):
 		return "プロジェクトの管理データを読み込めません。ファイルの取得が完了しているか確認してから再試行してください。"
 	case has("failed to read", "failed to inspect", "読み込めませんでした"):
@@ -122,7 +122,7 @@ func storageErrorMessage(err error) string {
 	case has("failed to parse", "failed to decode", "schema version", "未対応の作品設定"):
 		return "プロジェクトの管理データを確認できません。空の状態で上書きせず、保存を止めました。元のファイルとバックアップを確認してください。"
 	}
-	return "プロジェクトの管理データを読み書きできませんでした。フォルダの状態を確認してください。"
+	return "プロジェクトの管理データを読み書きできませんでした。フォルダーの状態を確認してください。"
 }
 
 // leavePortal shows the editor.
@@ -249,7 +249,7 @@ func (a *application) openWorkspace(path string) {
 			a.busy = false
 			switch {
 			case err != nil:
-				a.showToast("フォルダを開けませんでした。" + storageErrorMessage(err))
+				a.showToast("フォルダーを開けませんでした。" + storageErrorMessage(err))
 			case project.LibraryRoot != "":
 				a.enterProject(project, "", false)
 			case enclosing != nil:
@@ -292,7 +292,7 @@ func (a *application) chooseImport(option string) {
 	case "setup":
 		a.openSetup([]setupRow{{path: choice.source.Path, name: choice.source.Name}})
 	case "other":
-		a.pickFolder("取り込み先のライブラリのフォルダを選ぶ", "", func(path string) {
+		a.pickFolder("取り込み先のライブラリのフォルダーを選ぶ", "", func(path string) {
 			inspection, err := document.InspectFolder(path)
 			if err != nil || inspection.Kind != "library" {
 				a.showToast(notLibraryToast)
@@ -315,7 +315,7 @@ func (a *application) pickFolder(title, defaultPath string, done func(string)) {
 		a.postFileResult(func() {
 			a.busy = false
 			if err != nil {
-				a.showToast("フォルダを選べませんでした • " + err.Error())
+				a.showToast("フォルダーを選べませんでした • " + err.Error())
 				a.bumpAll()
 				return
 			}
@@ -347,7 +347,7 @@ func (a *application) runImport(source, library string) {
 			a.rememberImport(source, report, libraryName)
 			a.importResult = importResult{open: true, title: importDoneTitle, source: source, project: report.ProjectPath,
 				message: fmt.Sprintf("「%s」をライブラリに取り込みました（%dファイル・チェックポイント%d件）。", report.Name, report.FileCount, report.CheckpointCount),
-				detail:  strings.Join(append([]string{"元のフォルダはそのまま残っています: " + source}, report.Warnings...), "\n")}
+				detail:  strings.Join(append([]string{"元のフォルダーはそのまま残っています: " + source}, report.Warnings...), "\n")}
 			a.bumpAll()
 		})
 	}()
@@ -357,7 +357,7 @@ func importFailure(err error) importResult {
 	detail := importUntouchedDetail
 	var importErr *document.ImportError
 	if errors.As(err, &importErr) && importErr.Leftover != "" {
-		detail = "元のフォルダは変更していません。作成途中のコピーを削除できませんでした: " + importErr.Leftover
+		detail = "元のフォルダーは変更していません。作成途中のコピーを削除できませんでした: " + importErr.Leftover
 	}
 	return importResult{open: true, failed: true, title: importFailedTitle, message: err.Error(), detail: detail}
 }
@@ -518,10 +518,10 @@ func (a *application) openExistingLibraryFromSetup() {
 	s := a.setup
 	s.err = ""
 	a.bumpScreen()
-	a.pickFolder("ライブラリのフォルダを選ぶ", "", func(path string) {
+	a.pickFolder("ライブラリのフォルダーを選ぶ", "", func(path string) {
 		inspection, err := document.InspectFolder(path)
 		if err != nil || inspection.Kind != "library" {
-			s.err = "「" + filepath.Base(path) + "」はライブラリではありません。ライブラリのフォルダを選んでください。"
+			s.err = "「" + filepath.Base(path) + "」はライブラリではありません。ライブラリのフォルダーを選んでください。"
 			return
 		}
 		a.openLibraryFromSetup(path)
@@ -532,7 +532,7 @@ func (a *application) addSetupCandidate() {
 	s := a.setup
 	s.err = ""
 	a.bumpScreen()
-	a.pickFolder("取り込む作品のフォルダを選ぶ", "", func(path string) {
+	a.pickFolder("取り込む作品のフォルダーを選ぶ", "", func(path string) {
 		if slices.ContainsFunc(s.rows, func(r setupRow) bool { return samePath(r.path, path) }) {
 			return
 		}
@@ -563,7 +563,7 @@ func (a *application) continueFromPortal() {
 			a.busy = false
 			switch {
 			case err != nil:
-				a.portal.alert = &workspaceAlert{"前回の作業フォルダを開けませんでした。" + storageErrorMessage(err), path}
+				a.portal.alert = &workspaceAlert{"前回の作業フォルダーを開けませんでした。" + storageErrorMessage(err), path}
 			case project.LibraryRoot == "":
 				a.portal.alert = nil
 				a.openWorkspace(path)
@@ -584,7 +584,7 @@ func (a *application) openFromPortal(path string) {
 		a.openWorkspace(path)
 		return
 	}
-	a.pickFolder("フォルダを開く", "", a.openWorkspace)
+	a.pickFolder("フォルダーを開く", "", a.openWorkspace)
 }
 
 func (a *application) newDocumentFromPortal() {
@@ -725,7 +725,7 @@ func (a *application) portalIntro(p portalPalette, width, bodyHeight float32) {
 			primary.OnClick(func() {
 				a.continueFromPortal()
 			})
-			for _, item := range []struct{ icon, label string }{{"file-plus", "新しい原稿を始める"}, {"folder", "フォルダを開く"}} {
+			for _, item := range []struct{ icon, label string }{{"file-plus", "新しい原稿を始める"}, {"folder", "フォルダーを開く"}} {
 				it := item
 				button := portalAction(p, it.icon, it.label, a.busy, false)
 				button.Children(func() {
@@ -954,7 +954,7 @@ func (a *application) setupView() {
 							})
 							ui.Show(func() bool { return s.parent != "" && strings.TrimSpace(nameSig.Get()) != "" }, func() {
 								ui.Text(func() string {
-									return "新しいフォルダ " + filepath.Join(s.parent, strings.TrimSpace(nameSig.Get())) + " を作ります。"
+									return "新しいフォルダー " + filepath.Join(s.parent, strings.TrimSpace(nameSig.Get())) + " を作ります。"
 								}).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 							})
 						})
@@ -962,7 +962,7 @@ func (a *application) setupView() {
 					ui.Column().Style(style.Gap(8)).Children(func() {
 						ui.Row().Style(style.Gap(10), style.Align(style.End)).Children(func() {
 							ui.Text("取り込む作品").Style(style.FontSize(12), style.FontWeight(600))
-							ui.Text("元のフォルダは変更しません").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+							ui.Text("元のフォルダーは変更しません").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 						})
 						if len(s.rows) == 0 {
 							ui.Text("取り込む作品はありません。空のライブラリから始めることもできます。").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
@@ -973,7 +973,7 @@ func (a *application) setupView() {
 							}
 						})
 						if edit {
-							setupButton(p, "＋ ほかの作品フォルダを追加…", a.busy, false).Style(style.AlignSelf(style.Start)).OnClick(a.addSetupCandidate)
+							setupButton(p, "＋ ほかの作品フォルダーを追加…", a.busy, false).Style(style.AlignSelf(style.Start)).OnClick(a.addSetupCandidate)
 						}
 					})
 					if s.err != "" {
@@ -1146,10 +1146,10 @@ func (a *application) libraryDialogs() {
 			a.bumpModals()
 		}, func() {
 			ui.Text("「"+choice.source.Name+"」はライブラリに入っていません。作品はライブラリの中で開きます。").Style(style.FontSize(14), style.LineHeight(1.6))
-			ui.Text("取り込みでは元のフォルダには書き込まず、ライブラリ内へコピーしてから検証します。").Style(style.FontSize(12), style.LineHeight(1.6), style.TextColor(style.Palette.TextMuted))
+			ui.Text("取り込みでは元のフォルダーには書き込まず、ライブラリ内へコピーしてから検証します。").Style(style.FontSize(12), style.LineHeight(1.6), style.TextColor(style.Palette.TextMuted))
 			for _, option := range []struct{ id, label, description string }{
 				{"known", "「" + choice.known.Name + "」に取り込む", choice.known.Path},
-				{"other", "別のライブラリに取り込む…", "ライブラリのフォルダを選びます。"},
+				{"other", "別のライブラリに取り込む…", "ライブラリのフォルダーを選びます。"},
 				{"setup", "新しいライブラリを作って取り込む…", "ライブラリの準備画面を開きます。"},
 			} {
 				opt := option
@@ -1190,7 +1190,7 @@ func (a *application) libraryDialogs() {
 					})
 					return
 				}
-				setupButton(p, "元のフォルダを表示", false, false).OnClick(func() {
+				setupButton(p, "元のフォルダーを表示", false, false).OnClick(func() {
 					a.finishImportResult(true)
 				})
 				setupButton(p, "作品を開く", false, true).AutoFocus().OnClick(func() {

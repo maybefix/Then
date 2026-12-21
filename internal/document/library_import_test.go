@@ -114,7 +114,7 @@ func TestCreateLibraryFolder(t *testing.T) {
 		t.Fatalf("library.json = %+v, %v", config, err)
 	}
 	_, err = CreateLibraryFolder(parent, "試料の作品集")
-	if err == nil || err.Error() != "同じ名前のフォルダが既にあります: "+path {
+	if err == nil || err.Error() != "同じ名前のフォルダーが既にあります: "+path {
 		t.Fatalf("duplicate name: %v", err)
 	}
 	if _, err := CreateLibraryFolder(path, "内側"); err == nil {
@@ -182,7 +182,7 @@ func TestImportProjectCopiesVerifiesAndOrders(t *testing.T) {
 	}
 
 	// A plain folder becomes a work.
-	plain := filepath.Join(filepath.Dir(outside), "ただのフォルダ")
+	plain := filepath.Join(filepath.Dir(outside), "ただのフォルダー")
 	writeTree(t, plain, map[string]string{"a.txt": "a\n"})
 	third, err := ImportProject(plain, library)
 	if err != nil || !markerFile(third.ProjectPath, ".then", "project.json") || markerFile(plain, ".then", "project.json") {
@@ -193,11 +193,11 @@ func TestImportProjectCopiesVerifiesAndOrders(t *testing.T) {
 func TestImportProjectRejects(t *testing.T) {
 	library, outside := importFixture(t)
 	for _, c := range []struct{ source, library, message string }{
-		{filepath.Join(outside, "なし"), library, "取り込み元のフォルダがありません"},
+		{filepath.Join(outside, "なし"), library, "取り込み元のフォルダーがありません"},
 		{outside, filepath.Dir(outside), "取り込み先のライブラリがありません"},
 		{library, library, "ライブラリは作品として取り込めません"},
 		{filepath.Join(library, "海辺の試料作品"), library, "この作品は既にライブラリの中にあります"},
-		{filepath.Dir(library), library, "ライブラリの中のフォルダや、ライブラリを含むフォルダは取り込めません"},
+		{filepath.Dir(library), library, "ライブラリの中のフォルダーや、ライブラリを含むフォルダーは取り込めません"},
 	} {
 		if _, err := ImportProject(c.source, c.library); err == nil || err.Error() != c.message {
 			t.Errorf("ImportProject(%s, %s) = %v, want %s", c.source, c.library, err, c.message)

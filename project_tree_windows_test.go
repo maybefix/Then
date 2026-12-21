@@ -167,12 +167,12 @@ func TestProjectTreeComparison(t *testing.T) {
 			}
 
 			click("ファイルメニュー")
-			find("フォルダを開く")
+			find("フォルダーを開く")
 			view.Key(0, ui.KeyEscape)
 			launchPanel(t, view, outlinePanelTitle)
-			find("フォルダを開く")
-			find("フォルダ未選択")
-			click("フォルダを開く")
+			find("フォルダーを開く")
+			find("フォルダー未選択")
+			click("フォルダーを開く")
 			applyFileResult(root)
 			options := <-picker
 			if !options.Directory || options.DefaultPath != root || app.project == nil || app.project.Path != root {

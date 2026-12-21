@@ -722,7 +722,7 @@ func summarizeDiff(files []FileDiff, orderChanged bool) string {
 		nouns = append(nouns, fmt.Sprintf("%dファイルの名前や場所", relocated))
 	}
 	if orderChanged {
-		nouns = append(nouns, "フォルダの並び順")
+		nouns = append(nouns, "フォルダーの並び順")
 	}
 	var clauses [][2]string
 	if added > 0 {

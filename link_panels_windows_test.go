@@ -308,7 +308,7 @@ func TestBinderNoteMentions(t *testing.T) {
 
 			h.openAuxPanel(outlinePanelTitle)
 			tree := &fileOpsHarness{t: t, app: h.app, view: h.view, updates: h.updates, root: fx.work}
-			tree.menu(person, "リネーム")
+			tree.menu(person, "名前を変更")
 			tree.fill("テキストファイル名", "汐見ユキ")
 			h.click("変更")
 			// The rename reports back from the background before the index

@@ -565,7 +565,7 @@ func (a *application) ideaPanel(disabled bool) {
 	}
 	ui.DynamicOn(panelKey, func(k ideaPanelKey) {
 		if k.scope == "" {
-			ui.Text("フォルダを開くと投稿できます").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Padding(12))
+			ui.Text("フォルダーを開くと投稿できます").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Padding(12))
 			return
 		}
 		if k.errMsg != "" {
@@ -932,7 +932,7 @@ func (a *application) ideasDialogs() {
 			nameSig := bindField(&i.noteName)
 			ui.Column().Style(s.Width(func() float32 { return min(400, max(0, c.Size().Get().Width-55)) }), s.Gap(10)).Children(func() {
 				ui.Text("ノートにする").Style(s.FontWeight(650))
-				ui.Textf("%d件の投稿を素材フォルダのノートにまとめます", len(i.notePosts)).Style(s.FontSize(12))
+				ui.Textf("%d件の投稿を素材フォルダーのノートにまとめます", len(i.notePosts)).Style(s.FontSize(12))
 				submit := func() {
 					if strings.TrimSpace(i.noteName) == "" {
 						return

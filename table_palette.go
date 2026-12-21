@@ -103,7 +103,6 @@ type paletteCommand struct {
 	reason                 string
 	searchOnly             bool // shown only when the user enters a query
 	searchOnlyWhenDisabled bool // hidden in default list while disabled; shown when searching
-	recentCopy             bool // internal marker for a duplicate shown under 最近使ったコマンド
 }
 
 func (a *application) buildPaletteCommands(s *tablePaletteState) []paletteCommand {
@@ -221,7 +220,7 @@ func (a *application) buildPaletteCommands(s *tablePaletteState) []paletteComman
 	})
 	add(paletteCommand{
 		id: "screen.export", section: "画面を切り替え",
-		label:      "書き出しを開く",
+		label:      "エクスポートを開く",
 		hint:       modeHint(a.exportStudio != nil, "PDF・Word・テキスト"),
 		searchText: "export pdf docx vivliostyle エクスポート 書き出し 出力 画面 切替 切り替え",
 		app:        a.switchToExportMode,
@@ -592,7 +591,7 @@ func (a *application) buildPaletteCommands(s *tablePaletteState) []paletteComman
 	add(paletteCommand{id: "file.open", section: "原稿・作品", label: "ファイルを開く…", hint: "Ctrl+O", searchText: "open file ファイル 開く", app: a.open})
 	add(paletteCommand{id: "file.save", section: "原稿・作品", label: "保存", hint: "Ctrl+S", searchText: "save 保存", app: func() { a.save(false) }, stay: true})
 	add(paletteCommand{id: "file.saveAs", section: "原稿・作品", label: "別名で保存…", searchText: "save as 別名 保存", app: func() { a.save(true) }})
-	add(paletteCommand{id: "work.openProject", section: "原稿・作品", label: "別のプロジェクトを開く…", hint: "プロジェクト", searchText: "open project folder workspace 別のプロジェクト フォルダ 開く", app: a.openProject})
+	add(paletteCommand{id: "work.openProject", section: "原稿・作品", label: "別のプロジェクトを開く…", hint: "プロジェクト", searchText: "open project folder workspace 別のプロジェクト フォルダー 開く", app: a.openProject})
 	for _, record := range a.state.RecentWorkspaces {
 		if a.project != nil && samePath(record.Path, a.project.Path) {
 			continue
@@ -666,14 +665,23 @@ func splitSearchTokens(raw string) []string {
 	return strings.Fields(normalized)
 }
 
+// currentScreen reports a screen command for the screen already shown. The
+// unfiltered list leaves it out; searching still finds it.
+func (c paletteCommand) currentScreen() bool {
+	return strings.HasPrefix(c.id, "screen.") && strings.HasPrefix(c.hint, "表示中")
+}
+
+// filterPaletteCommands ranks matches for a query. Without one it lists every
+// command once: recently used ones first, the rest in their sections.
 func (a *application) filterPaletteCommands(all []paletteCommand, raw string, includeRecent bool) []paletteCommand {
 	tokens := splitSearchTokens(raw)
 	if len(tokens) == 0 {
 		visible := make([]paletteCommand, 0, len(all)+maxRecentPaletteCommands)
+		listed := make(map[string]bool, len(a.recentCommands))
 		if includeRecent && len(a.recentCommands) > 0 {
 			byID := make(map[string]paletteCommand, len(all))
 			for _, cmd := range all {
-				if cmd.id != "" && cmd.reason == "" {
+				if cmd.id != "" && cmd.reason == "" && !cmd.currentScreen() {
 					byID[cmd.id] = cmd
 				}
 			}
@@ -681,13 +689,13 @@ func (a *application) filterPaletteCommands(all []paletteCommand, raw string, in
 				if cmd, ok := byID[rid]; ok {
 					copyCmd := cmd
 					copyCmd.section = "最近使ったコマンド"
-					copyCmd.recentCopy = true
+					listed[rid] = true
 					visible = append(visible, copyCmd)
 				}
 			}
 		}
 		for _, cmd := range all {
-			if cmd.searchOnly {
+			if cmd.searchOnly || listed[cmd.id] || cmd.currentScreen() {
 				continue
 			}
 			if cmd.searchOnlyWhenDisabled && cmd.reason != "" {
@@ -1023,9 +1031,6 @@ func (a *application) tablePaletteView() {
 						key := c.label
 						if c.id != "" {
 							key = c.id
-						}
-						if c.recentCopy {
-							key = "recent:" + key
 						}
 						hint := c.hint
 						if searching && c.section != "" {

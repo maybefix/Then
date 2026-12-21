@@ -131,7 +131,7 @@ func removeExportCoverFiles(root string) error {
 func ensureProjectRootDir(root string) error {
 	info, err := os.Stat(root)
 	if err != nil || !info.IsDir() {
-		return errors.New("作品フォルダが見つかりません")
+		return errors.New("作品フォルダーが見つかりません")
 	}
 	return nil
 }

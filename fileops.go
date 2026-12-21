@@ -20,13 +20,13 @@ import (
 
 const (
 	createFileTitle            = "新規ファイルを作成"
-	createFolderTitle          = "新規フォルダを作成"
-	createMaterialsFolderTitle = "素材フォルダを作成"
+	createFolderTitle          = "新規フォルダーを作成"
+	createMaterialsFolderTitle = "素材フォルダーを作成"
 	renameTitle                = "名前を変更"
 	deleteTitle                = "項目を削除"
 	staleImportTitle           = "途中で終わった取り込みがあります"
 	busyFileOpToast            = "別のファイル操作の完了を待ってください"
-	selfMoveToast              = "フォルダを自分自身の中へ移動できません"
+	selfMoveToast              = "フォルダーを自分自身の中へ移動できません"
 	fileTreeRowMenu            = "のメニュー"
 )
 
@@ -105,7 +105,7 @@ func (a *application) askCreateFolder(folder string) {
 		a.openProject()
 		return
 	}
-	a.fileDialog = fileDialog{open: true, kind: "folder", value: "新規フォルダ", folder: folder, focus: true}
+	a.fileDialog = fileDialog{open: true, kind: "folder", value: "新規フォルダー", folder: folder, focus: true}
 	a.bumpModals()
 }
 
@@ -173,7 +173,7 @@ func (a *application) askDelete(entry document.ProjectEntry) {
 	}
 	summary := "ファイルをThenのTrashへ移動します。"
 	if plan.Folder {
-		summary = fmt.Sprintf("配下のテキストファイル %d 件、その他ファイル %d 件、フォルダ %d 件をThenのTrashへ移動します。", plan.TextFiles, plan.OtherFiles, plan.Folders)
+		summary = fmt.Sprintf("配下のテキストファイル %d 件、その他ファイル %d 件、フォルダー %d 件をThenのTrashへ移動します。", plan.TextFiles, plan.OtherFiles, plan.Folders)
 	}
 	dirty := 0
 	for _, tab := range a.tabs {
@@ -317,7 +317,7 @@ func (a *application) createFile(folder, name, templateID string) {
 
 func (a *application) createFolder(folder, name string) {
 	if _, err := document.CreateFolder(folder, name); err != nil {
-		a.fileOpFailed("フォルダを作成できませんでした", err)
+		a.fileOpFailed("フォルダーを作成できませんでした", err)
 		return
 	}
 	delete(a.collapsedFolders, folder)
@@ -328,13 +328,13 @@ func (a *application) createFolder(folder, name string) {
 func materialsFolderErrorToast(err error, name string) string {
 	switch {
 	case errors.Is(err, document.ErrMaterialsFolderExists):
-		return "この作品にはもう素材フォルダがあります"
+		return "この作品にはもう素材フォルダーがあります"
 	case errors.Is(err, document.ErrFolderAlreadyExists):
 		return "「" + name + "」はもうあります。別の名前にしてください"
 	case errors.Is(err, document.ErrInvalidMaterialsFolder):
-		return "「" + name + "」は素材フォルダの名前に使えません"
+		return "「" + name + "」は素材フォルダーの名前に使えません"
 	default:
-		return "素材フォルダを作れませんでした"
+		return "素材フォルダーを作れませんでした"
 	}
 }
 
@@ -350,7 +350,7 @@ func (a *application) createMaterialsFolder(name string) {
 	}
 	delete(a.collapsedFolders, path)
 	a.refreshProject()
-	a.showToast("「" + trimmed + "」を素材フォルダとして作成しました")
+	a.showToast("「" + trimmed + "」を素材フォルダーとして作成しました")
 }
 
 func (a *application) setMaterialsFolder(folderPath string) {
@@ -364,7 +364,7 @@ func (a *application) setMaterialsFolder(folderPath string) {
 	}
 	delete(a.collapsedFolders, folderPath)
 	a.refreshProject()
-	a.showToast("「" + name + "」を素材フォルダにしました")
+	a.showToast("「" + name + "」を素材フォルダーにしました")
 }
 
 func (a *application) importReferences() {
@@ -627,7 +627,7 @@ func (a *application) renameEntry(path, name string, folder bool, entered string
 	}
 	a.retargetTabs(path, newPath)
 	a.refreshProject()
-	a.followMovedLinks(before, indexErr, path, newPath, "「"+name+"」をリネームしました")
+	a.followMovedLinks(before, indexErr, path, newPath, "「"+name+"」の名前を変更しました")
 }
 
 func (a *application) appTrash() string {
@@ -780,7 +780,7 @@ func (a *application) offerStaleImports(library string) {
 	}
 	a.fileDialog = fileDialog{open: true, kind: "stale", library: library,
 		message: fmt.Sprintf("完了しなかった取り込みのコピーが%d件残っています。削除しますか？", len(stale)),
-		detail:  "取り込み元のフォルダには影響しません。"}
+		detail:  "取り込み元のフォルダーには影響しません。"}
 	a.bumpModals()
 }
 
@@ -829,7 +829,7 @@ func (a *application) entryMenu(m *ui.Menu, entry document.ProjectEntry) {
 		m.Item("ファイルを追加").Disabled(disabled).OnClick(func() {
 			a.askCreateFile(entry.Path)
 		})
-		m.Item("フォルダを追加").Disabled(disabled).OnClick(func() {
+		m.Item("フォルダーを追加").Disabled(disabled).OnClick(func() {
 			a.askCreateFolder(entry.Path)
 		})
 		if a.canImportReferencesIn(entry.Path) {
@@ -840,12 +840,12 @@ func (a *application) entryMenu(m *ui.Menu, entry document.ProjectEntry) {
 		if a.project != nil && a.project.Materials == nil &&
 			!samePath(a.project.Path, a.project.LibraryRoot) &&
 			samePath(filepath.Dir(entry.Path), a.project.Path) {
-			m.Item("素材フォルダにする").Disabled(disabled).OnClick(func() {
+			m.Item("素材フォルダーにする").Disabled(disabled).OnClick(func() {
 				a.setMaterialsFolder(entry.Path)
 			})
 		}
 	}
-	m.Item("リネーム").Disabled(disabled).OnClick(func() {
+	m.Item("名前を変更").Disabled(disabled).OnClick(func() {
 		a.askRename(entry)
 	})
 	if a.canTransferTreePath(entry.Path, entry.Folder) {
@@ -865,7 +865,7 @@ func (a *application) referenceMenu(m *ui.Menu, entry document.ProjectEntry) {
 	m.Item("開く").Disabled(disabled).OnClick(func() {
 		a.openTreeReference(entry.Path)
 	})
-	m.Item("リネーム").Disabled(disabled).OnClick(func() {
+	m.Item("名前を変更").Disabled(disabled).OnClick(func() {
 		a.askRenameReference(entry)
 	})
 	if a.canTransferTreePath(entry.Path, false) {
@@ -882,7 +882,7 @@ func (a *application) sectionMenu(m *ui.Menu, folder string) {
 	m.Item("ファイルを追加").Disabled(a.busy).OnClick(func() {
 		a.askCreateFile(folder)
 	})
-	m.Item("フォルダを追加").Disabled(a.busy).OnClick(func() {
+	m.Item("フォルダーを追加").Disabled(a.busy).OnClick(func() {
 		a.askCreateFolder(folder)
 	})
 	if a.isMaterialsFolder(folder) {
@@ -890,14 +890,14 @@ func (a *application) sectionMenu(m *ui.Menu, folder string) {
 			a.importReferences()
 		})
 		entry := *a.project.Materials
-		m.Item("リネーム").Disabled(a.busy).OnClick(func() {
+		m.Item("名前を変更").Disabled(a.busy).OnClick(func() {
 			a.askRename(entry)
 		})
 	}
 }
 
 func (a *application) emptyMaterialsSectionMenu(m *ui.Menu) {
-	m.Item("素材フォルダを作成").Disabled(a.busy).OnClick(func() {
+	m.Item("素材フォルダーを作成").Disabled(a.busy).OnClick(func() {
 		a.askCreateMaterialsFolder()
 	})
 	m.Item("資料を取り込む").Disabled(a.busy).OnClick(func() {
@@ -1128,7 +1128,7 @@ func (a *application) fileDialogs() {
 				errSig := bindField(&d.err)
 				switch d.kind {
 				case "file", "folder", "materialsFolder", "rename":
-					label := "フォルダ名"
+					label := "フォルダー名"
 					placeholder := ""
 					switch {
 					case d.kind == "file":

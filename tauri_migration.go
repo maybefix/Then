@@ -292,7 +292,7 @@ func inspectTauriState(path string, installedFonts []string) (tauriMigrationPrev
 		return preview, fmt.Errorf("Tauri 版の設定ファイルを確認できませんでした: %w", err)
 	}
 	if info.IsDir() {
-		return preview, errors.New("指定されたパスはフォルダです。app-state.json を選んでください")
+		return preview, errors.New("指定されたパスはフォルダーです。app-state.json を選んでください")
 	}
 	preview.Exists = true
 	preview.FileSize = info.Size()
@@ -934,7 +934,7 @@ func mergeTauriState(current appState, preview tauriMigrationPreview, sel tauriM
 		res.TemplatesImported = true
 		targetDir := filepath.Join(stateDir, "templates")
 		if err := os.MkdirAll(targetDir, 0o755); err != nil {
-			return current, res, fmt.Errorf("テンプレート保存先フォルダを作成できませんでした: %w", err)
+			return current, res, fmt.Errorf("テンプレート保存先フォルダーを作成できませんでした: %w", err)
 		}
 		existingNames := map[string]bool{}
 		if entries, err := os.ReadDir(targetDir); err == nil {

@@ -22,7 +22,6 @@ const (
 )
 
 var treeProgressLabels = [...]string{"すべての進捗", "アーカイブ", "完了", "未着手", "推敲中", "執筆中"}
-var treeProgressMarkers = [...]string{"", "ア", "完", "未", "推", "執"}
 
 func treeStatus(status string) treeProgress {
 	switch status {

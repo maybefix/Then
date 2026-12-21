@@ -81,7 +81,7 @@ func testScopeHome(t *testing.T, mode portalMode) {
 		h.view.Key(0, ui.KeyEscape)
 		h.view.Frame()
 		h.click("10-本文 の項目")
-		h.find("新規フォルダを作成")
+		h.find("新規フォルダーを作成")
 		scopeShot(t, h, "folder")
 		h.clickRole(ui.RoleButton, "01-前半")
 		h.find("10-本文 に戻る")

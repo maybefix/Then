@@ -102,6 +102,9 @@ func (a *application) settingsCard(title, badge string, onBadge func(), body fun
 }
 
 func (a *application) settingsControlRow(label, desc string, control func()) {
+	if !a.settingsRowShown(label) {
+		return
+	}
 	ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Gap(8), style.Align(style.Center)).Children(func() {
 		ui.Column().Style(style.Grow(1), style.MinWidth(160), style.Gap(2)).Children(func() {
 			ui.Text(label).Style(style.FontSize(13))
@@ -114,6 +117,9 @@ func (a *application) settingsControlRow(label, desc string, control func()) {
 }
 
 func (a *application) settingsToggleRow(sig *ui.Signal[bool], label, desc string, disabled func() bool, onChange func()) {
+	if !a.settingsRowShown(label) {
+		return
+	}
 	ui.Column().Style(style.Width(style.Fill), style.Gap(2)).Children(func() {
 		cb := ui.Checkbox(sig, label)
 		if disabled != nil {
@@ -185,7 +191,7 @@ func (a *application) settingsSections(selectTab func(int)) []settingsSection {
 		},
 		{
 			id: "typography.spacing", category: settingsTabTypography, catLabel: "フォント・書式", title: "行間と関連設定",
-			keywords: "行間 文字サイズ 本文方向 縦書き 横書き 字詰め 本文表示 line height spacing",
+			keywords: "行間 line height spacing",
 			render:   func() { a.typographySpacingSection(selectTab) },
 		},
 		// 3: 本文表示
@@ -382,16 +388,11 @@ func (a *application) settingsView() {
 			ui.Dynamic(func() {
 				tokens := splitSearchTokens(querySig.Get())
 				if len(tokens) > 0 {
-					var matched []settingsSection
-					for _, sec := range sections {
-						haystack := sec.title + " " + sec.catLabel + " " + sec.keywords
-						if matchesAllTokens(haystack, tokens) {
-							matched = append(matched, sec)
-						}
-					}
+					matched, hidden, count := searchSettings(sections, tokens)
+					a.settingsHidden = hidden
 					ui.ScrollView().Key("settings:search:results").Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill)).ScrollbarAxes(false, true).TrackScroll(a.scrollState("settings:body:search")).Children(func() {
 						ui.Column().Style(style.Width(style.Fill), style.Padding(16, 18), style.Gap(14)).Children(func() {
-							ui.Text(fmt.Sprintf("検索結果（%d件）", len(matched))).Role(ui.RoleHeading).Style(style.FontSize(18), style.FontWeight(650))
+							ui.Text(fmt.Sprintf("検索結果（%d件）", count)).Role(ui.RoleHeading).Style(style.FontSize(18), style.FontWeight(650))
 							if len(matched) == 0 {
 								ui.Text("一致する設定がありません").Role(ui.RoleStatus).Style(style.FontSize(13), style.TextColor(style.Palette.TextMuted), style.Padding(16, 0))
 								return
@@ -407,6 +408,7 @@ func (a *application) settingsView() {
 					return
 				}
 
+				a.settingsHidden = nil
 				cat := categories[tabSig.Get()]
 				ui.ScrollView().Key(cat.label).Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill)).ScrollbarAxes(false, true).TrackScroll(a.scrollState("settings:body:" + cat.label)).Children(func() {
 					ui.Column().Style(style.Width(style.Fill), style.Padding(16, 18), style.Gap(14)).Children(func() {
@@ -842,59 +844,16 @@ func (a *application) editingDisplaySettings() {
 	applyBody := func() { a.applyAllEditorSettings(); a.bumpApp() }
 	modeSig := ui.NewSignal(s.display().name)
 
-	// Compact wrap grid of radio cards for the 5 display modes so mode details
-	// stay visible without scrolling.
-	cardRadius := min(float32(8), max(a.palette.def.radiusControl, 5))
-	ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Gap(6)).Role(ui.RoleRadioGroup).Label("表示形式").Children(func() {
-		for _, d := range editingDisplays {
-			d := d
-			selected := func() bool { return modeSig.Get() == d.name }
-			card := ui.ButtonBase().Key("mode:"+d.name).Role(ui.RoleRadio).Label(d.name).AccessSelected(selected).Tooltip(d.description).
-				Style(
-					style.Grow(1), style.MinWidth(168), style.Padding(7, 10), style.Radius(cardRadius),
-					style.BorderWidth(1), style.Direction(style.Vertical), style.Align(style.Start), style.Justify(style.Center), style.Gap(2),
-					style.Dynamic(func() style.Attr {
-						if selected() {
-							return style.Of(
-								style.Background(style.Palette.Accent.Alpha(.10)),
-								style.BorderColor(style.Palette.Accent),
-							)
-						}
-						return style.Of(
-							style.Background(style.Palette.Background),
-							style.BorderColor(style.Palette.Border),
-							style.Hover(style.Background(style.Palette.SurfaceHover)),
-						)
-					}),
-				)
-			card.OnClick(func() {
-				modeSig.Set(d.name)
-				a.switchEditingDisplay(d)
-			})
-			card.Children(func() {
-				ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(6)).Children(func() {
-					ui.Text(d.name).Style(style.FontSize(12), style.FontWeight(650), style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.MinWidth(0)).Role(ui.RoleNone)
-					ui.Show(selected, func() {
-						ui.Text("使用中").Style(style.FontSize(10), style.FontWeight(650), style.TextColor(style.Palette.Accent), style.NoShrink(true)).Role(ui.RoleNone)
-					})
-				})
-				ui.Text(func() string {
-					_ = a.ui.app.Get()
-					return d.detail(a.settings)
-				}).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Ellipsis("…")).Role(ui.RoleNone)
-			})
+	divider := func() {
+		if len(a.settingsHidden) == 0 {
+			ui.Box().Style(style.Height(1), style.Width(style.Fill), style.Background(style.Palette.Border))
 		}
-	})
-	ui.Text(func() string {
-		for _, d := range editingDisplays {
-			if d.name == modeSig.Get() {
-				return d.description
-			}
-		}
-		return ""
-	}).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
+	}
+	if a.settingsRowShown(settingsRowDisplayMode) {
+		a.editingDisplayCards(modeSig)
+	}
 
-	ui.Box().Style(style.Height(1), style.Width(style.Fill), style.Background(style.Palette.Border))
+	divider()
 	direction := "縦書き"
 	if s.horizontal {
 		direction = "横書き"
@@ -907,8 +866,11 @@ func (a *application) editingDisplaySettings() {
 		})
 	})
 
-	ui.Box().Style(style.Height(1), style.Width(style.Fill), style.Background(style.Palette.Border))
+	divider()
 	ui.DynamicOn(modeSig.Get, func(name string) {
+		if !a.settingsRowShown(settingsRowDisplayDetail) {
+			return
+		}
 		switch name {
 		case "用紙編集":
 			s.paper.controls(applyBody)
@@ -970,6 +932,60 @@ func (a *application) editingDisplaySettings() {
 	ui.Text("Ctrl+P で「本文表示」を検索すると、原稿から直接切り替えられます。").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 }
 
+// editingDisplayCards is a compact wrap grid of radio cards for the display
+// modes, so the details below stay visible without scrolling.
+func (a *application) editingDisplayCards(modeSig *ui.Signal[string]) {
+	cardRadius := min(float32(8), max(a.palette.def.radiusControl, 5))
+	ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Gap(6)).Role(ui.RoleRadioGroup).Label("表示形式").Children(func() {
+		for _, d := range editingDisplays {
+			d := d
+			selected := func() bool { return modeSig.Get() == d.name }
+			card := ui.ButtonBase().Key("mode:"+d.name).Role(ui.RoleRadio).Label(d.name).AccessSelected(selected).Tooltip(d.description).
+				Style(
+					style.Grow(1), style.MinWidth(168), style.Padding(7, 10), style.Radius(cardRadius),
+					style.BorderWidth(1), style.Direction(style.Vertical), style.Align(style.Start), style.Justify(style.Center), style.Gap(2),
+					style.Dynamic(func() style.Attr {
+						if selected() {
+							return style.Of(
+								style.Background(style.Palette.Accent.Alpha(.10)),
+								style.BorderColor(style.Palette.Accent),
+							)
+						}
+						return style.Of(
+							style.Background(style.Palette.Background),
+							style.BorderColor(style.Palette.Border),
+							style.Hover(style.Background(style.Palette.SurfaceHover)),
+						)
+					}),
+				)
+			card.OnClick(func() {
+				modeSig.Set(d.name)
+				a.switchEditingDisplay(d)
+			})
+			card.Children(func() {
+				ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(6)).Children(func() {
+					ui.Text(d.name).Style(style.FontSize(12), style.FontWeight(650), style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.MinWidth(0)).Role(ui.RoleNone)
+					ui.Show(selected, func() {
+						ui.Text("使用中").Style(style.FontSize(10), style.FontWeight(650), style.TextColor(style.Palette.Accent), style.NoShrink(true)).Role(ui.RoleNone)
+					})
+				})
+				ui.Text(func() string {
+					_ = a.ui.app.Get()
+					return d.detail(a.settings)
+				}).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Ellipsis("…")).Role(ui.RoleNone)
+			})
+		}
+	})
+	ui.Text(func() string {
+		for _, d := range editingDisplays {
+			if d.name == modeSig.Get() {
+				return d.description
+			}
+		}
+		return ""
+	}).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
+}
+
 // 4. 執筆サポート
 func (a *application) supportTypewriterSection() {
 	s := &a.settings
@@ -982,13 +998,15 @@ func (a *application) supportTypewriterSection() {
 	a.settingsToggleRow(twSig, "タイプライタースクロール", "", nil, nil)
 	a.settingsToggleRow(bindField(&s.smoothTypewriter, applySupport), "固定位置への移動を滑らかにする", "", twDisabled, nil)
 	twPosSig := bindField(&s.typewriterPosition, applySupport)
-	ui.Column().Style(style.Width(style.Fill), style.Gap(4), style.Padding(0, 0, 0, 26)).Children(func() {
-		ui.Text(func() string {
-			return fmt.Sprintf("固定位置 %.0f%%", twPosSig.Get())
-		}).Style(style.FontSize(13)).Disabled(twDisabled)
-		ui.StepSlider(twPosSig, 30, 65, 1).Style(style.Width(style.Fill)).
-			Label("固定位置").Disabled(twDisabled)
-	})
+	if a.settingsRowShown("固定位置") {
+		ui.Column().Style(style.Width(style.Fill), style.Gap(4), style.Padding(0, 0, 0, 26)).Children(func() {
+			ui.Text(func() string {
+				return fmt.Sprintf("固定位置 %.0f%%", twPosSig.Get())
+			}).Style(style.FontSize(13)).Disabled(twDisabled)
+			ui.StepSlider(twPosSig, 30, 65, 1).Style(style.Width(style.Fill)).
+				Label("固定位置").Disabled(twDisabled)
+		})
+	}
 	a.settingsToggleRow(bindField(&s.guide, applySupport), "タイプライター中央線を表示", "", twDisabled, nil)
 }
 

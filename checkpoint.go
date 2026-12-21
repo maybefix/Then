@@ -71,9 +71,9 @@ var (
 func portableStorageMessage(message string) string {
 	switch {
 	case storageConflict.MatchString(message):
-		return "プロジェクトの管理データに食い違いがあるため保存を止めました。現在の作業を保全し、フォルダの状態を確認してください。"
+		return "プロジェクトの管理データに食い違いがあるため保存を止めました。現在の作業を保全し、フォルダーの状態を確認してください。"
 	case storageAccess.MatchString(message):
-		return "プロジェクト状態が読み取り専用です。クラウドストレージやフォルダの権限を確認してください。"
+		return "プロジェクト状態が読み取り専用です。クラウドストレージやフォルダーの権限を確認してください。"
 	case storageOffline.MatchString(message):
 		return "プロジェクトの管理データを読み込めません。ファイルの取得が完了しているか確認してから再試行してください。"
 	case storageRead.MatchString(message):
@@ -81,7 +81,7 @@ func portableStorageMessage(message string) string {
 	case storageParse.MatchString(message):
 		return "プロジェクトの管理データを確認できません。空の状態で上書きせず、保存を止めました。元のファイルとバックアップを確認してください。"
 	}
-	return "プロジェクトの管理データを読み書きできませんでした。フォルダの状態を確認してください。"
+	return "プロジェクトの管理データを読み書きできませんでした。フォルダーの状態を確認してください。"
 }
 
 // checkpointWork is the work whose checkpoints the screens show: a work, not
@@ -324,11 +324,11 @@ func (a *application) openBody(path string) (string, bool) {
 func (a *application) buildCheckpoint(label, memo, reason string, override *document.ComparisonFile) (document.NewCheckpoint, error) {
 	root := a.checkpointWork()
 	if root == "" {
-		return document.NewCheckpoint{}, errors.New("先にフォルダを開いてください")
+		return document.NewCheckpoint{}, errors.New("先にフォルダーを開いてください")
 	}
 	files := a.project.TextFiles()
 	if override != nil && !slices.ContainsFunc(files, func(e document.ProjectEntry) bool { return samePath(e.Path, override.Path) }) {
-		return document.NewCheckpoint{}, errors.New("作品フォルダにない原稿です: " + override.Path)
+		return document.NewCheckpoint{}, errors.New("作品フォルダーにない原稿です: " + override.Path)
 	}
 	var missing []string
 	var out []document.CheckpointFile
@@ -411,7 +411,7 @@ func (a *application) storeCheckpoint(cp document.NewCheckpoint) (bool, error) {
 // createCheckpoint is handleCreateManuscriptSnapshot with a draft.
 func (a *application) createCheckpoint(label, memo string) string {
 	if a.checkpointWork() == "" {
-		a.showToast("先にフォルダを開いてください")
+		a.showToast("先にフォルダーを開いてください")
 		return ""
 	}
 	if !a.canWriteCheckpoints() {
@@ -729,7 +729,7 @@ func (a *application) restoreCheckpointFile(cp document.Checkpoint, rel, relocat
 	}
 	i := slices.IndexFunc(cp.Files, func(f document.CheckpointFile) bool { return f.Path == rel })
 	if i < 0 {
-		a.showToast("復元するファイルまたはフォルダを選択してください")
+		a.showToast("復元するファイルまたはフォルダーを選択してください")
 		return false
 	}
 	path := document.StoredPathAbs(root, rel)

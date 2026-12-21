@@ -41,7 +41,7 @@ func TestBinderTreeLinkFollow(t *testing.T) {
 			h.view.Type("// [[02-岬]]")
 			h.openAuxPanel(outlinePanelTitle)
 			tree := &fileOpsHarness{t: t, app: h.app, view: h.view, updates: h.updates, root: fx.work}
-			tree.menu(cape, "リネーム")
+			tree.menu(cape, "名前を変更")
 			tree.fill("テキストファイル名", "02-新岬")
 			blockedPath := filepath.Join(fx.work, "資料", "メモ.txt")
 			blocked, err := os.Open(blockedPath)
@@ -71,8 +71,8 @@ func TestBinderTreeLinkFollow(t *testing.T) {
 				t.Fatalf("conflict bytes %q, dirty %v", got, conflicting.editor.Dirty())
 			}
 
-			tree.menu(body, "リネーム")
-			tree.fill("フォルダ名", "10-本編")
+			tree.menu(body, "名前を変更")
+			tree.fill("フォルダー名", "10-本編")
 			h.click("変更")
 			newBody := filepath.Join(fx.work, "10-本編")
 			wantDraft = strings.ReplaceAll(wantDraft, "10-本文/", "10-本編/")

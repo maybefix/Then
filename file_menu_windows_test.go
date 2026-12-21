@@ -59,7 +59,7 @@ func TestFileMenuTidyTemplateAndHelp(t *testing.T) {
 
 	// 1. Open file menu and verify Tauri TopbarFileMenu items exist.
 	h.click("ファイルメニュー")
-	for _, label := range []string{"新規ファイル", "ファイルを開く", "フォルダを開く", "保存", "別名で保存", "テンプレートに登録", "原稿を整える", "ヘルプ"} {
+	for _, label := range []string{"新規ファイル", "ファイルを開く", "フォルダーを開く", "保存", "別名で保存", "テンプレートに登録", "原稿を整える", "ヘルプ"} {
 		if _, ok := h.view.Find(label); !ok {
 			t.Fatalf("file menu item %q missing", label)
 		}
@@ -198,7 +198,7 @@ func TestFileMenuTidyTemplateAndHelp(t *testing.T) {
 		"縦書き・文字の大きさを変える",
 		"ルビを振る",
 		"本文を検索する・操作を探す",
-		"PDF・Wordに書き出す",
+		"PDF・Wordにエクスポートする",
 	} {
 		h.find(heading)
 	}
