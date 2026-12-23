@@ -1,6 +1,9 @@
 package main
 
 import (
+	"math"
+	"time"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -55,7 +58,7 @@ func (pal writingPalette) paintGraph(p *ui.Painter, r ui.Rect, step float32) {
 	}
 }
 
-// Keep the live text and IME target stationary under a sliding blank sheet.
+// Only the paper moves. The editor and its IME target keep their final bounds.
 func (a *application) sheetEntrance(summary func() (int, int), start motionTime) {
 	initial := true
 	type sheet struct {
@@ -71,24 +74,56 @@ func (a *application) sheetEntrance(summary func() (int, int), start motionTime)
 			start = a.motionStart()
 		}
 		initial = false
-		v := start.progress(320)
-		if v == nil {
+		since := time.Time(start)
+		if since.IsZero() || ui.Current().Now().Sub(since) >= turnDuration {
 			return
 		}
-		ui.Box().Key("graph sheet").Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Width(s.Fill), s.Height(s.Fill),
-			s.Opacity(func() float32 { return min(1, (1-v.Get())*5) })).PassThrough(true).Draw(func(p *ui.Painter, r ui.Rect) {
-			f := 1 - v.Get()
-			p.Clip(r, 0, func() {
-				under, shadow := s.Hex("#faf9f8"), s.Hex("#393332").Alpha(.19)
-				if a.palette.def.dark {
-					under, shadow = s.Hex(a.palette.def.surface), s.Hex("#000000").Alpha(.5)
-				}
-				p.Fill(r, under, 0)
-				r.X += r.W * .15 * f
-				r.Y -= 12 * f
-				p.Shadow(r, 0, -3, 6, 20, 0, shadow)
-				p.Fill(r, s.Hex(a.palette.def.editorBg), 0)
-			})
+
+		ui.Box().Key("graph sheet").Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Width(s.Fill), s.Height(s.Fill)).PassThrough(true).Draw(func(p *ui.Painter, r ui.Rect) {
+			t := float32(p.Now().Sub(since)) / float32(turnDuration)
+			if t >= 1 || p.ReduceMotion() {
+				return
+			}
+			p.AnimationFrame()
+			paintGraphSheet(p, r, a.palette.def, max(0, t))
 		})
+	})
+}
+
+const turnDuration = 660 * time.Millisecond
+
+// The reference sheet starts slightly clockwise. Its upper left corner
+// travels farther than the lower one. Ink appears after the sheet lands.
+func sheetPose(t float32) (lift, cover float32) {
+	u := min(1, max(0, t/.68))
+	// A short acceleration followed by a long, soft landing.
+	lift = (1 - u) * (1 - u) * (1 - u) * (1 + 3*u)
+	v := min(1, max(0, (t-.59)/.41))
+	return lift, 1 - v*v*(3-2*v)
+}
+
+func paintGraphSheet(p *ui.Painter, r ui.Rect, d themeDefinition, t float32) {
+	lift, cover := sheetPose(t)
+	paper := s.Hex(d.editorBg)
+	p.Fill(r, paper.Alpha(cover), 0)
+	if lift < .001 {
+		return
+	}
+	// Rotate about the top left, allowing the raised edge to cross the
+	// card border into the margin. Only the surrounding stage clips it.
+	dx := min(155, r.W*.165) * lift
+	dy := -min(18, r.H*.033) * lift
+	angle := min(.034, r.W*.06/max(1, r.H)) * lift
+	sin, cos := math.Sincos(float64(angle))
+	c, b := float32(cos), float32(sin)
+	pose := ui.Matrix{A: c, B: b, C: -b, D: c, X: dx + (1-c)*r.X + b*r.Y, Y: dy - b*r.X + (1-c)*r.Y}
+	shadow := s.Hex("#302927").Alpha(.12)
+	if d.dark {
+		shadow = s.Hex("#000000").Alpha(.48)
+	}
+	p.Transform(pose, func() {
+		p.Shadow(r, 0, -6*lift, 5*lift, 4+30*lift, 0, shadow.Alpha(min(1, lift*14)))
+		p.Fill(r, paper, 0)
+		p.Border(r, s.Hex(d.border).Alpha((1-lift)*.65*min(1, lift*18)), 1, 0)
 	})
 }

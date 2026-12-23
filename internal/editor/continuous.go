@@ -1396,6 +1396,9 @@ func (cv *ContinuousView) IndexForPoint(pt ui.Point) (int, bool) {
 // PageSummary returns the current global page (1-based) and total page count
 // in paged mode.
 func (cv *ContinuousView) PageSummary() (current, total int) {
+	if cv.pageSig != nil {
+		_ = cv.pageSig.Get()
+	}
 	return cv.pageIndex + 1, cv.totalPages()
 }
 

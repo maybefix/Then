@@ -106,6 +106,8 @@
 
 ## 現在地（2026年12月23日）
 
+- Graph の紙を参考動画に合わせ、傾きと影が収まってから本文が現れるようにした。TestGraphPaper・TestGraphSheetPose と .tmp/graph-motion23/ を参照。
+
 - Graph にダーク版を追加（77テーマ、49ファミリー）。TestGraphPaper と .tmp/graph-dark23/ でライトからの切り替えとページ送りを確認。
 
 - Index・Shaping などの文書タブとボタンを直角にし、Graph を追加（76テーマ、49ファミリー）。theme_graph.go、TestGraphPaper、.tmp/graph23/ を参照。
@@ -333,7 +335,7 @@
 
 ## 次の作業
 
-- Graph のライト・ダーク両方の紙の動きと方眼を Windows の高 DPI 環境でも確認する。
+- Windows の高 DPI 環境で Graph のタブを連続して切り替え、紙の傾きと文字が現れるタイミングを確認する。
 
 - Windows 実機で多数のタブを開いたときの横スクロールと連続開閉、ファイル名クリック、通知の「元に戻す」、ツリーと「この文書の見出し」の多段開閉を確認する。
 

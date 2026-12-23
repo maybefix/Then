@@ -813,10 +813,10 @@ func (a *application) view() {
 										cardShell.Children(func() {
 											ui.Column().Key("editor card").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill), style.Radius(cardRadius), style.Overflow(style.Clip)).Children(func() {
 												renderDocumentOrHome(2 * pad)
-												if colors.def.isGraph() && ck.mode == 4 {
-													a.sheetEntrance(ck.tab.editor.PageSummary, a.sheetMotion)
-												}
 											})
+											if colors.def.isGraph() && ck.mode == 4 {
+												a.sheetEntrance(ck.tab.editor.PageSummary, a.sheetMotion)
+											}
 											if tuiTitle {
 												tuiFocusLine(-3)
 											}

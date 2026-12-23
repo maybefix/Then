@@ -618,10 +618,10 @@ func (a *application) continuousView(width float32) {
 								a.continuousHeaderBar(true)
 							}
 							drawCanvas()
-							if a.palette.def.isGraph() {
-								a.sheetEntrance(cv.PageSummary, motionTime{})
-							}
 						})
+						if a.palette.def.isGraph() {
+							a.sheetEntrance(cv.PageSummary, motionTime{})
+						}
 					})
 				})
 			} else {

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"github.com/egoist/mygo/ui"
 	"os"
 	"testing"
@@ -33,6 +34,20 @@ func TestGraphPaper(t *testing.T) {
 	}
 	v.SetPreferences(ui.Preferences{})
 	v.Frame()
+	if frames := os.Getenv("THEN_GRAPH_FRAMES"); frames != "" {
+		for i := 0; i < 110; i++ {
+			if i == 22 {
+				a.selectTab(two)
+			}
+			v.Frame()
+			saveThemeVerifyPNG(t, v, frames, fmt.Sprintf("%03d.png", i))
+
+		}
+		a.selectTab(one)
+		v.Frame()
+		v.Advance(time.Second)
+		v.Frame()
+	}
 	a.selectTab(two)
 	v.Frame()
 	if time.Time(a.sheetMotion).IsZero() {
@@ -41,8 +56,14 @@ func TestGraphPaper(t *testing.T) {
 	dir := os.Getenv("THEN_GRAPH_DIR")
 	v.Advance(42 * time.Millisecond)
 	v.Frame()
-	saveThemeVerifyPNG(t, v, dir, "slide.png")
-	v.Advance(400 * time.Millisecond)
+	saveThemeVerifyPNG(t, v, dir, "lift.png")
+	v.Advance(132 * time.Millisecond)
+	v.Frame()
+	saveThemeVerifyPNG(t, v, dir, "settling.png")
+	v.Advance(235 * time.Millisecond)
+	v.Frame()
+	saveThemeVerifyPNG(t, v, dir, "reveal.png")
+	v.Advance(700 * time.Millisecond)
 	v.Frame()
 	saveThemeVerifyPNG(t, v, dir, "graph.png")
 	a.theme = "graph-dark"
@@ -53,7 +74,7 @@ func TestGraphPaper(t *testing.T) {
 	a.switchEditingDisplay(editingDisplays[1])
 	two.editor.Focus()
 	v.Frame()
-	v.Advance(400 * time.Millisecond)
+	v.Advance(700 * time.Millisecond)
 	v.Frame()
 	before, _ := two.editor.PageSummary()
 	v.Key(0, ui.KeyPageDown)
@@ -67,6 +88,19 @@ func TestGraphPaper(t *testing.T) {
 	if r, g, b, _ := v.Image().At(800, 300).RGBA(); max(r, g, b) > 0x5000 {
 		t.Fatal("light sheet during dark page turn")
 	}
+	v.Advance(126 * time.Millisecond)
+	v.Frame()
+	saveThemeVerifyPNG(t, v, dir, "dark-settling.png")
+	v.Advance(700 * time.Millisecond)
+	v.Frame()
+	v.Key(0, ui.KeyPageUp)
+	v.Frame()
+	v.Advance(174 * time.Millisecond)
+	v.Frame()
+	saveThemeVerifyPNG(t, v, dir, "back.png")
+	if page, _ := two.editor.PageSummary(); page != before {
+		t.Fatal("reverse page turn")
+	}
 	a.switchEditingDisplay(editingDisplays[0])
 	for _, id := range []string{"shaping-light", "shaping-dark", "blue-sky-light", "index-light"} {
 		a.theme = id
@@ -74,5 +108,19 @@ func TestGraphPaper(t *testing.T) {
 		v.Frame()
 		v.Frame()
 		saveThemeVerifyPNG(t, v, dir, id+".png")
+	}
+}
+
+func TestGraphSheetPose(t *testing.T) {
+	last, opacity := float32(1), float32(1)
+	for i := 0; i <= 100; i++ {
+		lift, cover := sheetPose(float32(i) / 100)
+		if lift > last+.0001 || cover > opacity || lift < 0 || cover < 0 || lift > .02 && cover < 1 {
+			t.Fatalf("pose %d: %f %f", i, lift, cover)
+		}
+		last, opacity = lift, cover
+	}
+	if last != 0 || opacity != 0 {
+		t.Fatal("sheet still covering text")
 	}
 }
