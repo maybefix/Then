@@ -382,8 +382,8 @@ func paintThemePreview(p *ui.Painter, r ui.Rect, pal writingPalette) {
 			}
 		} else {
 			p.Fill(r, pal.canvasBg, 0)
-			if def.id == "graph-light" {
-				paintGraph(p, r, 6)
+			if def.isGraph() {
+				pal.paintGraph(p, r, 6)
 			}
 		}
 

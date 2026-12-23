@@ -618,7 +618,7 @@ func (a *application) continuousView(width float32) {
 								a.continuousHeaderBar(true)
 							}
 							drawCanvas()
-							if a.palette.def.id == "graph-light" {
+							if a.palette.def.isGraph() {
 								a.sheetEntrance(cv.PageSummary, motionTime{})
 							}
 						})

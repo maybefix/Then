@@ -723,9 +723,15 @@ func (a *application) view() {
 				}
 			})
 			area.Children(func() {
-				ui.DynamicOn(func() bool { _ = a.ui.app.Get(); return a.palette.def.id == "graph-light" && !a.focusMode }, func(show bool) {
-					if show {
-						graphBackdrop()
+				ui.DynamicOn(func() string {
+					_ = a.ui.app.Get()
+					if a.palette.def.isGraph() && !a.focusMode {
+						return a.palette.def.id
+					}
+					return ""
+				}, func(id string) {
+					if id != "" {
+						a.palette.graphBackdrop()
 					}
 				})
 				ui.Row().Key("writing stage row").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill)).Children(func() {
@@ -807,7 +813,7 @@ func (a *application) view() {
 										cardShell.Children(func() {
 											ui.Column().Key("editor card").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill), style.Radius(cardRadius), style.Overflow(style.Clip)).Children(func() {
 												renderDocumentOrHome(2 * pad)
-												if colors.def.id == "graph-light" && ck.mode == 4 {
+												if colors.def.isGraph() && ck.mode == 4 {
 													a.sheetEntrance(ck.tab.editor.PageSummary, a.sheetMotion)
 												}
 											})

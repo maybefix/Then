@@ -8,7 +8,7 @@ import (
 )
 
 func TestGraphPaper(t *testing.T) {
-	for _, id := range []string{"index-light", "graph-light", "modus-light", "shaping-light", "shaping-dark", "blue-sky-light", "blue-sky-dark", "workbench-light", "dandelion-dark"} {
+	for _, id := range []string{"index-light", "graph-light", "graph-dark", "modus-light", "shaping-light", "shaping-dark", "blue-sky-light", "blue-sky-dark", "workbench-light", "dandelion-dark"} {
 		pal := writingColorsForTheme(id, "")
 		if !pal.def.squareControls() || pal.theme.Radius != 0 || pal.def.radiusBtn != 0 {
 			t.Errorf("%s tabs rounded", id)
@@ -45,6 +45,11 @@ func TestGraphPaper(t *testing.T) {
 	v.Advance(400 * time.Millisecond)
 	v.Frame()
 	saveThemeVerifyPNG(t, v, dir, "graph.png")
+	a.theme = "graph-dark"
+	a.refreshUI()
+	v.Frame()
+	v.Frame()
+	saveThemeVerifyPNG(t, v, dir, "dark.png")
 	a.switchEditingDisplay(editingDisplays[1])
 	two.editor.Focus()
 	v.Frame()
@@ -58,7 +63,10 @@ func TestGraphPaper(t *testing.T) {
 	if page, _ := two.editor.PageSummary(); page == before {
 		t.Fatal("page did not advance")
 	}
-	saveThemeVerifyPNG(t, v, dir, "page.png")
+	saveThemeVerifyPNG(t, v, dir, "dark-page.png")
+	if r, g, b, _ := v.Image().At(800, 300).RGBA(); max(r, g, b) > 0x5000 {
+		t.Fatal("light sheet during dark page turn")
+	}
 	a.switchEditingDisplay(editingDisplays[0])
 	for _, id := range []string{"shaping-light", "shaping-dark", "blue-sky-light", "index-light"} {
 		a.theme = id

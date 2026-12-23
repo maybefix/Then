@@ -106,6 +106,8 @@
 
 ## 現在地（2026年12月23日）
 
+- Graph にダーク版を追加（77テーマ、49ファミリー）。TestGraphPaper と .tmp/graph-dark23/ でライトからの切り替えとページ送りを確認。
+
 - Index・Shaping などの文書タブとボタンを直角にし、Graph を追加（76テーマ、49ファミリー）。theme_graph.go、TestGraphPaper、.tmp/graph23/ を参照。
 
 - 文書タブの開閉、タイトルのファイル名クリックによるタブとパンくずの切り替え、通知、ファイル単位と親見出し単位の開閉に動きを追加。workspace_motion.go、TestTabToastHeadingMotion と .tmp/motion23b/ を参照。文書タブの表示用ラベルは閉じた文書を保持しない。
@@ -331,7 +333,7 @@
 
 ## 次の作業
 
-- Graph の紙の動きと方眼を Windows の高 DPI 環境でも確認する。
+- Graph のライト・ダーク両方の紙の動きと方眼を Windows の高 DPI 環境でも確認する。
 
 - Windows 実機で多数のタブを開いたときの横スクロールと連続開閉、ファイル名クリック、通知の「元に戻す」、ツリーと「この文書の見出し」の多段開閉を確認する。
 

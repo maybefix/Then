@@ -6,27 +6,32 @@ import (
 )
 
 func (pal writingPalette) stageBackground() s.Color {
-	if pal.def.id == "graph-light" {
+	if pal.def.isGraph() {
 		return s.Transparent
 	}
 	return pal.canvasBg
 }
 func (pal writingPalette) stagePaper() (float32, s.Color) {
-	if pal.def.id == "graph-light" {
+	if pal.def.isGraph() {
 		return 24, s.Transparent
 	}
 	return 8, pal.canvasBg
 }
 
-func graphBackdrop() {
-	ui.Box().Key("graph backdrop").Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Width(s.Fill), s.Height(s.Fill)).PassThrough(true).Draw(func(p *ui.Painter, r ui.Rect) { paintGraph(p, r, 16) })
+func (d themeDefinition) isGraph() bool { return d.id == "graph-light" || d.id == "graph-dark" }
+
+func (pal writingPalette) graphBackdrop() {
+	ui.Box().Key("graph backdrop").Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Width(s.Fill), s.Height(s.Fill)).PassThrough(true).Draw(func(p *ui.Painter, r ui.Rect) { pal.paintGraph(p, r, 16) })
 }
 
-func paintGraph(p *ui.Painter, r ui.Rect, step float32) {
+func (pal writingPalette) paintGraph(p *ui.Painter, r ui.Rect, step float32) {
 	if r.W <= 0 || r.H <= 0 {
 		return
 	}
 	ink := s.Hex("#777371")
+	if pal.def.dark {
+		ink = s.Hex("#aaa4a0")
+	}
 	for x, i := step/2, 0; x < r.W; x, i = x+step, i+1 {
 		alpha := float32(.105)
 		if i%5 == 0 {
@@ -41,7 +46,7 @@ func paintGraph(p *ui.Painter, r ui.Rect, step float32) {
 		}
 		p.Fill(ui.Rect{X: r.X, Y: r.Y + y, W: r.W, H: 1}, ink.Alpha(alpha), 0)
 	}
-	bg := s.Hex("#fcfcfb")
+	bg := pal.canvasBg
 	for _, axis := range []struct{ angle, length float32 }{{0, r.H}, {90, r.W}} {
 		fade := min(.4, step*2.4/axis.length)
 		p.FillGradient(r, ui.LinearGradient{Angle: axis.angle, Stops: []ui.GradientStop{
@@ -74,11 +79,15 @@ func (a *application) sheetEntrance(summary func() (int, int), start motionTime)
 			s.Opacity(func() float32 { return min(1, (1-v.Get())*5) })).PassThrough(true).Draw(func(p *ui.Painter, r ui.Rect) {
 			f := 1 - v.Get()
 			p.Clip(r, 0, func() {
-				p.Fill(r, s.Hex("#faf9f8"), 0)
+				under, shadow := s.Hex("#faf9f8"), s.Hex("#393332").Alpha(.19)
+				if a.palette.def.dark {
+					under, shadow = s.Hex(a.palette.def.surface), s.Hex("#000000").Alpha(.5)
+				}
+				p.Fill(r, under, 0)
 				r.X += r.W * .15 * f
 				r.Y -= 12 * f
-				p.Shadow(r, 0, -3, 6, 20, 0, s.Hex("#393332").Alpha(.19))
-				p.Fill(r, s.Hex("#ffffff"), 0)
+				p.Shadow(r, 0, -3, 6, 20, 0, shadow)
+				p.Fill(r, s.Hex(a.palette.def.editorBg), 0)
 			})
 		})
 	})

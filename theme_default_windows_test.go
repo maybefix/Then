@@ -333,8 +333,8 @@ func TestDarkThemesPanelEditorContrast(t *testing.T) {
 			}
 		}
 	}
-	if checked != 27 {
-		t.Fatalf("expected 27 standard dark themes checked, got %d", checked)
+	if checked != 28 {
+		t.Fatalf("expected 28 standard dark themes checked, got %d", checked)
 	}
 
 	shotDir := os.Getenv("THEN_DARK_CONTRAST_SHOTS")

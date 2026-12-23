@@ -111,6 +111,8 @@ func floatingCardThemeSpec(themeID string) (canvasBg string, borderWidth float32
 		return "#ececf0", 0, true
 	case "minimal-dark":
 		return "#08080a", 0, true
+	case "graph-dark":
+		return "#181718", 1, true
 	case "graph-light":
 		return "#fcfcfb", 1, true
 	case "index-light":
