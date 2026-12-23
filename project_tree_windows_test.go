@@ -94,6 +94,8 @@ func TestProjectTreeComparison(t *testing.T) {
 			app.settings.family, app.settings.horizontal, app.settings.typewriter = "MS Mincho", mode.horizontal, false
 			original := app.addTab(body, file)
 			view := ui.NewTester(app.view, float32(mode.width), float32(mode.height))
+			// Compare settled geometry with the reference layout.
+			view.SetPreferences(ui.Preferences{ReduceMotion: true})
 			view.SetScale(mode.scale)
 			view.UseScreenReader()
 			click := func(label string) {

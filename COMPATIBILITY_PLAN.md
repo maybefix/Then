@@ -1,5 +1,11 @@
 # Then Go版の全面互換計画
 
+## 2026-12-23 操作時のアニメーション
+
+固定版 6b8766b の CommandPalette.tsx、fileTree.css、base.css をコードで参照。今回の5操作の動きは Go 版独自。パネル新規表示は140ms、最小化・復元は180ms、ドッキングは160ms、ツリー開閉は140ms、コマンドパレットは120ms。最小化・復元時はタスクバー項目の横位置に合わせて作業領域の下端まで枠を動かす。ドッキング時は本文の幅を先に確定し、枠を移動する。テキスト入力欄の再生成を避けるため、移動中のパネル内容の縮小コピーは描かない。
+
+TestWorkspaceMotion で MyGo の時計を進め、途中の PNG を THEN_MOTION_DIR に出力する。OS の設定は Tester の ReduceMotion で再現する。実機の滑らかさは未確認。
+
 ## 2026-12-19 原稿・ノートパネルで保存後に IME が切れる問題
 
 Windows の postFileResult は処理後に bumpAll を呼ぶ。従来のテストではこの更新を省いていた。保存中に次の変換を始めて全体更新すると、修正前は HasFocus が true のまま MyGo の TextInputActive と Focused が false になった。原稿とノートの入力欄を ui.For で保持し、リンク索引はパネルにも直接反映する。

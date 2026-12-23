@@ -118,6 +118,7 @@ func (a *application) toggleFolder(path string) {
 		}
 		a.collapsedFolders[path] = true
 	}
+	a.animateFolder(path)
 	a.bumpPanels()
 }
 
@@ -178,13 +179,12 @@ func (a *application) projectTreeSection(path, title, icon string, entries []tre
 			treeCount(count)
 		}
 	})
-	if !expanded {
-		return
-	}
-	if len(entries) == 0 && title == "原稿" {
-		a.fileTreeEmpty()
-	}
-	a.projectTreeRows(entries, 1, tab, disabled)
+	a.folderContents(path, entries, func() {
+		if len(entries) == 0 && title == "原稿" {
+			a.fileTreeEmpty()
+		}
+		a.projectTreeRows(entries, 1, tab, disabled)
+	})
 }
 
 func (a *application) fileTreeToolbar(project *document.Project, libraryRoot, disabled bool) {
@@ -450,8 +450,8 @@ func (a *application) projectTreeRows(entries []treeRow, depth int, tab *manuscr
 		} else {
 			buildLine(true, indent)
 		}
-		if entry.Folder && !a.collapsedFolders[entry.Path] {
-			a.projectTreeRows(data.children, depth+1, tab, disabled)
+		if entry.Folder {
+			a.folderContents(entry.Path, data.children, func() { a.projectTreeRows(data.children, depth+1, tab, disabled) })
 		}
 		if showOutline {
 			a.fileTreeHeadings(data, depth, tab, current, disabled)

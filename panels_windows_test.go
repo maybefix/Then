@@ -36,6 +36,8 @@ func TestFloatingPanels(t *testing.T) {
 			original := panelSample + strings.Repeat("浜辺を歩く。波音が聞こえる。\n", 80)
 			tab := app.addTab(original, document.File{Path: "海辺の記録.md"})
 			v := ui.NewTester(app.view, float32(mode.width), float32(mode.height))
+			// Compare settled geometry with the reference layout.
+			v.SetPreferences(ui.Preferences{ReduceMotion: true})
 			v.SetScale(mode.scale)
 			const outline, search = "ファイル・見出しパネル", "検索パネル"
 			find := func(label string) ui.Rect {
@@ -332,6 +334,8 @@ func TestWritingPanelDocumentComparison(t *testing.T) {
 			app.settings.horizontal, app.settings.typewriter = mode.horizontal, false
 			tab := app.addTab(text, file)
 			v := ui.NewTester(app.view, float32(mode.width), float32(mode.height))
+			// Compare settled geometry with the reference layout.
+			v.SetPreferences(ui.Preferences{ReduceMotion: true})
 			v.SetScale(mode.scale)
 			v.UseScreenReader()
 

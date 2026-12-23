@@ -86,6 +86,8 @@ func newSessionHarness(t *testing.T, mode portalMode, fx sessionFixture) *portal
 	h.app.applyStartupState()
 	h.app.startPortal()
 	h.view = ui.NewTester(h.app.view, float32(mode.width), float32(mode.height))
+	// Functional checks read final bounds with the tester clock stopped.
+	h.view.SetPreferences(ui.Preferences{ReduceMotion: true})
 	h.view.SetScale(mode.scale)
 	h.view.UseScreenReader()
 	h.view.Frame()

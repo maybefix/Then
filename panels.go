@@ -56,6 +56,8 @@ const scenePanelTitle, propertiesPanelTitle = "この場面", "プロパティ"
 const connectionsPanelTitle = "つながり"
 
 type panelWindow struct {
+	motion       panelMotion
+	task         ui.Element
 	status       panelStatus
 	frame, draft ui.Rect
 	dragging     bool
@@ -189,6 +191,7 @@ func (a *application) openPanel(panel *panelWindow) {
 			panel.frame = nextPanelFrame(w, h, pw, ph, occupied)
 		}
 	}
+	a.panelEntrance(panel)
 	a.reconcilePanelSnapOnOpen(panel)
 	panel.status, panel.restore = panelOpen, false
 	a.panels.raise(panel)
@@ -211,6 +214,10 @@ func (a *application) hidePanel(panel *panelWindow, status panelStatus) {
 		if v := a.pluginViewForPanel(panel); v != nil && v.view.Clock != nil && v.view.Clock().Active {
 			status = panelMinimized
 		}
+	}
+	panel.motion = panelMotion{}
+	if status == panelMinimized && panel.status == panelOpen {
+		panel.motion = panelMotion{a.motionStart(), panel.shown, true}
 	}
 	if panel.focusWithin {
 		a.focusManuscript()
@@ -445,6 +452,7 @@ func (a *application) panelTaskbar() {
 					}
 					task := panelButton(label+state, 0, taskH, disabled).Key(panel).Tooltip(label).
 						Expanded(shown).Style(taskAttrs...)
+					panel.task = task
 					showTitle := func() bool { return showLabels.Get() || item.reference && a.showPanelTaskbarLabels() }
 					task.Style(s.Width(func() s.Length {
 						if showTitle() {
@@ -531,6 +539,7 @@ func (a *application) toggleAllPanels() {
 		panel := item.panel
 		if canRestore {
 			if panel.restore {
+				a.panelEntrance(panel)
 				panel.status, panel.restore = panelOpen, false
 				p.raise(panel)
 			}
@@ -720,6 +729,7 @@ func (a *application) panelLayer(tab *manuscriptTab, dock dockLayout, width, hei
 			a.treeReferencePanel(r, dock, width, height, disabled)
 		}
 	}
+	a.panelFlights(width, height)
 	a.dockSplitters(dock, width, height, disabled)
 	ui.Dynamic(func() {
 		_ = p.ensureDragSig().Get()
@@ -931,6 +941,7 @@ func (a *application) floatingPanel(panel *panelWindow, dock dockLayout, title, 
 	box := ui.Column().Key(panel).Style(boxAttrs...).
 		Role(ui.RoleGroup).Label(title + "パネル").
 		Focusable().TabStop(false)
+	panel.motion.enter(box)
 	if tuiFrame {
 		box.Group()
 	}

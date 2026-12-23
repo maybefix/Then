@@ -77,6 +77,8 @@ func TestProjectSearchComparison(t *testing.T) {
 			app.state.setSettingBool("showCheckpointSection", false)
 			original := app.addTab(body, file)
 			view := ui.NewTester(app.view, float32(mode.width), float32(mode.height))
+			// Compare settled geometry with the reference layout.
+			view.SetPreferences(ui.Preferences{ReduceMotion: true})
 			view.SetScale(mode.scale)
 			view.UseScreenReader()
 			click := func(label string) {

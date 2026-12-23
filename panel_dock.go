@@ -416,6 +416,9 @@ func (a *application) snapPanel(panel *panelWindow, zone panelSnapZone) {
 		return
 	}
 	panel.snapMenuOpen = false
+	if panel.snap != zone && panel.status == panelOpen {
+		panel.motion = panelMotion{a.motionStart(), panel.shown, false}
+	}
 	if zone == snapNone {
 		panel.snap = snapNone
 		a.panels.raise(panel)

@@ -16,6 +16,7 @@ const insertTableLabel = "表を挿入"
 const maxRecentPaletteCommands = 4
 
 type tablePaletteState struct {
+	entered        motionTime
 	open, insert   bool
 	textTemplates  bool
 	hasEditor      bool
@@ -53,6 +54,7 @@ func (a *application) openTablePalette() {
 		target = captureTextTemplateTarget(tab)
 	}
 	a.tablePalette = tablePaletteState{
+		entered:        a.motionStart(),
 		open:           true,
 		hasEditor:      hasEditor,
 		tab:            tab,
@@ -810,6 +812,9 @@ func (a *application) tablePaletteView() {
 					return mygostyle.Edges{Top: size.Get().Height * .10, Right: 16, Left: 16}
 				}),
 			)
+			if progress := s.entered.progress(120); progress != nil {
+				panel.Style(ui.LiveOpacity(progress), mygostyle.Margin(func() mygostyle.Edges { return mygostyle.Edges{Top: -6 * (1 - progress.Get())} }))
+			}
 			paletteKey, filterKey := "command palette", "command filter"
 			paletteTitle, filterLabel, placeholder, emptyLabel := "コマンドパレット", "コマンド検索", "コマンドを検索…", "一致するコマンドがありません"
 			if s.textTemplates {

@@ -213,6 +213,7 @@ type application struct {
 	project                         *document.Project
 	libraryDisplayName              string
 	collapsedFolders                map[string]bool
+	folderMotion                    *folderMotion
 	treeData                        *projectTreeData
 	treeFilter                      treeProgress
 	collapsedFileOutlines           map[string]bool

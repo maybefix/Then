@@ -152,6 +152,8 @@ func newPortalHarness(t *testing.T, mode portalMode, fx portalFixture, state app
 	h.app.addTab("", document.File{})
 	h.app.startPortal()
 	h.view = ui.NewTester(h.app.view, float32(mode.width), float32(mode.height))
+	// Functional checks read final bounds with the tester clock stopped.
+	h.view.SetPreferences(ui.Preferences{ReduceMotion: true})
 	h.view.SetScale(mode.scale)
 	h.view.UseScreenReader()
 	return h
