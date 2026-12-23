@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"thennative/internal/menuui"
 
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
@@ -799,8 +800,13 @@ func (a *application) discardStaleImports(library string) {
 
 // entryMenu is the tree's context menu and the row's "…" menu.
 func (a *application) entryMenu(m *ui.Menu, entry document.ProjectEntry) {
+	menuui.Style(m)
 	disabled := a.busy
-	m.Item("開く").Disabled(disabled).OnClick(func() {
+	open := menuui.Item(m, "開く")
+	if !entry.Folder {
+		open.Shortcut(0, ui.KeyEnter)
+	}
+	open.Disabled(disabled).OnClick(func() {
 		if entry.Folder {
 			// Tauri reads the work's files again when a folder is opened.
 			a.refreshProject()
@@ -813,94 +819,103 @@ func (a *application) entryMenu(m *ui.Menu, entry document.ProjectEntry) {
 		}
 	})
 	if entry.Folder && a.manuscriptFolderOf(entry.Path) != "" {
-		m.Item("連続編集で開く").Disabled(disabled).OnClick(func() {
+		menuui.Item(m, "連続編集で開く").Disabled(disabled).OnClick(func() {
 			a.openContinuousMode(entry.Path)
 		})
 	}
 	if !entry.Folder {
-		m.Item("パネルで開く").Disabled(disabled).OnClick(func() { a.openTextPanel(entry.Path) })
+		menuui.Item(m, "パネルで開く").Disabled(disabled).OnClick(func() { a.openTextPanel(entry.Path) })
 	}
 	if !entry.Folder && a.writingMode() {
-		m.Item("隣のペインで開く").Disabled(disabled).OnClick(func() {
+		menuui.Item(m, "隣のペインで開く").Disabled(disabled).OnClick(func() {
 			a.openFileBeside(entry.Path)
 		})
 	}
 	if entry.Folder {
-		m.Item("ファイルを追加").Disabled(disabled).OnClick(func() {
+		m.Separator()
+		menuui.Item(m, "ファイルを追加").Disabled(disabled).OnClick(func() {
 			a.askCreateFile(entry.Path)
 		})
-		m.Item("フォルダーを追加").Disabled(disabled).OnClick(func() {
+		menuui.Item(m, "フォルダーを追加").Disabled(disabled).OnClick(func() {
 			a.askCreateFolder(entry.Path)
 		})
 		if a.canImportReferencesIn(entry.Path) {
-			m.Item("資料を取り込む").Disabled(disabled).OnClick(func() {
+			menuui.Item(m, "資料を取り込む").Disabled(disabled).OnClick(func() {
 				a.importReferences()
 			})
 		}
 		if a.project != nil && a.project.Materials == nil &&
 			!samePath(a.project.Path, a.project.LibraryRoot) &&
 			samePath(filepath.Dir(entry.Path), a.project.Path) {
-			m.Item("素材フォルダーにする").Disabled(disabled).OnClick(func() {
+			menuui.Item(m, "素材フォルダーにする").Disabled(disabled).OnClick(func() {
 				a.setMaterialsFolder(entry.Path)
 			})
 		}
 	}
-	m.Item("名前を変更").Disabled(disabled).OnClick(func() {
+	m.Separator()
+	menuui.Item(m, "名前を変更").Shortcut(0, ui.KeyF2).Disabled(disabled).OnClick(func() {
 		a.askRename(entry)
 	})
 	if a.canTransferTreePath(entry.Path, entry.Folder) {
-		m.Item("移動・コピー").Disabled(disabled).OnClick(func() {
+		menuui.Item(m, "移動・コピー").Disabled(disabled).OnClick(func() {
 			a.askTransferEntries(a.transferPathsFor(entry.Path))
 		})
 	}
 	if !a.isMaterialsFolder(entry.Path) {
-		m.Item("削除").Disabled(disabled).OnClick(func() {
+		m.Separator()
+		menuui.Item(m, "削除").Shortcut(0, ui.KeyDelete).Disabled(disabled).OnClick(func() {
 			a.askDelete(entry)
 		})
 	}
 }
 
 func (a *application) referenceMenu(m *ui.Menu, entry document.ProjectEntry) {
+	menuui.Style(m)
 	disabled := a.busy
-	m.Item("開く").Disabled(disabled).OnClick(func() {
+	menuui.Item(m, "開く").Shortcut(0, ui.KeyEnter).Disabled(disabled).OnClick(func() {
 		a.openTreeReference(entry.Path)
 	})
-	m.Item("名前を変更").Disabled(disabled).OnClick(func() {
+	m.Separator()
+	menuui.Item(m, "名前を変更").Shortcut(0, ui.KeyF2).Disabled(disabled).OnClick(func() {
 		a.askRenameReference(entry)
 	})
 	if a.canTransferTreePath(entry.Path, false) {
-		m.Item("移動・コピー").Disabled(disabled).OnClick(func() {
+		menuui.Item(m, "移動・コピー").Disabled(disabled).OnClick(func() {
 			a.askTransferEntries(a.transferPathsFor(entry.Path))
 		})
 	}
-	m.Item("削除").Disabled(disabled).OnClick(func() {
+	m.Separator()
+	menuui.Item(m, "削除").Shortcut(0, ui.KeyDelete).Disabled(disabled).OnClick(func() {
 		a.askDelete(entry)
 	})
 }
 
 func (a *application) sectionMenu(m *ui.Menu, folder string) {
-	m.Item("ファイルを追加").Disabled(a.busy).OnClick(func() {
+	menuui.Style(m)
+	menuui.Item(m, "ファイルを追加").Disabled(a.busy).OnClick(func() {
 		a.askCreateFile(folder)
 	})
-	m.Item("フォルダーを追加").Disabled(a.busy).OnClick(func() {
+	menuui.Item(m, "フォルダーを追加").Disabled(a.busy).OnClick(func() {
 		a.askCreateFolder(folder)
 	})
 	if a.isMaterialsFolder(folder) {
-		m.Item("資料を取り込む").Disabled(a.busy).OnClick(func() {
+		menuui.Item(m, "資料を取り込む").Disabled(a.busy).OnClick(func() {
 			a.importReferences()
 		})
 		entry := *a.project.Materials
-		m.Item("名前を変更").Disabled(a.busy).OnClick(func() {
+		m.Separator()
+		menuui.Item(m, "名前を変更").Disabled(a.busy).OnClick(func() {
 			a.askRename(entry)
 		})
 	}
 }
 
 func (a *application) emptyMaterialsSectionMenu(m *ui.Menu) {
-	m.Item("素材フォルダーを作成").Disabled(a.busy).OnClick(func() {
+	menuui.Style(m)
+	menuui.Item(m, "素材フォルダーを作成").Disabled(a.busy).OnClick(func() {
 		a.askCreateMaterialsFolder()
 	})
-	m.Item("資料を取り込む").Disabled(a.busy).OnClick(func() {
+	menuui.Item(m, "資料を取り込む").Disabled(a.busy).OnClick(func() {
 		a.importReferences()
 	})
 }

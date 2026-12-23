@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"thennative/internal/menuui"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -1089,22 +1090,23 @@ func (a *application) textTemplateFolderSection(root, folder string, folderIdx, 
 	headerRadius := min(float32(10), controlRadius)
 
 	populateFolderMenu := func(m *ui.Menu) {
-		m.Item("このフォルダーに新規作成…").OnClick(func() {
+		menuui.Style(m)
+		menuui.Item(m, "このフォルダーに新規作成…").OnClick(func() {
 			a.startInlineCreateTemplate(folder)
 		})
 		m.Separator()
-		m.Item("フォルダー名を変更…").Disabled(folder == "").OnClick(func() {
+		menuui.Item(m, "フォルダー名を変更…").Disabled(folder == "").OnClick(func() {
 			a.startInlineRenameFolder(folder)
 		})
-		m.Item("上へ移動").Disabled(folderIdx == 0).OnClick(func() {
+		menuui.Item(m, "上へ移動").Disabled(folderIdx == 0).OnClick(func() {
 			a.moveTextTemplateFolder(root, folder, -1)
 		})
-		m.Item("下へ移動").Disabled(folderIdx >= folderCount-1).OnClick(func() {
+		menuui.Item(m, "下へ移動").Disabled(folderIdx >= folderCount-1).OnClick(func() {
 			a.moveTextTemplateFolder(root, folder, 1)
 		})
-		m.Item("フォルダーを並べ替え…").Disabled(len(t.data.Folders) == 0).OnClick(a.openTextTemplateFolderOrder)
+		menuui.Item(m, "フォルダーを並べ替え…").Disabled(len(t.data.Folders) == 0).OnClick(a.openTextTemplateFolderOrder)
 		m.Separator()
-		m.Item("フォルダーを削除…").Disabled(folder == "").OnClick(func() {
+		menuui.Item(m, "フォルダーを削除…").Disabled(folder == "").OnClick(func() {
 			a.deleteTextTemplateItem(root, folder, document.TextTemplate{})
 		})
 	}
@@ -1274,11 +1276,13 @@ func (a *application) textTemplateEntryRow(root string, entry document.TextTempl
 	}
 
 	populateEntryMenu := func(m *ui.Menu) {
-		m.Item("本文へ挿入").OnClick(insertNow)
-		m.Item("編集").OnClick(func() { a.startInlineEditTemplate(entry) })
-		m.Item("複製").OnClick(func() { a.duplicateTextTemplate(root, entry) })
+		menuui.Style(m)
+		menuui.Item(m, "本文へ挿入").OnClick(insertNow)
+		menuui.Item(m, "編集").OnClick(func() { a.startInlineEditTemplate(entry) })
+		menuui.Item(m, "複製").OnClick(func() { a.duplicateTextTemplate(root, entry) })
 		if len(allFolders) > 1 {
 			m.Submenu("フォルダーへ移動", func(sub *ui.Menu) {
+				menuui.Style(sub)
 				for _, dest := range allFolders {
 					dest := dest
 					sub.Item(textTemplateFolderLabel(dest)).Radio(entry.Folder == dest).OnClick(func() {
@@ -1288,7 +1292,7 @@ func (a *application) textTemplateEntryRow(root string, entry document.TextTempl
 			})
 		}
 		m.Separator()
-		m.Item("削除…").OnClick(func() { a.deleteTextTemplateItem(root, "", entry) })
+		menuui.Item(m, "削除…").OnClick(func() { a.deleteTextTemplateItem(root, "", entry) })
 	}
 
 	if !expanded {

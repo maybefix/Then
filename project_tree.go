@@ -138,7 +138,7 @@ func (a *application) projectTreeSection(path, title, icon string, entries []tre
 			header.ContextMenu(func(m *ui.Menu) { a.sectionMenu(m, path) })
 			a.treeFolderDrop(header, path)
 		} else if title == "素材" {
-			header.ContextMenu(func(m *ui.Menu) { a.emptyMaterialsSectionMenu(m) })
+			header.ContextMenu(a.emptyMaterialsSectionMenu)
 		}
 	}
 	header.Children(func() {
@@ -150,6 +150,7 @@ func (a *application) projectTreeSection(path, title, icon string, entries []tre
 				ui.Text(title).Style(s.FontSize(12), s.FontWeight(690), s.TextColor(s.Palette.Text), s.SingleLine(true), s.Grow(1)).Role(ui.RoleNone)
 			})
 			if title == "素材" {
+				panelIconButton("idea-more", "素材のメニュー", 24, 24, 4, disabled, false).PopoverMenuButton(a.emptyMaterialsSectionMenu)
 				ui.ButtonBase().Key("create materials folder").Role(ui.RoleButton).Label("素材フォルダーを作る").
 					Disabled(disabled).FocusRingOffset(-2).
 					Style(
@@ -175,6 +176,7 @@ func (a *application) projectTreeSection(path, title, icon string, entries []tre
 			panelIcon(icon, 14, colors.secondary)
 			ui.Text(title).Style(s.FontSize(12), s.FontWeight(690), s.TextColor(s.Palette.Text), s.SingleLine(true), s.Grow(1)).Role(ui.RoleNone)
 		})
+		panelIconButton("idea-more", title+"のメニュー", 24, 24, 4, disabled, false).PopoverMenuButton(func(m *ui.Menu) { a.sectionMenu(m, path) })
 		if a.treeData.indexed {
 			treeCount(count)
 		}
@@ -364,6 +366,13 @@ func (a *application) projectTreeRows(entries []treeRow, depth int, tab *manuscr
 			}
 			hovered, menuOpen := ui.NewSignal(false), ui.NewSignal(false)
 			line.OnHover(hovered.Set)
+			buildMenu := func(m *ui.Menu) {
+				if data.reference {
+					a.referenceMenu(m, entry)
+				} else {
+					a.entryMenu(m, entry)
+				}
+			}
 			rowEngaged := func() bool { return current || chosen || hovered.Get() || line.FocusWithin() }
 			var row ui.Element
 			line.Children(func() {
@@ -396,7 +405,7 @@ func (a *application) projectTreeRows(entries []treeRow, depth int, tab *manuscr
 				if chosen {
 					row.AccessSelected(true)
 				}
-				if !data.reference {
+				{
 					menu := panelButton(entry.Name+fileTreeRowMenu, 24, 24, disabled).
 						Style(buttonRadius(4), s.Align(s.Center), s.Justify(s.Center), s.Hover(s.Background(func() s.Color {
 							if inverted {
@@ -407,7 +416,7 @@ func (a *application) projectTreeRows(entries []treeRow, depth int, tab *manuscr
 						Hidden(func() bool { return !menuOpen.Get() && !rowEngaged() }).
 						Tooltip("その他の操作")
 					menu.Children(func() { panelIcon("idea-more", 13, onRow) }).
-						PopoverMenuButton(func(m *ui.Menu) { a.entryMenu(m, entry) }, ui.PopoverMenuButtonOptions{Open: menuOpen})
+						PopoverMenuButton(buildMenu, ui.PopoverMenuButtonOptions{Open: menuOpen})
 				}
 				if !data.reference && (data.file.readable || entry.Folder && a.treeData.indexed) {
 					count := treeCount(data.count).Style(s.Margin(0, 5, 0, 0))
@@ -419,18 +428,26 @@ func (a *application) projectTreeRows(entries []treeRow, depth int, tab *manuscr
 					}
 					if !disabled {
 						count.OnClick(func() { a.activateTreeRow(data) }).
-							ContextMenu(func(m *ui.Menu) { a.entryMenu(m, entry) })
+							ContextMenu(buildMenu)
 					}
 				}
 				a.treeStatusMark(data, disabled, inverted)
 			})
 			if !disabled {
+				row.ContextMenu(buildMenu).OnShortcut(0, ui.KeyF2, func() {
+					if data.reference {
+						a.askRenameReference(entry)
+					} else {
+						a.askRename(entry)
+					}
+				})
+				if !a.isMaterialsFolder(entry.Path) {
+					row.OnShortcut(0, ui.KeyDelete, func() { a.askDelete(entry) })
+				}
 				if data.reference {
-					row.ContextMenu(func(m *ui.Menu) { a.referenceMenu(m, entry) })
 					row.Drag(treeDrag{path: entry.Path, paths: []string{entry.Path}, reference: true})
 					a.dragToDetachedCanvas(row)
 				} else {
-					row.ContextMenu(func(m *ui.Menu) { a.entryMenu(m, entry) })
 					a.treeRowDrag(row, entry, 0, false)
 					if !entry.Folder {
 						a.dragToDetachedCanvas(row)

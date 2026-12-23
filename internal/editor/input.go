@@ -3,6 +3,7 @@ package editor
 import (
 	"math"
 	"strings"
+	"thennative/internal/menuui"
 
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
@@ -428,6 +429,7 @@ func (e *Editor) command(name string) bool {
 }
 
 func (e *Editor) contextMenu(m *ui.Menu) {
+	menuui.Style(m)
 	a, b := e.doc.Range()
 	for _, item := range []struct {
 		label, command string
@@ -447,7 +449,7 @@ func (e *Editor) contextMenu(m *ui.Menu) {
 			m.Separator()
 		} else {
 			cmd := item.command
-			m.Item(item.label).Shortcut(item.mods, item.key).Disabled(item.disabled).OnClick(func() {
+			menuui.Item(m, item.label).Shortcut(item.mods, item.key).Disabled(item.disabled).OnClick(func() {
 				e.command(cmd)
 				e.Focus()
 			})
@@ -457,32 +459,33 @@ func (e *Editor) contextMenu(m *ui.Menu) {
 	m.Separator()
 	wrap := e.CanWrapInline()
 	m.Submenu("独自記法", func(m *ui.Menu) {
-		m.Item("ルビ...").Disabled(!wrap).Tooltip("[本文(rb,ルビ)]").OnClick(func() {
+		menuui.Style(m)
+		menuui.Item(m, "ルビ...").Disabled(!wrap).Tooltip("[本文(rb,ルビ)]").OnClick(func() {
 			e.RequestRuby()
 		})
-		m.Item("縦中横").Disabled(!wrap).Tooltip("[本文(tcy)]").OnClick(func() {
+		menuui.Item(m, "縦中横").Disabled(!wrap).Tooltip("[本文(tcy)]").OnClick(func() {
 			e.ToggleTcy()
 		})
-		m.Item("圏点").Disabled(!wrap).Tooltip("[本文(em,goma)]").OnClick(func() {
+		menuui.Item(m, "圏点").Disabled(!wrap).Tooltip("[本文(em,goma)]").OnClick(func() {
 			e.ToggleEmphasis(true)
 		})
-		m.Item("脚注を挿入").Tooltip("[^1]").OnClick(func() {
+		menuui.Item(m, "脚注を挿入").Tooltip("[^1]").OnClick(func() {
 			e.InsertFootnote()
 			if e.SidenoteFocusActive() {
 				e.RequestSidenoteFocus()
 			}
 		})
-		m.Item("改ページを挿入").Tooltip(notation.PageBreakMark).OnClick(e.InsertPageBreak)
-		m.Item("記法をクリア").Tooltip("選択範囲または行の独自記法を外します").OnClick(func() {
+		menuui.Item(m, "改ページを挿入").Tooltip(notation.PageBreakMark).OnClick(e.InsertPageBreak)
+		menuui.Item(m, "記法をクリア").Tooltip("選択範囲または行の独自記法を外します").OnClick(func() {
 			e.ClearNotation()
 		})
 	})
 	if fnID, isDef, ok := e.FootnoteAtCaret(); ok {
 		id := fnID
 		if isDef {
-			m.Item("脚注の参照位置へ移動").OnClick(func() { e.JumpToFootnoteReference(id) })
+			menuui.Item(m, "脚注の参照位置へ移動").OnClick(func() { e.JumpToFootnoteReference(id) })
 		} else {
-			m.Item("対応する脚注へ移動").OnClick(func() {
+			menuui.Item(m, "対応する脚注へ移動").OnClick(func() {
 				e.JumpToFootnote(id)
 				if e.SidenoteFocusActive() {
 					e.RequestSidenoteFocus()
@@ -491,10 +494,11 @@ func (e *Editor) contextMenu(m *ui.Menu) {
 		}
 	}
 	m.Submenu("行の操作", func(m *ui.Menu) {
-		m.Item("文章方向...").Tooltip("[(al:start|center|end)]").OnClick(func() {
+		menuui.Style(m)
+		menuui.Item(m, "文章方向...").Tooltip("[(al:start|center|end)]").OnClick(func() {
 			e.RequestDirection()
 		})
-		m.Item("原稿を整える...").OnClick(func() {
+		menuui.Item(m, "原稿を整える...").OnClick(func() {
 			e.RequestTidy()
 		})
 	})
@@ -503,9 +507,10 @@ func (e *Editor) contextMenu(m *ui.Menu) {
 	}
 	if a != b && len(e.pluginMenuItems) > 0 {
 		m.Submenu("プラグイン", func(m *ui.Menu) {
+			menuui.Style(m)
 			for _, item := range e.pluginMenuItems {
 				it := item
-				m.Item(it.Label).OnClick(func() {
+				menuui.Item(m, it.Label).OnClick(func() {
 					if it.Run != nil {
 						it.Run()
 					}

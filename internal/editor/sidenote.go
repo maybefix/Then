@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"thennative/internal/menuui"
 	"unicode/utf8"
 
 	s "github.com/egoist/mygo/style"
@@ -1135,6 +1136,7 @@ func (e *Editor) revealSidenote(id string) {
 }
 
 func (e *Editor) sidenoteContextMenu(m *ui.Menu) {
+	menuui.Style(m)
 	st := &e.sidenote
 	var item *sidenoteItem
 	if st.hoverID != "" {
@@ -1145,7 +1147,7 @@ func (e *Editor) sidenoteContextMenu(m *ui.Menu) {
 	}
 	if item != nil && len(item.refIndices) > 0 {
 		id := item.id
-		m.Item("参照位置へ移動").OnClick(func() {
+		menuui.Item(m, "参照位置へ移動").OnClick(func() {
 			e.JumpToFootnoteReference(id)
 		})
 		m.Separator()
@@ -1171,7 +1173,7 @@ func (e *Editor) sidenoteContextMenu(m *ui.Menu) {
 			continue
 		}
 		cmd := entry.cmd
-		m.Item(entry.label).Shortcut(entry.mods, entry.key).Disabled(entry.disabled).OnClick(func() {
+		menuui.Item(m, entry.label).Shortcut(entry.mods, entry.key).Disabled(entry.disabled).OnClick(func() {
 			if item != nil && st.activeID != item.id {
 				st.activeID = item.id
 			}
@@ -1182,7 +1184,7 @@ func (e *Editor) sidenoteContextMenu(m *ui.Menu) {
 	if item != nil {
 		id := item.id
 		m.Separator()
-		m.Item("この脚注を削除").OnClick(func() {
+		menuui.Item(m, "この脚注を削除").OnClick(func() {
 			e.DeleteFootnote(id)
 		})
 	}

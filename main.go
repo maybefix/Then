@@ -80,7 +80,7 @@ func main() {
 		}
 		options := mygo.WindowOptions{
 			Title: "Then", Width: 960, Height: 680, MinWidth: 480, MinHeight: 420,
-			Content: ui.View(a.view),
+			Content: ui.View(func() { ui.Current().SetMenuPresentation(ui.PopoverMenus); a.view() }),
 		}
 		if runtime.GOOS == "darwin" {
 			mygo.App.SetMenu(mygo.NewMenu([]*mygo.MenuItem{{Role: mygo.RoleAppMenu}, {Role: mygo.RoleEditMenu}}))

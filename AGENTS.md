@@ -106,6 +106,8 @@
 
 ## 現在地（2026年12月24日）
 
+- 右クリックメニューは main.go の PopoverMenus と internal/menuui で表示。TestContextMenuAccess・TestCardMenuAccess、.tmp/menuaccess24/ を参照。Tester で描画する場合は ctx.SetMenuPresentation(ui.PopoverMenus) を指定する。同名の「次の原稿」ボタンに Focus が移る場合があるので、ツリーのテストでは一意な行名を使う。
+
 - 左下のパネル一覧の展開に panelMotion を使用。TestPanelLauncherMotion と .tmp/launcher23/ を参照。
 
 - Graph の紙を参考動画に合わせ、傾きと影が収まってから本文が現れるようにした。TestGraphPaper・TestGraphSheetPose と .tmp/graph-motion23/ を参照。
@@ -337,7 +339,7 @@
 
 ## 次の作業
 
-- 右クリックメニューの改善案を検討する際は、ファイルツリーで Shift+F10 の対象と Esc 後のフォーカスを確認する。
+- Windows のナレーターと高 DPI で、文書タブ・資料行・カードのメニューの読み上げとフォーカス表示を確認する。
 
 - Windows の高 DPI 環境で Graph のタブを連続して切り替え、紙の傾きと文字が現れるタイミングを確認する。
 

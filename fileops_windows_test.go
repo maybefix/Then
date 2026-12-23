@@ -310,13 +310,13 @@ func TestFileTreeOperations(t *testing.T) {
 			// Create: context menu, defaults, -2, empty and invalid names.
 			r := h.row(body).Bounds
 			view.RightClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
-			if got := view.Menu(); !reflect.DeepEqual(got, []string{"開く", "連続編集で開く", "ファイルを追加", "フォルダーを追加", "名前を変更", "削除"}) {
+			if got := view.Menu(); !reflect.DeepEqual(got, []string{"開く", "連続編集で開く", "-", "ファイルを追加", "フォルダーを追加", "-", "名前を変更", "-", "削除"}) {
 				t.Fatalf("folder menu %v", got)
 			}
 			view.CloseMenu()
 			r = h.row(filepath.Join(body, "02-岬.md")).Bounds
 			view.RightClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
-			if got := view.Menu(); !reflect.DeepEqual(got, []string{"開く", "パネルで開く", "隣のペインで開く", "名前を変更", "削除"}) {
+			if got := view.Menu(); !reflect.DeepEqual(got, []string{"開く", "パネルで開く", "隣のペインで開く", "-", "名前を変更", "-", "削除"}) {
 				t.Fatalf("file menu %v", got)
 			}
 			view.CloseMenu()

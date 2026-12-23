@@ -2,6 +2,7 @@ package main
 
 import (
 	"strings"
+	"thennative/internal/menuui"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -64,18 +65,10 @@ const boardSendMenuWidth float32 = 62
 
 func (a *application) boardCardBar(board document.CanvasBoardInfo, selected []document.CanvasCard) {
 	c := ui.Current()
-	var changes []document.CanvasCardChange
-	var ids []string
-	canConvert := false
-	for _, card := range selected {
-		changes = append(changes, document.CanvasCardChange{Before: card})
-		ids = append(ids, card.ID)
-		canConvert = canConvert || card.Type == "text" && strings.TrimSpace(card.Text) != ""
-	}
-	canManuscript := len(manuscriptSourceCards(board, a.home.boardSelection)) > 0
-	boardBarButton("選択を複製", "copy", "", false, false).OnClick(func() { a.duplicateBoardCards(board, ids) })
+	actions := a.cardActions(board, selected)
+	boardBarButton("選択を複製", "copy", "", false, false).OnClick(actions.duplicate)
 	boardBarDivider("divider posts")
-	sendDisabled := !canConvert && !canManuscript
+	sendDisabled := actions.sendDisabled
 	sendOpen := ui.NewSignal(false)
 	sendAttrs := []s.Attr{
 		s.Width(boardSendMenuWidth), s.Height(30), buttonRadius(5),
@@ -102,22 +95,10 @@ func (a *application) boardCardBar(board document.CanvasBoardInfo, selected []do
 			ui.Text("送る").Style(s.FontSize(12), s.SingleLine(true)).Role(ui.RoleNone)
 			ui.Icon(canvasGlyphs["chevronDown"]).Style(s.Width(12), s.Height(12), s.NoShrink(true))
 		})
-	sendBtn.PopoverMenuButton(func(m *ui.Menu) {
-		m.Item("投稿にする").Disabled(!canConvert).OnClick(func() {
-			a.convertBoardPosts(board, selected)
-		})
-		m.Item("この順で原稿を作る").Disabled(!canManuscript).OnClick(func() {
-			a.openManuscriptDialog(board)
-		})
-	}, ui.PopoverMenuButtonOptions{Open: sendOpen})
+	sendBtn.PopoverMenuButton(actions.send, ui.PopoverMenuButtonOptions{Open: sendOpen})
 	boardBarDivider("divider delete")
-	remove := func() {
-		if a.applyBoardChanges(board, changes, nil, nil) {
-			a.home.boardSelection = nil
-			a.home.view.styleOpen = false
-			a.home.view.bumpSelection()
-		}
-	}
+	panelIconButton("idea-more", "カードの操作", 32, 30, 5, false, false).PopoverMenuButton(actions.menu)
+	remove := actions.remove
 	boardBarButton("削除", "trash", "", false, false).OnClick(remove)
 	ui.Shortcut(0, ui.KeyDelete, func() {
 		if !c.FocusTakesText() {
@@ -197,4 +178,62 @@ func (a *application) duplicateBoardCards(board document.CanvasBoardInfo, ids []
 	}
 	a.home.boardEdge = ""
 	a.home.view.bumpSelection()
+}
+
+type cardMenuActions struct {
+	duplicate, remove func()
+	send              func(*ui.Menu)
+	sendDisabled      bool
+}
+
+func (a *application) cardActions(board document.CanvasBoardInfo, selected []document.CanvasCard) cardMenuActions {
+	var changes []document.CanvasCardChange
+	var ids []string
+	canConvert := false
+	for _, card := range selected {
+		changes = append(changes, document.CanvasCardChange{Before: card})
+		ids = append(ids, card.ID)
+		canConvert = canConvert || card.Type == "text" && strings.TrimSpace(card.Text) != ""
+	}
+	canManuscript := len(manuscriptSourceCards(board, a.home.boardSelection)) > 0
+	remove := func() {
+		if a.applyBoardChanges(board, changes, nil, nil) {
+			a.home.boardSelection = nil
+			a.home.view.styleOpen = false
+			a.home.view.bumpSelection()
+		}
+	}
+	send := func(m *ui.Menu) {
+		menuui.Style(m)
+		menuui.Item(m, "投稿にする").Disabled(!canConvert).OnClick(func() {
+			a.convertBoardPosts(board, selected)
+		})
+		menuui.Item(m, "この順で原稿を作る").Disabled(!canManuscript).OnClick(func() {
+			a.openManuscriptDialog(board)
+		})
+	}
+	return cardMenuActions{duplicate: func() { a.duplicateBoardCards(board, ids) }, remove: remove, send: send, sendDisabled: !canConvert && !canManuscript}
+}
+func (actions cardMenuActions) menu(m *ui.Menu) {
+	menuui.Item(m, "選択を複製").OnClick(actions.duplicate)
+	m.Separator()
+	actions.send(m)
+	m.Separator()
+	menuui.Item(m, "削除").Shortcut(0, ui.KeyDelete).OnClick(actions.remove)
+}
+func (a *application) cardMenu(m *ui.Menu, id string) {
+	if a.home.board == nil || a.navigationDisabled() {
+		return
+	}
+	board := *a.home.board
+	if !a.home.boardSelection[id] {
+		a.selectBoardCard(id, false)
+	}
+	var cards []document.CanvasCard
+	for _, card := range board.Cards {
+		if a.home.boardSelection[card.ID] {
+			cards = append(cards, card)
+		}
+	}
+	a.cardActions(board, cards).menu(m)
 }

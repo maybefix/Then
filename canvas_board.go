@@ -1036,6 +1036,7 @@ func (a *application) canvasCard(pal canvasColors, board document.CanvasBoardInf
 	hoveredSig := ui.NewSignal(false)
 	box.OnHover(func(in bool) { hoveredSig.Set(in) })
 	if !disabled && v.editing != stored.ID {
+		box.Focusable().PopoverMenu(func(m *ui.Menu) { a.cardMenu(m, stored.ID) })
 		a.canvasCardPress(box, stored)
 	}
 	box.Children(func() {
@@ -2126,7 +2127,7 @@ func (a *application) canvasFloatingBar(pal canvasColors, board document.CanvasB
 		}
 		items = append(items, 110, 7, 32)
 	} else {
-		items = append(items, 32, 32, 7, boardSendMenuWidth, 7, 32)
+		items = append(items, 32, 32, 7, boardSendMenuWidth, 7, 32, 32)
 	}
 	barWidth := float32(10 + 3*(len(items)-1))
 	for _, item := range items {

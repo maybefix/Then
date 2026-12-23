@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"thennative/internal/menuui"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -1345,6 +1346,42 @@ func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 						opening = m.start.progress(150)
 					}
 					active := ui.NewMemo(func() bool { _ = a.ui.tabs.Get(); return tab == a.active })
+					tabMenu := func(m *ui.Menu) {
+						menuui.Style(m)
+						hasSplitMenu := false
+						if a.canSplit(tab) {
+							hasSplitMenu = true
+							label := "隣のペインで開く"
+							if tab == a.active {
+								label = "左右に分割"
+							}
+							menuui.Item(m, label).Disabled(a.busy).OnClick(func() {
+								a.openTabBeside(tab)
+							})
+						}
+						if !a.blankUntitled(tab) {
+							hasSplitMenu = true
+							if tab == a.active && a.sameFileSplit() {
+								menuui.Item(m, "分割表示を解除").Disabled(a.busy).OnClick(func() {
+									a.closeDocumentSplit()
+								})
+							} else {
+								menuui.Item(m, "同じファイルを並べて表示").Disabled(a.busy).OnClick(func() {
+									a.openSameFileSplit(tab)
+								})
+							}
+						}
+						if hasSplitMenu {
+							m.Separator()
+						}
+						menuui.Item(m, "閉じる").Shortcut(ui.Cmd, ui.KeyW).Disabled(a.busy).OnClick(func() {
+							a.closeTab(tab)
+						})
+						menuui.Item(m, "閉じたタブを開き直す").Shortcut(ui.Cmd|ui.Shift, ui.KeyT).
+							Disabled(a.busy || len(a.closed) == 0).OnClick(func() {
+							a.reopenTab()
+						})
+					}
 					barHovered := ui.NewSignal(false)
 					closeFocused := ui.NewSignal(false)
 					bar := ui.Column().Key(tab).Style(
@@ -1468,6 +1505,11 @@ func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 							selectButton.OnClick(func() {
 								a.selectTab(tab)
 							})
+							menuOpen := ui.NewSignal(false)
+							more := panelIconButton("idea-more", name.Peek()+"のタブメニュー", closeSize, closeSize, 4, a.busy, false)
+							more.Label(func() string { return name.Get() + "のタブメニュー" }).Tooltip("タブの操作 (Shift+F10)").Disabled(func() bool { _ = a.ui.tabs.Get(); return a.busy }).
+								Hidden(func() bool { return !barHovered.Get() && !bar.FocusWithin() && !menuOpen.Get() }).
+								PopoverMenuButton(tabMenu, ui.PopoverMenuButtonOptions{Open: menuOpen})
 							closeLabel := func() string { return name.Get() + "を閉じる" }
 							closeButton := chromeButton("×", name.Peek()+"を閉じる", closeSize, closeSize, a.busy)
 							closeButton.Label(closeLabel).Tooltip(closeLabel).Disabled(func() bool { _ = a.ui.tabs.Get(); return a.busy })
@@ -1510,41 +1552,7 @@ func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 								}))
 						})
 					}
-					bar.ContextMenu(func(m *ui.Menu) {
-						hasSplitMenu := false
-						if a.canSplit(tab) {
-							hasSplitMenu = true
-							label := "隣のペインで開く"
-							if tab == a.active {
-								label = "左右に分割"
-							}
-							m.Item(label).Disabled(a.busy).OnClick(func() {
-								a.openTabBeside(tab)
-							})
-						}
-						if !a.blankUntitled(tab) {
-							hasSplitMenu = true
-							if tab == a.active && a.sameFileSplit() {
-								m.Item("分割表示を解除").Disabled(a.busy).OnClick(func() {
-									a.closeDocumentSplit()
-								})
-							} else {
-								m.Item("同じファイルを並べて表示").Disabled(a.busy).OnClick(func() {
-									a.openSameFileSplit(tab)
-								})
-							}
-						}
-						if hasSplitMenu {
-							m.Separator()
-						}
-						m.Item("閉じる").Shortcut(ui.Cmd, ui.KeyW).Disabled(a.busy).OnClick(func() {
-							a.closeTab(tab)
-						})
-						m.Item("閉じたタブを開き直す").Shortcut(ui.Cmd|ui.Shift, ui.KeyT).
-							Disabled(a.busy || len(a.closed) == 0).OnClick(func() {
-							a.reopenTab()
-						})
-					})
+					bar.ContextMenu(tabMenu)
 				})
 			})
 		})

@@ -1062,7 +1062,7 @@ func (a *application) floatingPanel(panel *panelWindow, dock dockLayout, title, 
 		ui.Row().Style(s.Height(headerHeight), s.NoShrink(true), s.Padding(0, headerRightPad, 0, headerLeftPad), s.Gap(2), s.Align(s.Center), s.Background(headerBackground), s.BorderColor(s.Palette.
 			Border), s.BorderWidth(0, 0, separator, 0)).Children(func() {
 			grip := ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Padding(0, 3, 0, 9), s.Gap(7), s.Align(s.Center), s.Cursor(s.CursorGrab)).Label(title + "パネルを移動").KeepFocus().Disabled(disabled)
-			grip.ContextMenu(func(m *ui.Menu) { a.populateSnapMenu(m, panel) })
+			grip.Focusable().ContextMenu(func(m *ui.Menu) { a.populateSnapMenu(m, panel) })
 			grip.Children(func() {
 				if tuiFrame {
 					chip := ui.Row().Style(s.Height(20), s.Padding(0, 6), s.Gap(4), s.Align(s.Center), s.MinWidth(0), s.Shrink(1), s.Background(chipBg))
