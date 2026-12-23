@@ -259,6 +259,10 @@ type application struct {
 	busy, allowClose                            bool
 	status                                      string
 	showTitleTabs                               bool
+	titleMotion                                 motionTime
+	tabMotion                                   *tabMotion
+	toastMotion                                 toastMotion
+	headingMotion                               *headingMotion
 	breadcrumb                                  breadcrumbState
 	home                                        scopeHomeState
 	corkboard                                   corkboardState
@@ -1152,6 +1156,7 @@ func (a *application) documentTitle() {
 				name = a.active.name()
 			}
 			ui.ButtonBase().Role(ui.RoleButton).Label(label).Tooltip(name+" — "+label).Style(style.MaxWidth(320), style.MinWidth(0), style.Shrink(1), style.Height(26), style.Align(style.Center), style.Padding(0, 8), style.Gap(7), style.Radius(5), style.Hover(style.Background(style.Palette.SurfaceHover))).OnClick(func() {
+				a.titleMotion = a.motionStart()
 				a.showTitleTabs = !a.showTitleTabs
 				if a.showTitleTabs {
 					a.revealTab = a.active
@@ -1260,6 +1265,9 @@ func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 	row.Children(func() {
 		scroller := ui.ScrollView().Key("tab strip scroller").Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Grow(1), style.MinWidth(0), style.Height(style.Fill)).ScrollbarAxes(false, false).
 			TrackScroll(a.tabScroll).OnScroll(a.tabStripWheel)
+		if !overlay && !inHeader {
+			a.animateTitleRow(scroller)
+		}
 		if inHeader {
 			scroller.Style(style.Height(innerH))
 		}
@@ -1269,6 +1277,7 @@ func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 		viewport := scroller.Size()
 		visible := func() []*manuscriptTab { _ = a.ui.tabs.Get(); return a.visibleTabs() }
 		count := ui.NewMemo(func() int { return len(visible()) })
+		slots := ui.AnimateTo(func() float32 { return float32(count.Get()) }, ui.Animation{Duration: 150 * time.Millisecond, Ease: ui.EaseOut})
 		width := func() float32 { return viewport.Get().Width }
 		type tabReveal struct {
 			tab          *manuscriptTab
@@ -1306,7 +1315,16 @@ func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 				ui.Show(func() bool { return count.Get() == 0 }, func() {
 					ui.Text("開いている文書はありません").Style(style.FontSize(tabFontSize), style.TextColor(style.Palette.TextMuted), style.Padding(0, 14))
 				})
-				ui.For(visible, func(tab *manuscriptTab) *manuscriptTab { return tab }, func(tab *manuscriptTab) {
+				ui.For(func() []stripItem { return a.stripItems(visible()) }, func(item stripItem) stripItem { return item }, func(item stripItem) {
+					if item.closing != nil {
+						item.closing.drawClosingTab(innerH, width, roundedTabs)
+						return
+					}
+					tab := item.tab
+					var opening *ui.Animated
+					if m := a.tabMotion; m != nil && m.opening == tab {
+						opening = m.start.progress(150)
+					}
 					active := ui.NewMemo(func() bool { _ = a.ui.tabs.Get(); return tab == a.active })
 					barHovered := ui.NewSignal(false)
 					closeFocused := ui.NewSignal(false)
@@ -1316,12 +1334,27 @@ func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 							if w <= 0 && a.ui.ctx != nil {
 								w = max(0, a.ui.ctx.Size().Get().Width-34)
 							}
-							return style.Px(tabStripItemWidth(w, count.Get(), roundedTabs))
+							size := tabStripItemWidth(w, count.Get(), roundedTabs)
+							if opening == nil || opening.Get() == 1 {
+								n := slots.Get()
+								lo := int(n)
+								if lo > 0 {
+									from, to := tabStripItemWidth(w, lo, roundedTabs), tabStripItemWidth(w, lo+1, roundedTabs)
+									size = from + (to-from)*(n-float32(lo))
+								}
+							}
+							if opening != nil {
+								size *= opening.Get()
+							}
+							return style.Px(size)
 						}),
 						style.Height(innerH),
 						style.NoShrink(true),
 						style.Overflow(style.Clip),
 					)
+					if opening != nil {
+						bar.Style(ui.LiveOpacity(opening))
+					}
 					bar.OnHover(func(in bool) { barHovered.Set(in) })
 					base := pal.theme
 					activeStyle := style.Background(base.Background)

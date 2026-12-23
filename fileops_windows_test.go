@@ -465,6 +465,9 @@ func TestFileTreeOperations(t *testing.T) {
 			toggle(body) // keeps the narrow panel's rows in view
 			h.reveal(draft)
 			h.click("海辺の記録.mdの見出しを折りたたむ")
+			// Let the disclosure finish before measuring the drag endpoints.
+			view.Advance(150 * time.Millisecond)
+			view.Frame()
 			h.drag(filepath.Join(root, "00-序章.TXT"), draft, .15)
 			h.toast("並び順を保存しました")
 			order, _ = projectOrder(t, root)

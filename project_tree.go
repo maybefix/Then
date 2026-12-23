@@ -453,8 +453,8 @@ func (a *application) projectTreeRows(entries []treeRow, depth int, tab *manuscr
 		if entry.Folder {
 			a.folderContents(entry.Path, data.children, func() { a.projectTreeRows(data.children, depth+1, tab, disabled) })
 		}
-		if showOutline {
-			a.fileTreeHeadings(data, depth, tab, current, disabled)
+		if len(outline) > 0 {
+			a.headingContents(headingGroup{path: key}, !showOutline, outline, a.treeHeadingCollapsed[key], func() { a.fileTreeHeadings(data, depth, tab, current, disabled) })
 		}
 	}
 }

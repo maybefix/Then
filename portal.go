@@ -385,6 +385,7 @@ func (a *application) finishImportResult(reveal bool) {
 }
 
 func (a *application) showToast(message string) {
+	a.toastMotion = toastMotion{start: a.motionStart()}
 	a.toast, a.toastAction = message, nil
 	a.bumpModals()
 }
@@ -1200,21 +1201,24 @@ func (a *application) libraryDialogs() {
 		})
 	}
 	if a.toast != "" {
-		ui.Row().Key("toast").Style(style.Position(style.Absolute), style.Bottom(42), style.Left(0), style.Right(0), style.Justify(style.Center)).PassThrough(true).Children(func() {
+		toast := ui.Row().Key("toast")
+		a.animateToast(toast)
+		toast.Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Justify(style.Center)).PassThrough(true).Children(func() {
 			ui.Row().Style(style.Gap(8), style.Padding(8, 8, 8, 14), style.Radius(8), style.Background(p.band), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Align(style.Center), style.Shadow(style.BoxShadow{X: 0, Y: 4, Blur: 14, Spread: 0, Color: style.Hex("#000000").Alpha(.18)})).Role(ui.RoleStatus).Label(a.toast).Children(func() {
 				ui.Text(a.toast).Style(style.FontSize(13))
 				if action := a.toastAction; action != nil {
-					ui.ButtonBase().Label(action.label).Style(style.Height(24), style.Padding(0, 8), style.Radius(4), style.BorderWidth(1), style.BorderColor(style.Palette.Border)).Children(func() {
+					ui.ButtonBase().Label(action.label).Disabled(a.toastMotion.leaving).Style(style.Height(24), style.Padding(0, 8), style.Radius(4), style.BorderWidth(1), style.BorderColor(style.Palette.Border)).Children(func() {
 						ui.Text(action.label).Style(style.FontSize(12), style.FontWeight(650)).Role(ui.RoleNone)
 					}).OnClick(func() {
-						a.toast, a.toastAction = "", nil
-						a.bumpModals()
+						if a.toastMotion.leaving {
+							return
+						}
+						a.dismissToast()
 						action.run()
 					})
 				}
-				panelButton("通知を閉じる", 22, 22, false).Style(style.Radius(4)).OnClick(func() {
-					a.toast, a.toastAction = "", nil
-					a.bumpModals()
+				panelButton("通知を閉じる", 22, 22, a.toastMotion.leaving).Tooltip("").Style(style.Radius(4)).OnClick(func() {
+					a.dismissToast()
 				}).
 					Children(func() { panelIcon("close", 12, style.Palette.TextMuted) })
 			})

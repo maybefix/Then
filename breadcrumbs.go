@@ -89,6 +89,9 @@ func (a *application) workspaceBreadcrumbBar() {
 	} else if !a.palette.floatingCard {
 		bar.Style(s.Background(a.palette.tabs))
 	}
+	if a.documentTabsDisplayMode() == tabsDisplayToggle {
+		a.animateTitleRow(bar)
+	}
 	bar.Children(func() { a.reactiveBreadcrumbs(0, true) })
 }
 

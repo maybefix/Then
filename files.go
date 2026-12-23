@@ -64,6 +64,9 @@ func (a *application) newTab(text string, file document.File) *manuscriptTab {
 func (a *application) insertTabAfter(tab, after *manuscriptTab) {
 	index := slices.Index(a.tabs, after) + 1
 	a.tabs = slices.Insert(a.tabs, index, tab)
+	if !tab.panelOnly {
+		a.startTabMotion(tabMotion{opening: tab})
+	}
 	a.bumpTabs()
 }
 
@@ -367,7 +370,11 @@ func (a *application) closeTab(tab *manuscriptTab) {
 	}
 	for _, r := range a.references {
 		if r.tab == tab && len(a.visibleTabs()) > 1 {
-			index := slices.Index(a.visibleTabs(), tab)
+			visible := a.visibleTabs()
+			index := slices.Index(visible, tab)
+			if index >= 0 {
+				a.startTabMotion(tabMotion{index: index, label: tab.name(), count: len(visible)})
+			}
 			tab.panelOnly = true
 			a.leaveTab(tab, index)
 			return
@@ -420,6 +427,9 @@ func (a *application) detachTab(tab *manuscriptTab, index int) {
 	}
 	visible := a.visibleTabs()
 	visibleIndex := slices.Index(visible, tab)
+	if visibleIndex >= 0 {
+		a.startTabMotion(tabMotion{index: visibleIndex, label: tab.name(), count: len(visible)})
+	}
 	a.tabs = slices.Delete(a.tabs, index, index+1)
 	a.leaveTab(tab, visibleIndex)
 }

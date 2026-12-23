@@ -129,7 +129,9 @@ func (a *application) folderHeight(rows []treeRow) float32 {
 				h += a.folderHeight(r.children)
 			}
 		} else if !a.collapsedFileOutlines[projectSearchPath(r.Path)] {
-			h += 25 * float32(len(r.file.headings))
+			if len(r.file.headings) > 0 {
+				h += 5 + visibleHeadingHeight(r.file.headings, a.treeHeadingCollapsed[projectSearchPath(r.Path)])
+			}
 		}
 	}
 	return h

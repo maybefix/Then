@@ -19,6 +19,7 @@ func (a *application) toggleFileOutline(path string) {
 		}
 		a.collapsedFileOutlines[path] = true
 	}
+	a.animateHeadings(headingGroup{path: path})
 	a.bumpPanels()
 }
 
@@ -69,21 +70,23 @@ func (a *application) fileTreeHeadingList(data treeRow, headings []notation.Head
 		collapsed := children && states[key]
 		indent := 47 + 14*float32(depth) + 16*float32(heading.Depth)
 		a.fileTreeHeading(data.Path, heading, indent, depth, chain[heading.Depth] == i, children, collapsed, disabled)
-		if children && !collapsed {
-			box := ui.Column().Key(struct {
-				outlineHeadingKey
-				children bool
-			}{key, true}).Style(s.Width(s.Fill))
-			if guides {
-				guideX := float32(35 + depth*14 + (heading.Depth+1)*16)
-				box.Draw(func(p *ui.Painter, r ui.Rect) {
-					if r.H > 4 {
-						p.Fill(ui.Rect{X: r.X + guideX, Y: r.Y, W: 1, H: r.H - 4}, s.Palette.Border, 0)
-					}
+		if children {
+			a.headingContents(headingGroup{path: projectSearchPath(data.Path), key: key}, collapsed, headings[i+1:next], states, func() {
+				box := ui.Column().Key(struct {
+					outlineHeadingKey
+					children bool
+				}{key, true}).Style(s.Width(s.Fill))
+				if guides {
+					guideX := float32(35 + depth*14 + (heading.Depth+1)*16)
+					box.Draw(func(p *ui.Painter, r ui.Rect) {
+						if r.H > 4 {
+							p.Fill(ui.Rect{X: r.X + guideX, Y: r.Y, W: 1, H: r.H - 4}, s.Palette.Border, 0)
+						}
+					})
+				}
+				box.Children(func() {
+					a.fileTreeHeadingList(data, headings, i+1, next, depth, chain, states, guides, disabled)
 				})
-			}
-			box.Children(func() {
-				a.fileTreeHeadingList(data, headings, i+1, next, depth, chain, states, guides, disabled)
 			})
 		}
 		i = next
@@ -203,6 +206,7 @@ func (a *application) fileTreeHeading(path string, heading notation.Heading, ind
 			} else {
 				a.treeHeadingCollapsed[p][headingKey] = true
 			}
+			a.animateHeadings(headingGroup{path: p, key: headingKey})
 			a.bumpPanels()
 		}
 		row.OnShortcut(0, arrow, toggle)

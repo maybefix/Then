@@ -45,6 +45,7 @@ type toastAction struct {
 }
 
 func (a *application) showToastAction(message, label string, run func()) {
+	a.toastMotion = toastMotion{start: a.motionStart()}
 	a.toast, a.toastAction = message, &toastAction{label, run}
 	a.bumpStatus()
 	a.bumpModals()
@@ -739,14 +740,16 @@ func (a *application) restoreCheckpointFile(cp document.Checkpoint, rel, relocat
 		source = relocatedFrom
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		a.status, a.toast = err.Error(), err.Error()
+		a.status = err.Error()
+		a.showToast(a.status)
 		return false
 	}
 	_, file, readErr := document.Read(source)
 	if relocatedFrom != "" {
 		if _, err := document.TrashEntry(root, relocatedFrom, a.appTrash()); err != nil {
 			if _, statErr := os.Stat(relocatedFrom); statErr == nil {
-				a.status, a.toast = err.Error(), err.Error()
+				a.status = err.Error()
+				a.showToast(a.status)
 				return false
 			}
 		}
@@ -756,13 +759,15 @@ func (a *application) restoreCheckpointFile(cp document.Checkpoint, rel, relocat
 		file = document.File{}
 	}
 	if _, err := file.SaveBody(path, cp.Files[i].Text); err != nil {
-		a.status, a.toast = err.Error(), err.Error()
+		a.status = err.Error()
+		a.showToast(a.status)
 		a.refreshProject()
 		return false
 	}
 	text, saved, err := document.Read(path)
 	if err != nil {
-		a.status, a.toast = err.Error(), err.Error()
+		a.status = err.Error()
+		a.showToast(a.status)
 		return false
 	}
 	for _, tab := range a.tabs {
