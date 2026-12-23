@@ -91,7 +91,7 @@ func (a *application) tidyDialog() {
 		)
 		ui.Row().Style(style.Height(46), style.Padding(0, 14, 0, 14), style.Align(style.Center), style.Background(colors.page), style.BorderColor(style.Palette.Border), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 			ui.Text("原稿を整える").Style(style.Grow(1), style.FontSize(15), style.FontWeight(650)).Role(ui.RoleHeading)
-			closeButton := panelButton("閉じる", 28, 28, false).Style(style.Radius(6))
+			closeButton := panelButton("閉じる", 28, 28, false).Style(buttonRadius(6))
 			closeButton.Children(func() { panelIcon("close", 14, style.Palette.TextMuted) })
 			closeButton.OnClick(closeDialog)
 		})

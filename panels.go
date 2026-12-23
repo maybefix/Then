@@ -327,7 +327,7 @@ func (a *application) panelTaskbar() {
 					tile := panelButton(item.title+"を開く", 0, 57, disabled).Key(item.panel).
 						Style(
 							s.Width(func() float32 { return max(0, (popupWidth()-28)/3) }),
-							s.Direction(s.Vertical), s.Gap(5), s.Radius(5), s.BorderWidth(1),
+							s.Direction(s.Vertical), s.Gap(5), buttonRadius(5), s.BorderWidth(1),
 							s.BorderColor(s.Palette.Border), s.Background(colors.sidebar),
 							s.Hover(s.BorderColor(s.Palette.Accent), s.Background(colors.strong)),
 							s.Focused(s.BorderColor(s.Palette.Accent), s.Background(colors.strong)),
@@ -368,7 +368,7 @@ func (a *application) panelTaskbar() {
 					tile := panelButton(command.label, 0, 34, disabled).Key(command.label).
 						Style(
 							s.Width(func() float32 { return max(0, (popupWidth()-28)/3) }),
-							s.Gap(6), s.Radius(5), s.Padding(0, 8), s.Justify(s.Start),
+							s.Gap(6), buttonRadius(5), s.Padding(0, 8), s.Justify(s.Start),
 							s.Hover(s.Background(colors.strong)),
 							s.Focused(s.Background(colors.strong)),
 						)
@@ -428,7 +428,7 @@ func (a *application) panelTaskbar() {
 							taskAttrs = append(taskAttrs, s.Hover(s.Background(s.Palette.SurfaceHover)))
 						}
 					case a.palette.defaultFolio:
-						taskAttrs = append(taskAttrs, s.Radius(5), s.Padding(0, 4), s.BorderWidth(1))
+						taskAttrs = append(taskAttrs, buttonRadius(5), s.Padding(0, 4), s.BorderWidth(1))
 						if shown {
 							taskAttrs = append(taskAttrs, s.Background(a.palette.canvasBg), s.BorderColor(s.Palette.Border))
 						} else {

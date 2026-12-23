@@ -68,7 +68,7 @@ func (a *application) exportTopbarView(s *exportStudioState, narrow, compact boo
 		// Back button.
 		backBtn := ui.ButtonBase().Key("export back").Role(ui.RoleButton).Label("本文へ戻る").
 			Style(
-				style.Height(34), style.Padding(0, 10, 0, 6), style.Gap(4), style.Radius(8), style.Align(style.Center), style.NoShrink(true),
+				style.Height(34), style.Padding(0, 10, 0, 6), style.Gap(4), buttonRadius(8), style.Align(style.Center), style.NoShrink(true),
 				styleHoverPressed(style.Background(style.Palette.SurfaceHover)),
 			)
 		backBtn.Children(func() {
@@ -136,7 +136,7 @@ func (a *application) exportTopbarView(s *exportStudioState, narrow, compact boo
 				includedCount, _ := s.includedStats()
 				moreBtn := ui.ButtonBase().Key("export more").Role(ui.RoleButton).Label("その他の操作").
 					Style(
-						style.Width(36), style.Height(36), style.Radius(8), style.Align(style.Center), style.Justify(style.Center),
+						style.Width(36), style.Height(36), buttonRadius(8), style.Align(style.Center), style.Justify(style.Center),
 						style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Background(style.Palette.Surface),
 						styleHoverPressed(style.Background(style.Palette.SurfaceHover)),
 					)
@@ -292,7 +292,7 @@ func (a *application) exportSourceRowView(s *exportStudioState, index int) {
 	dragging := ui.NewSignal(false)
 	row := ui.Column().Key("src-"+srcID).Role(ui.RoleGroup).Label(src.DisplayName).
 		Style(
-			style.Width(style.Fill), style.Padding(8, 10), style.Gap(6), style.Radius(8),
+			style.Width(style.Fill), style.Padding(8, 10), style.Gap(6), buttonRadius(8),
 			style.Background(rowBg), style.BorderWidth(1), style.BorderColor(style.Palette.Border),
 			style.Opacity(func() float32 {
 				if dragging.Get() {
@@ -780,7 +780,7 @@ func (a *application) exportPresetSelectorView(s *exportStudioState) {
 			ui.Row().Style(style.Width(style.Fill), style.Justify(style.End)).Children(func() {
 				btn := ui.ButtonBase().Key("del preset").Role(ui.RoleButton).Label("「"+savedName+"」を削除").
 					Style(
-						style.Height(28), style.Padding(0, 10), style.Radius(6), style.Align(style.Center),
+						style.Height(28), style.Padding(0, 10), buttonRadius(6), style.Align(style.Center),
 						styleHoverPressed(style.Background(style.Palette.Danger.Alpha(.12))),
 					)
 				btn.Children(func() {
@@ -1756,7 +1756,7 @@ func exportSegmentedImpl(disabled, fullWidth bool, items []exportSegItem) ui.Ele
 			it := item
 			hovered := ui.NewSignal(false)
 			btn := ui.ButtonBase().Key("seg-"+strconv.Itoa(idx)).Role(ui.RoleButton).Label(it.label).
-				Style(style.Height(28), style.Padding(0, 10), style.Radius(6), style.Align(style.Center), style.Justify(style.Center)).
+				Style(style.Height(28), style.Padding(0, 10), buttonRadius(6), style.Align(style.Center), style.Justify(style.Center)).
 				Disabled(disabled).OnHover(hovered.Set)
 			if fullWidth {
 				btn.Style(style.Grow(1), style.Basis(0))
@@ -1789,7 +1789,7 @@ func exportSegmentedImpl(disabled, fullWidth bool, items []exportSegItem) ui.Ele
 func exportPrimaryButton(label string, disabled bool, onClick func()) ui.Element {
 	p := studioPalette()
 	btn := ui.ButtonBase().Role(ui.RoleButton).Label(label).
-		Style(style.Height(36), style.Padding(0, 14), style.Radius(9), style.Align(style.Center), style.Justify(style.Center), style.Background(p.accent), style.NoShrink(true)).Disabled(disabled)
+		Style(style.Height(36), style.Padding(0, 14), buttonRadius(9), style.Align(style.Center), style.Justify(style.Center), style.Background(p.accent), style.NoShrink(true)).Disabled(disabled)
 	if disabled {
 		btn.Style(style.Opacity(float32(.45)))
 	} else {
@@ -1808,7 +1808,7 @@ func exportPrimaryButton(label string, disabled bool, onClick func()) ui.Element
 func exportPrimarySmallButton(label string, disabled bool, onClick func()) ui.Element {
 	p := studioPalette()
 	btn := ui.ButtonBase().Role(ui.RoleButton).Label(label).
-		Style(style.Height(32), style.Padding(0, 12), style.Radius(8), style.Align(style.Center), style.Justify(style.Center), style.Background(p.accent), style.NoShrink(true)).Disabled(disabled)
+		Style(style.Height(32), style.Padding(0, 12), buttonRadius(8), style.Align(style.Center), style.Justify(style.Center), style.Background(p.accent), style.NoShrink(true)).Disabled(disabled)
 	if disabled {
 		btn.Style(style.Opacity(float32(.45)))
 	} else {
@@ -1826,7 +1826,7 @@ func exportPrimarySmallButton(label string, disabled bool, onClick func()) ui.El
 
 func exportLineButton(label string, disabled bool, onClick func()) ui.Element {
 	btn := ui.ButtonBase().Role(ui.RoleButton).Label(label).
-		Style(style.Height(36), style.Padding(0, 12), style.Radius(9), style.Align(style.Center), style.Justify(style.Center), style.Background(style.Palette.
+		Style(style.Height(36), style.Padding(0, 12), buttonRadius(9), style.Align(style.Center), style.Justify(style.Center), style.Background(style.Palette.
 			Surface), style.BorderWidth(1), style.BorderColor(style.Palette.
 			Border), style.NoShrink(true)).Disabled(disabled)
 	if disabled {
@@ -1846,7 +1846,7 @@ func exportLineButton(label string, disabled bool, onClick func()) ui.Element {
 
 func exportSmallButton(label string, disabled bool, onClick func()) ui.Element {
 	btn := ui.ButtonBase().Role(ui.RoleButton).Label(label).
-		Style(style.Height(28), style.Padding(0, 10), style.Radius(7), style.Align(style.Center), style.Justify(style.Center), style.Background(style.Palette.
+		Style(style.Height(28), style.Padding(0, 10), buttonRadius(7), style.Align(style.Center), style.Justify(style.Center), style.Background(style.Palette.
 			Surface), style.BorderWidth(1), style.BorderColor(style.Palette.
 			Border), style.NoShrink(true)).Disabled(disabled)
 	if disabled {
@@ -1866,7 +1866,7 @@ func exportSmallButton(label string, disabled bool, onClick func()) ui.Element {
 
 func exportTinyIconButton(glyph, label string, disabled bool, onClick func()) ui.Element {
 	btn := ui.ButtonBase().Role(ui.RoleButton).Label(label).Tooltip(label).
-		Style(style.Width(22), style.Height(22), style.Radius(5), style.Align(style.Center), style.Justify(style.Center), style.BorderWidth(1), style.BorderColor(style.Palette.
+		Style(style.Width(22), style.Height(22), buttonRadius(5), style.Align(style.Center), style.Justify(style.Center), style.BorderWidth(1), style.BorderColor(style.Palette.
 			Border), style.Background(style.Palette.
 			Surface), style.NoShrink(true)).Disabled(disabled)
 	if disabled {

@@ -95,7 +95,7 @@ var galleryGroups = []struct{ title, labels string }{
 	{"モノクロ", "Glass Monochrome Graphite Modus Standard Flat"},
 	{"ガラス・透明", "Glass Fluent Acrylic"},
 	{"端末風", "Modus Console Plum"},
-	{"紙・暖色", "Paper Newsroom Night Library Linen Bronze Umber Coral Rose Blossom Aplil Shuboku Dandelion"},
+	{"紙・暖色", "Graph Paper Newsroom Night Library Linen Bronze Umber Coral Rose Blossom Aplil Shuboku Dandelion"},
 	{"寒色", "Nagoya BlueSky Drive Resonance Air Water Slate Tech Workbench Worker Education Violet Cinematic"},
 	{"鮮やか", "Promise Passion Red Express Hands Moss Orchestrating Shaping Precious Index"},
 }

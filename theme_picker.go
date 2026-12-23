@@ -111,6 +111,8 @@ func floatingCardThemeSpec(themeID string) (canvasBg string, borderWidth float32
 		return "#ececf0", 0, true
 	case "minimal-dark":
 		return "#08080a", 0, true
+	case "graph-light":
+		return "#fcfcfb", 1, true
 	case "index-light":
 		return "#eae5d8", 1, true
 	case "resonance-light":
@@ -178,8 +180,21 @@ func floatingCardThemeSpec(themeID string) (canvasBg string, borderWidth float32
 	}
 }
 
+func (d themeDefinition) squareControls() bool { return d.radiusCard <= 2 }
+
+// Use the current theme even for buttons with a local radius override.
+func buttonRadius(normal float32) style.Attr {
+	if ui.Current().Theme().Radius == 0 {
+		return style.Radius(0)
+	}
+	return style.Radius(normal)
+}
+
 func writingColorsForTheme(themeID, uiFont string) writingPalette {
 	def := getThemeDefinition(themeID)
+	if def.squareControls() {
+		def.radiusControl, def.radiusBtn = 0, 0
+	}
 	t := ui.LightTheme()
 	if def.dark {
 		t = ui.DarkTheme()

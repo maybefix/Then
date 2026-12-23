@@ -74,7 +74,7 @@ func (a *application) pluginStatusItemsView() {
 			if it.CommandID != "" {
 				btn := ui.ButtonBase().Key(key).Group().Role(ui.RoleButton).Label(it.Text).Tooltip(tip).
 					Style(
-						s.Height(20), s.Padding(0, 6), s.Radius(4), s.Align(s.Center), s.Shrink(1), s.MinWidth(0),
+						s.Height(20), s.Padding(0, 6), buttonRadius(4), s.Align(s.Center), s.Shrink(1), s.MinWidth(0),
 						styleHoverPressed(s.Background(s.Palette.SurfaceHover)),
 					)
 				btn.Children(func() {

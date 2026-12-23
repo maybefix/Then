@@ -163,7 +163,7 @@ func (a *application) focusOverlay(colors writingPalette) {
 		FocusRingOffset(-2).Disabled(func() bool { _ = a.ui.app.Get(); return a.busy }).
 		Style(
 			s.Position(s.Absolute), s.Top(12), s.Dynamic(func() s.Attr { return s.Right(rightInset()) }),
-			s.ZIndex(24), s.Width(32), s.Height(32), s.Radius(7),
+			s.ZIndex(24), s.Width(32), s.Height(32), buttonRadius(7),
 			s.BorderWidth(1), s.BorderColor(s.Palette.Border),
 			s.Background(s.Palette.Surface.Alpha(.82)), s.Opacity(.52), s.TextColor(s.Palette.TextMuted),
 			s.Hover(s.Background(s.Palette.Surface), s.Opacity(1), s.TextColor(s.Palette.Text)),

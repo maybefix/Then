@@ -521,7 +521,7 @@ func (a *application) continuousView(width float32) {
 			}
 			if !a.focusMode && a.palette.floatingCard {
 				cardRadius := a.palette.def.radiusCard
-				ui.Column().Key("continuous empty stage").Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(8), style.Background(a.palette.canvasBg)).Children(func() {
+				ui.Column().Key("continuous empty stage").Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(8), style.Background(a.palette.stageBackground())).Children(func() {
 					cardShell := ui.Column().Key("continuous empty card shadow").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill), style.Radius(cardRadius), style.Background(style.Palette.
 						Surface))
 					applyThemeShadow(cardShell, a.palette.def.shadowCard)
@@ -599,7 +599,7 @@ func (a *application) continuousView(width float32) {
 				if a.palette.editor != nil {
 					cardBg = a.palette.editor.Background
 				}
-				ui.Column().Key("continuous stage").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill), style.Padding(8), style.Background(a.palette.canvasBg)).Children(func() {
+				ui.Column().Key("continuous stage").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill), style.Padding(8), style.Background(a.palette.stageBackground())).Children(func() {
 					cardShell := ui.Column().Key("continuous card shadow").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill), style.Radius(cardRadius), style.Background(cardBg))
 					applyThemeShadow(cardShell, a.palette.def.shadowCard)
 					if a.palette.cardBorderWidth > 0 {
@@ -618,6 +618,9 @@ func (a *application) continuousView(width float32) {
 								a.continuousHeaderBar(true)
 							}
 							drawCanvas()
+							if a.palette.def.id == "graph-light" {
+								a.sheetEntrance(cv.PageSummary, motionTime{})
+							}
 						})
 					})
 				})
@@ -668,7 +671,7 @@ func (a *application) continuousHeaderBar(inCard bool) {
 					Label("単独タブで開く").Tooltip("現在編集中のファイルを本文モードの単独タブで開く").
 					Disabled(a.busy).
 					Style(
-						style.Height(22), style.Padding(0, 8), style.Radius(4),
+						style.Height(22), style.Padding(0, 8), buttonRadius(4),
 						style.BorderWidth(1), style.BorderColor(style.Palette.Border),
 						style.Background(style.Palette.Surface), style.Align(style.Center),
 						style.Hover(style.Background(style.Palette.SurfaceHover)),

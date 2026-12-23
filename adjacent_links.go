@@ -122,7 +122,7 @@ func (a *application) adjacentLinkPill(tab *manuscriptTab, entry document.Projec
 	label := prefix + "：" + entry.Name
 	attrs := []s.Attr{
 		s.Position(s.Absolute), s.ZIndex(3), s.Height(26), s.MaxWidth(260),
-		s.Padding(0, 10), s.Gap(5), s.Radius(13), s.Align(s.Center),
+		s.Padding(0, 10), s.Gap(5), buttonRadius(13), s.Align(s.Center),
 		s.BorderWidth(1), s.BorderColor(s.Palette.Border.Alpha(.85)),
 		s.Background(s.Palette.Surface.Alpha(.88)),
 		s.TextColor(s.Palette.TextMuted),

@@ -108,7 +108,7 @@ func chromeButton(symbol, label string, width, height float32, disabled bool) ui
 	button := ui.ButtonBase().Role(ui.RoleButton).Label(label).Tooltip(label).
 		FocusRingOffset(-2).Disabled(disabled).
 		Style(
-			s.Width(width), s.Height(height), s.Radius(4),
+			s.Width(width), s.Height(height), buttonRadius(4),
 			s.TextColor(s.Palette.TextMuted),
 			s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)),
 			s.Pressed(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)),

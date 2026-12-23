@@ -501,14 +501,14 @@ func (a *application) documentPane(pane splitPaneView) {
 			})
 		if pane.active {
 			panelButton("左右のペインを入れ替える", 26, 22, a.busy).
-				Style(style.Radius(4), style.Hover(style.Background(style.Palette.SurfaceHover))).
+				Style(buttonRadius(4), style.Hover(style.Background(style.Palette.SurfaceHover))).
 				Children(func() { panelIcon("swap", 14, ink) }).
 				OnClick(func() {
 					a.swapDocumentPanes()
 					a.bumpApp()
 				})
 			panelButton("分割表示を解除", 26, 22, a.busy).
-				Style(style.Radius(4), style.Hover(style.Background(style.Palette.SurfaceHover))).
+				Style(buttonRadius(4), style.Hover(style.Background(style.Palette.SurfaceHover))).
 				Children(func() { ui.Text("×").Style(style.FontSize(13), style.TextColor(ink)) }).
 				OnClick(func() {
 					a.closeDocumentSplit()

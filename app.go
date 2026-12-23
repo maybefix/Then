@@ -259,6 +259,7 @@ type application struct {
 	busy, allowClose                            bool
 	status                                      string
 	showTitleTabs                               bool
+	sheetMotion                                 motionTime
 	titleMotion                                 motionTime
 	tabMotion                                   *tabMotion
 	toastMotion                                 toastMotion
@@ -722,6 +723,11 @@ func (a *application) view() {
 				}
 			})
 			area.Children(func() {
+				ui.DynamicOn(func() bool { _ = a.ui.app.Get(); return a.palette.def.id == "graph-light" && !a.focusMode }, func(show bool) {
+					if show {
+						graphBackdrop()
+					}
+				})
 				ui.Row().Key("writing stage row").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill)).Children(func() {
 					ui.Box().Key("left dock spacer").Style(
 						style.NoShrink(true),
@@ -768,7 +774,8 @@ func (a *application) view() {
 									if colors.editor != nil {
 										cardBg = colors.editor.Background
 									}
-									stage := ui.Column().Key("workspace stage").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill), style.Padding(8), style.Background(colors.canvasBg))
+									pad, bg := colors.stagePaper()
+									stage := ui.Column().Key("workspace stage").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill), style.Padding(pad), style.Background(bg))
 									stage.Children(func() {
 										cardShell := ui.Column().Key("editor card shadow").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill), style.Radius(cardRadius))
 										switch {
@@ -799,7 +806,10 @@ func (a *application) view() {
 										}
 										cardShell.Children(func() {
 											ui.Column().Key("editor card").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill), style.Radius(cardRadius), style.Overflow(style.Clip)).Children(func() {
-												renderDocumentOrHome(16)
+												renderDocumentOrHome(2 * pad)
+												if colors.def.id == "graph-light" && ck.mode == 4 {
+													a.sheetEntrance(ck.tab.editor.PageSummary, a.sheetMotion)
+												}
 											})
 											if tuiTitle {
 												tuiFocusLine(-3)
@@ -1155,7 +1165,7 @@ func (a *application) documentTitle() {
 			if a.active != nil {
 				name = a.active.name()
 			}
-			ui.ButtonBase().Role(ui.RoleButton).Label(label).Tooltip(name+" — "+label).Style(style.MaxWidth(320), style.MinWidth(0), style.Shrink(1), style.Height(26), style.Align(style.Center), style.Padding(0, 8), style.Gap(7), style.Radius(5), style.Hover(style.Background(style.Palette.SurfaceHover))).OnClick(func() {
+			ui.ButtonBase().Role(ui.RoleButton).Label(label).Tooltip(name+" — "+label).Style(style.MaxWidth(320), style.MinWidth(0), style.Shrink(1), style.Height(26), style.Align(style.Center), style.Padding(0, 8), style.Gap(7), buttonRadius(5), style.Hover(style.Background(style.Palette.SurfaceHover))).OnClick(func() {
 				a.titleMotion = a.motionStart()
 				a.showTitleTabs = !a.showTitleTabs
 				if a.showTitleTabs {
@@ -1256,6 +1266,9 @@ func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 	tabRadius := min(float32(10), min(max(a.palette.def.radiusControl, 6), innerH/2))
 	if a.palette.def.tui {
 		tabRadius = a.palette.def.radiusControl
+	}
+	if a.palette.def.squareControls() {
+		tabRadius = 0
 	}
 	tabFontSize := float32(12)
 	if innerH < 26 {
@@ -1761,7 +1774,7 @@ func (a *application) topbarModeSwitcher() {
 		Label("画面モード："+modeLabel).Tooltip("画面モードを切り替え").
 		Style(
 			style.Height(26), style.MaxWidth(180), style.NoShrink(true),
-			style.Padding(0, 6, 0, 8), style.Gap(6), style.Radius(radius),
+			style.Padding(0, 6, 0, 8), style.Gap(6), buttonRadius(radius),
 			style.BorderColor(base.Border), style.BorderWidth(1),
 			style.Align(style.Center),
 			style.Background(fill),
@@ -1769,7 +1782,7 @@ func (a *application) topbarModeSwitcher() {
 			style.Pressed(style.Background(base.SurfaceHover)),
 		).FocusRingOffset(-2).Disabled(a.busy)
 	if a.palette.def.glass {
-		btn.Style(style.Radius(13), style.BorderWidth(0), style.Background(style.Transparent), style.Padding(0, 5))
+		btn.Style(buttonRadius(13), style.BorderWidth(0), style.Background(style.Transparent), style.Padding(0, 5))
 	}
 	ink := base.Text
 	btn.Children(func() {

@@ -222,7 +222,7 @@ func studioPalette() studioColors {
 func studioButton(label string, primary, disabled bool) ui.Element {
 	p := studioPalette()
 	b := ui.ButtonBase().Label(label).Disabled(disabled).
-		Style(style.Height(36), style.Padding(0, 14), style.Radius(8), style.Gap(6), style.Align(style.Center))
+		Style(style.Height(36), style.Padding(0, 14), buttonRadius(8), style.Gap(6), style.Align(style.Center))
 	ink := style.Palette.Text
 	if primary {
 		b.Style(style.Background(p.accent))
@@ -244,7 +244,7 @@ func (a *application) checkpointStudioView(width float32) {
 	ui.Column().Key("checkpoint studio").Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.Palette.Background)).Label("チェックポイント").Children(func() {
 		ui.Row().Style(style.NoShrink(true), style.Padding(6, 24), style.Gap(16), style.Align(style.Center), style.BorderColor(style.Palette.Border), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 			back := ui.ButtonBase().Label("本文へ戻る").Style(
-				style.Height(44), style.Padding(0, 12, 0, 6), style.Radius(8), style.Gap(6), style.Align(style.Center),
+				style.Height(44), style.Padding(0, 12, 0, 6), buttonRadius(8), style.Gap(6), style.Align(style.Center),
 				style.Hover(style.Background(style.Palette.SurfaceHover)),
 			)
 			back.Children(func() {
@@ -355,7 +355,7 @@ func (a *application) studioSide(scroll bool) {
 				for _, cp := range g.items {
 					cp := cp
 					on := selected != nil && cp.ID == selected.ID
-					b := ui.ButtonBase().Key(cp.ID).Label(cp.Label).AccessSelected(on).Style(style.Width(style.Fill), style.Padding(8, 10), style.Radius(8), style.Gap(10), style.Align(style.Start), style.Justify(style.Start))
+					b := ui.ButtonBase().Key(cp.ID).Label(cp.Label).AccessSelected(on).Style(style.Width(style.Fill), style.Padding(8, 10), buttonRadius(8), style.Gap(10), style.Align(style.Start), style.Justify(style.Start))
 					if on {
 						b.Style(style.Background(p.panel), style.BorderWidth(1.5), style.BorderColor(style.Palette.Text))
 					} else {
@@ -602,7 +602,7 @@ func (a *application) studioFileCard(f document.FileDiff, index int, labels stud
 		ui.Row().Style(style.Padding(6, 12, 6, 6), style.Gap(10), style.Align(style.Center)).Children(func() {
 			toggle := ui.ButtonBase().Label(f.Name).Expanded(open).Style(
 				style.Grow(1), style.MinWidth(0), style.Height(36), style.Padding(0, 8), style.Gap(8),
-				style.Radius(6), style.Align(style.Center), style.Justify(style.Start),
+				buttonRadius(6), style.Align(style.Center), style.Justify(style.Start),
 				style.Hover(style.Background(style.Palette.SurfaceHover)),
 			)
 			toggle.Children(func() {
@@ -777,7 +777,7 @@ func (a *application) studioOrderCard(changes []document.OrderChange, index int,
 		ui.Row().Style(style.Padding(6, 12, 6, 6), style.Gap(10), style.Align(style.Center)).Children(func() {
 			toggle := ui.ButtonBase().Label("フォルダーの並び順").Expanded(open).Style(
 				style.Grow(1), style.MinWidth(0), style.Height(36), style.Padding(0, 8), style.Gap(8),
-				style.Radius(6), style.Align(style.Center), style.Justify(style.Start),
+				buttonRadius(6), style.Align(style.Center), style.Justify(style.Start),
 				style.Hover(style.Background(style.Palette.SurfaceHover)),
 			)
 			toggle.Children(func() {
@@ -1010,7 +1010,7 @@ func (a *application) checkpointSection(disabled bool) {
 			addHovered := ui.NewSignal(false)
 			addBtn := ui.ButtonBase().Role(ui.RoleButton).
 				Label("今の状態を保存点にする（Ctrl+Shift+S）").Tooltip("今の状態を保存点にする（Ctrl+Shift+S）").
-				Style(style.Width(22), style.Height(22), style.Radius(5), style.Align(style.Center), style.Justify(style.Center)).
+				Style(style.Width(22), style.Height(22), buttonRadius(5), style.Align(style.Center), style.Justify(style.Center)).
 				FocusRingOffset(-2).Disabled(disabled)
 			if !disabled {
 				addBtn.Style(styleHoverPressed(style.Background(style.Palette.SurfaceHover))).OnHover(addHovered.Set)
@@ -1047,7 +1047,7 @@ func (a *application) checkpointSection(disabled bool) {
 				if allManual > len(manual) {
 					label = fmt.Sprintf("すべて見る（%d件）", len(list))
 				}
-				ui.ButtonBase().Label(label).Style(style.Padding(2, 6), style.Radius(4), style.AlignSelf(style.Start), style.Margin(4, 0, 0)).Disabled(disabled).Children(func() {
+				ui.ButtonBase().Label(label).Style(style.Padding(2, 6), buttonRadius(4), style.AlignSelf(style.Start), style.Margin(4, 0, 0)).Disabled(disabled).Children(func() {
 					ui.Text(label).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted)).Role(ui.RoleNone)
 				}).OnClick(func() { a.openCheckpointStudio("") })
 				if len(shelters) > 0 {

@@ -999,7 +999,7 @@ func (a *application) panelSnapPopover(panel *panelWindow, anchor ui.Element, op
 			if panel.snap.isSnapped() {
 				btn := panelButton("フローティングに戻す", 198, 26, disabled).Key("unsnap").
 					Style(
-						style.Radius(5), style.BorderWidth(1), style.BorderColor(style.Palette.Border),
+						buttonRadius(5), style.BorderWidth(1), style.BorderColor(style.Palette.Border),
 						style.Background(colors.sidebar), style.Align(style.Center), style.Justify(style.Center),
 						style.Hover(style.BorderColor(style.Palette.Accent), style.Background(colors.strong)),
 						style.Focused(style.BorderColor(style.Palette.Accent), style.Background(colors.strong)),
@@ -1019,7 +1019,7 @@ func (a *application) snapZoneTile(panel *panelWindow, zone panelSnapZone, label
 	colors := panelTheme()
 	active := panel.snap == zone
 	attrs := []style.Attr{
-		style.Radius(4), style.BorderWidth(1),
+		buttonRadius(4), style.BorderWidth(1),
 		style.Align(style.Center), style.Justify(style.Center),
 	}
 	if active {

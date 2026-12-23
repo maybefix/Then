@@ -756,7 +756,7 @@ func (a *application) portalIntro(p portalPalette, width, bodyHeight float32) {
 func portalAction(p portalPalette, icon, label string, disabled, primary bool) ui.Element {
 	button := ui.ButtonBase().Role(ui.RoleButton).Label(label).Style(
 		style.Width(style.Fill), style.MinHeight(42), style.Padding(9, 12), style.Gap(10),
-		style.Align(style.Center), style.Justify(style.Start), style.Radius(6),
+		style.Align(style.Center), style.Justify(style.Start), buttonRadius(6),
 		style.BorderWidth(1), style.BorderColor(p.border), style.Background(p.card),
 	).Disabled(disabled)
 	if primary {
@@ -798,7 +798,7 @@ func (a *application) portalRecent(p portalPalette, fill bool) {
 			item := ui.ButtonBase().Key("recent "+rec.Path).Role(ui.RoleButton).Label(label+" "+kind+" "+rec.Path+" "+when).
 				Style(
 					style.Width(style.Fill), style.Padding(11, 12), style.Gap(12), style.Align(style.Center),
-					style.Radius(6), style.BorderWidth(1), style.BorderColor(p.border), style.Background(p.card),
+					buttonRadius(6), style.BorderWidth(1), style.BorderColor(p.border), style.Background(p.card),
 					style.Hover(style.Background(p.cardHover), style.BorderColor(p.strong)),
 				).
 				Disabled(a.busy).Tooltip(rec.Path)
@@ -834,7 +834,7 @@ func (a *application) portalRecent(p portalPalette, fill bool) {
 				ui.Text("選択すると、そのまま執筆画面へ移動します").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.Margin(5, 0, 0))
 			})
 			if len(recent) > 0 {
-				clear := ui.ButtonBase().Role(ui.RoleButton).Label("履歴を消去").Style(style.Padding(6, 9), style.Radius(6), style.BorderWidth(1), style.BorderColor(p.border), style.Background(p.card)).Disabled(a.busy).Children(func() { ui.Text("履歴を消去").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted)) })
+				clear := ui.ButtonBase().Role(ui.RoleButton).Label("履歴を消去").Style(style.Padding(6, 9), buttonRadius(6), style.BorderWidth(1), style.BorderColor(p.border), style.Background(p.card)).Disabled(a.busy).Children(func() { ui.Text("履歴を消去").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted)) })
 				clear.OnClick(func() {
 					a.clearHistory()
 				})
@@ -865,7 +865,7 @@ func (a *application) portalFooter(p portalPalette, narrow bool) {
 		for _, item := range []struct{ icon, label string }{{"settings", "設定"}, {"", "ヘルプ"}} {
 			it := item
 			button := ui.ButtonBase().Role(ui.RoleButton).Label(it.label).Style(
-				style.Padding(6, 9), style.Gap(7), style.Align(style.Center), style.Radius(6),
+				style.Padding(6, 9), style.Gap(7), style.Align(style.Center), buttonRadius(6),
 				style.BorderWidth(1), style.BorderColor(p.border), style.Background(p.card), style.MinHeight(36.8),
 				style.Hover(style.Background(p.cardHover), style.BorderColor(p.strong)),
 			)
@@ -993,13 +993,13 @@ func (a *application) setupView() {
 					ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Wrap(true), style.Justify(style.End)).Children(func() {
 						switch s.phase {
 						case "edit":
-							link := ui.ButtonBase().Role(ui.RoleButton).Label("作成済みのライブラリを開く…").Style(style.MinHeight(32), style.Padding(0, 12), style.Radius(6)).Disabled(a.busy).Children(func() {
+							link := ui.ButtonBase().Role(ui.RoleButton).Label("作成済みのライブラリを開く…").Style(style.MinHeight(32), style.Padding(0, 12), buttonRadius(6)).Disabled(a.busy).Children(func() {
 								ui.Text("作成済みのライブラリを開く…").Style(style.FontSize(13), style.TextColor(style.Palette.TextMuted))
 							})
 							link.OnClick(func() {
 								a.openExistingLibraryFromSetup()
 							})
-							migLink := ui.ButtonBase().Role(ui.RoleButton).Label("Tauri 版から引き継ぐ…").Style(style.MinHeight(32), style.Padding(0, 12), style.Radius(6)).Disabled(a.busy).Children(func() {
+							migLink := ui.ButtonBase().Role(ui.RoleButton).Label("Tauri 版から引き継ぐ…").Style(style.MinHeight(32), style.Padding(0, 12), buttonRadius(6)).Disabled(a.busy).Children(func() {
 								ui.Text("Tauri 版から引き継ぐ…").Style(style.FontSize(13), style.TextColor(style.Palette.TextMuted))
 							})
 							migLink.OnClick(func() {
@@ -1090,7 +1090,7 @@ func (a *application) setupRowView(p portalPalette, i int, edit bool, selectedCo
 
 func setupButton(p portalPalette, label string, disabled, primary bool) ui.Element {
 	button := ui.ButtonBase().Role(ui.RoleButton).Label(label).Style(
-		style.MinHeight(32), style.Padding(0, 12), style.Radius(6),
+		style.MinHeight(32), style.Padding(0, 12), buttonRadius(6),
 		style.BorderWidth(1), style.BorderColor(p.strong), style.Align(style.Center),
 	).Disabled(disabled)
 	ink := style.Palette.Text
@@ -1132,7 +1132,7 @@ func (a *application) libraryDialogs() {
 			)
 			ui.Row().Style(style.Padding(10, 14, 10, 14), style.Align(style.Center), style.Background(p.page), style.BorderColor(style.Palette.Border), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 				ui.Text(title).Style(style.Grow(1), style.FontSize(15), style.FontWeight(650)).Role(ui.RoleHeading)
-				panelButton(title+"を閉じる", 28, 28, false).Style(style.Radius(6)).OnClick(func() { openSig.Set(false) }).
+				panelButton(title+"を閉じる", 28, 28, false).Style(buttonRadius(6)).OnClick(func() { openSig.Set(false) }).
 					Children(func() { panelIcon("close", 14, style.Palette.TextMuted) })
 			})
 			ui.ScrollView().Style(style.MinHeight(0), style.Shrink(1)).TrackScroll(a.scrollState("portal:dialog:" + key)).Children(func() {
@@ -1155,7 +1155,7 @@ func (a *application) libraryDialogs() {
 			} {
 				opt := option
 				button := ui.ButtonBase().Role(ui.RoleButton).Label(opt.label).Description(opt.description).Style(
-					style.Width(style.Fill), style.Padding(10, 12), style.Radius(6),
+					style.Width(style.Fill), style.Padding(10, 12), buttonRadius(6),
 					style.BorderWidth(1), style.BorderColor(p.strong), style.Background(p.card), style.Justify(style.Start),
 					style.Hover(style.Background(p.cardHover)),
 				)
@@ -1207,7 +1207,7 @@ func (a *application) libraryDialogs() {
 			ui.Row().Style(style.Gap(8), style.Padding(8, 8, 8, 14), style.Radius(8), style.Background(p.band), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Align(style.Center), style.Shadow(style.BoxShadow{X: 0, Y: 4, Blur: 14, Spread: 0, Color: style.Hex("#000000").Alpha(.18)})).Role(ui.RoleStatus).Label(a.toast).Children(func() {
 				ui.Text(a.toast).Style(style.FontSize(13))
 				if action := a.toastAction; action != nil {
-					ui.ButtonBase().Label(action.label).Disabled(a.toastMotion.leaving).Style(style.Height(24), style.Padding(0, 8), style.Radius(4), style.BorderWidth(1), style.BorderColor(style.Palette.Border)).Children(func() {
+					ui.ButtonBase().Label(action.label).Disabled(a.toastMotion.leaving).Style(style.Height(24), style.Padding(0, 8), buttonRadius(4), style.BorderWidth(1), style.BorderColor(style.Palette.Border)).Children(func() {
 						ui.Text(action.label).Style(style.FontSize(12), style.FontWeight(650)).Role(ui.RoleNone)
 					}).OnClick(func() {
 						if a.toastMotion.leaving {
@@ -1217,7 +1217,7 @@ func (a *application) libraryDialogs() {
 						action.run()
 					})
 				}
-				panelButton("通知を閉じる", 22, 22, a.toastMotion.leaving).Tooltip("").Style(style.Radius(4)).OnClick(func() {
+				panelButton("通知を閉じる", 22, 22, a.toastMotion.leaving).Tooltip("").Style(buttonRadius(4)).OnClick(func() {
 					a.dismissToast()
 				}).
 					Children(func() { panelIcon("close", 12, style.Palette.TextMuted) })

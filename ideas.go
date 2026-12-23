@@ -467,7 +467,7 @@ func (a *application) ideaListControls(disabled bool, querySig *ui.Signal[string
 		}
 		toggle = panelButton("投稿検索を開く", 28, 26, disabled).Key("toggle post search").
 			Label(label).Tooltip(label).AccessSelected(open.Get).Style(
-			s.Radius(radius), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+			buttonRadius(radius), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
 			s.Hover(s.BorderColor(strongBorder)),
 			s.Dynamic(func() s.Attr {
 				if open.Get() {
@@ -850,7 +850,7 @@ func ideaPostBody(body, query string) {
 }
 
 func ideaAction(label string, width float32, disabled bool) ui.Element {
-	return panelButton(label, width, 24, disabled).Style(s.Radius(4)).Children(func() {
+	return panelButton(label, width, 24, disabled).Style(buttonRadius(4)).Children(func() {
 		ui.Text(label).Style(s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.FontSize(10)).Role(ui.RoleNone)
 	})
 }

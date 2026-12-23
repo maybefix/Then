@@ -10,7 +10,7 @@ import (
 
 func galleryButton(text, label string, on bool, fn func()) ui.Element {
 	b := ui.ButtonBase().Label(label).Style(
-		s.Height(30), s.Padding(0, 10), s.Radius(8),
+		s.Height(30), s.Padding(0, 10), buttonRadius(8),
 		s.Align(s.Center), s.Justify(s.Center),
 		s.Hover(s.Background(s.Palette.SurfaceHover)),
 	).OnClick(fn)
@@ -98,7 +98,7 @@ func (a *application) themePickerView() {
 						}{{"‹", "前のテーマ", -1}, {"›", "次のテーマ", 1}} {
 							d := nav.delta
 							ui.ButtonBase().Label(nav.label).Style(
-								s.Width(30), s.Height(30), s.Radius(8),
+								s.Width(30), s.Height(30), buttonRadius(8),
 								s.Align(s.Center), s.Justify(s.Center),
 								s.Hover(s.Background(s.Palette.SurfaceHover)),
 							).OnClick(func() { step(d) }).Children(func() {
@@ -127,7 +127,7 @@ func (a *application) themePickerView() {
 					}
 				})
 				ui.Button("閉じる").Style(
-					s.Height(32), s.Padding(0, 16), s.Radius(8),
+					s.Height(32), s.Padding(0, 16), buttonRadius(8),
 					s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText),
 				).OnClick(a.closeThemePicker)
 			})
@@ -198,7 +198,7 @@ func (a *application) themePickerView() {
 									ui.Text("スタイル").Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.Margin(12, 8, 4, 8))
 								}
 								b := ui.ButtonBase().Label(group.title).Style(
-									s.Height(32), s.Width(s.Fill), s.Radius(8), s.Padding(0, 10),
+									s.Height(32), s.Width(s.Fill), buttonRadius(8), s.Padding(0, 10),
 									s.Align(s.Center), s.Hover(s.Background(s.Palette.SurfaceHover)),
 								)
 								if idx == g.group {
@@ -293,7 +293,7 @@ func (a *application) galleryCard(f galleryFamily, curID string, w, h float32, c
 
 	ui.Column().Key(f.name).Style(s.Width(w), s.Gap(5)).Children(func() {
 		b := ui.ButtonBase().Key(id).Label(label).Role(ui.RoleRadio).AccessSelected(selected).Style(
-			s.Width(s.Fill), s.Height(h), s.Padding(2), s.Radius(11),
+			s.Width(s.Fill), s.Height(h), s.Padding(2), buttonRadius(11),
 			s.BorderWidth(1), s.BorderColor(s.Palette.Border),
 			s.Hover(s.BorderColor(s.Palette.Accent)),
 		)
@@ -328,7 +328,7 @@ func (a *application) galleryCard(f galleryFamily, curID string, w, h float32, c
 					btn := galleryButton(glyph, fmt.Sprintf("%sを%sで試す", f.name, galleryModes[i+1]), id == variantID, func() {
 						choose(variantID)
 					})
-					btn.Style(s.Width(24), s.Height(24), s.Padding(0), s.Radius(6))
+					btn.Style(s.Width(24), s.Height(24), s.Padding(0), buttonRadius(6))
 				}
 			}
 			fav := slices.Contains(a.themeFavorites, f.name)
@@ -337,7 +337,7 @@ func (a *application) galleryCard(f galleryFamily, curID string, w, h float32, c
 				star = "★"
 			}
 			favBtn := ui.ButtonBase().Label(f.name+"のお気に入り").Style(
-				s.Width(24), s.Height(24), s.Radius(6),
+				s.Width(24), s.Height(24), buttonRadius(6),
 				s.Align(s.Center), s.Justify(s.Center),
 				s.Hover(s.Background(s.Palette.SurfaceHover)),
 			).OnClick(func() {
@@ -382,6 +382,9 @@ func paintThemePreview(p *ui.Painter, r ui.Rect, pal writingPalette) {
 			}
 		} else {
 			p.Fill(r, pal.canvasBg, 0)
+			if def.id == "graph-light" {
+				paintGraph(p, r, 6)
+			}
 		}
 
 		topH := max(float32(15), r.H*0.165)
@@ -438,6 +441,9 @@ func paintThemePreview(p *ui.Painter, r ui.Rect, pal writingPalette) {
 				tabFill = s.Hex(pal.acrylic.tint).Alpha(min(1, pal.acrylic.barTint+.22))
 			}
 			tabR := min(float32(4), max(0, def.radiusControl*0.5))
+			if def.squareControls() {
+				tabR = 0
+			}
 			p.Fill(tr, tabFill, tabR)
 			p.Fill(ui.Rect{X: tabX + 5, Y: tr.Y + tabH/2 - 1, W: tabW - 10, H: 2}, edText.Alpha(.72), 1)
 			p.Fill(ui.Rect{X: tabX + 2, Y: tr.Y + tr.H - 1.5, W: tabW - 4, H: 1.5}, edAccent, 0.75)

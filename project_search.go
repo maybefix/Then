@@ -386,7 +386,7 @@ func (a *application) propertySearchResultRow(group projectSearchGroup, disabled
 	colors := panelTheme()
 	button := panelButton("1行 1列", 0, 45, disabled).Key("property").Style(
 		style.Width(style.Fill), style.Direction(style.Vertical), style.Align(style.Stretch),
-		style.Justify(style.Center), style.Gap(4), style.Padding(0, 8, 0, 14), style.Radius(5),
+		style.Justify(style.Center), style.Gap(4), style.Padding(0, 8, 0, 14), buttonRadius(5),
 		style.Hover(style.Background(colors.strong)),
 	).Description(group.propertyExcerpt).Tooltip(group.entry.Path)
 	button.Children(func() {

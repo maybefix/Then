@@ -1049,7 +1049,7 @@ func (a *application) tablePaletteView() {
 							Tooltip(hint).Disabled(c.reason != "").
 							Checked(func() bool { return clamped() == idx }).
 							Style(
-								mygostyle.Width(mygostyle.Fill), mygostyle.Padding(8, 12, 8, 12), mygostyle.Gap(12), mygostyle.Radius(6), mygostyle.Align(mygostyle.Center),
+								mygostyle.Width(mygostyle.Fill), mygostyle.Padding(8, 12, 8, 12), mygostyle.Gap(12), buttonRadius(6), mygostyle.Align(mygostyle.Center),
 								mygostyle.Dynamic(func() mygostyle.Attr {
 									if clamped() == idx {
 										return mygostyle.Background(mygostyle.Palette.Accent.Alpha(.14))

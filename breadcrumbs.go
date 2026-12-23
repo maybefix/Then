@@ -216,7 +216,7 @@ func (a *application) breadcrumbs(captionWidth float32, belowTabs bool) {
 		if scope != nil && scope.LibraryRoot != "" && !samePath(scope.LibraryRoot, scope.Path) {
 			name := cmpOr(a.libraryDisplayName, filepath.Base(scope.LibraryRoot))
 			ui.ButtonBase().Key("library").Label(name).Tooltip("ライブラリ「"+name+"」へ戻る").Disabled(a.busy).Style(
-				s.Height(26), s.Padding(0, 6), s.Gap(5), s.MaxWidth(152), s.MinWidth(0), s.Radius(5),
+				s.Height(26), s.Padding(0, 6), s.Gap(5), s.MaxWidth(152), s.MinWidth(0), buttonRadius(5),
 				s.TextColor(s.Palette.TextMuted), s.Opacity(.68),
 				s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text), s.Opacity(1)),
 				s.Focused(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text), s.Opacity(1)),
@@ -294,7 +294,7 @@ func (a *application) breadcrumbPopover(name, label, icon, key string, width flo
 			a.bumpTopbar()
 		}
 	})
-	btnAttrs := []s.Attr{s.Height(26), s.MaxWidth(150), s.MinWidth(24), s.Shrink(1), s.Padding(0, 7), s.Gap(6), s.Radius(5), s.TextColor(s.Palette.TextMuted)}
+	btnAttrs := []s.Attr{s.Height(26), s.MaxWidth(150), s.MinWidth(24), s.Shrink(1), s.Padding(0, 7), s.Gap(6), buttonRadius(5), s.TextColor(s.Palette.TextMuted)}
 	if showing {
 		btnAttrs = append(btnAttrs, s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text))
 	} else {
@@ -319,7 +319,7 @@ func (a *application) breadcrumbPopover(name, label, icon, key string, width flo
 		popup.Key("breadcrumb-popup:"+key).Style(
 			s.Width(width),
 			s.MaxHeight(func() s.Length { return s.Px(max(0, c.Size().Get().Height-52)) }),
-			s.Padding(5), s.Gap(4), s.Radius(8),
+			s.Padding(5), s.Gap(4), buttonRadius(8),
 			s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
 			s.Shadow(s.BoxShadow{Y: 8, Blur: 22, Color: s.Hex("#000000").Alpha(.22)}),
 		)
@@ -331,7 +331,7 @@ func (a *application) breadcrumbPopover(name, label, icon, key string, width flo
 
 func (a *application) breadcrumbRow(label, icon string, indent float32, action func()) ui.Element {
 	button := ui.ButtonBase().Label(label).Role(ui.RoleButton).Style(
-		s.Height(28), s.Width(s.Fill), s.Padding(0, 8, 0, 8+indent), s.Gap(6), s.Radius(4), s.Justify(s.Start),
+		s.Height(28), s.Width(s.Fill), s.Padding(0, 8, 0, 8+indent), s.Gap(6), buttonRadius(4), s.Justify(s.Start),
 		s.Hover(s.Background(s.Palette.SurfaceHover)),
 		s.Focused(s.Background(s.Palette.SurfaceHover)),
 	)
@@ -417,7 +417,7 @@ func (a *application) workspaceRecordRow(record workspaceRecord, icon string) {
 	}
 	// Then's workspaceRecordButton: the name over its path, 現在 at the end.
 	button := ui.ButtonBase().Key(record.Path).Label(label).Description(record.Path).Role(ui.RoleButton).Style(
-		s.MinHeight(28), s.Width(s.Fill), s.Padding(4, 8, 4, 8), s.Gap(6), s.Radius(4),
+		s.MinHeight(28), s.Width(s.Fill), s.Padding(4, 8, 4, 8), s.Gap(6), buttonRadius(4),
 		s.Justify(s.Start), s.Align(s.Center),
 		s.Hover(s.Background(s.Palette.SurfaceHover)),
 		s.Focused(s.Background(s.Palette.SurfaceHover)),
@@ -457,7 +457,7 @@ func (a *application) workspaceRows(entries []document.ProjectEntry, depth int, 
 			toggle := panelButton(label, 22, 28, len(entry.Children) == 0).
 				Expanded(b.expanded[entry.Path]).
 				Style(
-					s.Radius(4), s.TextColor(s.Palette.TextMuted),
+					buttonRadius(4), s.TextColor(s.Palette.TextMuted),
 					s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)),
 					s.Pressed(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)),
 					s.Disabled(s.Opacity(.35)),
@@ -528,7 +528,7 @@ func (a *application) folderBreadcrumb(anchor string) {
 			ui.Row().Style(s.Height(28), s.Gap(5), s.Align(s.Center)).Children(func() {
 				parent := filepath.Dir(path)
 				backBtn := panelButton(filepath.Base(parent)+" に戻る", 25, 26, false).Style(
-					s.Radius(4), s.TextColor(s.Palette.TextMuted),
+					buttonRadius(4), s.TextColor(s.Palette.TextMuted),
 					s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)),
 					s.Pressed(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)),
 				)

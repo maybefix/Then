@@ -116,7 +116,7 @@ func (a *application) connectionSection(title string, rows []document.Backlink, 
 				ink = panelTheme().faint
 			}
 			button := panelButton(row.File.Name, 0, 43, disabled).Key(row.File.Path).
-				Style(style.Width(style.Fill), style.Padding(0, 7), style.Justify(style.Start), style.Gap(7), style.Radius(5), style.Hover(style.Background(panelTheme().strong))).
+				Style(style.Width(style.Fill), style.Padding(0, 7), style.Justify(style.Start), style.Gap(7), buttonRadius(5), style.Hover(style.Background(panelTheme().strong))).
 				Description(summary).Tooltip(row.File.Relative)
 			button.Children(func() {
 				panelIcon("file", 14, ink)
@@ -423,7 +423,7 @@ func (a *application) sceneMaterialsView(tab *manuscriptTab, disabled bool) {
 			candidates := index.Candidates(item.link)
 			ui.Row().Key(at).Style(style.Gap(4), style.Height(27), style.Align(style.Center)).Children(func() {
 				btnStyle := []style.Attr{
-					style.Grow(1), style.MinWidth(0), style.Padding(0, 5), style.Gap(6), style.Justify(style.Start), style.Radius(5),
+					style.Grow(1), style.MinWidth(0), style.Padding(0, 5), style.Gap(6), style.Justify(style.Start), buttonRadius(5),
 				}
 				if len(candidates) > 0 {
 					btnStyle = append(btnStyle, style.Hover(style.Background(colors.strong)))
@@ -518,7 +518,7 @@ func (a *application) materialPickerView(tab *manuscriptTab, notes []document.Li
 				ui.Column().Children(func() {
 					for i, note := range shown {
 						btnStyle := []style.Attr{
-							style.Width(style.Fill), style.Justify(style.Start), style.Padding(0, 5), style.Gap(5), style.Radius(4),
+							style.Width(style.Fill), style.Justify(style.Start), style.Padding(0, 5), style.Gap(5), buttonRadius(4),
 							style.Hover(style.Background(colors.strong)),
 						}
 						if i == act {
@@ -619,7 +619,7 @@ func (a *application) materialLinkDialog() {
 func (a *application) materialDestinationButton(label, detail string, activate func()) ui.Element {
 	colors := panelTheme()
 	button := panelButton(label, 0, 32, false).
-		Style(style.Width(style.Fill), style.Padding(0, 7), style.Justify(style.Start), style.Radius(5), style.BorderWidth(1), style.BorderColor(colors.border), style.Hover(style.Background(colors.strong))).
+		Style(style.Width(style.Fill), style.Padding(0, 7), style.Justify(style.Start), buttonRadius(5), style.BorderWidth(1), style.BorderColor(colors.border), style.Hover(style.Background(colors.strong))).
 		Description(detail)
 	button.Children(func() {
 		ui.Text(label).Style(style.FontSize(12), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0)).Role(ui.RoleNone)

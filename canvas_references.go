@@ -327,7 +327,7 @@ func (a *application) canvasInsertButton(pal canvasColors, detached, disabled bo
 	}
 	allItems := a.canvasInsertItems(detached, "")
 	btnDisabled := disabled || board == nil || len(allItems) == 0
-	btnAttrs := []s.Attr{s.Width(34), s.Height(42), s.NoShrink(true), s.Radius(4)}
+	btnAttrs := []s.Attr{s.Width(34), s.Height(42), s.NoShrink(true), buttonRadius(4)}
 	switch {
 	case v.refMenu && !btnDisabled:
 		btnAttrs = append(btnAttrs,
@@ -361,7 +361,7 @@ func (a *application) canvasInsertButton(pal canvasColors, detached, disabled bo
 		pop.Key("canvas ref popover").Label(label).Role(ui.RoleDialog).Style(
 			s.Width(320), s.Padding(12), s.Gap(8),
 			s.Background(pal.inspectorBg), s.BorderWidth(1), s.BorderColor(pal.toolbarBorder),
-			s.Radius(4), s.Shadow(s.BoxShadow{X: 0, Y: 18, Blur: 42, Spread: 0, Color: pal.shadow}),
+			buttonRadius(4), s.Shadow(s.BoxShadow{X: 0, Y: 18, Blur: 42, Spread: 0, Color: pal.shadow}),
 		)
 		ui.Text(label).Style(s.FontSize(13), s.FontWeight(720), s.TextColor(pal.text)).Role(ui.RoleHeading)
 		querySig := bindField(&v.refQuery)
@@ -378,7 +378,7 @@ func (a *application) canvasInsertButton(pal canvasColors, detached, disabled bo
 					for _, item := range filtered[:limit] {
 						row := ui.ButtonBase().Key("insert:"+item.key).Label(item.name).Tooltip(item.path).Style(
 							s.Width(s.Fill), s.Padding(8), s.Gap(8), s.Align(s.Center), s.Justify(s.Start),
-							s.Radius(4), s.BorderWidth(1), s.BorderColor(s.Transparent),
+							buttonRadius(4), s.BorderWidth(1), s.BorderColor(s.Transparent),
 							s.Hover(s.BorderColor(pal.toolbarBorder), s.Background(pal.controlHover)),
 						)
 						row.OnClick(func() {
@@ -740,7 +740,7 @@ func (a *application) canvasTransferModal(pal canvasColors,
 	selectField := func(label, current string, menu func(*ui.Menu)) {
 		ui.Column().Key("transfer:"+label).Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
 			ui.Text(label).Style(s.FontSize(12), s.TextColor(pal.textSecondary))
-			ui.ButtonBase().Key("select:"+label).Label(label).Tooltip(current).Style(s.Width(s.Fill), s.Height(36), s.Padding(0, 10), s.Justify(s.SpaceBetween), s.Align(s.Center), s.BorderWidth(1), s.BorderColor(pal.toolbarBorder), s.Radius(4), s.Background(pal.titleBg)).
+			ui.ButtonBase().Key("select:"+label).Label(label).Tooltip(current).Style(s.Width(s.Fill), s.Height(36), s.Padding(0, 10), s.Justify(s.SpaceBetween), s.Align(s.Center), s.BorderWidth(1), s.BorderColor(pal.toolbarBorder), buttonRadius(4), s.Background(pal.titleBg)).
 				PopoverMenuButton(menu).Children(func() {
 				ui.Text(current).Style(s.FontSize(13), s.TextColor(pal.text), s.SingleLine(true), s.Ellipsis("…"), s.Grow(1), s.MinWidth(0)).Role(ui.RoleNone)
 				ui.Icon(canvasGlyphs["chevronDown"]).Style(s.Width(14), s.Height(14), s.TextColor(pal.textSecondary))

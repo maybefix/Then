@@ -84,7 +84,7 @@ func (a *application) helpDialog() {
 		ui.Row().Style(s.Height(46), s.Padding(0, 14, 0, 14), s.Align(s.Center), s.Background(colors.page), s.BorderColor(s.Palette.
 			Border), s.BorderWidth(0, 0, 1, 0)).Children(func() {
 			ui.Text("基本の操作").Style(s.Grow(1), s.FontSize(15), s.FontWeight(650)).Role(ui.RoleHeading)
-			closeButton := panelButton("閉じる", 28, 28, false).Style(s.Radius(6)).AutoFocus()
+			closeButton := panelButton("閉じる", 28, 28, false).Style(buttonRadius(6)).AutoFocus()
 			closeButton.Children(func() { panelIcon("close", 14, s.Palette.TextMuted) })
 			closeButton.OnClick(func() {
 				openSig.Set(false)

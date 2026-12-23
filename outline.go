@@ -172,7 +172,7 @@ func (a *application) outlineView(tab *manuscriptTab, closeButton ui.Element, di
 								disclosureInk = colors.accentStrong
 							}
 							disclosure := panelButton(label, 34, 25, disabled).Key("disclosure").
-								Style(s.Position(s.Absolute), s.Left(indent-30), s.Top(0), s.ZIndex(1), s.Radius(4), s.Hover(s.Background(colors.strong))).
+								Style(s.Position(s.Absolute), s.Left(indent-30), s.Top(0), s.ZIndex(1), buttonRadius(4), s.Hover(s.Background(colors.strong))).
 								TabStop(false).Expanded(!collapsed)
 							disclosure.Children(func() { panelIcon(icon, 14, disclosureInk) }).OnClick(toggle)
 						}

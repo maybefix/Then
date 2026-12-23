@@ -499,7 +499,7 @@ func (a *application) promptDialog() {
 		)
 		ui.Row().Style(style.Padding(10, 14, 10, 14), style.Align(style.Center), style.Background(colors.page), style.BorderColor(style.Palette.Border), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 			ui.Text(p.title).Style(style.Grow(1), style.FontSize(15), style.FontWeight(650)).Role(ui.RoleHeading)
-			closeButton := panelButton("閉じる", 28, 28, false).Style(style.Radius(6))
+			closeButton := panelButton("閉じる", 28, 28, false).Style(buttonRadius(6))
 			closeButton.Children(func() { panelIcon("close", 14, style.Palette.TextMuted) })
 			closeButton.OnClick(func() { finish("") })
 		})

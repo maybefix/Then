@@ -20,7 +20,7 @@ func (a *application) filePanelScope(disabled bool) {
 		Label(filePanelScopeLabel+"："+title).Tooltip(filePanelScopeLabel+"："+title).
 		Style(
 			s.Height(27), s.MinWidth(0), s.Shrink(1), s.Padding(0, 5), s.Gap(5),
-			s.Align(s.Center), s.Justify(s.Start), s.Radius(4),
+			s.Align(s.Center), s.Justify(s.Start), buttonRadius(4),
 			styleHoverPressed(s.Background(colors.strong)),
 		).FocusRingOffset(-2).Disabled(disabled).KeepFocus()
 	button.Children(func() {
@@ -47,7 +47,7 @@ func (a *application) fileTreeView(tab *manuscriptTab, disabled bool) {
 	if project == nil {
 		ui.Row().Style(s.Height(30), s.NoShrink(true), s.Padding(0, 9), s.Gap(8), s.Align(s.Center)).Children(func() {
 			ui.Text("フォルダー未選択").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…"))
-			panelButton("フォルダーを開く", 98, 24, disabled).Style(s.Radius(4)).Children(func() {
+			panelButton("フォルダーを開く", 98, 24, disabled).Style(buttonRadius(4)).Children(func() {
 				ui.Text("フォルダーを開く").Style(s.FontSize(11), s.TextColor(colors.secondary), s.SingleLine(true)).Role(ui.RoleNone)
 			}).OnClick(a.openProject)
 		})
@@ -153,7 +153,7 @@ func (a *application) projectTreeSection(path, title, icon string, entries []tre
 				ui.ButtonBase().Key("create materials folder").Role(ui.RoleButton).Label("素材フォルダーを作る").
 					Disabled(disabled).FocusRingOffset(-2).
 					Style(
-						s.Height(20), s.NoShrink(true), s.Padding(0, 7), s.Radius(4),
+						s.Height(20), s.NoShrink(true), s.Padding(0, 7), buttonRadius(4),
 						s.BorderWidth(1), s.BorderColor(s.Palette.Border),
 						s.Align(s.Center), s.Justify(s.Center),
 						styleHoverPressed(s.Background(colors.strong)),
@@ -193,7 +193,7 @@ func (a *application) fileTreeToolbar(project *document.Project, libraryRoot, di
 	ui.Row().Style(s.Height(30), s.NoShrink(true), s.Padding(0, 9), s.Gap(6), s.Align(s.Center)).Children(func() {
 		if project.LibraryRoot != "" && !libraryRoot {
 			label := "ライブラリ「" + a.libraryDisplayName + "」へ戻る"
-			ui.ButtonBase().Label(label).Tooltip(label).Style(s.Grow(1), s.MinWidth(0), s.Height(24), s.Radius(4), s.Gap(4), s.Padding(0, 4), s.Align(s.Center), s.Justify(s.Start)).Disabled(disabled).
+			ui.ButtonBase().Label(label).Tooltip(label).Style(s.Grow(1), s.MinWidth(0), s.Height(24), buttonRadius(4), s.Gap(4), s.Padding(0, 4), s.Align(s.Center), s.Justify(s.Start)).Disabled(disabled).
 				Children(func() {
 					panelIcon("chevron-left", 12, colors.faint)
 					ui.Text(a.libraryDisplayName).Style(s.FontSize(11), s.TextColor(colors.secondary), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0)).Role(ui.RoleNone)
@@ -203,7 +203,7 @@ func (a *application) fileTreeToolbar(project *document.Project, libraryRoot, di
 		}
 		panelIconButton("folder", "フォルダーを開く", 24, 24, 4, disabled, false).OnClick(a.openProject)
 		label := treeProgressLabels[a.treeFilter]
-		panelButton("進捗で絞り込む："+label, 106, 24, disabled).Style(s.Radius(4), s.Gap(4)).Children(func() {
+		panelButton("進捗で絞り込む："+label, 106, 24, disabled).Style(buttonRadius(4), s.Gap(4)).Children(func() {
 			ui.Text(label).Style(s.FontSize(11), s.TextColor(colors.secondary), s.SingleLine(true)).Role(ui.RoleNone)
 			panelIcon("chevron-down", 12, s.Palette.TextMuted)
 		}).PopoverMenuButton(func(m *ui.Menu) {
@@ -262,7 +262,7 @@ func (a *application) treeStatusMark(data treeRow, disabled, inverted bool) {
 		return
 	}
 	label := "進捗: " + treeProgressLabels[status]
-	attrs := []s.Attr{s.Width(24), s.Height(s.Fill), s.NoShrink(true), s.Radius(4), s.Align(s.Center), s.Justify(s.Center)}
+	attrs := []s.Attr{s.Width(24), s.Height(s.Fill), s.NoShrink(true), buttonRadius(4), s.Align(s.Center), s.Justify(s.Center)}
 	if !disabled {
 		attrs = append(attrs, s.Hover(s.Background(s.Palette.SurfaceHover)))
 	}
@@ -398,7 +398,7 @@ func (a *application) projectTreeRows(entries []treeRow, depth int, tab *manuscr
 				}
 				if !data.reference {
 					menu := panelButton(entry.Name+fileTreeRowMenu, 24, 24, disabled).
-						Style(s.Radius(4), s.Align(s.Center), s.Justify(s.Center), s.Hover(s.Background(func() s.Color {
+						Style(buttonRadius(4), s.Align(s.Center), s.Justify(s.Center), s.Hover(s.Background(func() s.Color {
 							if inverted {
 								return onRow.Alpha(.2)
 							}

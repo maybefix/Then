@@ -18,6 +18,9 @@ var textFilters = []mygo.FileFilter{
 
 func (a *application) selectTab(tab *manuscriptTab) {
 	if a.active != nil && a.active != tab {
+		if a.palette.def.id == "graph-light" {
+			a.sheetMotion = a.motionStart()
+		}
 		a.active.editor.UnmarkText()
 		a.rememberTabPosition(a.active)
 	}

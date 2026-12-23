@@ -32,7 +32,7 @@ func (a *application) paperToolbar(ed *editor.Editor) {
 	set := func(v float64) { zoom.Set(max(10, min(300, math.Floor(v)))); ed.Focus() }
 	radius := a.palette.def.radiusBtn
 	button := func(tip, label string, icon *ui.SVG, width float32, toggle *ui.Signal[bool], active bool, fn func()) {
-		b := panelButton(tip, width, 24, false).Key(tip).Style(s.Radius(radius), s.Direction(s.Horizontal), s.Align(s.Center), s.Justify(s.Center), s.Gap(4), s.TextColor(s.Palette.TextMuted), styleHoverPressed(s.Background(s.Palette.Text.Alpha(.07)), s.TextColor(s.Palette.Text)))
+		b := panelButton(tip, width, 24, false).Key(tip).Style(buttonRadius(radius), s.Direction(s.Horizontal), s.Align(s.Center), s.Justify(s.Center), s.Gap(4), s.TextColor(s.Palette.TextMuted), styleHoverPressed(s.Background(s.Palette.Text.Alpha(.07)), s.TextColor(s.Palette.Text)))
 		if toggle != nil {
 			b.Role(ui.RoleCheckBox).Checked(active)
 		}

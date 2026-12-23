@@ -528,7 +528,7 @@ func (a *application) manuscriptOrderRow(pal canvasColors, index int, id string)
 		ink, faint = pal.textSecondary.Alpha(.55), pal.textSecondary.Alpha(.55)
 	}
 	icon := func(label string, size float32, draw func(p *ui.Painter, r ui.Rect, ink s.Color)) ui.Element {
-		b := ui.ButtonBase().Key(label).Label(label).Style(s.Width(size), s.Height(size), s.NoShrink(true), s.Radius(4))
+		b := ui.ButtonBase().Key(label).Label(label).Style(s.Width(size), s.Height(size), s.NoShrink(true), buttonRadius(4))
 		hovered := false
 		b.OnHover(func(in bool) {
 			hovered = in
@@ -578,7 +578,7 @@ func (a *application) manuscriptOrderRow(pal canvasColors, index int, id string)
 		}).Tooltip(action).OnClick(func() { m.excluded[id] = !m.excluded[id]; a.bumpScreen() })
 		ui.Column().Key("move").Style(s.Gap(2), s.NoShrink(true)).Children(func() {
 			chevron := func(label, glyph string, disabled bool, target func() string) {
-				attrs := []s.Attr{s.Width(22), s.Height(22), s.Radius(4), s.TextColor(pal.textSecondary)}
+				attrs := []s.Attr{s.Width(22), s.Height(22), buttonRadius(4), s.TextColor(pal.textSecondary)}
 				if !disabled {
 					attrs = append(attrs, s.Hover(s.TextColor(pal.text)))
 				} else {

@@ -1120,7 +1120,7 @@ func (a *application) fileDialogs() {
 		)
 		ui.Row().Style(s.Padding(10, 14, 10, 14), s.Align(s.Center), s.Background(p.page), s.BorderColor(s.Palette.Border), s.BorderWidth(0, 0, 1, 0)).Children(func() {
 			ui.Text(title).Style(s.Grow(1), s.FontSize(15), s.FontWeight(650)).Role(ui.RoleHeading)
-			panelButton("閉じる", 28, 28, false).Style(s.Radius(6)).OnClick(func() { openSig.Set(false) }).
+			panelButton("閉じる", 28, 28, false).Style(buttonRadius(6)).OnClick(func() { openSig.Set(false) }).
 				Children(func() { panelIcon("close", 14, s.Palette.TextMuted) })
 		})
 		ui.ScrollView().Style(s.MinHeight(0), s.Shrink(1)).TrackScroll(a.scrollState("modal:fileops:" + d.kind)).Children(func() {

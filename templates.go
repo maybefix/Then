@@ -184,7 +184,7 @@ func (a *application) templateDialogView() {
 		ui.Row().Style(s.Padding(10, 14, 10, 14), s.Align(s.Center), s.Background(p.page), s.BorderColor(s.Palette.
 			Border), s.BorderWidth(0, 0, 1, 0)).Children(func() {
 			ui.Text(title).Style(s.Grow(1), s.FontSize(15), s.FontWeight(650)).Role(ui.RoleHeading)
-			closeButton := panelButton("閉じる", 28, 28, false).Style(s.Radius(6))
+			closeButton := panelButton("閉じる", 28, 28, false).Style(buttonRadius(6))
 			closeButton.Children(func() { panelIcon("close", 14, s.Palette.TextMuted) })
 			closeButton.OnClick(a.closeTemplateDialog)
 		})

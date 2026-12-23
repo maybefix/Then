@@ -310,7 +310,7 @@ func (a *application) propertiesPanelView(disabled bool) {
 					}
 					item := ui.ButtonBase().Key("set:"+choice.set.ID).Role(ui.RoleMenuItem).Label(choice.set.Name).
 						Style(
-							s.Direction(s.Horizontal), s.Gap(12), s.Padding(6, 9), s.Radius(4), s.Width(s.Fill),
+							s.Direction(s.Horizontal), s.Gap(12), s.Padding(6, 9), buttonRadius(4), s.Width(s.Fill),
 							s.Hover(s.Background(colors.sidebar)), s.Focused(s.Background(colors.sidebar)),
 						).Disabled(choice.missing == 0)
 					set := choice.set
@@ -378,7 +378,7 @@ func propertiesActionButton(icon, label string, disabled, active bool) ui.Elemen
 // Tauri's "+" and "×".
 func propertiesTextButton(face, label string, disabled bool) ui.Element {
 	colors := panelTheme()
-	btnStyle := []s.Attr{s.Radius(5)}
+	btnStyle := []s.Attr{buttonRadius(5)}
 	if disabled {
 		btnStyle = append(btnStyle, s.TextColor(colors.secondary.Alpha(.35)))
 	} else {
@@ -392,7 +392,7 @@ func propertiesTextButton(face, label string, disabled bool) ui.Element {
 
 func propertiesLink(label string, disabled bool) ui.Element {
 	return ui.ButtonBase().Key(label).Role(ui.RoleButton).Label(label).
-		Style(s.Padding(0, 4), s.Radius(4), s.NoShrink(true), s.Hover(s.Background(panelTheme().strong))).
+		Style(s.Padding(0, 4), buttonRadius(4), s.NoShrink(true), s.Hover(s.Background(panelTheme().strong))).
 		Disabled(disabled).Children(func() {
 		ui.Text(label).Style(s.FontSize(12), s.TextColor(s.Palette.Accent), s.SingleLine(true)).Role(ui.RoleNone)
 	})
@@ -505,7 +505,7 @@ func (a *application) propertiesFormView(tab *manuscriptTab, metadata string, di
 
 	addHovered := ui.NewSignal(false)
 	add := ui.ButtonBase().Key("add property").Role(ui.RoleButton).Label("プロパティを追加").
-		Style(s.Direction(s.Horizontal), s.Gap(8), s.Padding(4, 8, 4, 7), s.Radius(5), s.AlignSelf(s.Start), s.Margin(4, 0, 0), s.TextColor(s.Palette.TextMuted), s.Hover(s.Background(panelTheme().strong), s.TextColor(s.Palette.Text))).
+		Style(s.Direction(s.Horizontal), s.Gap(8), s.Padding(4, 8, 4, 7), buttonRadius(5), s.AlignSelf(s.Start), s.Margin(4, 0, 0), s.TextColor(s.Palette.TextMuted), s.Hover(s.Background(panelTheme().strong), s.TextColor(s.Palette.Text))).
 		Disabled(disabled).OnHover(func(in bool) { addHovered.Set(in) })
 	add.Children(func() {
 		ui.Dynamic(func() {
@@ -557,14 +557,14 @@ func (a *application) propertyRowView(tab *manuscriptTab, metadata string, row p
 				ui.PopoverBase(typeButton, typeOpenSig, func(popup ui.Element) {
 					popup.Key("type menu").Style(
 						s.MinWidth(170), s.Padding(4),
-						s.Background(colors.strong), s.BorderWidth(1), s.BorderColor(colors.border), s.Radius(7),
+						s.Background(colors.strong), s.BorderWidth(1), s.BorderColor(colors.border), buttonRadius(7),
 						s.Shadow(s.BoxShadow{Y: 10, Blur: 28, Color: s.Hex("#000000").Alpha(.35)}),
 					).Role(ui.RoleMenu)
 					for _, entry := range properties.Types {
 						to := entry.Type
 						item := ui.ButtonBase().Key(to).Role(ui.RoleMenuItemRadio).Label(entry.Label).Checked(to == row.Type).
 							Style(
-								s.Direction(s.Horizontal), s.Gap(10), s.Padding(6, 9), s.Radius(4), s.Width(s.Fill),
+								s.Direction(s.Horizontal), s.Gap(10), s.Padding(6, 9), buttonRadius(4), s.Width(s.Fill),
 								s.TextColor(colors.secondary),
 								s.Hover(s.Background(colors.sidebar), s.TextColor(s.Palette.Text)),
 								s.Focused(s.Background(colors.sidebar), s.TextColor(s.Palette.Text)),
@@ -789,7 +789,7 @@ func (a *application) propertyChips(tab *manuscriptTab, row properties.Row, type
 		for i, item := range items {
 			ui.Row().Key(fmt.Sprint(i, item)).Style(s.Gap(2), s.Padding(1, 3, 1, 8), s.Radius(4), s.Background(colors.sidebar), s.Align(s.Center), s.MaxWidth(s.Percent(100))).Children(func() {
 				chip := ui.ButtonBase().Key("search").Role(ui.RoleButton).Label(item).Tooltip(properties.SearchQuery(row.Key, item)).
-					Style(s.MinWidth(0), s.Radius(3)).Disabled(disabled)
+					Style(s.MinWidth(0), buttonRadius(3)).Disabled(disabled)
 				chip.Children(func() {
 					ui.Text(item).Style(s.FontSize(12.5), s.TextColor(s.Palette.Text), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0)).Role(ui.RoleNone)
 				}).OnClick(func() {
@@ -803,7 +803,7 @@ func (a *application) propertyChips(tab *manuscriptTab, row properties.Row, type
 					a.bumpPanels()
 				})
 				remove := ui.ButtonBase().Key("remove").Role(ui.RoleButton).Label(item+"を削除").
-					Style(s.Padding(0, 3), s.Radius(3), s.TextColor(s.Palette.TextMuted), s.Hover(s.TextColor(s.Palette.Text))).Disabled(disabled)
+					Style(s.Padding(0, 3), buttonRadius(3), s.TextColor(s.Palette.TextMuted), s.Hover(s.TextColor(s.Palette.Text))).Disabled(disabled)
 				remove.Children(func() {
 					ui.Text("×").Style(s.FontSize(12.5)).Role(ui.RoleNone)
 				}).OnClick(func() {

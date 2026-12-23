@@ -331,7 +331,7 @@ func (a *application) panelSearchView(tab *manuscriptTab, disabled, scrollResult
 					{"//", "コメントを含む", &a.searchOptions.IncludeComments},
 				} {
 					option := option
-					attrs := []style.Attr{style.Radius(4)}
+					attrs := []style.Attr{buttonRadius(4)}
 					if *option.active {
 						attrs = append(attrs,
 							style.Background(t.Accent.Alpha(.18).Over(colors.strong)),
@@ -472,7 +472,7 @@ func (a *application) panelSearchView(tab *manuscriptTab, disabled, scrollResult
 					label, unavailable, replace = "プロパティの条件を含む検索では置換できません", true, nil
 				}
 				action := findButton(label, label, 0, 25, 11, disabled || unavailable, false, false).
-					Style(style.Width(style.Fill), style.Radius(5), style.Background(colors.strong), style.BorderWidth(1), style.BorderColor(style.Palette.Border))
+					Style(style.Width(style.Fill), buttonRadius(5), style.Background(colors.strong), style.BorderWidth(1), style.BorderColor(style.Palette.Border))
 				if replace != nil {
 					action.OnClick(replace)
 				}
@@ -619,7 +619,7 @@ func searchResultRow(snapshot ui.TextSnapshot, match document.Match, outline *ma
 	item := ui.ButtonBase().Label(label).Style(
 		style.Width(style.Fill), style.Height(48), style.NoShrink(true),
 		style.Padding(0, 8, 0, 14), style.Direction(style.Vertical), style.Gap(4),
-		style.Align(style.Stretch), style.Justify(style.Center), style.Radius(5),
+		style.Align(style.Stretch), style.Justify(style.Center), buttonRadius(5),
 		style.Hover(style.Background(style.Hex("#ffffff").Alpha(.035))),
 	).FocusRingOffset(-2).Disabled(disabled)
 	if path != "" {

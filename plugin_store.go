@@ -52,7 +52,7 @@ func storeButton(label, caption string, primary bool, run func()) {
 	if primary {
 		ink, bg, border = s.Palette.AccentText, s.Palette.Accent, s.Palette.Accent
 	}
-	ui.ButtonBase().Key(label).Role(ui.RoleButton).Label(label).Style(s.Height(30), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center), s.Padding(0, 11), s.Background(bg), s.BorderColor(border), s.BorderWidth(1), s.Radius(7), s.Hover(s.BorderColor(s.Palette.TextMuted))).OnClick(run).Children(func() {
+	ui.ButtonBase().Key(label).Role(ui.RoleButton).Label(label).Style(s.Height(30), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center), s.Padding(0, 11), s.Background(bg), s.BorderColor(border), s.BorderWidth(1), buttonRadius(7), s.Hover(s.BorderColor(s.Palette.TextMuted))).OnClick(run).Children(func() {
 		ui.Text(caption).Style(s.FontSize(12), s.FontWeight(600), s.TextColor(ink), s.SingleLine(true)).Role(ui.RoleNone)
 	})
 }
@@ -71,7 +71,7 @@ func (a *application) pluginManagerModal() {
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Padding(15, 20), s.Gap(8), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 				ui.Text("プラグインストア").Role(ui.RoleHeading).Style(s.FontSize(18), s.FontWeight(700), s.Grow(1))
-				ui.ButtonBase().Role(ui.RoleButton).Label("閉じる").Style(s.Width(28), s.Height(28), s.Align(s.Center), s.Justify(s.Center), s.Radius(6), s.Hover(s.Background(s.Palette.SurfaceHover))).OnClick(func() { open.Set(false) }).Children(func() { ui.Text("×").Style(s.FontSize(18)).Role(ui.RoleNone) })
+				ui.ButtonBase().Role(ui.RoleButton).Label("閉じる").Style(s.Width(28), s.Height(28), s.Align(s.Center), s.Justify(s.Center), buttonRadius(6), s.Hover(s.Background(s.Palette.SurfaceHover))).OnClick(func() { open.Set(false) }).Children(func() { ui.Text("×").Style(s.FontSize(18)).Role(ui.RoleNone) })
 			})
 			ui.Dynamic(func() {
 				st.revision.Get()

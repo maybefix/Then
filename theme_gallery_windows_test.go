@@ -99,8 +99,8 @@ func TestGlassGallery(t *testing.T) {
 
 func TestGlassGalleryFamilies(t *testing.T) {
 	fams := families()
-	if len(fams) != 48 {
-		t.Fatalf("families = %d, want 48", len(fams))
+	if len(fams) != 49 {
+		t.Fatalf("families = %d, want 49", len(fams))
 	}
 	for _, f := range fams {
 		covered := false

@@ -162,7 +162,7 @@ func homeDate(now, modified time.Time, includeYear bool) string {
 
 func homeButton(label string, height, size float32, disabled bool) ui.Element {
 	button := ui.ButtonBase().Label(label).Style(
-		style.Height(height), style.Padding(0, 10), style.Radius(6), style.MinWidth(0),
+		style.Height(height), style.Padding(0, 10), buttonRadius(6), style.MinWidth(0),
 		style.Hover(style.Background(style.Palette.SurfaceHover)),
 		style.Focused(style.Background(style.Palette.SurfaceHover)),
 	).Disabled(disabled)

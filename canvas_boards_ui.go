@@ -23,7 +23,7 @@ func (a *application) canvasBoardTitle(pal canvasColors, disabled bool) {
 	if board != nil {
 		name = board.Name
 	}
-	title := ui.ButtonBase().Key("board title").Label("ボードを切り替え").Tooltip(name).Style(s.Grow(1), s.MinWidth(0), s.Height(34), s.Padding(0, 10), s.Justify(s.Start), s.BorderWidth(1), s.BorderColor(pal.toolbarBorder), s.Radius(4), s.Background(pal.titleBg)).
+	title := ui.ButtonBase().Key("board title").Label("ボードを切り替え").Tooltip(name).Style(s.Grow(1), s.MinWidth(0), s.Height(34), s.Padding(0, 10), s.Justify(s.Start), s.BorderWidth(1), s.BorderColor(pal.toolbarBorder), buttonRadius(4), s.Background(pal.titleBg)).
 		Disabled(disabled || len(a.home.boards) == 0).Expanded(v.boardMenu)
 	title.Children(func() {
 		ui.Text(name).Style(s.FontSize(12), s.TextColor(pal.text), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0)).Role(ui.RoleNone)
@@ -56,7 +56,7 @@ func (a *application) canvasBoardTitle(pal canvasColors, disabled bool) {
 
 func (a *application) canvasBoardMenuItem(pal canvasColors, boards []document.CanvasBoardInfo, index int, item document.CanvasBoardInfo, active, canTransfer bool) {
 	v := &a.home.view
-	rowAttrs := []s.Attr{s.Width(s.Fill), s.Height(32), s.Gap(2), s.Align(s.Center), s.Radius(4)}
+	rowAttrs := []s.Attr{s.Width(s.Fill), s.Height(32), s.Gap(2), s.Align(s.Center), buttonRadius(4)}
 	if active {
 		rowAttrs = append(rowAttrs, s.Background(pal.controlHover))
 	} else {
@@ -76,7 +76,7 @@ func (a *application) canvasBoardMenuItem(pal canvasColors, boards []document.Ca
 		grip.Children(func() {
 			ui.Icon(canvasGlyphs["grip"]).Style(s.Width(15), s.Height(15), s.TextColor(pal.textSecondary.Alpha(.8)))
 		})
-		selectAttrs := []s.Attr{s.Grow(1), s.MinWidth(0), s.Height(32), s.Padding(0, 8), s.Justify(s.Start), s.Radius(4)}
+		selectAttrs := []s.Attr{s.Grow(1), s.MinWidth(0), s.Height(32), s.Padding(0, 8), s.Justify(s.Start), buttonRadius(4)}
 		if active {
 			selectAttrs = append(selectAttrs, s.TextColor(pal.text))
 		} else {
@@ -92,7 +92,7 @@ func (a *application) canvasBoardMenuItem(pal canvasColors, boards []document.Ca
 		})
 		ui.Row().Key("actions").Style(s.NoShrink(true), s.Padding(0, 3, 0, 0), s.Align(s.Center)).Children(func() {
 			action := func(label, tip, icon string, disabled, danger bool) ui.Element {
-				attrs := []s.Attr{s.Width(26), s.Height(26), s.Radius(3), s.TextColor(pal.textSecondary.Alpha(.8))}
+				attrs := []s.Attr{s.Width(26), s.Height(26), buttonRadius(3), s.TextColor(pal.textSecondary.Alpha(.8))}
 				if !disabled {
 					if danger {
 						dangerInk := s.Hex(cmpOr(a.canvasOwner().palette.def.danger, "#b64141"))
@@ -205,7 +205,7 @@ func (a *application) canvasModals(pal canvasColors) {
 			ink = danger
 		}
 		attrs := []s.Attr{
-			s.Height(32), s.MinWidth(72), s.Padding(0, 12), s.Radius(5),
+			s.Height(32), s.MinWidth(72), s.Padding(0, 12), buttonRadius(5),
 			s.BorderWidth(1), s.BorderColor(borderCol), s.Background(bgCol),
 		}
 		if disabled {
@@ -228,7 +228,7 @@ func (a *application) canvasModals(pal canvasColors) {
 					ui.Text(sub).Style(s.FontSize(11), s.TextColor(pal.textSecondary))
 				}
 			})
-			ui.ButtonBase().Key("close").Label("閉じる").Style(s.Width(32), s.Height(32), s.Radius(5), s.BorderWidth(1), s.BorderColor(pal.toolbarBorder), s.Background(pal.toolbarControl)).OnClick(closeModal).Children(func() {
+			ui.ButtonBase().Key("close").Label("閉じる").Style(s.Width(32), s.Height(32), buttonRadius(5), s.BorderWidth(1), s.BorderColor(pal.toolbarBorder), s.Background(pal.toolbarControl)).OnClick(closeModal).Children(func() {
 				ui.Text("×").Style(s.FontSize(18), s.TextColor(pal.text))
 			})
 		})

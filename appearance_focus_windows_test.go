@@ -128,8 +128,8 @@ func TestAppearanceSettingsAndThemePicker(t *testing.T) {
 			lightCount++
 		}
 	}
-	if len(themeCatalog) != 75 || lightCount != 40 || darkCount != 35 {
-		t.Fatalf("themeCatalog counts = %d (%d light, %d dark), want 75 (40 light, 35 dark)", len(themeCatalog), lightCount, darkCount)
+	if len(themeCatalog) != 76 || lightCount != 41 || darkCount != 35 {
+		t.Fatalf("themeCatalog counts = %d (%d light, %d dark), want 76 (41 light, 35 dark)", len(themeCatalog), lightCount, darkCount)
 	}
 
 	app := &application{

@@ -613,7 +613,7 @@ func (a *application) proofreadPanelView(disabled bool) {
 				for _, item := range tabs {
 					active := p.view == item.id
 					btnStyle := []style.Attr{
-						style.Height(24), style.Padding(0, 8), style.Gap(4), style.Radius(5),
+						style.Height(24), style.Padding(0, 8), style.Gap(4), buttonRadius(5),
 						style.TextColor(style.Palette.TextMuted),
 					}
 					badgeBg, badgeInk := style.Palette.SurfaceHover, style.Palette.TextMuted
@@ -710,7 +710,7 @@ func (a *application) proofreadIssuesView(
 
 	if p.termNotice != "" {
 		notice := ui.ButtonBase().Key("term-notice").Role(ui.RoleButton).Label(p.termNotice).Tooltip("閉じる").
-			Style(style.Width(style.Fill), style.Padding(7, 9), style.Radius(7), style.BorderWidth(1), style.BorderColor(style.Palette.Accent.Alpha(.6)), style.Background(style.Palette.Accent.Alpha(.12)), style.Justify(style.Start)).Disabled(disabled)
+			Style(style.Width(style.Fill), style.Padding(7, 9), buttonRadius(7), style.BorderWidth(1), style.BorderColor(style.Palette.Accent.Alpha(.6)), style.Background(style.Palette.Accent.Alpha(.12)), style.Justify(style.Start)).Disabled(disabled)
 		notice.Children(func() {
 			ui.Text(p.termNotice).Style(style.FontSize(11), style.LineHeight(1.5), style.TextColor(colors.secondary)).Role(ui.RoleNone)
 		}).OnClick(func() {
@@ -1752,7 +1752,7 @@ func (a *application) proofreadDictionaryView(text string, hasProject, disabled 
 func proofFilterChip(label string, count int, active, disabled bool) ui.Element {
 	colors := panelTheme()
 	btnStyle := []style.Attr{
-		style.Height(24), style.Padding(0, 8), style.Gap(5), style.Radius(12),
+		style.Height(24), style.Padding(0, 8), style.Gap(5), buttonRadius(12),
 		style.BorderWidth(1), style.BorderColor(style.Palette.Border),
 		style.TextColor(style.Palette.TextMuted),
 	}
@@ -1777,7 +1777,7 @@ func proofFilterChip(label string, count int, active, disabled bool) ui.Element 
 func proofSmallButton(label string, primary, disabled bool) ui.Element {
 	colors := panelTheme()
 	btnStyle := []style.Attr{
-		style.Height(24), style.Padding(0, 9), style.Radius(5),
+		style.Height(24), style.Padding(0, 9), buttonRadius(5),
 		style.BorderWidth(1), style.BorderColor(style.Palette.Border),
 		style.TextColor(style.Palette.TextMuted),
 		style.Hover(style.BorderColor(colors.border), style.Background(style.Palette.Surface), style.TextColor(style.Palette.Text)),

@@ -79,7 +79,7 @@ func (a *application) settingsCard(title, badge string, onBadge func(), body fun
 				if badge != "" && onBadge != nil {
 					ui.ButtonBase().Role(ui.RoleButton).Label(badge+"へ移動").Tooltip(badge+"カテゴリを開く").
 						Style(
-							style.Height(22), style.Padding(0, 8), style.Radius(11),
+							style.Height(22), style.Padding(0, 8), buttonRadius(11),
 							style.Background(style.Palette.Accent.Alpha(.12)),
 							style.Hover(style.Background(style.Palette.Accent.Alpha(.20))),
 							style.Align(style.Center), style.Justify(style.Center),
@@ -314,7 +314,7 @@ func (a *application) settingsView() {
 					Style(style.Grow(1), style.MinWidth(0), style.FontSize(12), style.BorderWidth(0), style.Background(style.Transparent), style.Padding(0))
 				ui.Show(func() bool { return querySig.Get() != "" }, func() {
 					ui.ButtonBase().Key("clear settings search").Role(ui.RoleButton).Label("検索をクリア").Tooltip("検索をクリア").
-						Style(style.Width(20), style.Height(20), style.Radius(4), style.Align(style.Center), style.Justify(style.Center),
+						Style(style.Width(20), style.Height(20), buttonRadius(4), style.Align(style.Center), style.Justify(style.Center),
 							style.TextColor(style.Palette.TextMuted), style.Hover(style.Background(style.Palette.SurfaceHover), style.TextColor(style.Palette.Text))).
 						OnClick(func() { querySig.Set("") }).
 						Children(func() { ui.Text("×").Style(style.FontSize(13)).Role(ui.RoleNone) })
@@ -358,7 +358,7 @@ func (a *application) settingsView() {
 								AccessSelected(func() bool { return len(splitSearchTokens(querySig.Get())) == 0 && tabSig.Get() == idx }).
 								Style(
 									style.Width(style.Fill), style.Height(34), style.NoShrink(true),
-									style.Padding(0, 10), style.Align(style.Center), style.Justify(style.Start), style.Radius(6),
+									style.Padding(0, 10), style.Align(style.Center), style.Justify(style.Start), buttonRadius(6),
 									style.Dynamic(func() style.Attr {
 										if len(splitSearchTokens(querySig.Get())) == 0 && tabSig.Get() == idx {
 											return style.Background(style.Palette.Accent.Alpha(.14))

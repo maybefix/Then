@@ -145,7 +145,7 @@ func panelIconButton(icon, label string, width, height, radius float32, disabled
 // set, the icon keeps that colour, hovered or not.
 func panelIconButtonOn(icon, label string, width, height, radius float32, disabled, active bool, on s.Color) ui.Element {
 	ink := s.Palette.TextMuted
-	attrs := []s.Attr{s.Radius(radius)}
+	attrs := []s.Attr{buttonRadius(radius)}
 	switch {
 	case on.IsSet() && !disabled:
 		ink = on

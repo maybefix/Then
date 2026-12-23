@@ -78,7 +78,7 @@ func (a *application) notationDialog() {
 		)
 		ui.Row().Style(style.Height(46), style.Padding(0, 14, 0, 14), style.Align(style.Center), style.Background(colors.page), style.BorderColor(style.Palette.Border), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 			ui.Text(title).Style(style.Grow(1), style.FontSize(15), style.FontWeight(650)).Role(ui.RoleHeading)
-			closeButton := panelButton("閉じる", 28, 28, false).Style(style.Radius(6))
+			closeButton := panelButton("閉じる", 28, 28, false).Style(buttonRadius(6))
 			closeButton.Children(func() { panelIcon("close", 14, style.Palette.TextMuted) })
 			closeButton.OnClick(closeDialog)
 		})
@@ -95,7 +95,7 @@ func (a *application) notationDialog() {
 						Style(
 							style.MinHeight(50), style.Padding(8, 10, 8, 10), style.Gap(3),
 							style.BorderWidth(1), style.BorderColor(style.Palette.Border),
-							style.Radius(6), style.Width(style.Fill),
+							buttonRadius(6), style.Width(style.Fill),
 							style.Hover(style.Background(colors.cardHover)),
 						)
 					choice.Children(func() {

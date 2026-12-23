@@ -335,7 +335,7 @@ func (a *application) boardCanvas(detached bool) {
 func canvasIconButton(pal canvasColors, label, icon string, width, height float32, disabled bool) ui.Element {
 	attrs := []mygostyle.Attr{
 		mygostyle.Width(width), mygostyle.Height(height),
-		mygostyle.NoShrink(true), mygostyle.Radius(4),
+		mygostyle.NoShrink(true), buttonRadius(4),
 		mygostyle.TextColor(pal.textSecondary),
 	}
 	if !disabled {
@@ -1114,7 +1114,7 @@ func (a *application) canvasThreadMarks(pal canvasColors, board document.CanvasB
 				Style(
 					mygostyle.Position(mygostyle.Absolute),
 					mygostyle.Width(width), mygostyle.Height(23),
-					mygostyle.Radius(12), mygostyle.Gap(4), mygostyle.Padding(0, 7),
+					buttonRadius(12), mygostyle.Gap(4), mygostyle.Padding(0, 7),
 					mygostyle.Align(mygostyle.Center), mygostyle.Justify(mygostyle.Center),
 					mygostyle.BorderWidth(1), mygostyle.BorderColor(pal.accent.Alpha(.5)),
 					mygostyle.Background(pal.nodeBgActive),
@@ -1389,7 +1389,7 @@ func (a *application) canvasFileCard(pal canvasColors, box ui.Element, board doc
 func canvasCardButton(pal canvasColors, label string, disabled bool) ui.Element {
 	attrs := []mygostyle.Attr{
 		mygostyle.Height(20), mygostyle.Padding(0, 8), mygostyle.MinWidth(0), mygostyle.Shrink(1),
-		mygostyle.BorderWidth(1), mygostyle.BorderColor(pal.borderSubtle), mygostyle.Radius(4),
+		mygostyle.BorderWidth(1), mygostyle.BorderColor(pal.borderSubtle), buttonRadius(4),
 		mygostyle.TextColor(pal.textSecondary),
 	}
 	if !disabled {
@@ -1944,7 +1944,7 @@ func (a *application) canvasTools(pal canvasColors, disabled bool) {
 	).Label("作成ツール").Children(func() {
 		for _, tool := range tools {
 			active := v.tool == tool.value
-			attrs := []mygostyle.Attr{mygostyle.Width(58), mygostyle.Height(40), mygostyle.Radius(4)}
+			attrs := []mygostyle.Attr{mygostyle.Width(58), mygostyle.Height(40), buttonRadius(4)}
 			if active {
 				attrs = append(attrs,
 					mygostyle.Background(pal.accent),
@@ -1990,7 +1990,7 @@ func (a *application) canvasCorners(pal canvasColors, loaded bool) {
 		boardBarDivider("divider zoom")
 		boardBarButton("縮小", "", "-", disabled, false).OnClick(func() { v.zoomTo(v.zoom-.1, canvasPoint{v.width / 2, v.height / 2}) })
 		zoomAttrs := []mygostyle.Attr{
-			mygostyle.MinWidth(44), mygostyle.Height(30), mygostyle.Padding(0, 6), mygostyle.Radius(5),
+			mygostyle.MinWidth(44), mygostyle.Height(30), mygostyle.Padding(0, 6), buttonRadius(5),
 			mygostyle.TextColor(mygostyle.Palette.TextMuted),
 		}
 		if !disabled {
@@ -2243,7 +2243,7 @@ func (a *application) canvasStylePopover(pal canvasColors, board document.Canvas
 	}
 	choice := func(label string, active bool, width float32) ui.Element {
 		attrs := []mygostyle.Attr{
-			mygostyle.Height(32), mygostyle.Width(width), mygostyle.Radius(5),
+			mygostyle.Height(32), mygostyle.Width(width), buttonRadius(5),
 			mygostyle.BorderWidth(1),
 		}
 		if active {
@@ -2293,7 +2293,7 @@ func (a *application) canvasStylePopover(pal canvasColors, board document.Canvas
 						Key("style title:"+card.ID).Label("選択カードのタイトル").
 						Style(
 							mygostyle.Width(mygostyle.Fill), mygostyle.Height(32), mygostyle.FontSize(12),
-							mygostyle.BorderWidth(1), mygostyle.BorderColor(pal.toolbarBorder), mygostyle.Radius(5),
+							mygostyle.BorderWidth(1), mygostyle.BorderColor(pal.toolbarBorder), buttonRadius(5),
 							mygostyle.Background(pal.toolbarControl),
 							mygostyle.Focused(mygostyle.BorderColor(pal.accent)),
 						)
@@ -2306,7 +2306,7 @@ func (a *application) canvasStylePopover(pal canvasColors, board document.Canvas
 						active := sameColor && color == entry.value
 						attrs := []mygostyle.Attr{
 							mygostyle.Height(30), mygostyle.Grow(1), mygostyle.MinWidth(0),
-							mygostyle.Radius(5), mygostyle.BorderWidth(1),
+							buttonRadius(5), mygostyle.BorderWidth(1),
 						}
 						if active {
 							attrs = append(attrs,

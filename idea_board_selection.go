@@ -33,7 +33,7 @@ func boardBarButton(label, icon, text string, disabled, active bool) ui.Element 
 	if text != "" {
 		width = max(32, float32(len([]rune(text)))*12+8)
 	}
-	attrs := []s.Attr{s.Width(width), s.Height(30), s.Radius(5)}
+	attrs := []s.Attr{s.Width(width), s.Height(30), buttonRadius(5)}
 	switch {
 	case active:
 		attrs = append(attrs, s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText))
@@ -78,7 +78,7 @@ func (a *application) boardCardBar(board document.CanvasBoardInfo, selected []do
 	sendDisabled := !canConvert && !canManuscript
 	sendOpen := ui.NewSignal(false)
 	sendAttrs := []s.Attr{
-		s.Width(boardSendMenuWidth), s.Height(30), s.Radius(5),
+		s.Width(boardSendMenuWidth), s.Height(30), buttonRadius(5),
 		s.Padding(0, 6, 0, 8), s.Gap(3), s.Align(s.Center), s.Justify(s.Center),
 	}
 	if sendDisabled {
