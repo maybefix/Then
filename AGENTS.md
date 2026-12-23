@@ -104,7 +104,9 @@
   - 中身は `writingSettings`（app.go）、画面は settings.go です。
   - 保存は settings_state.go で、Tauri の `EditorSettings` と同じキー名を使います。設定を足したら、ここにも足してください。
 
-## 現在地（2026年12月23日）
+## 現在地（2026年12月24日）
+
+- 左下のパネル一覧の展開に panelMotion を使用。TestPanelLauncherMotion と .tmp/launcher23/ を参照。
 
 - Graph の紙を参考動画に合わせ、傾きと影が収まってから本文が現れるようにした。TestGraphPaper・TestGraphSheetPose と .tmp/graph-motion23/ を参照。
 
@@ -334,6 +336,8 @@
   - ページ送りは Tauri が滑らかにスクロールし、Go は用紙単位で即時に切り替える。
 
 ## 次の作業
+
+- 右クリックメニューの改善案を検討する際は、ファイルツリーで Shift+F10 の対象と Esc 後のフォーカスを確認する。
 
 - Windows の高 DPI 環境で Graph のタブを連続して切り替え、紙の傾きと文字が現れるタイミングを確認する。
 

@@ -81,9 +81,10 @@ type writingPanels struct {
 	scene, connections, properties  panelWindow
 	ideas, proofread, textTemplates panelWindow
 	// order is Tauri's layout order: the last open panel is in front.
-	order        []*panelWindow
-	launcher     bool
-	showHeadings bool
+	order          []*panelWindow
+	launcher       bool
+	launcherMotion panelMotion
+	showHeadings   bool
 
 	leftDock, rightDock dockSideState
 	snapPreview         panelSnapZone
@@ -306,7 +307,13 @@ func (a *application) panelTaskbar() {
 		launcherOpen := bindField(&p.launcher)
 		launcher := panelIconButton("launcher", launcherLabel, launcherW, buttonH, 0, disabled, p.launcher).
 			Expanded(launcherOpen.Get)
-		launcher.OnClick(func() { launcherOpen.Set(!launcherOpen.Peek()) })
+		launcher.OnClick(func() {
+			open := !launcherOpen.Peek()
+			if open {
+				p.launcherMotion = panelMotion{start: a.motionStart()}
+			}
+			launcherOpen.Set(open)
+		})
 		ui.PopoverBase(launcher, launcherOpen, func(popup ui.Element) {
 			popupWidth := func() float32 { return min(364, c.Size().Get().Width-10) }
 			popupAttrs := []s.Attr{
@@ -321,6 +328,7 @@ func (a *application) panelTaskbar() {
 				popupAttrs = append(popupAttrs, s.Shadow(shadow))
 			}
 			popup.Key("panel launcher").Style(popupAttrs...)
+			p.launcherMotion.enter(popup)
 			ui.Row().Style(s.Gap(5), s.Wrap(true)).Children(func() {
 				for _, item := range a.panelItems() {
 					item := item

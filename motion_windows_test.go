@@ -8,6 +8,33 @@ import (
 	"time"
 )
 
+func TestPanelLauncherMotion(t *testing.T) {
+	h := startSessionWork(t, portalModes[0], newSessionFixture(t))
+	v, p := h.view, &h.app.panels
+	for _, reduced := range []bool{false, true} {
+		v.SetPreferences(ui.Preferences{ReduceMotion: reduced})
+		v.Frame()
+		if err := v.Click("パネル一覧"); err != nil {
+			t.Fatal(err)
+		}
+		v.Frame()
+		if !p.launcher || time.Time(p.launcherMotion.start).IsZero() != reduced {
+			t.Fatalf("launcher entrance with reduced motion %v", reduced)
+		}
+		if !reduced {
+			v.Advance(35 * time.Millisecond)
+			v.Frame()
+			savePanelDockPNG(t, v, os.Getenv("THEN_MOTION_DIR"), "launcher-mid.png")
+			v.Advance(150 * time.Millisecond)
+			v.Frame()
+			savePanelDockPNG(t, v, os.Getenv("THEN_MOTION_DIR"), "launcher-open.png")
+		}
+		if err := v.Click("パネル一覧"); err != nil || p.launcher {
+			t.Fatalf("close launcher: %v", err)
+		}
+	}
+}
+
 func TestWorkspaceMotion(t *testing.T) {
 	fx := newSessionFixture(t)
 	h := startSessionWork(t, portalModes[0], fx)
