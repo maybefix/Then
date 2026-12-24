@@ -187,14 +187,50 @@ func (p *planner) line(i int, t task, first, today string, n, done int, tasks []
 	}
 	muted := s.Palette.TextMuted
 	row := ui.Row().Style(s.Width(s.Fill), s.Height(height), s.Align(s.Center), s.Hover(s.Background(s.Palette.Text.Alpha(.025))))
+	sortable := i >= 0 && p.draft == nil && len(tasks) > 1
+	indicator := ui.NewSignal(0)
+	if sortable {
+		position := func(at ui.Point) int {
+			r := row.LayoutBounds()
+			if at.Y < r.Y+r.H/2 {
+				return i
+			}
+			return i + 1
+		}
+		row.OnDragOver(func(_ rowDrag, over bool) {
+			if !over {
+				indicator.Set(0)
+			}
+		}).OnDragMove(func(src rowDrag, at ui.Point) {
+			slot := position(at)
+			switch {
+			case slot == src.Index || slot == src.Index+1:
+				indicator.Set(0)
+			case slot == i:
+				indicator.Set(-1)
+			default:
+				indicator.Set(1)
+			}
+		}).OnDrop(func(src rowDrag, at ui.Point) {
+			indicator.Set(0)
+			p.moveRow(src.Index, position(at))
+		})
+	}
 	if i == selected {
 		row.Style(s.Background(s.Palette.Accent.Alpha(.11)), s.Hover(s.Background(s.Palette.Accent.Alpha(.11))))
 		ui.Effect(func() { row.ScrollIntoView(ui.ScrollIntoViewOptions{}) })
 	}
 	row.Draw(func(c *ui.Painter, r ui.Rect) {
 		c.Fill(ui.Rect{X: r.X, Y: r.Y + r.H - 1, W: r.W, H: 1}, s.Palette.Text.Alpha(.09), 0)
+		if side := indicator.Get(); side != 0 {
+			y := r.Y
+			if side > 0 {
+				y += r.H - 3
+			}
+			c.Fill(ui.Rect{X: r.X, Y: y, W: r.W, H: 3}, s.Palette.Accent, 1)
+		}
 	}).Children(func() {
-		ui.Row().Style(s.Width(left), s.Height(s.Fill), s.Padding(0, 8), s.Gap(7), s.Align(s.Center)).Children(func() {
+		ui.Row().Style(s.Width(left), s.Height(s.Fill), s.Padding(0, 4), s.Gap(4), s.Align(s.Center)).Children(func() {
 			if i < 0 {
 				ui.Column().Style(s.Gap(3)).Children(func() {
 					ui.Text("工程").Style(s.FontSize(12), s.FontWeight(650))
@@ -207,6 +243,15 @@ func (p *planner) line(i int, t task, first, today string, n, done int, tasks []
 					ui.Text(fmt.Sprintf("%d / %d 完了", done, total)).Style(s.FontSize(11), s.TextColor(muted))
 				})
 				return
+			}
+			if sortable {
+				ui.Box().Label("並べ替え "+t.Name).Tooltip("上下にドラッグして並べ替え").Style(s.Width(18), s.Height(34), s.Radius(4), s.Cursor(s.CursorMove), s.Hover(s.Background(s.Palette.Accent.Alpha(.12)))).Drag(rowDrag{i}).Draw(func(c *ui.Painter, r ui.Rect) {
+					for x := 0; x < 2; x++ {
+						for y := 0; y < 3; y++ {
+							c.Fill(ui.Rect{X: r.X + 5 + float32(x)*5, Y: r.Y + 10 + float32(y)*5, W: 3, H: 3}, muted, 1.5)
+						}
+					}
+				})
 			}
 			color := t.color(today)
 			check := ""

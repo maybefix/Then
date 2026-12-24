@@ -125,6 +125,44 @@ func TestPlan(t *testing.T) {
 	}
 }
 
+func TestPlanReorder(t *testing.T) {
+	h := &fake{}
+	p := &planner{base: base{h: h, rev: ui.NewSignal(0), ready: true}}
+	job := task{Name: "初稿", File: "01.md", Goal: 5000, Count: 1500, Start: "2026-12-23", End: "2026-12-28"}
+	mark := task{Name: "入稿", Mark: true, Start: "2026-12-29", End: "2026-12-29"}
+	event := task{Name: "取材", Event: true, NoImpact: true, Start: "2026-12-24", End: "2026-12-24"}
+	p.data.Tasks = []task{job, mark, event}
+	view := ui.NewTester(func() { p.render(21) }, 1000, 350)
+	view.Frame()
+	view.Frame()
+	view.Press(ui.Point{X: 26, Y: 244}, 0)
+	view.MoveTo(ui.Point{X: 26, Y: 182})
+	view.MoveTo(ui.Point{X: 82, Y: 115})
+	view.Frame()
+	if path := os.Getenv("PLAN_SHOT"); path != "" {
+		f, err := os.Create(path + ".drag.png")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		if err = png.Encode(f, view.Image()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	view.Release(ui.Point{X: 82, Y: 115})
+	view.Frame()
+	if p.data.Tasks[0] != event || p.data.Tasks[1] != job || p.data.Tasks[2] != mark {
+		t.Fatal("up", p.data)
+	}
+	view.Drag(ui.Point{X: 26, Y: 132}, ui.Point{X: 85, Y: 202})
+	view.Frame()
+	p.data = plan{}
+	p.load(sdk.WorkspaceSnapshot{HasProject: true}, &p.data)
+	if len(p.data.Tasks) != 3 || p.data.Tasks[0] != job || p.data.Tasks[1] != event || p.data.Tasks[2] != mark {
+		t.Fatal("down", p.data)
+	}
+}
+
 func TestEventCapacity(t *testing.T) {
 	a, b := "2026-12-24", "2026-12-27"
 	half := task{Start: a, End: b, Event: true, Half: true}

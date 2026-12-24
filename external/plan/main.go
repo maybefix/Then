@@ -209,6 +209,24 @@ func (p *planner) saveDraft() {
 	}
 }
 
+// A row drop targets a gap in the original list, before removing the source.
+type rowDrag struct{ Index int }
+
+func (p *planner) moveRow(from, slot int) {
+	n := len(p.data.Tasks)
+	if p.draft != nil || from < 0 || from >= n || slot < 0 || slot > n || slot == from || slot == from+1 {
+		return
+	}
+	v := p.copyPlan()
+	item := v.Tasks[from]
+	v.Tasks = slices.Delete(v.Tasks, from, from+1)
+	if slot > from {
+		slot--
+	}
+	v.Tasks = slices.Insert(v.Tasks, slot, item)
+	p.commit(v)
+}
+
 type drag struct {
 	Index int
 	Day   string
