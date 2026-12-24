@@ -39,7 +39,7 @@
   - JS の `replace` の置換文字列では、`$'` や `$&` が特別な意味を持ちます（`$'` は一致した箇所より後ろの全文に置き換わります）。`$` を含む文字列を入れるときは、`s.replace(a, () => b)` のように関数で渡します。
 - C: が足りないときは、何も消さずに `GOCACHE`・`GOTMPDIR`・`TMP`・`TEMP` とビルドの `-OutDir` を E: に向ける（`E:\then-build-work`）。E: は exFAT でハードリンクを作れず、`go test` は一時フォルダーに GOTMPDIR を使うので、テストは `go test -c -o E:\...` で作ったバイナリをパッケージのフォルダーで `GOTMPDIR` なしに実行する（`E:\then-build-work\runall.sh`）。ページファイルも C: にあり、コンパイラーがメモリ不足（errno 1455）で落ちるときは `GOFLAGS=-p=1`・`GOMAXPROCS=1`・`GOGC=25` にする。NSIS は `.tmp/nsis-3.13-portable/nsis-3.13/makensis.exe` を `-Makensis` で渡す。
 - 変更したファイルの改行（LF）や BOM は、node でバイトを数えて確かめます（Git Bash の grep は CR を正しく数えないことがあります）。
-- 仕上げの手順（現在の開発版は `0.8.1`）
+- 仕上げの手順（現在の開発版は `0.8.2`）
   - `go test -count=1 ./...` を通す
   - 更新した内容（`AGENTS.md`・`README.md`・`COMPATIBILITY_PLAN.md` の更新を含む）をコミットする
   - `scripts/build-release.ps1 -AllPlatforms` で `dist/Then.exe` と Windows x64 配布 ZIP を作成し、`scripts/build-windows-installer.ps1 -PackagePath <ZIP>` で NSIS セットアップ EXE をビルドする。版番号は `internal/release/VERSION` で管理し、変更時は先に `go generate .` で `.syso` を更新する。
@@ -105,6 +105,8 @@
   - 保存は settings_state.go で、Tauri の `EditorSettings` と同じキー名を使います。設定を足したら、ここにも足してください。
 
 ## 現在地（2026年12月24日）
+
+- 0.8.2 のメインウィンドウは MyGo の StateKey を使い、設定と同じフォルダーの window-state.json から復元する。TestMainWindowState と docs/RELEASE_0.8.2.md を参照。GitHub Release は未公開。
 
 - 右クリックメニューは main.go の PopoverMenus と internal/menuui で表示。TestContextMenuAccess・TestCardMenuAccess、.tmp/menuaccess24/ を参照。Tester で描画する場合は ctx.SetMenuPresentation(ui.PopoverMenus) を指定する。同名の「次の原稿」ボタンに Focus が移る場合があるので、ツリーのテストでは一意な行名を使う。
 
@@ -338,6 +340,8 @@
   - ページ送りは Tauri が滑らかにスクロールし、Go は用紙単位で即時に切り替える。
 
 ## 次の作業
+
+- DPI が異なるモニター間を移動した後と、外部モニターを外した後の起動位置を実機で確認する。
 
 - Windows のナレーターと高 DPI で、文書タブ・資料行・カードのメニューの読み上げとフォーカス表示を確認する。
 

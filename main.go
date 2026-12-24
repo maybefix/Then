@@ -67,6 +67,9 @@ func main() {
 		}
 		state, err := loadAppState(a.statePath)
 		a.state = state
+		if a.statePath != "" {
+			mygo.App.SetWindowStateStore(mainWindowStore(a.statePath))
+		}
 		a.addTab(text, file)
 		a.status = status
 		if err != nil {
@@ -79,7 +82,8 @@ func main() {
 			a.startPortal()
 		}
 		options := mygo.WindowOptions{
-			Title: "Then", Width: 960, Height: 680, MinWidth: 480, MinHeight: 420,
+			StateKey: "main",
+			Title:    "Then", Width: 960, Height: 680, MinWidth: 480, MinHeight: 420,
 			Content: ui.View(func() { ui.Current().SetMenuPresentation(ui.PopoverMenus); a.view() }),
 		}
 		if runtime.GOOS == "darwin" {
