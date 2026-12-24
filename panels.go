@@ -315,6 +315,11 @@ func (a *application) panelTaskbar() {
 			launcherOpen.Set(open)
 		})
 		ui.PopoverBase(launcher, launcherOpen, func(popup ui.Element) {
+			colors := colors
+			if base := a.palette.theme; a.palette.defaultFolio && base != nil {
+				// Tiles sit on the light popover, not on the navy footer.
+				colors.sidebar, colors.strong, colors.border = base.Surface, base.SurfaceHover, base.Border
+			}
 			popupWidth := func() float32 { return min(364, c.Size().Get().Width-10) }
 			popupAttrs := []s.Attr{
 				s.Width(popupWidth), s.Padding(8), s.Background(s.Palette.Background),
@@ -329,66 +334,68 @@ func (a *application) panelTaskbar() {
 			}
 			popup.Key("panel launcher").Style(popupAttrs...)
 			p.launcherMotion.enter(popup)
-			ui.Row().Style(s.Gap(5), s.Wrap(true)).Children(func() {
-				for _, item := range a.panelItems() {
-					item := item
-					tile := panelButton(item.title+"を開く", 0, 57, disabled).Key(item.panel).
-						Style(
-							s.Width(func() float32 { return max(0, (popupWidth()-28)/3) }),
-							s.Direction(s.Vertical), s.Gap(5), buttonRadius(5), s.BorderWidth(1),
-							s.BorderColor(s.Palette.Border), s.Background(colors.sidebar),
-							s.Hover(s.BorderColor(s.Palette.Accent), s.Background(colors.strong)),
-							s.Focused(s.BorderColor(s.Palette.Accent), s.Background(colors.strong)),
-						)
-					tile.Children(func() {
-						if item.customIcon != nil {
-							ui.Icon(item.customIcon).Style(s.Width(18), s.Height(18), s.NoShrink(true), s.TextColor(s.Palette.Text))
-						} else if item.fallbackInitial != "" {
-							ui.Text(item.fallbackInitial).Style(s.FontSize(14), s.FontWeight(700), s.TextColor(s.Palette.Text)).Role(ui.RoleNone)
-						} else {
-							panelIcon(item.icon, 18, s.Palette.Text)
-						}
-						ui.Text(item.title).Style(s.FontSize(11), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0)).Role(ui.RoleNone)
-					}).OnClick(func() {
-						launcherOpen.Set(false)
-						p.launcher = false
-						a.openPanel(item.panel)
-					})
-				}
-			})
-			// Tauri's launcherCommands: ファイルを追加 and フォルダを追加.
-			ui.Row().Style(s.Gap(5), s.Margin(6, 0, 0)).Children(func() {
-				for _, command := range []struct {
-					label, icon string
-					run         func()
-				}{
-					{"ファイルを追加", "file-plus", a.newDocument},
-					{"フォルダーを追加", "folder", func() {
-						if a.project == nil {
-							a.openProject()
-						} else {
-							a.askCreateFolder(a.newFileFolder())
-						}
-					}},
-					{"プラグイン", "launcher", a.openPluginManager},
-				} {
-					command := command
-					tile := panelButton(command.label, 0, 34, disabled).Key(command.label).
-						Style(
-							s.Width(func() float32 { return max(0, (popupWidth()-28)/3) }),
-							s.Gap(6), buttonRadius(5), s.Padding(0, 8), s.Justify(s.Start),
-							s.Hover(s.Background(colors.strong)),
-							s.Focused(s.Background(colors.strong)),
-						)
-					tile.Children(func() {
-						panelIcon(command.icon, 14, s.Palette.Text)
-						ui.Text(command.label).Style(s.FontSize(11), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0)).Role(ui.RoleNone)
-					}).OnClick(func() {
-						launcherOpen.Set(false)
-						p.launcher = false
-						command.run()
-					})
-				}
+			a.popoverThemed(popup, func() {
+				ui.Row().Style(s.Gap(5), s.Wrap(true)).Children(func() {
+					for _, item := range a.panelItems() {
+						item := item
+						tile := panelButton(item.title+"を開く", 0, 57, disabled).Key(item.panel).
+							Style(
+								s.Width(func() float32 { return max(0, (popupWidth()-28)/3) }),
+								s.Direction(s.Vertical), s.Gap(5), buttonRadius(5), s.BorderWidth(1),
+								s.BorderColor(s.Palette.Border), s.Background(colors.sidebar),
+								s.Hover(s.BorderColor(s.Palette.Accent), s.Background(colors.strong)),
+								s.Focused(s.BorderColor(s.Palette.Accent), s.Background(colors.strong)),
+							)
+						tile.Children(func() {
+							if item.customIcon != nil {
+								ui.Icon(item.customIcon).Style(s.Width(18), s.Height(18), s.NoShrink(true), s.TextColor(s.Palette.Text))
+							} else if item.fallbackInitial != "" {
+								ui.Text(item.fallbackInitial).Style(s.FontSize(14), s.FontWeight(700), s.TextColor(s.Palette.Text)).Role(ui.RoleNone)
+							} else {
+								panelIcon(item.icon, 18, s.Palette.Text)
+							}
+							ui.Text(item.title).Style(s.FontSize(11), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0)).Role(ui.RoleNone)
+						}).OnClick(func() {
+							launcherOpen.Set(false)
+							p.launcher = false
+							a.openPanel(item.panel)
+						})
+					}
+				})
+				// Tauri's launcherCommands: ファイルを追加 and フォルダを追加.
+				ui.Row().Style(s.Gap(5), s.Margin(6, 0, 0)).Children(func() {
+					for _, command := range []struct {
+						label, icon string
+						run         func()
+					}{
+						{"ファイルを追加", "file-plus", a.newDocument},
+						{"フォルダーを追加", "folder", func() {
+							if a.project == nil {
+								a.openProject()
+							} else {
+								a.askCreateFolder(a.newFileFolder())
+							}
+						}},
+						{"プラグイン", "launcher", a.openPluginManager},
+					} {
+						command := command
+						tile := panelButton(command.label, 0, 34, disabled).Key(command.label).
+							Style(
+								s.Width(func() float32 { return max(0, (popupWidth()-28)/3) }),
+								s.Gap(6), buttonRadius(5), s.Padding(0, 8), s.Justify(s.Start),
+								s.Hover(s.Background(colors.strong)),
+								s.Focused(s.Background(colors.strong)),
+							)
+						tile.Children(func() {
+							panelIcon(command.icon, 14, s.Palette.Text)
+							ui.Text(command.label).Style(s.FontSize(11), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0)).Role(ui.RoleNone)
+						}).OnClick(func() {
+							launcherOpen.Set(false)
+							p.launcher = false
+							command.run()
+						})
+					}
+				})
 			})
 		}, ui.Placement{Side: ui.SideTop, Align: s.Start, Offset: 5})
 		scroller := ui.ScrollView().Key("panel switch scroller").Style(s.Direction(s.Horizontal), s.Width(func() s.Length {
@@ -438,7 +445,7 @@ func (a *application) panelTaskbar() {
 					case a.palette.defaultFolio:
 						taskAttrs = append(taskAttrs, buttonRadius(5), s.Padding(0, 4), s.BorderWidth(1))
 						if shown {
-							taskAttrs = append(taskAttrs, s.Background(a.palette.canvasBg), s.BorderColor(s.Palette.Border))
+							taskAttrs = append(taskAttrs, s.Background(s.Palette.SurfaceHover), s.BorderColor(s.Palette.Border))
 						} else {
 							taskAttrs = append(taskAttrs, s.BorderColor(s.Palette.Border.Alpha(.7)), s.Hover(s.Background(s.Palette.SurfaceHover)))
 						}

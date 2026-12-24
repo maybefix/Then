@@ -407,6 +407,10 @@ func (a *application) syncAppearance(c *ui.Context, updatePalette bool) {
 	if a.focusMode && !a.nativeFullscreen {
 		captionDark = a.palette.editorDark
 	}
+	if a.portalOpen() {
+		// The portal has its own header, light or dark with the app.
+		captionDark = a.palette.def.dark
+	}
 	a.syncWindowChrome(a.palette.def.dark, captionDark)
 	if !a.portalOpen() {
 		a.applyAllEditorSettings()
@@ -650,7 +654,7 @@ func (a *application) view() {
 			}, func(k headerKey) {
 				a.topbar(k.pinned, k.caption)
 				if k.pinned && k.toggle && k.expanded {
-					a.tabbar(a.palette.tabs, false, false)
+					a.shellThemed(func() { a.tabbar(a.palette.tabs, false, false) })
 				} else if k.pinned {
 					a.workspaceBreadcrumbBar()
 				}
@@ -1219,9 +1223,19 @@ func (a *application) hoverTabbar(background style.Color) {
 	zone.OnFocus(func(in bool) { focused.Set(in) })
 	zone.Children(func() {
 		ui.Show(isOpen, func() {
-			a.tabbar(background, true, false)
+			a.shellThemed(func() { a.tabbar(background, true, false) })
 		})
 	})
+}
+
+// shellThemed draws a tab strip outside the title bar in its colors, for
+// Default (light) whose strip shares the navy shell.
+func (a *application) shellThemed(children func()) {
+	if !a.palette.defaultFolio || a.palette.topbar == nil {
+		children()
+		return
+	}
+	ui.Themed(a.palette.topbar).Style(style.Width(style.Fill), style.NoShrink(true), style.Background(style.Transparent)).Children(children)
 }
 
 func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
@@ -1233,7 +1247,7 @@ func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 	roundedTabs := a.palette.floatingCard && !a.focusMode && !overlay
 	// Both pinned layouts join the selected tab to the surface below.
 	connectedTabs := roundedTabs && (a.palette.defaultFolio || a.palette.fluent)
-	coloredHeader := inHeader && (pal.topbarGrad != nil || pal.def.topbarText != pal.def.text || pal.def.topbarCaptionDark != pal.def.dark)
+	coloredHeader := inHeader && !pal.defaultFolio && (pal.topbarGrad != nil || pal.def.topbarText != pal.def.text || pal.def.topbarCaptionDark != pal.def.dark)
 	topPad := float32(5)
 	if barH <= 28 {
 		topPad = 3
@@ -1783,6 +1797,10 @@ func (a *application) topbarModeSwitcher() {
 	}
 	if a.palette.def.tuiFrame {
 		fill = base.Surface
+	}
+	if a.palette.defaultFolio && a.palette.topbar != nil {
+		base = a.palette.topbar
+		fill = base.Text.Alpha(.12)
 	}
 	btn := ui.ButtonBase().Key("topbar mode switcher").Role(ui.RoleButton).
 		Label("画面モード："+modeLabel).Tooltip("画面モードを切り替え").

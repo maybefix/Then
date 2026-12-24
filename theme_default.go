@@ -6,18 +6,40 @@ import (
 )
 
 // Default (light) theme — Seamless Folio:
-// Four-tier icy-blue hierarchy (outer shell #c7e0ec -> connected active tab
-// & workspace layer #eef6f9 -> docked panels #f8fbfd -> pure white manuscript
-// sheet #ffffff) that works consistently across Windows, macOS, and Linux
+// The shell (title bar, tab strip, footer) takes the logo's navy #10233e with
+// its ivory #fffbee for text. Inside it, the connected active tab & workspace
+// layer #edf0f5 -> docked panels #f9fafc -> pure white manuscript sheet
+// #ffffff keep a light hierarchy that works consistently across Windows, macOS, and Linux
 // without depending on OS backdrop materials.
 
 const (
-	defaultFolioCanvasBg = "#eef6f9"
-	// Selected rows take the shell's icy blue: a navy tint turns violet beside it.
-	defaultFolioSelectedBg = "#d3e6f0"
+	defaultFolioCanvasBg = "#edf0f5"
+	// Selected rows take a pale tint of the shell's navy.
+	defaultFolioSelectedBg = "#dce3ee"
 )
 
 func isDefaultFolioTheme(id string) bool { return id == "default" }
+
+// applyDefaultFolioShell keeps controls, focus rings and save-state marks
+// legible on the navy title bar and footer.
+func applyDefaultFolioShell(t *ui.Theme) {
+	t.Border = t.Text.Alpha(.26)
+	t.SurfaceHover = t.Text.Alpha(.14)
+	t.Focus = t.Text
+	t.Success, t.Warning, t.Danger = s.Hex("#8fd0a8"), s.Hex("#eec07a"), s.Hex("#ffaaa4")
+}
+
+// popoverThemed draws a popover opened from the title bar or footer in the
+// workspace's colors: Default (light) has a navy shell around light surfaces.
+func (a *application) popoverThemed(popup ui.Element, children func()) {
+	base := a.palette.theme
+	if !a.palette.defaultFolio || base == nil {
+		children()
+		return
+	}
+	popup.Style(s.Background(base.Background), s.BorderColor(base.Border))
+	ui.Themed(base).Style(s.Width(s.Fill), s.MinHeight(0), s.Shrink(1), s.Direction(s.Vertical), s.Background(s.Transparent)).Children(children)
+}
 
 // defaultFolioPill draws Seamless Folio's accent indicator: a slim rounded bar
 // at the start of a selected tree row (vertical) or centered at the bottom of
@@ -33,7 +55,7 @@ func defaultFolioPill(p *ui.Painter, r ui.Rect, accent s.Color, horizontal bool)
 }
 
 // defaultFolioSelectedRow styles a selected row in Seamless Folio's file tree:
-// rounded inset surface in the shell's icy blue and a vertical accent pill.
+// rounded inset surface in a pale navy tint and a vertical accent pill.
 func defaultFolioSelectedRow(row ui.Element, t *ui.Theme, sidebarBg s.Color, strong bool) {
 	alpha := float32(.6)
 	if strong {

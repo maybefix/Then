@@ -106,6 +106,8 @@
 
 ## 現在地（2026年12月25日）
 
+- Default ライトの上部バー・タブ列・下端バーをロゴの濃紺 `#10233e`、文字をロゴの生成り `#fffbee` 系に変更（作業面 `#edf0f5`、パネル `#f9fafc`、本文とキャンバスの盤面は白のまま）。上下のバーから開くポップオーバーは `popoverThemed` で明るい配色に戻す（ファイルメニューはバーと同じ濃紺）。起動ポータルは独自の明るいヘッダーなので、キャプションボタンはアプリの明暗に合わせる。`TestDefaultLightSeamlessFolio`・`TestDefaultLightNavyShellChrome` と `.tmp/default-navy-1225/` を参照。
+
 - 執筆計画 1.5.0 の新規イベントは「執筆に影響なし」。既存データは NoImpact 未設定なら以前の休みを維持。TestPlanResize、TestEventCapacity、.tmp/plan25neutral.png.event.png を参照。
 
 - 執筆計画 1.4.0 は幅885px以上で下端を1行にし、その他の操作は上向きの Popover にまとめた。TestPlan と .tmp/plan25row.png.menu.png を参照。
@@ -133,8 +135,6 @@
 - 文書タブの開閉、タイトルのファイル名クリックによるタブとパンくずの切り替え、通知、ファイル単位と親見出し単位の開閉に動きを追加。workspace_motion.go、TestTabToastHeadingMotion と .tmp/motion23b/ を参照。文書タブの表示用ラベルは閉じた文書を保持しない。
 
 - パネルの新規表示・最小化と復元・ドッキング、ファイルツリー開閉、コマンドパレット表示に短い動きを追加。motion.go と TestWorkspaceMotion を参照。portal と session のテストでは停止時計で最終状態を読めるよう ReduceMotion を有効にし、動きを検証するときだけ解除する。
-
-- Default ライトを、利用者が示した Windows 11 エクスプローラーの色に合わせて寒色へ変更した（外殻 `#c7e0ec`、選択タブと作業面 `#eef6f9`、パネル `#f8fbfd`、本文は白のまま）。選択行は紺の重ね塗りだと紫に見えるため `#d3e6f0`、キャンバスの盤面は白（利用者の指定）。`TestDefaultLightSeamlessFolio` と `.tmp/default-cool-1222/` で確認。
 
 - 画面の表記を「エクスポート」「名前を変更」「フォルダー」に統一した。「チェックポイント」と「保存点」の使い分けは意図したもので、統一しない。設定検索は一致した項目だけを表示する（`settings_search.go`。設定を足したら `settingsRows` にも足す）。コマンドパレットの初期表示は最近使ったコマンドと表示中の画面を重ねて出さない。作品のファイルツリー下端の合計を外し、字数の右端をそろえた。コルクボードの進捗はツリーと同じアイコンにした。`TestSearchSettingsRows` ほか全パッケージのテストと `.tmp/ui-1222/` で確認。
 

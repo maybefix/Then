@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
@@ -33,13 +34,23 @@ func saveThemeVerifyPNG(t *testing.T, v *ui.Tester, dir, name string) {
 
 func TestDefaultLightSeamlessFolio(t *testing.T) {
 	def := getThemeDefinition("default")
-	for _, bg := range []string{def.bg, def.sidebarBg, defaultFolioCanvasBg, def.topbarBg, def.tabs, def.status, def.surfaceHover, defaultFolioSelectedBg} {
+	for _, bg := range []string{def.bg, def.sidebarBg, defaultFolioCanvasBg, def.surfaceHover, defaultFolioSelectedBg} {
 		if r := hexContrastRatio(def.text, bg); r < 7.0 {
 			t.Fatalf("default text %s on %s contrast = %.2f, want >= 7.00", def.text, bg, r)
 		}
 		if r := hexContrastRatio(def.textMuted, bg); r < 4.5 {
 			t.Fatalf("default textMuted %s on %s contrast = %.2f, want >= 4.50", def.textMuted, bg, r)
 		}
+	}
+	for _, bg := range []string{def.topbarBg, def.tabs, def.status} {
+		for _, ink := range []string{def.topbarText, def.topbarTextMuted, def.statusText, def.statusTextMuted, "#8fd0a8", "#eec07a", "#ffaaa4"} {
+			if r := hexContrastRatio(ink, bg); r < 4.5 {
+				t.Fatalf("default shell ink %s on %s contrast = %.2f, want >= 4.50", ink, bg, r)
+			}
+		}
+	}
+	if !def.topbarCaptionDark {
+		t.Fatal("caption buttons need light glyphs on the navy title bar")
 	}
 	if r := hexContrastRatio(def.scrollbar, def.bg); r < 3.0 {
 		t.Fatalf("default scrollbar %s on %s contrast = %.2f, want >= 3.00", def.scrollbar, def.bg, r)
@@ -106,11 +117,11 @@ func TestDefaultLightSeamlessFolio(t *testing.T) {
 		t.Fatalf("expected tab, breadcrumb and dock in order: tab=%+v breadcrumb=%+v dock=%+v", selected.Bounds, crumbs, left)
 	}
 
-	// Docked panel uses sidebarBg (#f8fbfd), distinct from pure white manuscript (#ffffff).
+	// Docked panel uses sidebarBg (#f9fafc), distinct from pure white manuscript (#ffffff).
 	body := find("縦書き本文")
 	img := v.Image()
 	seamX, seamY := int(selected.Bounds.X+selected.Bounds.W/2), int(crumbs.Y)
-	folio := color.RGBA{R: 0xee, G: 0xf6, B: 0xf9, A: 0xff}
+	folio := color.RGBA{R: 0xed, G: 0xf0, B: 0xf5, A: 0xff}
 	if tab, trail := img.RGBAAt(seamX, seamY-1), img.RGBAAt(seamX, seamY); tab != folio || trail != folio {
 		t.Errorf("selected tab and breadcrumb should share the folio surface at their seam: tab=%v breadcrumb=%v", tab, trail)
 	}
@@ -121,6 +132,44 @@ func TestDefaultLightSeamlessFolio(t *testing.T) {
 	}
 
 	saveThemeVerifyPNG(t, v, shotDir, "01-default-light-folio.png")
+}
+
+// The portal's header stays white, so its caption buttons need dark glyphs,
+// while the workspace's navy title bar needs light ones.
+func TestDefaultLightNavyShellChrome(t *testing.T) {
+	fx := newSessionFixture(t)
+	h := startSessionWork(t, portalModes[0], fx)
+	a, v := h.app, h.view
+	var captions []bool
+	a.setWindowChrome = func(_, captionDark bool) { captions = append(captions, captionDark) }
+	a.windowChromeSynced = false
+	a.theme = "default"
+	a.refreshUI()
+	v.Frame()
+	if len(captions) == 0 || !captions[len(captions)-1] {
+		t.Fatalf("workspace caption calls = %v, want light glyphs", captions)
+	}
+
+	if err := v.Click("パネル一覧"); err != nil {
+		t.Fatal(err)
+	}
+	v.Advance(time.Second)
+	v.Frame()
+	tile, ok := v.Find(ideaPanelTitle + "を開く")
+	if !ok {
+		t.Fatal("launcher tile missing")
+	}
+	if got := v.Image().RGBAAt(int(tile.X+6), int(tile.Y+tile.H/2)); got != (color.RGBA{R: 0xf9, G: 0xfa, B: 0xfc, A: 0xff}) {
+		t.Fatalf("launcher tile = %v, want the light panel surface", got)
+	}
+
+	a.panels.launcher = false
+	a.portal = &startupPortal{}
+	a.refreshUI()
+	v.Frame()
+	if captions[len(captions)-1] {
+		t.Fatalf("portal caption calls = %v, want dark glyphs last", captions)
+	}
 }
 
 func TestFluentTaskbarChipBorders(t *testing.T) {

@@ -853,7 +853,7 @@ func TestThemeRevisionsContrastGradientsAndRetirements(t *testing.T) {
 
 	// 2. Default (light) WCAG contrast checks across primary/secondary text, scrollbar, and semantic colors.
 	defLight := getThemeDefinition("default")
-	for _, bg := range []string{defLight.bg, defLight.topbarBg, defLight.sidebarBg, defLight.tabs, defLight.status, defLight.surfaceHover} {
+	for _, bg := range []string{defLight.bg, defLight.sidebarBg, defaultFolioCanvasBg, defLight.surfaceHover} {
 		if r := hexContrastRatio(defLight.textMuted, bg); r < 4.5 {
 			t.Fatalf("default textMuted %s on %s contrast = %.2f, want >= 4.50", defLight.textMuted, bg, r)
 		}

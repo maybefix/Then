@@ -46,7 +46,7 @@ func canvasPalette(def themeDefinition) canvasColors {
 	bgSecondary, bgPanel := hex(def.tabs, def.bg), hex(def.surface, def.bg)
 	boardBg := mix(bgRoot, .86, bgSecondary)
 	if isDefaultFolioTheme(def.id) {
-		// The board is white like the manuscript; the shell blue stays outside it.
+		// The board is white like the manuscript; the shell navy stays outside it.
 		bgRoot = mygostyle.Hex(defaultFolioCanvasBg)
 		boardBg = mygostyle.Hex("#ffffff")
 	}

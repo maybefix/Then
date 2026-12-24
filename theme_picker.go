@@ -274,6 +274,9 @@ func writingColorsForTheme(themeID, uiFont string) writingPalette {
 		if def.topbarCaptionDark != def.dark || def.topbarGrad != nil {
 			tb.SurfaceHover = tb.Text.Alpha(.14)
 		}
+		if isDefaultFolioTheme(def.id) {
+			applyDefaultFolioShell(&tb)
+		}
 		topbarTheme = &tb
 	}
 
@@ -291,6 +294,9 @@ func writingColorsForTheme(themeID, uiFont string) writingPalette {
 		st.Accent, st.AccentText = st.Text, st.Background
 		if hexContrast(def.accent, def.status) >= 2 {
 			st.Accent, st.AccentText = t.Accent, t.AccentText
+		}
+		if isDefaultFolioTheme(def.id) {
+			applyDefaultFolioShell(&st)
 		}
 		statusLine = &st
 	}

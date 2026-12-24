@@ -323,8 +323,10 @@ func (a *application) breadcrumbPopover(name, label, icon, key string, width flo
 			s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
 			s.Shadow(s.BoxShadow{Y: 8, Blur: 22, Color: s.Hex("#000000").Alpha(.22)}),
 		)
-		ui.ScrollView().Style(s.MinHeight(0), s.Shrink(1)).TrackScroll(a.scrollState("breadcrumb:" + key)).Children(func() {
-			ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(content)
+		a.popoverThemed(popup, func() {
+			ui.ScrollView().Style(s.MinHeight(0), s.Shrink(1)).TrackScroll(a.scrollState("breadcrumb:" + key)).Children(func() {
+				ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(content)
+			})
 		})
 	})
 }

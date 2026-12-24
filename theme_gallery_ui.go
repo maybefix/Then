@@ -651,6 +651,13 @@ func paintThemePreview(p *ui.Painter, r ui.Rect, pal writingPalette) {
 			st := pal.statusLine
 			p.Fill(footRect, st.Background, 0)
 			chipW := r.W * 0.16
+			if pal.defaultFolio {
+				chip := ui.Rect{X: r.X + 6, Y: footY + 2.5, W: r.W * 0.14, H: footH - 5}
+				p.Fill(chip, st.SurfaceHover, 2)
+				p.Fill(ui.Rect{X: chip.X + 3, Y: footY + footH/2 - 1, W: chip.W - 6, H: 2}, st.Text.Alpha(.75), 1)
+				p.Fill(ui.Rect{X: r.X + r.W - r.W*0.18 - 6, Y: footY + footH/2 - 1, W: r.W * 0.18, H: 2}, st.TextMuted.Alpha(.7), 1)
+				return
+			}
 			p.Fill(ui.Rect{X: r.X + 4, Y: footY + 2, W: chipW, H: footH - 4}, st.Accent, 0)
 			p.Fill(ui.Rect{X: r.X + 7, Y: footY + footH/2 - 1, W: chipW - 6, H: 2}, st.AccentText.Alpha(.9), 0)
 			p.Fill(ui.Rect{X: r.X + r.W - r.W*0.2 - 6, Y: footY + footH/2 - 1, W: r.W * 0.2, H: 2}, st.Text.Alpha(.85), 0)
