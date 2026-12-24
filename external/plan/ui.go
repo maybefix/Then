@@ -84,6 +84,16 @@ func button(t string, primary bool, f func()) {
 func field(label string, v *ui.Signal[string]) {
 	ui.TextInputBase(v).Placeholder(label).Key(label).Label(label).Style(s.Width(s.Fill), s.Height(32), s.Padding(0, 8), s.FontSize(13), s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(5))
 }
-func card(key string, content func()) {
-	ui.Column().Key(key).Style(s.Width(s.Fill), s.Padding(10), s.Gap(8), s.Radius(8), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Background(s.Palette.Surface)).Children(content)
+func dateInput(label string, v *ui.Signal[string]) {
+	actions(func() {
+		ui.Text(label).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+		ui.Column().Style(s.Grow(1), s.MinWidth(98)).Children(func() { field(label, v) })
+		for _, step := range []int{-1, 1} {
+			button(fmt.Sprintf("%+d日", step), false, func() {
+				if !day(v.Peek()).IsZero() {
+					v.Set(shift(v.Peek(), step))
+				}
+			})
+		}
+	})
 }

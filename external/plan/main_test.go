@@ -32,17 +32,49 @@ func TestPlan(t *testing.T) {
 	if len(p.data.Tasks) != 3 || p.data.Tasks[0] != a {
 		t.Fatal(p.data)
 	}
-	view := ui.NewTester(func() { p.render(7) }, 360, 740)
-	view.Frame()
-	view.Frame()
-	if path := os.Getenv("PLAN_SHOT"); path != "" {
-		f, e := os.Create(path)
-		if e != nil {
-			t.Fatal(e)
+	for _, size := range []int{7, 21} {
+		if size == 21 {
+			p.data.Tasks = []task{
+				{Name: "構成を決める", Start: "2026-12-19", End: "2026-12-21", Done: true},
+				{Name: "取材メモの整理", Start: "2026-12-20", End: "2026-12-23", Done: true},
+				a,
+				{Name: "第二章　初稿", Start: "2026-12-27", End: "2026-12-31", Goal: 6000},
+				{Name: "全体の推敲", Start: "2027-01-01", End: "2027-01-04"},
+				{Name: "校正", Start: "2027-01-04", End: "2027-01-06"},
+				{Name: "入稿", Start: "2027-01-07", End: "2027-01-07", Mark: true},
+			}
 		}
-		defer f.Close()
-		if e = png.Encode(f, view.Image()); e != nil {
-			t.Fatal(e)
+		view := ui.NewTester(func() { p.render(size) }, map[int]float32{7: 360, 21: 1000}[size], 550)
+		view.Frame()
+		view.Frame()
+		if path := os.Getenv("PLAN_SHOT"); path != "" {
+			if size == 21 {
+				path += ".wide.png"
+			}
+			f, e := os.Create(path)
+			if e != nil {
+				t.Fatal(e)
+			}
+			defer f.Close()
+			if e = png.Encode(f, view.Image()); e != nil {
+				t.Fatal(e)
+			}
 		}
+		view.ClickAt(ui.Point{X: 75, Y: map[int]float32{7: 170, 21: 242}[size]})
+		view.Frame()
+		if p.draft == nil || p.draft.Name != a.Name {
+			t.Fatal("工程名から編集できません")
+		}
+		if path := os.Getenv("PLAN_SHOT"); path != "" && size == 7 {
+			f, err := os.Create(path + ".edit.png")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer f.Close()
+			if err = png.Encode(f, view.Image()); err != nil {
+				t.Fatal(err)
+			}
+		}
+		p.draft = nil
 	}
 }

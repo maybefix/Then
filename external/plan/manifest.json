@@ -4,7 +4,7 @@
  "name":"執筆計画",
  "icon":{"paths":["M3 3 V21 H22 M6 6 H13 M10 11 H18 M15 16 H21"]},
  "main":"native-ipc",
- "version":"1.0.0",
+ "version":"1.1.0",
  "description":"作品ごとの工程と締切を日程表で管理し、原稿の残り字数から一日の目安を表示します。",
  "permissions":["commands","views","storage","document:selection","document:read"]
 }

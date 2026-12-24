@@ -4,7 +4,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
-	s "github.com/egoist/mygo/style"
+
 	"github.com/egoist/mygo/ui"
 	"log"
 	"slices"
@@ -29,11 +29,11 @@ type plan struct {
 }
 type planner struct {
 	base
-	data                   plan
-	offset, index          int
-	draft                  *task
-	name, start, end, goal *ui.Signal[string]
-	deleting               bool
+	data                    plan
+	offset, index           int
+	draft                   *task
+	name, start, end, goal  *ui.Signal[string]
+	deleting, options, zoom bool
 }
 
 func (*planner) Manifest() (m sdk.Manifest) {
@@ -148,25 +148,35 @@ func (p *planner) edit(i int, t task) {
 func (p *planner) fail(msg string) { p.problem = msg; p.bump() }
 func (p *planner) form() {
 	t := p.draft
-	title("予定の編集")
+	if p.index < 0 {
+		title("新しい予定")
+	} else {
+		title("予定の編集")
+	}
+	actions(func() {
+		button("期間", !t.Mark, func() { t.Mark = false; p.bump() })
+		button("◆ 締切", t.Mark, func() { t.Mark = true; p.bump() })
+	})
+	note("工程名")
 	field("工程名", p.name)
-	note("開始日（年-月-日）")
-	field("開始日", p.start)
+	if t.Mark {
+		dateInput("締切日", p.start)
+	} else {
+		dateInput("開始日", p.start)
+	}
 	if !t.Mark {
-		note("終了日（当日を含む）")
-		field("終了日", p.end)
+		dateInput("終了日", p.end)
 	}
 	note("目標字数（0 で無効）")
 	field("目標字数", p.goal)
 	if t.File != "" {
-		note(t.File + " ・編集時に空白を除いて集計")
+		status := "編集時に空白を除いて集計"
+		if t.Count >= 0 {
+			status = fmt.Sprintf("%d 字", t.Count)
+		}
+		note(t.File + " ・" + status)
 	}
 	actions(func() {
-		label := "締切にする"
-		if t.Mark {
-			label = "期間に戻す"
-		}
-		button(label, false, func() { t.Mark = !t.Mark; p.bump() })
 		button("開いている原稿と連携", false, func() {
 			sel, e := p.h.GetSelection()
 			if e != nil || sel == nil || sel.DocumentPath == nil {
@@ -207,7 +217,7 @@ func (p *planner) form() {
 			}
 			if p.commit(next) {
 				p.draft = nil
-				p.offset = int((day(v.Start).Unix() - day(date(p.h.Now())).Unix()) / 86400)
+				p.offset = days(date(p.h.Now()), v.Start)
 			}
 		})
 		button("取消", false, func() { p.draft = nil; p.fail("") })
@@ -249,135 +259,4 @@ func (t task) moved(from, to string) task {
 		t.End = shift(t.End, n)
 	}
 	return t
-}
-func (p *planner) render(width int) {
-	p.panel(func() {
-		if p.draft != nil {
-			p.form()
-			return
-		}
-		today := date(p.h.Now())
-		first := shift(today, p.offset)
-		actions(func() {
-			button("＋ 予定", true, func() { p.edit(-1, task{Start: first, End: shift(first, 2)}) })
-			button("前週", false, func() { p.offset -= 7; p.bump() })
-			button("今日", false, func() { p.offset = 0; p.bump() })
-			button("翌週", false, func() { p.offset += 7; p.bump() })
-			if width == 7 {
-				button("広げる", false, func() { p.h.OpenView("chart") })
-			} else {
-				button("パネル", false, func() { p.h.OpenView("panel") })
-			}
-		})
-		title(first + "  〜  " + shift(first, width-1))
-		ui.Column().Style(s.Width(s.Fill), s.Padding(0, 11)).Children(func() { p.row(-1, task{}, first, today, width) })
-		if len(p.data.Tasks) == 0 {
-			note("「＋ 予定」で初稿や推敲の期間を登録できます。")
-		}
-		for i, t := range p.data.Tasks {
-			card(strconv.Itoa(i), func() {
-				name := t.Name
-				if t.Mark {
-					name = "◆ " + name
-				}
-				title(name)
-				line := t.Start
-				if !t.Mark {
-					line += " 〜 " + t.End
-				}
-				note(line)
-				p.row(i, t, first, today, width)
-				actions(func() {
-					label := "完了にする"
-					if t.Done {
-						label = "再開"
-					}
-					button(label, false, func() { v := p.copyPlan(); v.Tasks[i].Done = !t.Done; p.commit(v) })
-					button("編集", false, func() { p.edit(i, t) })
-					button("開始日へ", false, func() { p.offset = int((day(t.Start).Unix() - day(today).Unix()) / 86400); p.bump() })
-				})
-				info := t.summary(today, p.data.Rest)
-				if t.Goal > 0 {
-					if t.File != "" && t.Count >= 0 {
-						info += fmt.Sprintf("   %d / %d 字", t.Count, t.Goal)
-					} else {
-						info += fmt.Sprintf("   目標 %d 字", t.Goal)
-					}
-				}
-				if info != "" {
-					note(info)
-				}
-			})
-		}
-		note("曜日を押すと毎週休み。バーの端をドラッグして期間を変更し、中央で移動します。")
-		actions(func() {
-			for _, n := range []int{-1, 1} {
-				button(fmt.Sprintf("未完了を%+d日", n), false, func() {
-					v := p.copyPlan()
-					for i, t := range v.Tasks {
-						if !t.Done && !t.Mark {
-							v.Tasks[i].Start = shift(t.Start, n)
-							v.Tasks[i].End = shift(t.End, n)
-						}
-					}
-					p.commit(v)
-				})
-			}
-		})
-	})
-}
-func (p *planner) row(i int, t task, first, today string, width int) {
-	ui.Row().Style(s.Width(s.Fill), s.Gap(1)).Children(func() {
-		for j := 0; j < width; j++ {
-			d := shift(first, j)
-			w := day(d).Weekday()
-			bg, ink := s.Palette.Background, s.Palette.Text
-			label := ""
-			active := i >= 0 && d >= t.Start && d <= t.End
-			if p.data.Rest[w] {
-				bg = s.Palette.Border
-			}
-			if i < 0 {
-				label = string([]rune("日月火水木金土")[w]) + "\n" + d[8:]
-				if p.data.Rest[w] {
-					label = "休\n" + d[8:]
-				}
-			}
-			if active {
-				bg = s.Palette.Accent
-				ink = s.Palette.AccentText
-				if t.Done {
-					bg = s.Palette.TextMuted
-					label = "✓"
-				} else if t.Mark {
-					label = "◆"
-				} else if d == t.Start || d == t.End {
-					label = "│"
-				}
-			}
-			b := ui.Box().Style(s.Width(0), s.Grow(1), s.Height(24), s.Background(bg), s.Align(s.Center), s.Justify(s.Center))
-			if d == today {
-				b.Style(s.BorderWidth(2), s.BorderColor(s.Palette.Text))
-			}
-			if i < 0 {
-				b.Style(s.Height(42)).OnClick(func() { v := p.copyPlan(); v.Rest[w] = !v.Rest[w]; p.commit(v) })
-			} else {
-				if active {
-					b.Drag(drag{i, d})
-				}
-				b.OnDrop(func(src drag, _ ui.Point) {
-					if src.Index == i {
-						v := p.copyPlan()
-						v.Tasks[i] = t.moved(src.Day, d)
-						p.commit(v)
-					}
-				})
-			}
-			b.Children(func() {
-				if label != "" {
-					ui.Text(label).Style(s.FontSize(11), s.TextColor(ink))
-				}
-			})
-		}
-	})
 }

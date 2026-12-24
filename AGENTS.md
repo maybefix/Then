@@ -106,6 +106,8 @@
 
 ## 現在地（2026年12月24日）
 
+- 執筆計画 1.1.0 は external/plan/chart.go の共通日付軸で7・14・21日を表示。TestPlan と .tmp/plan24grid.png、同 .wide.png、.edit.png を参照。
+
 - 執筆計画は external/plan から別配布する。公式同梱には追加しない。TestPlan、.tmp/plan24.png、.tmp/native-plugins-20261201/plan24-local.png を参照。
 
 - 0.8.2 のメインウィンドウは MyGo の StateKey を使い、設定と同じフォルダーの window-state.json から復元する。TestMainWindowState と docs/RELEASE_0.8.2.md を参照。GitHub Release は未公開。
@@ -342,6 +344,8 @@
   - ページ送りは Tauri が滑らかにスクロールし、Go は用紙単位で即時に切り替える。
 
 ## 次の作業
+
+- 執筆計画 1.0.0 からの更新後、保存済みの予定、狭いパネルの文字とバーの操作を実機で確認する。
 
 - 執筆計画の原稿連携と日程のドラッグを Windows 実機で確認する。
 
