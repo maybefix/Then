@@ -139,6 +139,7 @@ func (t task) summary(today string, rest [7]bool, tasks ...task) string {
 	return fmt.Sprintf("%d 字 / 日", (2*left+work-1)/work)
 }
 func (p *planner) edit(i int, t task) {
+	p.options = false
 	p.month = t.Start[:7] + "-01"
 	p.pickEnd = false
 	p.index = i
@@ -160,9 +161,7 @@ func (p *planner) form() {
 
 	p.details(t)
 	actions(func() {
-		if p.index >= 0 {
-			link("•••", func() { p.more = !p.more; p.deleting = false; p.bump() })
-		}
+		link("•••", func() { p.more = !p.more; p.deleting = false; p.bump() })
 		spacer()
 		link("キャンセル", func() { p.draft = nil; p.fail("") })
 		button("保存", true, func() {
@@ -208,11 +207,13 @@ func (p *planner) form() {
 			}
 			if p.commit(next) {
 				p.draft = nil
-				p.offset = days(date(p.h.Now()), v.Start)
 			}
 		})
 	})
 	if p.more {
+		if !t.Event {
+			p.binding(t)
+		}
 		actions(func() {
 			if p.index >= 0 {
 				label := "削除"

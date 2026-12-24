@@ -67,6 +67,11 @@ func TestPlan(t *testing.T) {
 		if p.draft == nil || p.draft.Name != a.Name {
 			t.Fatal("工程名から編集できません")
 		}
+		if size == 21 {
+			view.Resize(1000, 850)
+			view.Frame()
+			view.Frame()
+		}
 		if path := os.Getenv("PLAN_SHOT"); path != "" {
 			if size == 21 {
 				path += ".wide"
@@ -80,7 +85,18 @@ func TestPlan(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		p.draft = nil
+		if size == 7 {
+			view.Drag(ui.Point{X: 275, Y: 162}, ui.Point{X: 302, Y: 162})
+			view.Frame()
+			if p.end.Peek() != "2026-12-29" || p.data.Tasks[0] != a {
+				t.Fatal(p.end.Peek(), p.data.Tasks)
+			}
+			view.ClickAt(ui.Point{X: 245, Y: 516})
+			view.Frame()
+			if p.draft != nil || p.data.Tasks[0] != a {
+				t.Fatal("cancel")
+			}
+		}
 	}
 }
 
@@ -127,11 +143,29 @@ func TestPlanResize(t *testing.T) {
 			t.Fatal(e)
 		}
 	}
-	for _, pt := range []ui.Point{{X: 753, Y: 239}, {X: 852, Y: 239}, {X: 448, Y: 273}} {
-		view.ClickAt(pt)
-		view.Frame()
-		view.Frame()
+	view.ClickAt(ui.Point{X: 70, Y: 523})
+	view.Frame()
+	view.Frame()
+	if path := os.Getenv("PLAN_SHOT"); path != "" {
+		f, err := os.Create(path + ".picker.png")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		if err = png.Encode(f, view.Image()); err != nil {
+			t.Fatal(err)
+		}
 	}
+	view.ClickAt(ui.Point{X: 186, Y: 427})
+	view.Frame()
+	view.Frame()
+	rows, idx := p.liveTasks()
+	if idx != 1 || rows[idx].Start != "2026-12-24" || rows[idx].End != "2026-12-26" || len(p.data.Tasks) != 1 {
+		t.Fatal(rows, p.data.Tasks)
+	}
+	view.ClickAt(ui.Point{X: 530, Y: 582})
+	view.Frame()
+	view.Frame()
 	if len(p.data.Tasks) != 2 || p.data.Tasks[1].Start != "2026-12-24" || p.data.Tasks[1].End != "2026-12-26" || !p.data.Tasks[1].Event {
 		t.Fatal(p.data.Tasks)
 	}

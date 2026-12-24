@@ -35,12 +35,8 @@ func (t task) color(today string) s.Color {
 func (p *planner) render(width int) {
 	ui.Dynamic(func() {
 		p.rev.Get()
-		if !p.ready || p.draft != nil {
-			p.panel(func() {
-				if p.draft != nil {
-					p.editor()
-				}
-			})
+		if !p.ready {
+			p.panel(func() {})
 			return
 		}
 		compact := width == 7
@@ -62,6 +58,9 @@ func (p *planner) render(width int) {
 				ui.Text(day(first).Format("2006年1月2日")+" – "+short(last)).Style(s.FontSize(15), s.FontWeight(700))
 			}
 			add := func() {
+				if p.draft != nil {
+					return
+				}
 				button("＋ イベント", false, func() { d := shift(today, p.offset); p.edit(-1, task{Start: d, End: d, Event: true}) })
 				button("＋ 予定", true, func() { start := shift(today, p.offset); p.edit(-1, task{Start: start, End: shift(start, 2)}) })
 			}
@@ -80,7 +79,9 @@ func (p *planner) render(width int) {
 				if !compact {
 					button(map[bool]string{true: "3週間に変更", false: "2週間に変更"}[p.zoom], false, func() { p.zoom = !p.zoom; p.bump() })
 				}
-				button("日程調整", p.options, func() { p.options = !p.options; p.bump() })
+				if p.draft == nil {
+					button("日程調整", p.options, func() { p.options = !p.options; p.bump() })
+				}
 				if compact {
 					button("広げる", false, func() { p.h.OpenView("chart") })
 				} else {
@@ -108,34 +109,76 @@ func (p *planner) render(width int) {
 					}
 				})
 			}
-			ui.Column().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Background(s.Palette.Surface), s.Radius(8), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).Children(func() {
-				p.line(-1, task{}, first, today, n, done)
-				ui.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).ScrollbarAxes(false, true).Children(func() {
-					ui.Column().Style(s.Width(s.Fill)).Children(func() {
-						for i, t := range p.data.Tasks {
-							p.line(i, t, first, today, n, done)
-						}
-						if len(p.data.Tasks) == 0 {
-							ui.Column().Style(s.Width(s.Fill), s.Padding(24), s.Gap(12), s.Align(s.Center)).Children(func() {
-								ui.Text("最初の工程を決めましょう").Style(s.FontSize(15), s.FontWeight(650))
-								actions(func() {
-									for _, name := range []string{"初稿", "推敲", "入稿"} {
-										button("＋ "+name, false, func() {
-											d := shift(today, p.offset)
-											p.edit(-1, task{Name: name, Start: d, End: shift(d, 2), Mark: name == "入稿"})
-										})
-									}
+			ui.Column().Style(s.Width(s.Fill), s.Grow(1), s.Height(0), s.MinHeight(0), s.Background(s.Palette.Surface), s.Radius(8), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).Children(func() {
+				ui.Dynamic(func() {
+					tasks, selected := p.liveTasks()
+					p.line(-1, task{}, first, today, n, done, tasks, selected)
+					ui.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).ScrollbarAxes(false, true).Children(func() {
+						ui.Column().Style(s.Width(s.Fill)).Children(func() {
+							for i, t := range tasks {
+								p.line(i, t, first, today, n, done, tasks, selected)
+							}
+							if len(tasks) == 0 {
+								ui.Column().Style(s.Width(s.Fill), s.Padding(24), s.Gap(12), s.Align(s.Center)).Children(func() {
+									ui.Text("最初の工程を決めましょう").Style(s.FontSize(15), s.FontWeight(650))
+									actions(func() {
+										for _, name := range []string{"初稿", "推敲", "入稿"} {
+											button("＋ "+name, false, func() {
+												d := shift(today, p.offset)
+												p.edit(-1, task{Name: name, Start: d, End: shift(d, 2), Mark: name == "入稿"})
+											})
+										}
+									})
 								})
-							})
-						}
+							}
+						})
 					})
 				})
 			})
-
+			if p.draft != nil {
+				h := float32(156)
+				if compact {
+					h = 194
+				}
+				if p.more {
+					h += 80
+				}
+				ui.ScrollView().Style(s.Width(s.Fill), s.Height(h), s.MaxHeight(s.Percent(48)), s.MinHeight(0)).ScrollbarAxes(false, true).Children(p.editor)
+			}
 		})
 	})
 }
-func (p *planner) line(i int, t task, first, today string, n, done int) {
+func (p *planner) liveTasks() ([]task, int) {
+	if p.draft == nil {
+		return p.data.Tasks, -2
+	}
+	t := *p.draft
+	t.Name = p.name.Get()
+	if t.Name == "" {
+		t.Name = "新しい予定"
+	}
+	a, b := p.start.Get(), p.end.Get()
+	if t.Mark {
+		b = a
+	}
+	if !day(a).IsZero() && !day(b).IsZero() && a <= b {
+		t.Start = a
+		t.End = b
+	}
+	t.Goal, _ = strconv.Atoi(p.goal.Get())
+	if t.Event {
+		t.Goal = 0
+		t.Done = false
+		t.File = ""
+	}
+	v := p.copyPlan()
+	if p.index < 0 {
+		return append(v.Tasks, t), len(v.Tasks)
+	}
+	v.Tasks[p.index] = t
+	return v.Tasks, p.index
+}
+func (p *planner) line(i int, t task, first, today string, n, done int, tasks []task, selected int) {
 	preview := ui.NewSignal(t)
 	dragCursor := ui.NewSignal(s.CursorShape(0))
 	compact := n == 7
@@ -148,7 +191,12 @@ func (p *planner) line(i int, t task, first, today string, n, done int) {
 		height = 52
 	}
 	muted := s.Palette.TextMuted
-	ui.Row().Style(s.Width(s.Fill), s.Height(height), s.Align(s.Center), s.Hover(s.Background(s.Palette.Text.Alpha(.025)))).Draw(func(c *ui.Painter, r ui.Rect) {
+	row := ui.Row().Style(s.Width(s.Fill), s.Height(height), s.Align(s.Center), s.Hover(s.Background(s.Palette.Text.Alpha(.025))))
+	if i == selected {
+		row.Style(s.Background(s.Palette.Accent.Alpha(.11)), s.Hover(s.Background(s.Palette.Accent.Alpha(.11))))
+		ui.Effect(func() { row.ScrollIntoView(ui.ScrollIntoViewOptions{}) })
+	}
+	row.Draw(func(c *ui.Painter, r ui.Rect) {
 		c.Fill(ui.Rect{X: r.X, Y: r.Y + r.H - 1, W: r.W, H: 1}, s.Palette.Text.Alpha(.09), 0)
 	}).Children(func() {
 		ui.Row().Style(s.Width(left), s.Height(s.Fill), s.Padding(0, 8), s.Gap(7), s.Align(s.Center)).Children(func() {
@@ -156,7 +204,7 @@ func (p *planner) line(i int, t task, first, today string, n, done int) {
 				ui.Column().Style(s.Gap(3)).Children(func() {
 					ui.Text("工程").Style(s.FontSize(12), s.FontWeight(650))
 					total := 0
-					for _, item := range p.data.Tasks {
+					for _, item := range tasks {
 						if !item.Event {
 							total++
 						}
@@ -172,10 +220,16 @@ func (p *planner) line(i int, t task, first, today string, n, done int) {
 			}
 			if t.Event {
 				ui.Text("休").Style(s.FontSize(13), s.TextColor(color), s.Width(17))
+			} else if p.draft != nil {
+				ui.Text(check).Style(s.Width(17), s.TextColor(color))
 			} else {
 				ui.ButtonBase().Label("完了切替 "+t.Name).Style(s.Width(17), s.Height(17), s.BorderWidth(1.5), s.BorderColor(color), s.Background(color.Alpha(.09)), s.Radius(9), s.Align(s.Center), s.Justify(s.Center)).OnClick(func() { v := p.copyPlan(); v.Tasks[i].Done = !t.Done; p.commit(v) }).Children(func() { ui.Text(check).Style(s.FontSize(11), s.TextColor(color)) })
 			}
-			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).OnClick(func() { p.edit(i, t) }).Children(func() {
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).OnClick(func() {
+				if p.draft == nil {
+					p.edit(i, t)
+				}
+			}).Children(func() {
 				label := t.Name
 				if t.Mark {
 					label = "◆ " + label
@@ -185,7 +239,7 @@ func (p *planner) line(i int, t task, first, today string, n, done int) {
 				if !t.Mark {
 					sub += " – " + short(t.End)
 				}
-				info := t.summary(today, p.data.Rest, p.data.Tasks...)
+				info := t.summary(today, p.data.Rest, tasks...)
 				if compact && info != "" {
 					sub = info
 				} else if info != "" {
@@ -212,7 +266,7 @@ func (p *planner) line(i int, t task, first, today string, n, done int) {
 			x := func(j int) float32 { return r.X + float32(j)*unit }
 			for j := 0; j < n; j++ {
 				w := day(first).AddDate(0, 0, j).Weekday()
-				if units := available(shift(first, j), p.data.Tasks); units < 2 {
+				if units := available(shift(first, j), tasks); units < 2 {
 					c.Fill(ui.Rect{X: x(j), Y: r.Y, W: unit, H: r.H}, s.Hex("#ec8c36").Alpha(.09*float32(2-units)), 0)
 				} else if p.data.Rest[w] || w == 0 || w == 6 {
 					c.Fill(ui.Rect{X: x(j), Y: r.Y, W: unit, H: r.H}, s.Palette.Text.Alpha(.035), 0)
@@ -242,7 +296,9 @@ func (p *planner) line(i int, t task, first, today string, n, done int) {
 				b := ui.Box().Style(s.Width(0), s.Grow(1), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Hover(s.Background(s.Palette.Accent.Alpha(.08))))
 				if i < 0 {
 					b.OnClick(func() {
-						if p.options {
+						if p.draft != nil {
+							p.chooseDate(d)
+						} else if p.options {
 							v := p.copyPlan()
 							v.Rest[w] = !v.Rest[w]
 							p.commit(v)
@@ -265,7 +321,7 @@ func (p *planner) line(i int, t task, first, today string, n, done int) {
 					continue
 				}
 				cursor := s.CursorShape(0)
-				if j >= start && j < end {
+				if j >= start && j < end && (p.draft == nil || i == selected) {
 					cursor = s.CursorMove
 					if start+1 < end && (j == start || j == end-1) {
 						cursor = s.CursorResizeEW
@@ -291,6 +347,14 @@ func (p *planner) line(i int, t task, first, today string, n, done int) {
 					}
 				}).OnDrop(func(src drag, _ ui.Point) {
 					if src.Index == i {
+						if p.draft != nil {
+							m := t.moved(src.Day, d)
+							p.start.Set(m.Start)
+							p.end.Set(m.End)
+							p.month = m.Start[:7] + "-01"
+							p.bump()
+							return
+						}
 						v := p.copyPlan()
 						v.Tasks[i] = t.moved(src.Day, d)
 						p.commit(v)
@@ -298,7 +362,7 @@ func (p *planner) line(i int, t task, first, today string, n, done int) {
 				})
 				if t.Mark && j == start {
 					b.Children(func() { ui.Text("◆").Style(s.TextColor(t.color(today)), s.FontSize(18)) })
-				} else if start+1 < end && (j == start || j == end-1) {
+				} else if start+1 < end && (j == start || j == end-1) && (p.draft == nil || selected == i) {
 					b.Children(func() {
 						ui.Text(func() string {
 							if preview.Get() != t {

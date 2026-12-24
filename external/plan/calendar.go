@@ -50,20 +50,17 @@ func capacity(a, b string, rest [7]bool, tasks []task) int {
 	}
 	return total
 }
+
 func (p *planner) editor() {
-	ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Justify(s.Center), s.Gap(16), s.Align(s.Start)).Children(func() {
-		for _, f := range []func(){p.form, p.calendar} {
-			ui.Column().Style(s.Width(390), s.MaxWidth(s.Fill), s.Padding(20), s.Gap(16), s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.BorderWidth(1), s.Radius(12)).Children(f)
-		}
-	})
+	ui.Column().Style(s.Width(s.Fill), s.MaxWidth(550), s.Gap(6), s.Padding(8), s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.BorderWidth(1), s.Radius(7)).Children(p.form)
 }
-func (p *planner) calendar() {
+func (p *planner) calendar(rev *ui.Signal[int]) {
 	actions(func() {
-		link("‹", func() { p.month = date(day(p.month).AddDate(0, -1, 0)); p.bump() })
+		link("‹", func() { p.month = date(day(p.month).AddDate(0, -1, 0)); rev.Set(rev.Peek() + 1) })
 		ui.Box().Style(s.Grow(1))
 		ui.Text(day(p.month).Format("2006年 1月")).Style(s.FontWeight(700), s.FontSize(16))
 		ui.Box().Style(s.Grow(1))
-		link("›", func() { p.month = date(day(p.month).AddDate(0, 1, 0)); p.bump() })
+		link("›", func() { p.month = date(day(p.month).AddDate(0, 1, 0)); rev.Set(rev.Peek() + 1) })
 	})
 	ui.Dynamic(func() {
 		a, b := p.start.Get(), p.end.Get()
@@ -95,24 +92,13 @@ func (p *planner) calendar() {
 							bg = s.Palette.Accent
 							fg = s.Palette.AccentText
 						}
-						cell := ui.Box().Style(s.Grow(1), s.Width(0), s.Height(33), s.Align(s.Center), s.Justify(s.Center), s.Radius(6))
+						cell := ui.Box().Style(s.Grow(1), s.Width(0), s.Height(25), s.Align(s.Center), s.Justify(s.Center), s.Radius(6))
 						if row < 0 {
 							label = string([]rune("日月火水木金土")[j])
 							fg = s.Palette.TextMuted
 						} else {
 							cell.Style(s.Background(bg), s.Cursor(s.CursorPointer), s.Hover(s.BorderWidth(1), s.BorderColor(s.Palette.Accent))).OnClick(func() {
-								if p.pickEnd && d >= p.start.Peek() {
-									p.end.Set(d)
-									p.pickEnd = false
-								} else {
-									p.start.Set(d)
-									if d > p.end.Peek() || p.draft.Mark {
-										p.end.Set(d)
-									}
-									p.pickEnd = !p.draft.Mark
-								}
-								p.month = d[:7] + "-01"
-								p.bump()
+								p.chooseDate(d)
 							})
 						}
 						cell.Children(func() { ui.Text(label).Style(s.FontSize(12), s.TextColor(fg)) })
@@ -120,6 +106,18 @@ func (p *planner) calendar() {
 				})
 			}
 		})
+	})
+}
+func (p *planner) impact() {
+	ui.Dynamic(func() {
+		a, b := p.start.Get(), p.end.Get()
+		if p.draft.Mark {
+			b = a
+		}
+		events := slices.Clone(p.data.Tasks)
+		if p.index >= 0 {
+			events = slices.Delete(events, p.index, p.index+1)
+		}
 		if day(a).IsZero() || day(b).IsZero() || b < a {
 			note("開始日と終了日を確認してください")
 			return
@@ -129,14 +127,13 @@ func (p *planner) calendar() {
 		t.End = b
 		today := date(p.h.Now())
 		if t.Event {
-			title(fmt.Sprintf("%d日間 ・ %s", days(a, b)+1, t.summary(today, p.data.Rest)))
-			found := false
+
 			after := append(slices.Clone(events), t)
 			for _, job := range events {
 				if job.Event || job.Done || job.End < a || job.Start > b {
 					continue
 				}
-				found = true
+
 				before := job.summary(today, p.data.Rest, events...)
 				next := job.summary(today, p.data.Rest, after...)
 				if before != next {
@@ -145,13 +142,11 @@ func (p *planner) calendar() {
 					note(job.Name + " と重なります")
 				}
 			}
-			if !found {
-				note("重なる工程はありません")
-			}
+
 		} else {
 			units := capacity(max(today, a), b, p.data.Rest, events)
 			t.Goal, _ = strconv.Atoi(p.goal.Get())
-			title(fmt.Sprintf("残り %g 日分   %s", float64(units)/2, t.summary(today, p.data.Rest, events...)))
+			note(fmt.Sprintf("残り %g 日分   %s", float64(units)/2, t.summary(today, p.data.Rest, events...)))
 			for _, e := range events {
 				if e.Event && e.Start <= b && e.End >= a {
 					note(short(e.Start) + "  " + e.Name + " ・ " + e.summary(today, p.data.Rest))
@@ -159,4 +154,18 @@ func (p *planner) calendar() {
 			}
 		}
 	})
+}
+func (p *planner) chooseDate(d string) {
+	if p.pickEnd && d >= p.start.Peek() {
+		p.end.Set(d)
+		p.pickEnd = false
+	} else {
+		p.start.Set(d)
+		if d > p.end.Peek() || p.draft.Mark {
+			p.end.Set(d)
+		}
+		p.pickEnd = !p.draft.Mark
+	}
+	p.month = d[:7] + "-01"
+	p.bump()
 }
