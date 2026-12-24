@@ -106,6 +106,8 @@
 
 ## 現在地（2026年12月24日）
 
+- 執筆計画は external/plan から別配布する。公式同梱には追加しない。TestPlan、.tmp/plan24.png、.tmp/native-plugins-20261201/plan24-local.png を参照。
+
 - 0.8.2 のメインウィンドウは MyGo の StateKey を使い、設定と同じフォルダーの window-state.json から復元する。TestMainWindowState と docs/RELEASE_0.8.2.md を参照。GitHub Release は未公開。
 
 - 右クリックメニューは main.go の PopoverMenus と internal/menuui で表示。TestContextMenuAccess・TestCardMenuAccess、.tmp/menuaccess24/ を参照。Tester で描画する場合は ctx.SetMenuPresentation(ui.PopoverMenus) を指定する。同名の「次の原稿」ボタンに Focus が移る場合があるので、ツリーのテストでは一意な行名を使う。
@@ -340,6 +342,8 @@
   - ページ送りは Tauri が滑らかにスクロールし、Go は用紙単位で即時に切り替える。
 
 ## 次の作業
+
+- 執筆計画の原稿連携と日程のドラッグを Windows 実機で確認する。
 
 - DPI が異なるモニター間を移動した後と、外部モニターを外した後の起動位置を実機で確認する。
 
