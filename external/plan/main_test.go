@@ -131,6 +131,10 @@ func TestEventCapacity(t *testing.T) {
 	full := task{Start: "2026-12-25", End: "2026-12-26", Event: true}
 	rest := [7]bool{true}
 	job := task{Start: a, End: b, Goal: 1200}
+	normal := task{Event: true, NoImpact: true, Start: a, End: b}
+	if job.summary(a, rest, normal) != "400 字 / 日" || capacity(a, b, rest, []task{normal, half, full}) != 1 {
+		t.Fatal("event changed capacity")
+	}
 	if got := job.summary(a, rest, half, half, full); got != "2400 字 / 日" {
 		t.Fatal(got)
 	}
@@ -192,6 +196,11 @@ func TestPlanResize(t *testing.T) {
 	view.Frame()
 	view.Frame()
 	if len(p.data.Tasks) != 2 || p.data.Tasks[1].Start != "2026-12-24" || p.data.Tasks[1].End != "2026-12-26" || !p.data.Tasks[1].Event {
+		t.Fatal(p.data.Tasks)
+	}
+	p.data = plan{}
+	p.load(sdk.WorkspaceSnapshot{HasProject: true}, &p.data)
+	if len(p.data.Tasks) != 2 || !p.data.Tasks[1].NoImpact || p.data.Tasks[0].summary("2026-12-24", p.data.Rest, p.data.Tasks...) != "715 字 / 日" {
 		t.Fatal(p.data.Tasks)
 	}
 }

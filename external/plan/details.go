@@ -28,6 +28,10 @@ func (p *planner) editor() {
 		ui.TextInputBase(p.name).Placeholder("予定名").Label("予定名").Key("name").Style(s.Width(0), s.Grow(1), s.Height(32), s.FontSize(14), s.FontWeight(600), s.Padding(0, 8), s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(5))
 		ui.Select(choice, kinds).Label("種類").Style(s.Width(117), s.Height(32), s.FontSize(13)).OnChange(func() {
 			t.Mark = choice.Peek() == kinds[1]
+			if !t.Event && choice.Peek() == kinds[2] {
+				t.NoImpact = true
+				t.Half = false
+			}
 			t.Event = choice.Peek() == kinds[2]
 			p.pickEnd = false
 			p.bump()
@@ -53,13 +57,15 @@ func (p *planner) editor() {
 	}
 	goal := func() {
 		if t.Event {
-			options := []string{"終日休み", "半日休み"}
+			options := []string{"執筆に影響なし", "半日休み", "終日休み"}
 			selected := ui.NewSignal(options[0])
-			if t.Half {
+			if !t.NoImpact && t.Half {
 				selected.Set(options[1])
+			} else if !t.NoImpact {
+				selected.Set(options[2])
 			}
 
-			ui.Select(selected, options).Label("執筆への影響").Style(s.Width(115), s.Height(30)).OnChange(func() { t.Half = selected.Peek() == options[1]; p.bump() })
+			ui.Select(selected, options).Label("執筆への影響").Style(s.Width(140), s.Height(30), s.FontSize(13)).OnChange(func() { t.NoImpact = selected.Peek() == options[0]; t.Half = selected.Peek() == options[1]; p.bump() })
 		} else {
 			ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
 				ui.Text("目標字数").Style(s.FontSize(12))

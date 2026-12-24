@@ -12,7 +12,7 @@ import (
 func available(d string, tasks []task) int {
 	units := 2
 	for _, e := range tasks {
-		if e.Event && e.Start <= d && d <= e.End {
+		if e.Event && !e.NoImpact && e.Start <= d && d <= e.End {
 			if !e.Half {
 				return 0
 			}
@@ -28,7 +28,7 @@ func capacity(a, b string, rest [7]bool, tasks []task) int {
 	// Split at event boundaries so even a long date range costs no per-day scan.
 	cuts := []int{0, days(a, b) + 1}
 	for _, e := range tasks {
-		if e.Event && e.Start <= b && e.End >= a {
+		if e.Event && !e.NoImpact && e.Start <= b && e.End >= a {
 			cuts = append(cuts, days(a, max(a, e.Start)), days(a, min(b, e.End))+1)
 		}
 	}

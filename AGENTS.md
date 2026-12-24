@@ -106,6 +106,8 @@
 
 ## 現在地（2026年12月25日）
 
+- 執筆計画 1.5.0 の新規イベントは「執筆に影響なし」。既存データは NoImpact 未設定なら以前の休みを維持。TestPlanResize、TestEventCapacity、.tmp/plan25neutral.png.event.png を参照。
+
 - 執筆計画 1.4.0 は幅885px以上で下端を1行にし、その他の操作は上向きの Popover にまとめた。TestPlan と .tmp/plan25row.png.menu.png を参照。
 
 - 執筆計画 1.3.0 は専用画面・パネルともにチャート下で編集。日付欄の Popover と liveTasks、TestPlan・TestPlanResize、.tmp/plan25below.png.wide.edit.png を参照。
@@ -350,6 +352,8 @@
   - ページ送りは Tauri が滑らかにスクロールし、Go は用紙単位で即時に切り替える。
 
 ## 次の作業
+
+- 執筆計画の更新時に既存の休みと新規イベントの表示を実作品で確認する。
 
 - 執筆計画の1行編集バーと上向きメニューの操作を高 DPI の実機で確認する。
 

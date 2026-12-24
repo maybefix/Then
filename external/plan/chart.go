@@ -20,6 +20,8 @@ func (t task) fraction() float32 {
 }
 func (t task) color(today string) s.Color {
 	switch {
+	case t.Event && t.NoImpact:
+		return s.Hex("#158899")
 	case t.Event:
 		return s.Hex("#CD7133")
 	case t.Done:
@@ -212,7 +214,11 @@ func (p *planner) line(i int, t task, first, today string, n, done int, tasks []
 				check = "✓"
 			}
 			if t.Event {
-				ui.Text("休").Style(s.FontSize(13), s.TextColor(color), s.Width(17))
+				mark := "休"
+				if t.NoImpact {
+					mark = "●"
+				}
+				ui.Text(mark).Style(s.FontSize(13), s.TextColor(color), s.Width(17))
 			} else if p.draft != nil {
 				ui.Text(check).Style(s.Width(17), s.TextColor(color))
 			} else {

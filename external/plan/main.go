@@ -19,7 +19,9 @@ import (
 var metadata []byte
 
 type task struct {
-	Event, Half            bool
+	Event, Half bool
+	// Older records have no NoImpact field and represent full or half days off.
+	NoImpact               bool
 	Name, Start, End, File string
 	Goal, Count            int
 	Done, Mark             bool
@@ -110,6 +112,9 @@ func (t task) valid() bool {
 }
 func (t task) summary(today string, rest [7]bool, tasks ...task) string {
 	if t.Event {
+		if t.NoImpact {
+			return "イベント"
+		}
 		if t.Half {
 			return "半日休み"
 		}
@@ -138,6 +143,9 @@ func (t task) summary(today string, rest [7]bool, tasks ...task) string {
 	return fmt.Sprintf("%d 字 / 日", (2*left+work-1)/work)
 }
 func (p *planner) edit(i int, t task) {
+	if i < 0 && t.Event && !t.Half {
+		t.NoImpact = true
+	}
 	p.options = false
 	p.month = t.Start[:7] + "-01"
 	p.pickEnd = false
