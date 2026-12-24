@@ -30,14 +30,13 @@ type plan struct {
 }
 type planner struct {
 	month   string
-	more    bool
 	pickEnd bool
 	base
-	data                    plan
-	offset, index           int
-	draft                   *task
-	name, start, end, goal  *ui.Signal[string]
-	deleting, options, zoom bool
+	data                   plan
+	offset, index          int
+	draft                  *task
+	name, start, end, goal *ui.Signal[string]
+	options, zoom          bool
 }
 
 func (*planner) Manifest() (m sdk.Manifest) {
@@ -144,8 +143,7 @@ func (p *planner) edit(i int, t task) {
 	p.pickEnd = false
 	p.index = i
 	p.draft = &t
-	p.more = false
-	p.deleting = false
+
 	p.name = ui.NewSignal(t.Name)
 	p.start = ui.NewSignal(t.Start)
 	p.end = ui.NewSignal(t.End)
@@ -156,86 +154,51 @@ func (p *planner) edit(i int, t task) {
 	p.bump()
 }
 func (p *planner) fail(msg string) { p.problem = msg; p.bump() }
-func (p *planner) form() {
+func (p *planner) saveDraft() {
 	t := p.draft
-
-	p.details(t)
-	actions(func() {
-		link("•••", func() { p.more = !p.more; p.deleting = false; p.bump() })
-		spacer()
-		link("キャンセル", func() { p.draft = nil; p.fail("") })
-		button("保存", true, func() {
-			v := *t
-			v.Name = strings.TrimSpace(p.name.Peek())
-			v.Start = p.start.Peek()
-			v.End = p.end.Peek()
-			if v.Mark {
-				v.End = v.Start
-			}
-			n, e := strconv.Atoi(p.goal.Peek())
-			if p.goal.Peek() == "" {
-				n = 0
-				e = nil
-			}
-			v.Goal = n
-			if v.Event {
-				v.Goal = 0
-				v.Count = 0
-				v.File = ""
-				v.Done = false
-				e = nil
-			}
-			if e != nil || !v.valid() {
-				switch {
-				case v.Name == "":
-					p.fail("予定名を入力してください")
-				case e != nil || n < 0 || n > 100000000:
-					p.fail("目標字数は0〜1億の整数です")
-				default:
-					p.fail("日付と順序を確認してください")
-				}
-				return
-			}
-			next := p.copyPlan()
-			if p.index < 0 {
-				next.Tasks = append(next.Tasks, v)
-			} else {
-				if old := next.Tasks[p.index]; old.File == v.File {
-					v.Count = old.Count
-				}
-				next.Tasks[p.index] = v
-			}
-			if p.commit(next) {
-				p.draft = nil
-			}
-		})
-	})
-	if p.more {
-		if !t.Event {
-			p.binding(t)
-		}
-		actions(func() {
-			if p.index >= 0 {
-				label := "削除"
-				if p.deleting {
-					label = "削除を確定"
-				}
-				button(label, false, func() {
-					if !p.deleting {
-						p.deleting = true
-						p.bump()
-						return
-					}
-					v := p.copyPlan()
-					v.Tasks = slices.Delete(v.Tasks, p.index, p.index+1)
-					if p.commit(v) {
-						p.draft = nil
-					}
-				})
-			}
-		})
+	v := *t
+	v.Name = strings.TrimSpace(p.name.Peek())
+	v.Start = p.start.Peek()
+	v.End = p.end.Peek()
+	if v.Mark {
+		v.End = v.Start
 	}
-
+	n, e := strconv.Atoi(p.goal.Peek())
+	if p.goal.Peek() == "" {
+		n = 0
+		e = nil
+	}
+	v.Goal = n
+	if v.Event {
+		v.Goal = 0
+		v.Count = 0
+		v.File = ""
+		v.Done = false
+		e = nil
+	}
+	if e != nil || !v.valid() {
+		switch {
+		case v.Name == "":
+			p.fail("予定名を入力してください")
+		case e != nil || n < 0 || n > 100000000:
+			p.fail("目標字数は0〜1億の整数です")
+		default:
+			p.fail("日付と順序を確認してください")
+		}
+		return
+	}
+	next := p.copyPlan()
+	if p.index < 0 {
+		next.Tasks = append(next.Tasks, v)
+	} else {
+		if old := next.Tasks[p.index]; old.File == v.File {
+			v.Count = old.Count
+		}
+		next.Tasks[p.index] = v
+	}
+	if p.commit(next) {
+		p.draft = nil
+	}
 }
 
 type drag struct {

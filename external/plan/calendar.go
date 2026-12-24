@@ -51,9 +51,6 @@ func capacity(a, b string, rest [7]bool, tasks []task) int {
 	return total
 }
 
-func (p *planner) editor() {
-	ui.Column().Style(s.Width(s.Fill), s.MaxWidth(550), s.Gap(6), s.Padding(8), s.Background(s.Palette.Surface), s.BorderColor(s.Palette.Border), s.BorderWidth(1), s.Radius(7)).Children(p.form)
-}
 func (p *planner) calendar(rev *ui.Signal[int]) {
 	actions(func() {
 		link("‹", func() { p.month = date(day(p.month).AddDate(0, -1, 0)); rev.Set(rev.Peek() + 1) })
@@ -127,7 +124,7 @@ func (p *planner) impact() {
 		t.End = b
 		today := date(p.h.Now())
 		if t.Event {
-
+			note(fmt.Sprintf("%d日間 ・ %s", days(a, b)+1, t.summary(today, p.data.Rest)))
 			after := append(slices.Clone(events), t)
 			for _, job := range events {
 				if job.Event || job.Done || job.End < a || job.Start > b {

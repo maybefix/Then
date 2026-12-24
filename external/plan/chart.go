@@ -136,14 +136,7 @@ func (p *planner) render(width int) {
 				})
 			})
 			if p.draft != nil {
-				h := float32(156)
-				if compact {
-					h = 194
-				}
-				if p.more {
-					h += 80
-				}
-				ui.ScrollView().Style(s.Width(s.Fill), s.Height(h), s.MaxHeight(s.Percent(48)), s.MinHeight(0)).ScrollbarAxes(false, true).Children(p.editor)
+				p.editor()
 			}
 		})
 	})

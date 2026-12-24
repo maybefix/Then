@@ -106,6 +106,8 @@
 
 ## 現在地（2026年12月25日）
 
+- 執筆計画 1.4.0 は幅885px以上で下端を1行にし、その他の操作は上向きの Popover にまとめた。TestPlan と .tmp/plan25row.png.menu.png を参照。
+
 - 執筆計画 1.3.0 は専用画面・パネルともにチャート下で編集。日付欄の Popover と liveTasks、TestPlan・TestPlanResize、.tmp/plan25below.png.wide.edit.png を参照。
 
 - 12月25日、別配布の執筆計画 1.2.0 に休みのイベント、カレンダーと伸縮表示を追加。internal/plugin/bridge でカーソルを転送。TestPlanResize・TestEventCapacity・TestSurfaceCursor、.tmp/plan25.png.event.png と .tmp/plan25.png.wide.edit.png を参照。
@@ -348,6 +350,8 @@
   - ページ送りは Tauri が滑らかにスクロールし、Go は用紙単位で即時に切り替える。
 
 ## 次の作業
+
+- 執筆計画の1行編集バーと上向きメニューの操作を高 DPI の実機で確認する。
 
 - 執筆計画の下部編集欄で、端末の表示倍率を変えたときの日付ポップオーバーと日本語入力を確認する。
 

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"slices"
 )
 
 func spacer() { ui.Box().Style(s.Grow(1)) }
@@ -12,7 +13,8 @@ func link(label string, click func()) {
 		ui.Text(label).Style(s.FontSize(13), s.TextColor(s.Palette.Accent))
 	})
 }
-func (p *planner) details(t *task) {
+func (p *planner) editor() {
+	t := p.draft
 	kinds := []string{"執筆工程", "締切", "イベント"}
 	kind := kinds[0]
 	if t.Mark {
@@ -22,7 +24,7 @@ func (p *planner) details(t *task) {
 	}
 	choice := ui.NewSignal(kind)
 
-	ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Center)).Children(func() {
+	name := func() {
 		ui.TextInputBase(p.name).Placeholder("予定名").Label("予定名").Key("name").Style(s.Width(0), s.Grow(1), s.Height(32), s.FontSize(14), s.FontWeight(600), s.Padding(0, 8), s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(5))
 		ui.Select(choice, kinds).Label("種類").Style(s.Width(117), s.Height(32), s.FontSize(13)).OnChange(func() {
 			t.Mark = choice.Peek() == kinds[1]
@@ -30,9 +32,8 @@ func (p *planner) details(t *task) {
 			p.pickEnd = false
 			p.bump()
 		})
-	})
-
-	actions(func() {
+	}
+	dates := func() {
 		for i, v := range []*ui.Signal[string]{p.start, p.end} {
 			if i == 1 && t.Mark {
 				break
@@ -49,7 +50,8 @@ func (p *planner) details(t *task) {
 				panel.Style(s.Width(260), s.Padding(8), s.Background(s.Palette.Surface), s.Radius(8), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).Children(func() { ui.Dynamic(func() { rev.Get(); p.calendar(rev) }) })
 			})
 		}
-		spacer()
+	}
+	goal := func() {
 		if t.Event {
 			options := []string{"終日休み", "半日休み"}
 			selected := ui.NewSignal(options[0])
@@ -64,11 +66,64 @@ func (p *planner) details(t *task) {
 				ui.Column().Style(s.Width(87)).Children(func() { field("未設定", p.goal) })
 			})
 		}
-	})
-	if t.Event && (t.Goal > 0 || t.File != "" || t.Done) {
-		note("保存すると目標・原稿連携・完了状態を解除します")
 	}
-	p.impact()
+	controls := func() {
+		p.moreMenu(t)
+		link("キャンセル", func() { p.draft = nil; p.fail("") })
+		button("保存", true, p.saveDraft)
+	}
+	w := ui.Current().Size().Get().Width
+	row := func(f func()) { ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(6)).Children(f) }
+	ui.Column().Style(s.Width(s.Fill), s.Gap(5), s.Padding(6, 8), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(7)).Children(func() {
+		switch {
+		case w >= 885:
+			row(func() { name(); dates(); goal(); controls() })
+		case w >= 535:
+			row(func() { name(); controls() })
+			row(func() { dates(); spacer(); goal() })
+		default:
+			row(name)
+			row(func() { dates(); spacer(); p.moreMenu(t) })
+			row(func() {
+				goal()
+				spacer()
+				link("取消", func() { p.draft = nil; p.fail("") })
+				button("保存", true, p.saveDraft)
+			})
+		}
+	})
+}
+func (p *planner) moreMenu(t *task) {
+	open := ui.NewSignal(false)
+	anchor := ui.ButtonBase().Label("その他").Style(s.Width(32), s.Height(30), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.Radius(5), s.Hover(s.Background(s.Palette.Text.Alpha(.07))))
+	anchor.OnClick(func() { open.Set(!open.Peek()) }).Children(func() { ui.Text("…").Style(s.FontSize(17)) })
+	ui.Popover(anchor, open, func(panel ui.Element) {
+		confirm := ui.NewSignal(false)
+		panel.Style(s.Width(250), s.Gap(7), s.Padding(12), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(8)).Children(func() {
+			p.impact()
+			if !t.Event {
+				p.binding(t)
+			}
+			if p.index >= 0 {
+				ui.Dynamic(func() {
+					if !confirm.Get() {
+						link("予定を削除", func() { confirm.Set(true) })
+						return
+					}
+					actions(func() {
+						link("戻る", func() { confirm.Set(false) })
+						button("削除を確定", false, func() {
+							v := p.copyPlan()
+							v.Tasks = slices.Delete(v.Tasks, p.index, p.index+1)
+							if p.commit(v) {
+								p.draft = nil
+							}
+						})
+					})
+				})
+			}
+		})
+	}, ui.Placement{Side: ui.SideTop})
 }
 func (p *planner) binding(t *task) {
 	actions(func() {

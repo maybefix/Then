@@ -47,6 +47,7 @@ func TestPlan(t *testing.T) {
 			}
 		}
 		view := ui.NewTester(func() { p.render(size) }, map[int]float32{7: 360, 21: 1000}[size], 550)
+		view.UseScreenReader()
 		view.Frame()
 		view.Frame()
 		if path := os.Getenv("PLAN_SHOT"); path != "" {
@@ -91,10 +92,34 @@ func TestPlan(t *testing.T) {
 			if p.end.Peek() != "2026-12-29" || p.data.Tasks[0] != a {
 				t.Fatal(p.end.Peek(), p.data.Tasks)
 			}
-			view.ClickAt(ui.Point{X: 245, Y: 516})
+			view.ClickAt(ui.Point{X: 267, Y: 516})
 			view.Frame()
 			if p.draft != nil || p.data.Tasks[0] != a {
 				t.Fatal("cancel")
+			}
+		} else {
+			save, ok := view.AccessByRole(ui.RoleButton, "保存")
+			if !ok {
+				t.Fatal("missing save")
+			}
+			view.ClickAt(ui.Point{X: 835, Y: 815})
+			view.Frame()
+			view.Frame()
+			if _, ok := view.AccessByRole(ui.RoleButton, "予定を削除"); !ok {
+				t.Fatal("missing delete")
+			}
+			if after, ok := view.AccessByRole(ui.RoleButton, "保存"); !ok || after.Bounds != save.Bounds {
+				t.Fatal("menu moved save")
+			}
+			if path := os.Getenv("PLAN_SHOT"); path != "" {
+				f, err := os.Create(path + ".menu.png")
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer f.Close()
+				if err = png.Encode(f, view.Image()); err != nil {
+					t.Fatal(err)
+				}
 			}
 		}
 	}
@@ -143,7 +168,7 @@ func TestPlanResize(t *testing.T) {
 			t.Fatal(e)
 		}
 	}
-	view.ClickAt(ui.Point{X: 70, Y: 523})
+	view.ClickAt(ui.Point{X: 485, Y: 596})
 	view.Frame()
 	view.Frame()
 	if path := os.Getenv("PLAN_SHOT"); path != "" {
@@ -156,14 +181,14 @@ func TestPlanResize(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	view.ClickAt(ui.Point{X: 186, Y: 427})
+	view.ClickAt(ui.Point{X: 603, Y: 497})
 	view.Frame()
 	view.Frame()
 	rows, idx := p.liveTasks()
 	if idx != 1 || rows[idx].Start != "2026-12-24" || rows[idx].End != "2026-12-26" || len(p.data.Tasks) != 1 {
 		t.Fatal(rows, p.data.Tasks)
 	}
-	view.ClickAt(ui.Point{X: 530, Y: 582})
+	view.ClickAt(ui.Point{X: 952, Y: 595})
 	view.Frame()
 	view.Frame()
 	if len(p.data.Tasks) != 2 || p.data.Tasks[1].Start != "2026-12-24" || p.data.Tasks[1].End != "2026-12-26" || !p.data.Tasks[1].Event {
