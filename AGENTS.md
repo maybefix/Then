@@ -108,7 +108,9 @@
 
 - 執筆計画 1.6.0 は行左端の6点で工程・締切・イベントを並べ替える。rowDrag は日程変更の drag と区別。TestPlanReorder と .tmp/plan25order2.png.drag.png を参照。
 
-- Default ライトの上部バー・タブ列・下端バーをロゴの濃紺 `#10233e`、文字をロゴの生成り `#fffbee` 系に変更（作業面 `#edf0f5`、パネル `#f9fafc`、本文とキャンバスの盤面は白のまま）。上下のバーから開くポップオーバーは `popoverThemed` で明るい配色に戻す（ファイルメニューはバーと同じ濃紺）。起動ポータルは独自の明るいヘッダーなので、キャプションボタンはアプリの明暗に合わせる。`TestDefaultLightSeamlessFolio`・`TestDefaultLightNavyShellChrome` と `.tmp/default-navy-1225/` を参照。
+- Default ライトの上部バー・タブ列・下端バーをロゴの濃紺 `#10233e`、文字をロゴの生成り `#fffbee` 系に変更（作業面は利用者の選択で白 `#ffffff`、パネル `#f8f9fb`、本文とキャンバスの盤面も白。面は細い枠線で分ける）。上下のバーから開くポップオーバーは `popoverThemed` で明るい配色に戻す（ファイルメニューはバーと同じ濃紺）。起動ポータルは独自の明るいヘッダーなので、キャプションボタンはアプリの明暗に合わせる。`TestDefaultLightSeamlessFolio`・`TestDefaultLightNavyShellChrome` と `.tmp/default-white-1225/` を参照。
+
+- パネルタスクバーのファイル名は 72〜160 DIP で省略し、長い名前で他のパネルの名前がアイコンに変わらないようにした。`taskFileCap`、`TestPanelTaskbarLongFileName` を参照。
 
 - 執筆計画 1.5.0 の新規イベントは「執筆に影響なし」。既存データは NoImpact 未設定なら以前の休みを維持。TestPlanResize、TestEventCapacity、.tmp/plan25neutral.png.event.png を参照。
 

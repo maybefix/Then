@@ -246,6 +246,27 @@ func (a *application) hidePanel(panel *panelWindow, status panelStatus) {
 	a.bumpPanels()
 }
 
+// File names on the panel taskbar shorten between these widths, so that one
+// long name does not turn the other panels' names into icons.
+const taskFileMaxWidth, taskFileMinWidth = float32(160), float32(72)
+
+// taskFileCap is the widest limit for file name chips that fits them beside
+// the rest of the strip; fits is false when even the narrowest does not.
+func taskFileCap(names []float32, rest, available float32) (limit float32, fits bool) {
+	for limit = taskFileMaxWidth; ; limit-- {
+		total := rest
+		for _, w := range names {
+			total += min(w, limit)
+		}
+		if total <= available {
+			return limit, true
+		}
+		if limit <= taskFileMinWidth {
+			return taskFileMinWidth, false
+		}
+	}
+}
+
 func (a *application) panelTaskbar() {
 	const iconWidth, taskGap = float32(30), float32(4)
 	padding := float32(4)
@@ -267,8 +288,8 @@ func (a *application) panelTaskbar() {
 	widthAvailable := func() float32 { return c.Size().Get().Width * .43 }
 	labelWidths := make([]float32, len(items))
 	gaps := float32(max(0, len(items)-1)) * taskGap
-	labelStripWidth := gaps
-	fileStripWidth := gaps + float32(len(items))*iconWidth
+	labelRest, iconRest := gaps, gaps // the strip without its file names
+	var fileWidths []float32
 	compactWidth := gaps + float32(len(items))*iconWidth
 	clocks := make([]plugin.ClockChip, len(items))
 	compactWidths := make([]float32, len(items))
@@ -292,14 +313,35 @@ func (a *application) panelTaskbar() {
 				compactWidth += compactWidths[i] - iconWidth
 			}
 		}
-		labelStripWidth += labelWidths[i]
 		if item.reference {
-			fileStripWidth += labelWidths[i] - iconWidth
+			fileWidths = append(fileWidths, labelWidths[i])
+		} else {
+			labelRest += labelWidths[i]
+			iconRest += iconWidth
 		}
 	}
 	showLabels := ui.NewMemo(func() bool {
-		return a.showPanelTaskbarLabels() && labelStripWidth <= widthAvailable()
+		if !a.showPanelTaskbarLabels() {
+			return false
+		}
+		_, fits := taskFileCap(fileWidths, labelRest, widthAvailable())
+		return fits
 	})
+	fileCap := ui.NewMemo(func() float32 {
+		rest := iconRest
+		if showLabels.Get() {
+			rest = labelRest
+		}
+		limit, _ := taskFileCap(fileWidths, rest, widthAvailable())
+		return limit
+	})
+	fileStrip := func() float32 {
+		total := float32(0)
+		for _, w := range fileWidths {
+			total += min(w, fileCap.Get())
+		}
+		return total
+	}
 	compact := ui.NewMemo(func() bool { return !a.showPanelTaskbarLabels() && compactWidth <= widthAvailable() })
 	taskbar := ui.Row().Key("panel switches").Style(s.MinWidth(0), s.Height(s.Fill), s.Gap(4), s.Align(s.Center))
 	taskbar.Children(func() {
@@ -400,10 +442,10 @@ func (a *application) panelTaskbar() {
 		}, ui.Placement{Side: ui.SideTop, Align: s.Start, Offset: 5})
 		scroller := ui.ScrollView().Key("panel switch scroller").Style(s.Direction(s.Horizontal), s.Width(func() s.Length {
 			if showLabels.Get() {
-				return s.Px(labelStripWidth)
+				return s.Px(labelRest + fileStrip())
 			}
 			if a.showPanelTaskbarLabels() {
-				return s.Px(fileStripWidth)
+				return s.Px(iconRest + fileStrip())
 			}
 			if compact.Get() {
 				return s.Px(compactWidth)
@@ -471,6 +513,9 @@ func (a *application) panelTaskbar() {
 					showTitle := func() bool { return showLabels.Get() || item.reference && a.showPanelTaskbarLabels() }
 					task.Style(s.Width(func() s.Length {
 						if showTitle() {
+							if item.reference {
+								return s.Px(min(labelWidths[i], fileCap.Get()))
+							}
 							return s.Px(labelWidths[i])
 						}
 						if compact.Get() {
@@ -519,7 +564,12 @@ func (a *application) panelTaskbar() {
 							panelIcon(item.icon, 14, ink)
 						}
 						ui.Show(showTitle, func() {
-							ui.Text(item.title).Style(s.FontSize(labelSize), s.TextColor(ink), s.SingleLine(true), s.NoShrink(true)).Role(ui.RoleNone)
+							name := ui.Text(item.title).Style(s.FontSize(labelSize), s.TextColor(ink), s.SingleLine(true)).Role(ui.RoleNone)
+							if item.reference {
+								name.Style(s.Shrink(1), s.MinWidth(0), s.Ellipsis("…"))
+							} else {
+								name.Style(s.NoShrink(true))
+							}
 						})
 						if shown && a.palette.topbarAccentGrad != nil {
 							ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0), s.Height(2), ui.GradientFill(*a.palette.topbarAccentGrad))

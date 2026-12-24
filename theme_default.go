@@ -8,14 +8,14 @@ import (
 // Default (light) theme — Seamless Folio:
 // The shell (title bar, tab strip, footer) takes the logo's navy #10233e with
 // its ivory #fffbee for text. Inside it, the connected active tab & workspace
-// layer #edf0f5 -> docked panels #f9fafc -> pure white manuscript sheet
-// #ffffff keep a light hierarchy that works consistently across Windows, macOS, and Linux
+// layer and the manuscript sheet are pure white, told apart by hairline
+// borders, and docked panels #f8f9fb sit one faint step below. This works consistently across Windows, macOS, and Linux
 // without depending on OS backdrop materials.
 
 const (
-	defaultFolioCanvasBg = "#edf0f5"
+	defaultFolioCanvasBg = "#ffffff"
 	// Selected rows take a pale tint of the shell's navy.
-	defaultFolioSelectedBg = "#dce3ee"
+	defaultFolioSelectedBg = "#e1e7f0"
 )
 
 func isDefaultFolioTheme(id string) bool { return id == "default" }

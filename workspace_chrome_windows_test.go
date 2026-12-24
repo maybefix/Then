@@ -3,6 +3,7 @@ package main
 import (
 	"image/color"
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -214,4 +215,78 @@ func TestTitleTabsJoinWorkspace(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestTaskFileCap(t *testing.T) {
+	for _, c := range []struct {
+		names           []float32
+		rest, available float32
+		limit           float32
+		fits            bool
+	}{
+		{nil, 200, 300, 160, true},
+		{nil, 301, 300, 72, false},
+		{[]float32{400}, 100, 300, 160, true},
+		{[]float32{400}, 200, 300, 100, true},
+		{[]float32{400, 50}, 150, 300, 100, true},
+		{[]float32{400, 400}, 200, 300, 72, false},
+	} {
+		if limit, fits := taskFileCap(c.names, c.rest, c.available); limit != c.limit || fits != c.fits {
+			t.Errorf("taskFileCap(%v, %v, %v) = %v, %v; want %v, %v", c.names, c.rest, c.available, limit, fits, c.limit, c.fits)
+		}
+	}
+}
+
+// A note with a long file name shortens its own chip and leaves the other
+// panels' names in place.
+func TestPanelTaskbarLongFileName(t *testing.T) {
+	fixture := newSessionFixture(t)
+	const title = "メモ用（アイデアパネルに書ききれない長い覚え書きと登場人物の設定をまとめたノート）"
+	path := filepath.Join(fixture.work, "資料", title+".txt")
+	if err := os.WriteFile(path, []byte("メモ\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	h := startSessionWork(t, portalModes[0], fixture)
+	a, v := h.app, h.view
+	v.Resize(1240, 740)
+	a.theme = "default"
+	a.openPanel(&a.panels.outline)
+	a.openPanel(&a.panels.ideas)
+	a.refreshUI()
+	h.settle()
+	outline, ideas := h.box(outlinePanelTitle+"（表示中）"), h.box(ideaPanelTitle+"（表示中）")
+	a.openTextPanel(path)
+	h.settle()
+	if len(a.references) != 1 {
+		t.Fatalf("references = %d, want the note panel", len(a.references))
+	}
+	if got := h.box(outlinePanelTitle + "（表示中）"); got.W != outline.W {
+		t.Fatalf("outline chip = %v DIP, want its name kept at %v", got.W, outline.W)
+	}
+	if got := h.box(ideaPanelTitle + "（表示中）"); got.W != ideas.W {
+		t.Fatalf("ideas chip = %v DIP, want its name kept at %v", got.W, ideas.W)
+	}
+	file := func() ui.Rect {
+		for _, item := range a.taskPanelItems() {
+			if item.reference {
+				return h.box(item.title + "（表示中）")
+			}
+		}
+		t.Fatal("no file chip")
+		return ui.Rect{}
+	}
+	if got := file(); got.W != taskFileMaxWidth {
+		t.Fatalf("file chip = %v DIP, want %v", got.W, taskFileMaxWidth)
+	}
+	saveAppearancePNG(t, v, "taskbar-long-file.png")
+	// Leave about 100 DIP for the file name beside the two panel names.
+	v.Resize((outline.W+ideas.W+8+100)/.43, 740)
+	v.Frame()
+	if got := file(); got.W >= taskFileMaxWidth || got.W < taskFileMinWidth || a.panels.taskScroll.MaxX() != 0 {
+		t.Fatalf("narrow file chip = %v DIP with %v overflow, want a shorter chip that fits", got.W, a.panels.taskScroll.MaxX())
+	}
+	if got := h.box(outlinePanelTitle + "（表示中）"); got.W != outline.W {
+		t.Fatalf("narrow outline chip = %v DIP, want its name kept at %v", got.W, outline.W)
+	}
+	saveAppearancePNG(t, v, "taskbar-long-file-narrow.png")
 }

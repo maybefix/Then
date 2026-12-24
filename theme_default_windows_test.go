@@ -117,11 +117,11 @@ func TestDefaultLightSeamlessFolio(t *testing.T) {
 		t.Fatalf("expected tab, breadcrumb and dock in order: tab=%+v breadcrumb=%+v dock=%+v", selected.Bounds, crumbs, left)
 	}
 
-	// Docked panel uses sidebarBg (#f9fafc), distinct from pure white manuscript (#ffffff).
+	// Docked panel uses sidebarBg (#f8f9fb), distinct from pure white manuscript (#ffffff).
 	body := find("縦書き本文")
 	img := v.Image()
 	seamX, seamY := int(selected.Bounds.X+selected.Bounds.W/2), int(crumbs.Y)
-	folio := color.RGBA{R: 0xed, G: 0xf0, B: 0xf5, A: 0xff}
+	folio := color.RGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}
 	if tab, trail := img.RGBAAt(seamX, seamY-1), img.RGBAAt(seamX, seamY); tab != folio || trail != folio {
 		t.Errorf("selected tab and breadcrumb should share the folio surface at their seam: tab=%v breadcrumb=%v", tab, trail)
 	}
@@ -159,7 +159,7 @@ func TestDefaultLightNavyShellChrome(t *testing.T) {
 	if !ok {
 		t.Fatal("launcher tile missing")
 	}
-	if got := v.Image().RGBAAt(int(tile.X+6), int(tile.Y+tile.H/2)); got != (color.RGBA{R: 0xf9, G: 0xfa, B: 0xfc, A: 0xff}) {
+	if got := v.Image().RGBAAt(int(tile.X+6), int(tile.Y+tile.H/2)); got != (color.RGBA{R: 0xf8, G: 0xf9, B: 0xfb, A: 0xff}) {
 		t.Fatalf("launcher tile = %v, want the light panel surface", got)
 	}
 
