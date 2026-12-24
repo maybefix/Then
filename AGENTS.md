@@ -104,7 +104,9 @@
   - 中身は `writingSettings`（app.go）、画面は settings.go です。
   - 保存は settings_state.go で、Tauri の `EditorSettings` と同じキー名を使います。設定を足したら、ここにも足してください。
 
-## 現在地（2026年12月24日）
+## 現在地（2026年12月25日）
+
+- 12月25日、別配布の執筆計画 1.2.0 に休みのイベント、カレンダーと伸縮表示を追加。internal/plugin/bridge でカーソルを転送。TestPlanResize・TestEventCapacity・TestSurfaceCursor、.tmp/plan25.png.event.png と .tmp/plan25.png.wide.edit.png を参照。
 
 - 執筆計画 1.1.0 は external/plan/chart.go の共通日付軸で7・14・21日を表示。TestPlan と .tmp/plan24grid.png、同 .wide.png、.edit.png を参照。
 
@@ -344,6 +346,8 @@
   - ページ送りは Tauri が滑らかにスクロールし、Go は用紙単位で即時に切り替える。
 
 ## 次の作業
+
+- 執筆計画を実際の作品で更新し、異なる DPI で日付選択とカーソルを確認する。
 
 - 執筆計画 1.0.0 からの更新後、保存済みの予定、狭いパネルの文字とバーの操作を実機で確認する。
 

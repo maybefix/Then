@@ -19,6 +19,7 @@ import (
 var metadata []byte
 
 type task struct {
+	Event, Half            bool
 	Name, Start, End, File string
 	Goal, Count            int
 	Done, Mark             bool
@@ -28,6 +29,9 @@ type plan struct {
 	Rest  [7]bool
 }
 type planner struct {
+	month   string
+	more    bool
+	pickEnd bool
 	base
 	data                    plan
 	offset, index           int
@@ -105,7 +109,13 @@ func shift(v string, n int) string { return date(day(v).AddDate(0, 0, n)) }
 func (t task) valid() bool {
 	return t.Name != "" && !day(t.Start).IsZero() && !day(t.End).IsZero() && t.Start <= t.End && t.Goal >= 0 && t.Goal <= 100000000
 }
-func (t task) summary(today string, rest [7]bool) string {
+func (t task) summary(today string, rest [7]bool, tasks ...task) string {
+	if t.Event {
+		if t.Half {
+			return "半日休み"
+		}
+		return "終日休み"
+	}
 	if t.Done {
 		return "完了"
 	}
@@ -122,76 +132,39 @@ func (t task) summary(today string, rest [7]bool) string {
 	if left <= 0 {
 		return "目標達成"
 	}
-	a, b := day(max(today, t.Start)), day(t.End)
-	days := (b.Unix()-a.Unix())/86400 + 1
-	work := 0
-	for i := 0; i < 7; i++ {
-		if !rest[a.AddDate(0, 0, i).Weekday()] {
-			work += int((days + 6 - int64(i)) / 7)
-		}
-	}
+	work := capacity(max(today, t.Start), t.End, rest, tasks)
 	if work == 0 {
 		return "執筆日なし"
 	}
-	return fmt.Sprintf("%d 字 / 日", (left+work-1)/work)
+	return fmt.Sprintf("%d 字 / 日", (2*left+work-1)/work)
 }
 func (p *planner) edit(i int, t task) {
+	p.month = t.Start[:7] + "-01"
+	p.pickEnd = false
 	p.index = i
 	p.draft = &t
+	p.more = false
 	p.deleting = false
 	p.name = ui.NewSignal(t.Name)
 	p.start = ui.NewSignal(t.Start)
 	p.end = ui.NewSignal(t.End)
 	p.goal = ui.NewSignal(strconv.Itoa(t.Goal))
+	if t.Goal == 0 {
+		p.goal.Set("")
+	}
 	p.bump()
 }
 func (p *planner) fail(msg string) { p.problem = msg; p.bump() }
 func (p *planner) form() {
 	t := p.draft
-	if p.index < 0 {
-		title("新しい予定")
-	} else {
-		title("予定の編集")
-	}
+
+	p.details(t)
 	actions(func() {
-		button("期間", !t.Mark, func() { t.Mark = false; p.bump() })
-		button("◆ 締切", t.Mark, func() { t.Mark = true; p.bump() })
-	})
-	note("工程名")
-	field("工程名", p.name)
-	if t.Mark {
-		dateInput("締切日", p.start)
-	} else {
-		dateInput("開始日", p.start)
-	}
-	if !t.Mark {
-		dateInput("終了日", p.end)
-	}
-	note("目標字数（0 で無効）")
-	field("目標字数", p.goal)
-	if t.File != "" {
-		status := "編集時に空白を除いて集計"
-		if t.Count >= 0 {
-			status = fmt.Sprintf("%d 字", t.Count)
+		if p.index >= 0 {
+			link("•••", func() { p.more = !p.more; p.deleting = false; p.bump() })
 		}
-		note(t.File + " ・" + status)
-	}
-	actions(func() {
-		button("開いている原稿と連携", false, func() {
-			sel, e := p.h.GetSelection()
-			if e != nil || sel == nil || sel.DocumentPath == nil {
-				p.fail("先に作品の原稿を開いてください")
-				return
-			}
-			t.File = *sel.DocumentPath
-			t.Count = -1
-			p.bump()
-		})
-		if t.File != "" {
-			button("解除", false, func() { t.File = ""; t.Count = 0; p.bump() })
-		}
-	})
-	actions(func() {
+		spacer()
+		link("キャンセル", func() { p.draft = nil; p.fail("") })
 		button("保存", true, func() {
 			v := *t
 			v.Name = strings.TrimSpace(p.name.Peek())
@@ -201,9 +174,27 @@ func (p *planner) form() {
 				v.End = v.Start
 			}
 			n, e := strconv.Atoi(p.goal.Peek())
+			if p.goal.Peek() == "" {
+				n = 0
+				e = nil
+			}
 			v.Goal = n
+			if v.Event {
+				v.Goal = 0
+				v.Count = 0
+				v.File = ""
+				v.Done = false
+				e = nil
+			}
 			if e != nil || !v.valid() {
-				p.fail("工程名、日付（例 2026-12-24）、順序、目標字数（0〜1億）を確認してください")
+				switch {
+				case v.Name == "":
+					p.fail("予定名を入力してください")
+				case e != nil || n < 0 || n > 100000000:
+					p.fail("目標字数は0〜1億の整数です")
+				default:
+					p.fail("日付と順序を確認してください")
+				}
 				return
 			}
 			next := p.copyPlan()
@@ -220,26 +211,30 @@ func (p *planner) form() {
 				p.offset = days(date(p.h.Now()), v.Start)
 			}
 		})
-		button("取消", false, func() { p.draft = nil; p.fail("") })
-		if p.index >= 0 {
-			label := "削除"
-			if p.deleting {
-				label = "削除を確定"
-			}
-			button(label, false, func() {
-				if !p.deleting {
-					p.deleting = true
-					p.bump()
-					return
-				}
-				v := p.copyPlan()
-				v.Tasks = slices.Delete(v.Tasks, p.index, p.index+1)
-				if p.commit(v) {
-					p.draft = nil
-				}
-			})
-		}
 	})
+	if p.more {
+		actions(func() {
+			if p.index >= 0 {
+				label := "削除"
+				if p.deleting {
+					label = "削除を確定"
+				}
+				button(label, false, func() {
+					if !p.deleting {
+						p.deleting = true
+						p.bump()
+						return
+					}
+					v := p.copyPlan()
+					v.Tasks = slices.Delete(v.Tasks, p.index, p.index+1)
+					if p.commit(v) {
+						p.draft = nil
+					}
+				})
+			}
+		})
+	}
+
 }
 
 type drag struct {

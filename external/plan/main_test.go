@@ -1,6 +1,7 @@
 package main
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"image/png"
 	"os"
@@ -42,6 +43,7 @@ func TestPlan(t *testing.T) {
 				{Name: "全体の推敲", Start: "2027-01-01", End: "2027-01-04"},
 				{Name: "校正", Start: "2027-01-04", End: "2027-01-06"},
 				{Name: "入稿", Start: "2027-01-07", End: "2027-01-07", Mark: true},
+				{Name: "帰省", Start: "2026-12-29", End: "2026-12-30", Event: true},
 			}
 		}
 		view := ui.NewTester(func() { p.render(size) }, map[int]float32{7: 360, 21: 1000}[size], 550)
@@ -65,7 +67,10 @@ func TestPlan(t *testing.T) {
 		if p.draft == nil || p.draft.Name != a.Name {
 			t.Fatal("工程名から編集できません")
 		}
-		if path := os.Getenv("PLAN_SHOT"); path != "" && size == 7 {
+		if path := os.Getenv("PLAN_SHOT"); path != "" {
+			if size == 21 {
+				path += ".wide"
+			}
 			f, err := os.Create(path + ".edit.png")
 			if err != nil {
 				t.Fatal(err)
@@ -76,5 +81,58 @@ func TestPlan(t *testing.T) {
 			}
 		}
 		p.draft = nil
+	}
+}
+
+func TestEventCapacity(t *testing.T) {
+	a, b := "2026-12-24", "2026-12-27"
+	half := task{Start: a, End: b, Event: true, Half: true}
+	full := task{Start: "2026-12-25", End: "2026-12-26", Event: true}
+	rest := [7]bool{true}
+	job := task{Start: a, End: b, Goal: 1200}
+	if got := job.summary(a, rest, half, half, full); got != "2400 字 / 日" {
+		t.Fatal(got)
+	}
+	if got := job.summary(a, rest, task{Event: true, Start: a, End: b}); got != "執筆日なし" {
+		t.Fatal(got)
+	}
+}
+func TestPlanResize(t *testing.T) {
+	p := &planner{base: base{h: &fake{}, rev: ui.NewSignal(0), ready: true}}
+	p.data.Tasks = []task{{Name: "初稿", Start: "2026-12-23", End: "2026-12-28", Goal: 5000}}
+	view := ui.NewTester(func() { p.render(21) }, 1000, 630)
+	view.Frame()
+	view.Frame()
+	pt := ui.Point{X: 598, Y: 132}
+	view.MoveTo(pt)
+	view.Frame()
+	if view.Cursor() != s.CursorResizeEW {
+		t.Fatalf("cursor %d", view.Cursor())
+	}
+	view.Drag(pt, ui.Point{X: 666, Y: 132})
+	view.Frame()
+	if p.data.Tasks[0].End != "2026-12-30" {
+		t.Fatal(p.data)
+	}
+	p.edit(-1, task{Event: true, Name: "出張", Start: "2026-12-25", End: "2026-12-26"})
+	view.Frame()
+	view.Frame()
+	if path := os.Getenv("PLAN_SHOT"); path != "" {
+		f, e := os.Create(path + ".event.png")
+		if e != nil {
+			t.Fatal(e)
+		}
+		defer f.Close()
+		if e = png.Encode(f, view.Image()); e != nil {
+			t.Fatal(e)
+		}
+	}
+	for _, pt := range []ui.Point{{X: 753, Y: 239}, {X: 852, Y: 239}, {X: 448, Y: 273}} {
+		view.ClickAt(pt)
+		view.Frame()
+		view.Frame()
+	}
+	if len(p.data.Tasks) != 2 || p.data.Tasks[1].Start != "2026-12-24" || p.data.Tasks[1].End != "2026-12-26" || !p.data.Tasks[1].Event {
+		t.Fatal(p.data.Tasks)
 	}
 }
