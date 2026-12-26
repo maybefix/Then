@@ -1291,7 +1291,7 @@ func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 	if a.palette.def.squareControls() {
 		tabRadius = 0
 	}
-	tabFontSize := float32(12)
+	tabFontSize := a.palette.def.previewSize(12, 14)
 	if innerH < 26 {
 		tabFontSize = 11
 	}

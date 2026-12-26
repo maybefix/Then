@@ -364,13 +364,13 @@ func (a *application) projectSearchResults(result projectSearchOutcome, scope se
 				if scope == searchLibrary {
 					name = projectScopeName(group.project) + " › " + name
 				}
-				searchResultHeader(name, group.count, group.entry.Path)
+				a.searchResultHeader(name, group.count, group.entry.Path)
 				if group.propertyExcerpt != "" {
 					a.propertySearchResultRow(group, disabled)
 				}
 				for i, match := range group.matches {
 					match := match
-					searchResultRow(group.text, match, &group.outline, group.entry.Path, disabled, func() {
+					a.searchResultRow(group.text, match, &group.outline, group.entry.Path, disabled, func() {
 						a.jumpToProjectMatch(group, match)
 					}).Key(i)
 				}

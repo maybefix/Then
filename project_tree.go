@@ -25,7 +25,7 @@ func (a *application) filePanelScope(disabled bool) {
 		).FocusRingOffset(-2).Disabled(disabled).KeepFocus()
 	button.Children(func() {
 		panelIcon(icon, 14, s.Palette.TextMuted)
-		ui.Text(title).Style(s.FontSize(12), s.TextColor(colors.secondary), s.FontWeight(650), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Shrink(1)).Role(ui.RoleNone)
+		ui.Text(title).Style(s.FontSize(a.palette.def.previewSize(12, 14)), s.TextColor(colors.secondary), s.FontWeight(650), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Shrink(1)).Role(ui.RoleNone)
 		panelIcon("chevron-down", 13, s.Palette.TextMuted)
 	}).PopoverMenuButton(func(m *ui.Menu) {
 		m.Item(fileTreeTitle).Radio(!a.panels.showHeadings).OnClick(func() {
@@ -147,7 +147,7 @@ func (a *application) projectTreeSection(path, title, icon string, entries []tre
 				s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Gap(5), s.Align(s.Center), s.Justify(s.Start),
 			).Children(func() {
 				panelIcon(icon, 14, colors.secondary)
-				ui.Text(title).Style(s.FontSize(12), s.FontWeight(690), s.TextColor(s.Palette.Text), s.SingleLine(true), s.Grow(1)).Role(ui.RoleNone)
+				ui.Text(title).Style(s.FontSize(a.palette.def.previewSize(12, 14)), s.FontWeight(690), s.TextColor(s.Palette.Text), s.SingleLine(true), s.Grow(1)).Role(ui.RoleNone)
 			})
 			if title == "素材" {
 				panelIconButton("idea-more", "素材のメニュー", 24, 24, 4, disabled, false).PopoverMenuButton(a.emptyMaterialsSectionMenu)
@@ -174,11 +174,11 @@ func (a *application) projectTreeSection(path, title, icon string, entries []tre
 				a.toggleFolder(path)
 			}).Children(func() {
 			panelIcon(icon, 14, colors.secondary)
-			ui.Text(title).Style(s.FontSize(12), s.FontWeight(690), s.TextColor(s.Palette.Text), s.SingleLine(true), s.Grow(1)).Role(ui.RoleNone)
+			ui.Text(title).Style(s.FontSize(a.palette.def.previewSize(12, 14)), s.FontWeight(690), s.TextColor(s.Palette.Text), s.SingleLine(true), s.Grow(1)).Role(ui.RoleNone)
 		})
 		panelIconButton("idea-more", title+"のメニュー", 24, 24, 4, disabled, false).PopoverMenuButton(func(m *ui.Menu) { a.sectionMenu(m, path) })
 		if a.treeData.indexed {
-			treeCount(count)
+			a.treeCount(count)
 		}
 	})
 	a.folderContents(path, entries, func() {
@@ -198,7 +198,7 @@ func (a *application) fileTreeToolbar(project *document.Project, libraryRoot, di
 			ui.ButtonBase().Label(label).Tooltip(label).Style(s.Grow(1), s.MinWidth(0), s.Height(24), buttonRadius(4), s.Gap(4), s.Padding(0, 4), s.Align(s.Center), s.Justify(s.Start)).Disabled(disabled).
 				Children(func() {
 					panelIcon("chevron-left", 12, colors.faint)
-					ui.Text(a.libraryDisplayName).Style(s.FontSize(11), s.TextColor(colors.secondary), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0)).Role(ui.RoleNone)
+					ui.Text(a.libraryDisplayName).Style(s.FontSize(a.palette.def.previewSize(11, 14)), s.TextColor(colors.secondary), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0)).Role(ui.RoleNone)
 				}).OnClick(func() { a.openWorkspace(project.LibraryRoot) })
 		} else {
 			ui.Text(project.Name).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…"))
@@ -235,9 +235,9 @@ func progressInk(dark bool, status treeProgress) s.Color {
 	return s.Hex([...]string{"#000000", "#787f87", "#45ab78", "#9aa4ad", "#d8a13a", "#4a90d9"}[status])
 }
 
-func treeCount(count int) ui.Element {
+func (a *application) treeCount(count int) ui.Element {
 	label := formatCount(count)
-	return ui.Text(label).Label(label+"字").Style(s.FontSize(10), s.FontFeatures("tnum"), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.NoShrink(true))
+	return ui.Text(label).Label(label+"字").Style(s.FontSize(a.palette.def.previewSize(10, 12)), s.FontFeatures("tnum"), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.NoShrink(true))
 }
 
 var treeProgressIcons = [...]string{"", "tree-progress-archived", "tree-progress-done", "tree-progress-todo", "tree-progress-revising", "tree-progress-writing"}
@@ -328,7 +328,7 @@ func (a *application) projectTreeRows(entries []treeRow, depth int, tab *manuscr
 		buildLine := func(keyed bool, rowIndent float32) {
 			lineAttrs := []s.Attr{s.Width(s.Fill), s.Height(28), s.NoShrink(true), s.Align(s.Center)}
 			if a.palette.def.winUIPreview {
-				lineAttrs = append(lineAttrs, s.Height(32))
+				lineAttrs = append(lineAttrs, s.Height(36))
 			}
 			if keyed && entry.Folder {
 				lineAttrs = append(lineAttrs, s.Margin(4, 0, 0))
@@ -422,7 +422,7 @@ func (a *application) projectTreeRows(entries []treeRow, depth int, tab *manuscr
 						PopoverMenuButton(buildMenu, ui.PopoverMenuButtonOptions{Open: menuOpen})
 				}
 				if !data.reference && (data.file.readable || entry.Folder && a.treeData.indexed) {
-					count := treeCount(data.count).Style(s.Margin(0, 5, 0, 0))
+					count := a.treeCount(data.count).Style(s.Margin(0, 5, 0, 0))
 					if inverted {
 						count.Style(s.TextColor(onRow))
 					}
@@ -509,6 +509,9 @@ func (a *application) treeRowBody(row ui.Element, data treeRow, indent float32, 
 		if current && !currentHeading {
 			weight = 580
 		}
+	}
+	if a.palette.def.winUIPreview {
+		size = 14
 	}
 	folderInk := colors.faint
 	if inverted {

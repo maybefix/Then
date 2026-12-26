@@ -94,6 +94,13 @@ func clampButtonRadius(r, height float32) float32 {
 	return min(r, height/2)
 }
 
+func (d themeDefinition) previewSize(normal, winUI float32) float32 {
+	if d.winUIPreview {
+		return winUI
+	}
+	return normal
+}
+
 // floatingCardThemeSpec returns the outer canvas surround color and card border
 // width for themes that use Then 6b8766b's floating-card workspace layout
 // (shared-variants.css, index-card.css, night-library.css).

@@ -102,7 +102,7 @@ func (a *application) fileTreeHeading(path string, heading notation.Heading, ind
 	chosen := slices.Contains(a.selectedTreeHeadings, location)
 	boxAttrs := []s.Attr{s.Width(s.Fill), s.Height(25), s.NoShrink(true)}
 	if a.palette.def.winUIPreview {
-		boxAttrs = append(boxAttrs, s.Height(30), s.Padding(0, 5))
+		boxAttrs = append(boxAttrs, s.Height(34), s.Padding(0, 0, 0, 5))
 	}
 	if a.palette.defaultFolio {
 		boxAttrs = append(boxAttrs, s.Padding(0, 6))
@@ -153,12 +153,12 @@ func (a *application) fileTreeHeading(path string, heading notation.Heading, ind
 			if inverted {
 				hashInk = t.AccentText
 			}
-			ui.Text("#").Style(s.FontSize(10), s.Width(17), s.NoShrink(true), s.TextColor(hashInk)).Role(ui.RoleNone)
-			ui.Text(heading.Title).Style(s.FontSize(11), s.MinWidth(0), s.Grow(1), s.SingleLine(true), s.Ellipsis("…")).Role(ui.RoleNone)
+			ui.Text("#").Style(s.FontSize(a.palette.def.previewSize(10, 12)), s.Width(17), s.NoShrink(true), s.TextColor(hashInk)).Role(ui.RoleNone)
+			ui.Text(heading.Title).Style(s.FontSize(a.palette.def.previewSize(11, 14)), s.MinWidth(0), s.Grow(1), s.SingleLine(true), s.Ellipsis("…")).Role(ui.RoleNone)
 			if inverted {
-				treeCount(heading.SectionCount).Style(s.TextColor(t.AccentText))
+				a.treeCount(heading.SectionCount).Style(s.TextColor(t.AccentText))
 			} else {
-				treeCount(heading.SectionCount)
+				a.treeCount(heading.SectionCount)
 			}
 		}).OnClick(func() {
 			if ui.Current().Modifiers()&(ui.Ctrl|ui.Super) != 0 {

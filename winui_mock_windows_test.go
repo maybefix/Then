@@ -48,17 +48,17 @@ func TestWinUIMock(t *testing.T) {
 				if n == 1 {
 					m := d
 					if d.dark {
-						m.tabs = "#1d2330"
-						m.sidebarBg = "#292936"
-						m.bg = "#262629"
+						m.tabs = "#202124"
+						m.sidebarBg = "#2b2b2b"
+						m.bg = "#252525"
 						m.accent = "#71c6ff"
-						m.border = "#41434f"
+						m.border = "#404040"
 					} else {
-						m.tabs = "#e4ebf7"
-						m.sidebarBg = "#f2f5fb"
+						m.tabs = "#eff1f5"
+						m.sidebarBg = "#f9f9f9"
 						m.bg = "#ffffff"
 						m.accent = "#0067b5"
-						m.border = "#d5dce8"
+						m.border = "#dedfe2"
 					}
 					m.status = m.tabs
 					m.topbarBg = m.tabs

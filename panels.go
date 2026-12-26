@@ -1076,6 +1076,9 @@ func (a *application) floatingPanel(panel *panelWindow, dock dockLayout, title, 
 		} else if t.Dark {
 			headerBackground = s.Palette.Surface
 		}
+		if a.palette.def.winUIPreview {
+			headerHeight, headerBackground, separator = 42, s.Transparent, 0
+		}
 		icon, heading, ink := "search", title, s.Palette.Text
 		switch panel {
 		default:
@@ -1134,7 +1137,7 @@ func (a *application) floatingPanel(panel *panelWindow, dock dockLayout, title, 
 							a.filePanelScope(disabled)
 							return
 						}
-						ui.Text(heading).Style(s.FontSize(12), s.TextColor(ink), s.GroupFocusWithin(s.TextColor(s.Palette.AccentText)), s.FontWeight(700), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
+						ui.Text(heading).Style(s.FontSize(a.palette.def.previewSize(12, 14)), s.TextColor(ink), s.GroupFocusWithin(s.TextColor(s.Palette.AccentText)), s.FontWeight(700), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
 					})
 					return
 				}
@@ -1156,7 +1159,7 @@ func (a *application) floatingPanel(panel *panelWindow, dock dockLayout, title, 
 				} else {
 					panelIcon(icon, 14, ink)
 				}
-				ui.Text(heading).Style(s.FontSize(12), s.TextColor(ink), s.FontWeight(650), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
+				ui.Text(heading).Style(s.FontSize(a.palette.def.previewSize(12, 14)), s.TextColor(ink), s.FontWeight(650), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
 			})
 			a.panelGesture(panel, box, grip, initial, width, height, false, isDocked)
 			buttons := ui.Row().Style(s.Height(s.Fill), s.Gap(2), s.Align(s.Center), s.NoShrink(true))

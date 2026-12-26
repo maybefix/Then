@@ -320,11 +320,21 @@ func (a *application) panelSearchView(tab *manuscriptTab, disabled, scrollResult
 	)
 	preview := a.palette.def.winUIPreview
 	if preview {
-		field.Style(style.Background(style.Palette.Surface), style.BorderWidth(1, 1, 2, 1))
+		field.Style(style.Background(style.Palette.Surface), style.Radius(4), style.BorderColor(style.Palette.Border))
+		field.Draw(func(p *ui.Painter, r ui.Rect) {
+			ink, h := style.Palette.TextMuted, float32(1)
+			if fieldEl.FocusWithin() {
+				ink, h = style.Palette.Accent, 2
+			}
+			if compute().err != nil {
+				ink = errorColor
+			}
+			p.Fill(ui.Rect{X: r.X + 2, Y: r.Y + r.H - h, W: max(0, r.W-4), H: h}, ink, 1)
+		})
 	}
 	field.Children(func() {
 		panelIcon("search", 14, colors.faint)
-		s.field("本文を検索", disabled, s.bump).Style(style.Height(style.Fill), style.FontSize(12))
+		s.field("本文を検索", disabled, s.bump).Style(style.Height(style.Fill), style.FontSize(a.palette.def.previewSize(12, 14)))
 		ui.Dynamic(func() {
 			_ = rev.Get()
 			t := ui.Current().Theme()
@@ -376,7 +386,7 @@ func (a *application) panelSearchView(tab *manuscriptTab, disabled, scrollResult
 		scopeHeight = 34
 	}
 	ui.Row().Style(style.Height(scopeHeight+8), style.NoShrink(true), style.Gap(8), style.Align(style.Center), style.Padding(0, 10, 8)).Children(func() {
-		ui.Text("範囲").Style(style.FontSize(10), style.TextColor(colors.faint), style.NoShrink(true))
+		ui.Text("範囲").Style(style.FontSize(a.palette.def.previewSize(10, 12)), style.TextColor(colors.faint), style.NoShrink(true))
 		ui.Dynamic(func() {
 			_ = rev.Get()
 			t := ui.Current().Theme()
@@ -413,7 +423,7 @@ func (a *application) panelSearchView(tab *manuscriptTab, disabled, scrollResult
 						control.Draw(func(p *ui.Painter, r ui.Rect) { fluentPill(p, r, t.Accent, true) })
 					}
 					control.Children(func() {
-						ui.Text(button.label).Style(style.FontSize(11), style.TextColor(ink), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0)).Role(ui.RoleNone)
+						ui.Text(button.label).Style(style.FontSize(a.palette.def.previewSize(11, 14)), style.TextColor(ink), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0)).Role(ui.RoleNone)
 					}).OnClick(func() {
 						a.projectSearch.scope = button.mode
 						s.bump()
@@ -442,7 +452,7 @@ func (a *application) panelSearchView(tab *manuscriptTab, disabled, scrollResult
 			}
 			toggle := panelButton(label, 0, 25, disabled).Style(toggleAttrs...).Expanded(expanded)
 			toggle.Children(func() {
-				ui.Text("置換").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted)).Role(ui.RoleNone)
+				ui.Text("置換").Style(style.FontSize(a.palette.def.previewSize(11, 14)), style.TextColor(style.Palette.TextMuted)).Role(ui.RoleNone)
 				panelIcon("chevron-down", 13, style.Palette.TextMuted)
 			}).OnClick(func() {
 				s.showReplace = !s.showReplace
@@ -534,7 +544,7 @@ func (a *application) panelSearchView(tab *manuscriptTab, disabled, scrollResult
 				}
 				summary += fmt.Sprintf(" · %d件", count)
 			}
-			ui.Text(summary).Style(style.FontSize(10), style.TextColor(colors.faint), style.Grow(1), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
+			ui.Text(summary).Style(style.FontSize(a.palette.def.previewSize(10, 12)), style.TextColor(colors.faint), style.Grow(1), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
 			if snap.scope == searchLibrary && a.projectSearch.running && snap.err == nil && s.query != "" {
 				ui.Text("ほかの作品を読み込み中").Style(style.FontSize(10), style.TextColor(colors.faint), style.NoShrink(true))
 			}
@@ -580,10 +590,10 @@ func (a *application) panelSearchResults(tab *manuscriptTab, s *manuscriptSearch
 	snapshot := s.snapshot
 	a.outline.update(snapshot)
 	ui.Column().Style(style.Padding(0, 6, 12), style.Gap(1)).Children(func() {
-		searchResultHeader(tab.name(), len(matches), "")
+		a.searchResultHeader(tab.name(), len(matches), "")
 		for i, match := range matches[:min(searchResultLimit, len(matches))] {
 			match := match
-			searchResultRow(snapshot, match, &a.outline, "", disabled, func() {
+			a.searchResultRow(snapshot, match, &a.outline, "", disabled, func() {
 				if a.currentEditingTab() == tab && tab.editor.Text() == snapshot {
 					tab.editor.SelectMatch(match)
 					if a.continuous.open && a.continuous.view != nil {
@@ -607,15 +617,15 @@ func searchLocation(snapshot ui.TextSnapshot, match document.Match) (line, colum
 	return line, snapshot.UTF16Offset(match.Start) - snapshot.UTF16Offset(start) + 1
 }
 
-func searchResultHeader(name string, count int, path string) {
+func (a *application) searchResultHeader(name string, count int, path string) {
 	colors := panelTheme()
 	header := ui.Row().Style(style.Height(25), style.Padding(0, 8), style.Gap(8), style.Align(style.Center), style.Justify(style.SpaceBetween))
 	if path != "" {
 		header.Label(name).Tooltip(path)
 	}
 	header.Children(func() {
-		ui.Text(name).Style(style.FontSize(11), style.FontWeight(600), style.TextColor(colors.secondary), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
-		ui.Text(strconv.Itoa(count)+"件").Style(style.FontSize(10), style.TextColor(colors.faint), style.NoShrink(true))
+		ui.Text(name).Style(style.FontSize(a.palette.def.previewSize(11, 14)), style.FontWeight(600), style.TextColor(colors.secondary), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0))
+		ui.Text(strconv.Itoa(count)+"件").Style(style.FontSize(a.palette.def.previewSize(10, 12)), style.TextColor(colors.faint), style.NoShrink(true))
 	})
 }
 
@@ -624,7 +634,7 @@ func searchLimitNotice(shown int) {
 		Style(style.FontSize(10), style.TextColor(panelTheme().faint), style.Padding(6, 8))
 }
 
-func searchResultRow(snapshot ui.TextSnapshot, match document.Match, outline *manuscriptOutline,
+func (a *application) searchResultRow(snapshot ui.TextSnapshot, match document.Match, outline *manuscriptOutline,
 	path string, disabled bool, onClick func()) ui.Element {
 	colors := panelTheme()
 	line, column := searchLocation(snapshot, match)
@@ -634,7 +644,7 @@ func searchResultRow(snapshot ui.TextSnapshot, match document.Match, outline *ma
 		title = outline.headings[heading].Title
 	}
 	item := ui.ButtonBase().Label(label).Style(
-		style.Width(style.Fill), style.Height(48), style.NoShrink(true),
+		style.Width(style.Fill), style.Height(a.palette.def.previewSize(48, 60)), style.NoShrink(true),
 		style.Padding(0, 8, 0, 14), style.Direction(style.Vertical), style.Gap(4),
 		style.Align(style.Stretch), style.Justify(style.Center), buttonRadius(5),
 		style.Hover(style.Background(style.Hex("#ffffff").Alpha(.035))),
@@ -645,8 +655,8 @@ func searchResultRow(snapshot ui.TextSnapshot, match document.Match, outline *ma
 	item.Description(title)
 	return item.Children(func() {
 		ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Justify(style.SpaceBetween)).Children(func() {
-			ui.Text(title).Style(style.FontSize(10), style.TextColor(colors.faint), style.Grow(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…")).Role(ui.RoleNone)
-			ui.Text(label).Style(style.FontSize(10), style.TextColor(colors.faint), style.NoShrink(true), style.SingleLine(true)).Role(ui.RoleNone)
+			ui.Text(title).Style(style.FontSize(a.palette.def.previewSize(10, 12)), style.TextColor(colors.faint), style.Grow(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…")).Role(ui.RoleNone)
+			ui.Text(label).Style(style.FontSize(a.palette.def.previewSize(10, 12)), style.TextColor(colors.faint), style.NoShrink(true), style.SingleLine(true)).Role(ui.RoleNone)
 		})
 		matchStart, matchEnd := snapshot.UTF16Offset(match.Start), snapshot.UTF16Offset(match.End)
 		from := snapshot.RuneOffset(max(0, matchStart-36))
@@ -668,7 +678,7 @@ func searchResultRow(snapshot ui.TextSnapshot, match document.Match, outline *ma
 					Style(style.FontWeight(600), style.TextColor(style.Palette.Text), style.Background(style.Palette.Accent.Alpha(.28))).Role(ui.RoleNone)
 			}
 			ui.Text(after).Role(ui.RoleNone)
-		}).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0)).
+		}).Style(style.FontSize(a.palette.def.previewSize(11, 14)), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0)).
 			Role(ui.RoleNone)
 	}).OnClick(onClick)
 }
