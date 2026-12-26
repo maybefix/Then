@@ -198,10 +198,10 @@ func (a *application) fileTreeToolbar(project *document.Project, libraryRoot, di
 			ui.ButtonBase().Label(label).Tooltip(label).Style(s.Grow(1), s.MinWidth(0), s.Height(24), buttonRadius(4), s.Gap(4), s.Padding(0, 4), s.Align(s.Center), s.Justify(s.Start)).Disabled(disabled).
 				Children(func() {
 					panelIcon("chevron-left", 12, colors.faint)
-					ui.Text(a.libraryDisplayName).Style(s.FontSize(a.palette.def.previewSize(11, 12)), s.TextColor(colors.secondary), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0)).Role(ui.RoleNone)
+					ui.Text(a.libraryDisplayName).Style(s.FontSize(a.palette.def.previewSize(11, 13)), s.TextColor(colors.secondary), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0)).Role(ui.RoleNone)
 				}).OnClick(func() { a.openWorkspace(project.LibraryRoot) })
 		} else {
-			ui.Text(project.Name).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…"))
+			ui.Text(project.Name).Style(s.FontSize(a.palette.def.previewSize(11, 13)), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…"))
 		}
 		a.workspaceIconButton("folder", "フォルダーを開く", 24, 24, 4, disabled, false).OnClick(a.openProject)
 		label := treeProgressLabels[a.treeFilter]
@@ -510,9 +510,7 @@ func (a *application) treeRowBody(row ui.Element, data treeRow, indent float32, 
 			weight = 580
 		}
 	}
-	if a.palette.def.winUIPreview {
-		size++
-	}
+	size = a.palette.def.previewSize(size, 13)
 	folderInk := colors.faint
 	if inverted {
 		ink, folderInk = t.AccentText, t.AccentText

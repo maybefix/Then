@@ -106,7 +106,7 @@
 
 ## 現在地（2026年12月27日）
 
-- 実験ブランチの WinUI 明暗は「シンプル」から選択。ファイル名と見出しは他テーマより 1 DIP 大きくし、パンくずは 13 DIP、各項目の上限は通常 220 DIP。背景を無彩色に調整。TestWinUIReadingChrome と .tmp/winui-reading27b/ を参照。出力は dist/winui-reading-1227/。
+- 実験ブランチの WinUI 明暗は「シンプル」から選択。ツリーのファイル名、フォルダー名、見出し、単独の見出し一覧とパンくずは 13 DIP、字数は 11 DIP。背景を無彩色に調整。TestWinUIReadingChrome と .tmp/winui-reading27-13/ を参照。出力は dist/winui-13dip-1227/。
 
 - 執筆計画 1.6.0 は行左端の6点で工程・締切・イベントを並べ替える。rowDrag は日程変更の drag と区別。TestPlanReorder と .tmp/plan25order2.png.drag.png を参照。
 
