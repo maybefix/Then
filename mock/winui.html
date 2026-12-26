@@ -1,0 +1,59 @@
+<!doctype html><meta charset=utf-8><title>Then · WinUI</title>
+<style>
+*{box-sizing:border-box}body{margin:0;--paper:white;--ink:#202023;--sub:#61636a;--line:#0002;--hover:#0000000b;--blue:#0067b5;--fill:#ffffffa8;--bg:linear-gradient(115deg,#e1eaf6,#f2f4fa 46%,#e9e5f2);background:var(--bg);color:var(--ink);font:14px "Segoe UI","Yu Gothic UI";display:grid;height:100vh;grid-template-rows:48px 1fr 44px}
+body.dark{--paper:#262629;--ink:#f5f5f6;--sub:#bbbcc4;--line:#fff2;--hover:#ffffff10;--blue:#71c6ff;--fill:#ffffff09;--bg:linear-gradient(115deg,#182432,#1d1e24 46%,#292436)}
+header,footer,nav,div,h3,span{display:flex;align-items:center;gap:12px}
+header,footer{padding:0 16px}i{font:16px "Segoe Fluent Icons","Segoe MDL2 Assets";font-style:normal}small{color:var(--sub);font-size:12px;margin-left:auto}b{font-weight:600}em{flex:1}
+span{padding:7px 12px;border-radius:5px;font-size:13px}span:hover{background:var(--hover)}
+header span{width:202px;height:38px;margin-top:8px}header span:first-of-type{background:var(--paper);border-radius:8px 8px 0 0;height:40px}
+main{display:grid;grid-template-columns:246px 1fr 288px;margin:0 10px 0 0;min-height:0}
+aside{padding:0 10px}h3{font-size:15px;margin:0;height:52px;padding:0 12px}aside span{height:38px}aside span:not(.folder){padding-left:38px}
+.on{background:var(--hover);position:relative}.on:before{content:"";position:absolute;left:0;height:17px;width:3px;border-radius:3px;background:var(--blue)}
+hr{border:none;border-top:1px solid var(--line);margin:14px 8px}
+section,article{border:1px solid var(--line);border-radius:9px;overflow:hidden}
+section{background:var(--paper);display:grid;grid-template-rows:52px 1fr 46px}
+nav{border-bottom:1px solid var(--line);padding:0 18px;font-size:13px;color:var(--sub)}nav i{font-size:11px}nav b{color:var(--ink)}
+address{writing-mode:vertical-rl;font:19px/2.08 "Yu Mincho",serif;letter-spacing:.065em;margin:46px auto 20px;max-width:95%;overflow:hidden}
+p{margin:0}h2{font-size:26px;letter-spacing:.13em;margin:0 0 0 25px}mark{background:#ffe19c;color:#242424;border-radius:3px}
+section div{padding:0 20px;color:var(--sub);font-size:12px}
+article{margin-left:10px;background:var(--fill);padding:0 14px}article h3{padding:0}
+.field,.button{border:1px solid var(--line);background:var(--fill);border-radius:5px;padding:8px 10px}.field{border-bottom:2px solid var(--blue)}
+label{display:block;font-size:13px;line-height:1.8;margin:12px 0;padding:10px;border-radius:6px}label:first-of-type{background:var(--hover)}label b{display:block;margin-bottom:5px}article nav{padding:0;gap:24px;height:48px}article nav b{position:relative}article nav b:after{content:"";position:absolute;background:var(--blue);height:3px;bottom:-6px;left:4px;right:4px;border-radius:4px}
+footer{font-size:12px;gap:16px}footer span{padding:5px 10px}#mode{cursor:pointer;color:var(--blue);padding:8px}
+</style>
+<header><i>☰</i><span><i>doc</i>灯台の鍵.md<em></em>×</span><span><i>doc</i>潮待ち.md<em></em>×</span><i>plus</i><em></em><span class="button" style="width:auto;margin:0;height:32px"><i>book</i>本文<i>down</i></span><i>focus</i><i id="mode" title="ライト / ダーク">moon</i><i>gear</i>　　 ─　　 □　　 ×</header>
+<main><aside><h3><i>tree</i>ファイルツリー<em></em><i>plus</i><i>more</i></h3>
+<span class="folder"><i>down</i><i>folder</i><b>原稿</b><small>12,486</small></span>
+<span><i>doc</i>序章　海鳴り<small>1,024</small></span>
+<span><i>doc</i>一　潮待ち<small>3,612</small></span>
+<span class="on"><i>doc</i>二　灯台の鍵<small>4,230</small></span>
+<span><i>doc</i>三　渡し舟<small>3,620</small></span>
+<span><i>doc</i>終章　凪<small>0</small></span>
+<hr><span class="folder"><i>down</i><i>folder</i><b>素材</b></span>
+<span><i>people</i>登場人物</span><span><i>pic</i>港の見取り図</span><span><i>note</i>取材メモ</span>
+<hr><span class="folder"><i>right</i><b>チェックポイント</b><em></em><i>plus</i></span></aside>
+<section><nav><i>book</i>ライブラリ<i>right</i>海辺の記録<i>right</i>原稿<i>right</i><b>灯台の鍵.md</b><em></em><i>more</i></nav>
+<address><h2>二　灯台の鍵</h2>
+<p>　朝の六時、港にはまだ夜の匂いが残っていた。</p>
+<p>　桟橋の端で、父が古いラジオを耳に当てている。天気予報の声が、波の音に混じって途切れた。</p>
+<p>「今日、渡れるかな」</p>
+<p>　父は答えず、上着のポケットから小さな鍵を取り出した。真鍮の、ずしりと重い鍵だった。</p>
+<p>「<mark>灯台</mark>の裏口だ。まだ使えるはずだよ」</p>
+<p>　掌にのせると、鍵は思いのほか温かかった。</p>
+<p>　沖の霧がゆっくりとほどけていく。その向こうに、白い塔の先がほんの少しだけ見えた。</p>
+<p>　十年ぶりに見る島は、記憶の中のものよりもずっと小さい。</p></address>
+<div><i>left</i>一　潮待ち<em></em>三　渡し舟<i>right</i></div></section>
+<article><h3>検索<em></em><i>dock</i>　─　×</h3><div class="field"><i>search</i>灯台<em></em>Aa　.*　×</div>
+<nav>文書<b>作品</b>ライブラリ</nav><span style="padding:14px 0"><i>right</i>置換</span><hr style="margin:0 0 14px">
+<div>3 件の一致<em></em><i>up</i><i>down</i></div>
+<label><b>灯台の鍵.md</b>「<mark>灯台</mark>の裏口だ。まだ使えるはずだよ」</label>
+<label><b>潮待ち.md</b>岬の<mark>灯台</mark>が消えたのは、去年の秋だった。</label>
+<label><b>渡し舟.md</b>船頭は黙って<mark>灯台</mark>を指さした。</label></article></main>
+<footer><i>grid</i><span class="button"><i>tree</i>ファイルツリー</span><span class="button"><i>search</i>検索</span><em></em><i style="color:var(--blue)">check</i>保存済み　 4,230 字　 縦書き　 100% <i>down</i></footer>
+<script>
+const icons={doc:'e8a5',plus:'e710',book:'e736',down:'e70d',focus:'e740',moon:'e708',gear:'e713',tree:'e8fd',more:'e712',folder:'e8b7',people:'e716',pic:'e91b',note:'e70b',right:'e76c',left:'e76b',dock:'e8a7',search:'e721',up:'e70e',grid:'e80a',check:'e73e','☰':'e700'}
+for(const el of document.querySelectorAll('i'))el.textContent=String.fromCharCode(parseInt(icons[el.textContent],16))
+function paint(){document.body.classList.toggle('dark',location.hash==='#dark');mode.textContent=location.hash==='#dark'?'\ue706':'\ue708'}
+mode.onclick=()=>location.hash=location.hash==='#dark'?'light':'dark'
+onhashchange=paint;paint()
+</script>

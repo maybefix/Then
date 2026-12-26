@@ -104,7 +104,9 @@
   - 中身は `writingSettings`（app.go）、画面は settings.go です。
   - 保存は settings_state.go で、Tauri の `EditorSettings` と同じキー名を使います。設定を足したら、ここにも足してください。
 
-## 現在地（2026年12月25日）
+## 現在地（2026年12月26日）
+
+- experiment/winui-mock-1226 の mock/winui.html で WinUI 風の明暗を試作。Go 版は変更なし。
 
 - 執筆計画 1.6.0 は行左端の6点で工程・締切・イベントを並べ替える。rowDrag は日程変更の drag と区別。TestPlanReorder と .tmp/plan25order2.png.drag.png を参照。
 
@@ -356,6 +358,8 @@
   - ページ送りは Tauri が滑らかにスクロールし、Go は用紙単位で即時に切り替える。
 
 ## 次の作業
+
+- WinUI 案を採用する場合は、既存の Fluent と部品の違いを確認する。
 
 - 執筆計画の行の並べ替えを実機の長い工程表で確認する。
 
