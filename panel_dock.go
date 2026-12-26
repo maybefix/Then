@@ -3,7 +3,6 @@ package main
 import (
 	"math"
 	"strconv"
-	"thennative/internal/menuui"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -936,7 +935,7 @@ func (a *application) dockSplitters(dock dockLayout, width, height float32, disa
 }
 
 func (a *application) populateSnapMenu(m *ui.Menu, panel *panelWindow) {
-	menuui.Style(m)
+	a.contextMenuStyle(m)
 	zones := []struct {
 		zone  panelSnapZone
 		label string

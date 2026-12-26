@@ -4,6 +4,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"sync"
+	"thennative/internal/menuui"
 	"time"
 )
 
@@ -101,4 +102,52 @@ func (a *application) workspaceGlyph(name string, size float32, ink s.Color) {
 		return
 	}
 	panelIcon(name, size, ink)
+}
+
+func init() {
+	for _, id := range []string{"fluent-light", "fluent-dark"} {
+		d := getThemeDefinition(id)
+		m := d
+		if d.dark {
+			m.tabs = "#202124"
+			m.sidebarBg = "#2b2b2b"
+			m.bg = "#252525"
+			m.accent = "#71c6ff"
+			m.border = "#404040"
+		} else {
+			m.tabs = "#eff1f5"
+			m.sidebarBg = "#f9f9f9"
+			m.bg = "#ffffff"
+			m.accent = "#0067b5"
+			m.border = "#dedfe2"
+		}
+		m.status = m.tabs
+		m.topbarBg = m.tabs
+		m.surface = m.bg
+		m.editorBg, m.editorText, m.editorDark = m.bg, m.text, m.dark
+		if m.dark {
+			m.text, m.topbarText = "#eaeaea", "#eaeaea"
+		}
+		m.winUIPreview = true
+		m.radiusControl = 5
+		m.radiusBtn = 5
+
+		m.id = "winui-light"
+		if m.dark {
+			m.id = "winui-dark"
+		}
+		m.label = "WinUI"
+		m.description = "Windows 11 風の不透明なパネルとメニュー"
+		m.material = ""
+		m.swatch.bg, m.swatch.side, m.swatch.border, m.swatch.bar1, m.swatch.bar2 = m.bg, m.tabs, m.border, m.text, m.accent
+		themeCatalog = append(themeCatalog, m)
+	}
+}
+
+func (a *application) contextMenuStyle(m *ui.Menu) {
+	if a.palette.def.winUIPreview {
+		a.previewMenu(m)
+		return
+	}
+	menuui.Style(m)
 }

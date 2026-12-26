@@ -23,6 +23,7 @@ func (e *Editor) NewMirror() *Editor {
 	}
 	sel := e.selection()
 	m := &Editor{
+		menuStyle:    e.menuStyle,
 		doc:          e.doc,
 		geometry:     vertical.Geometry{Size: e.geometry.Size},
 		preferredRow: -1,

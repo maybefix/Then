@@ -4,9 +4,61 @@ import (
 	"fmt"
 	"github.com/egoist/mygo/ui"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
+
+func TestWinUIContextMenus(t *testing.T) {
+	for _, id := range []string{"winui-light", "winui-dark"} {
+		t.Run(id, func(t *testing.T) {
+			fx := newSessionFixture(t)
+			h := startSessionWork(t, portalModes[0], fx)
+			a, v := h.app, h.view
+			a.ui.ctx.SetMenuPresentation(ui.PopoverMenus)
+			a.testBackdrop = true
+			v.Resize(1280, 800)
+			h.open(fx.first)
+			h.click("テーマを選択")
+			h.click("シンプル")
+			variant := "ライト"
+			if id == "winui-dark" {
+				variant = "ダーク"
+			}
+			h.click("WinUIを" + variant + "で試す")
+			h.click("閉じる")
+			if a.theme != id || a.palette.def.id != id {
+				t.Fatalf("theme = %q, palette = %q", a.theme, a.palette.def.id)
+			}
+			a.openPanel(&a.panels.outline)
+			a.snapPanel(&a.panels.outline, snapLeft)
+			v.Frame()
+			v.Frame()
+			if !a.palette.def.winUIPreview || a.palette.backdrop || a.palette.def.material != "" {
+				t.Fatal("expected opaque WinUI")
+			}
+			check := func(name, item string) {
+				v.Frame()
+				row, ok := v.Find(item)
+				if !ok || row.H < 36 {
+					t.Fatalf("%s row %q: %+v", name, item, row)
+				}
+				saveThemeVerifyPNG(t, v, os.Getenv("THEN_WINUI_CONTEXT"), name+"-"+id+".png")
+				v.Key(0, ui.KeyEscape)
+				v.Frame()
+			}
+			r := h.treeRow(filepath.Dir(fx.second)).Bounds
+			v.RightClickAt(ui.Point{X: r.X + 70, Y: r.Y + r.H/2})
+			check("tree", "名前を変更")
+			v.RightClickAt(ui.Point{X: 760, Y: 320})
+			check("editor", "独自記法")
+			if err := v.RightClick(a.active.name()); err != nil {
+				t.Fatal(err)
+			}
+			check("tab", "閉じたタブを開き直す")
+		})
+	}
+}
 
 func TestWinUIMock(t *testing.T) {
 	dir := os.Getenv("THEN_WINUI_PREVIEW")
@@ -25,12 +77,12 @@ func TestWinUIMock(t *testing.T) {
 　十年ぶりに見る島は、記憶の中のものよりもずっと小さい。`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	for i, d := range themeCatalog {
-		if !isFluentTheme(d.id) {
+	for _, d := range themeCatalog {
+		if !isFluentTheme(d.id) || d.winUIPreview {
 			continue
 		}
 		func() {
-			defer func() { themeCatalog[i] = d }()
+
 			h := startSessionWork(t, portalModes[0], fx)
 			a, v := h.app, h.view
 			a.theme = d.id
@@ -50,31 +102,10 @@ func TestWinUIMock(t *testing.T) {
 			var bounds []ui.Rect
 			for n, prefix := range []string{"current-", "preview-"} {
 				if n == 1 {
-					m := d
+					a.theme = "winui-light"
 					if d.dark {
-						m.tabs = "#202124"
-						m.sidebarBg = "#2b2b2b"
-						m.bg = "#252525"
-						m.accent = "#71c6ff"
-						m.border = "#404040"
-					} else {
-						m.tabs = "#eff1f5"
-						m.sidebarBg = "#f9f9f9"
-						m.bg = "#ffffff"
-						m.accent = "#0067b5"
-						m.border = "#dedfe2"
+						a.theme = "winui-dark"
 					}
-					m.status = m.tabs
-					m.topbarBg = m.tabs
-					m.surface = m.bg
-					m.winUIPreview = true
-					m.radiusControl = 5
-					m.radiusBtn = 5
-					themeCatalog[i] = m
-					a.theme = "default"
-					a.refreshUI()
-					v.Frame()
-					a.theme = d.id
 				}
 				a.refreshUI()
 				v.Frame()

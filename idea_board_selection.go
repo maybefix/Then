@@ -204,7 +204,7 @@ func (a *application) cardActions(board document.CanvasBoardInfo, selected []doc
 		}
 	}
 	send := func(m *ui.Menu) {
-		menuui.Style(m)
+		a.contextMenuStyle(m)
 		menuui.Item(m, "投稿にする").Disabled(!canConvert).OnClick(func() {
 			a.convertBoardPosts(board, selected)
 		})

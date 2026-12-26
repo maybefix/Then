@@ -1136,7 +1136,7 @@ func (e *Editor) revealSidenote(id string) {
 }
 
 func (e *Editor) sidenoteContextMenu(m *ui.Menu) {
-	menuui.Style(m)
+	e.styleMenu(m)
 	st := &e.sidenote
 	var item *sidenoteItem
 	if st.hoverID != "" {

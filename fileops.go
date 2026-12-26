@@ -800,7 +800,7 @@ func (a *application) discardStaleImports(library string) {
 
 // entryMenu is the tree's context menu and the row's "…" menu.
 func (a *application) entryMenu(m *ui.Menu, entry document.ProjectEntry) {
-	menuui.Style(m)
+	a.contextMenuStyle(m)
 	disabled := a.busy
 	open := menuui.Item(m, "開く")
 	if !entry.Folder {
@@ -870,7 +870,7 @@ func (a *application) entryMenu(m *ui.Menu, entry document.ProjectEntry) {
 }
 
 func (a *application) referenceMenu(m *ui.Menu, entry document.ProjectEntry) {
-	menuui.Style(m)
+	a.contextMenuStyle(m)
 	disabled := a.busy
 	menuui.Item(m, "開く").Shortcut(0, ui.KeyEnter).Disabled(disabled).OnClick(func() {
 		a.openTreeReference(entry.Path)
@@ -891,7 +891,7 @@ func (a *application) referenceMenu(m *ui.Menu, entry document.ProjectEntry) {
 }
 
 func (a *application) sectionMenu(m *ui.Menu, folder string) {
-	menuui.Style(m)
+	a.contextMenuStyle(m)
 	menuui.Item(m, "ファイルを追加").Disabled(a.busy).OnClick(func() {
 		a.askCreateFile(folder)
 	})
@@ -911,7 +911,7 @@ func (a *application) sectionMenu(m *ui.Menu, folder string) {
 }
 
 func (a *application) emptyMaterialsSectionMenu(m *ui.Menu) {
-	menuui.Style(m)
+	a.contextMenuStyle(m)
 	menuui.Item(m, "素材フォルダーを作成").Disabled(a.busy).OnClick(func() {
 		a.askCreateMaterialsFolder()
 	})

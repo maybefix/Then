@@ -58,6 +58,7 @@ func (v *canvasViewState) pruneCardEditors() {
 // and double-clicks go to the card just as they do on a horizontal card.
 func (a *application) canvasVerticalText(id, text, font string, editing bool) *canvasCardEditor {
 	ce := a.home.view.cardEditor(id, text, font)
+	ce.editor.SetMenuStyle(a.contextMenuStyle)
 	if !editing {
 		ce.editor.OnChange = nil
 		if ce.editor.Text().String() != text {

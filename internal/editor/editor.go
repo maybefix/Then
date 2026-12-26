@@ -24,6 +24,7 @@ type editorViewMode struct {
 }
 
 type Editor struct {
+	menuStyle            func(*ui.Menu)
 	doc                  *document.Document
 	layout               vertical.Layout
 	geometry             vertical.Geometry
@@ -1054,3 +1055,6 @@ func (e *Editor) measureNarrow() {
 		return e.measureCluster(cluster, face, tight)
 	}
 }
+
+// SetMenuStyle supplies the host window style at menu-open time.
+func (e *Editor) SetMenuStyle(fn func(*ui.Menu)) { e.menuStyle = fn }

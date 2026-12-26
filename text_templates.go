@@ -1090,7 +1090,7 @@ func (a *application) textTemplateFolderSection(root, folder string, folderIdx, 
 	headerRadius := min(float32(10), controlRadius)
 
 	populateFolderMenu := func(m *ui.Menu) {
-		menuui.Style(m)
+		a.contextMenuStyle(m)
 		menuui.Item(m, "このフォルダーに新規作成…").OnClick(func() {
 			a.startInlineCreateTemplate(folder)
 		})
@@ -1276,13 +1276,13 @@ func (a *application) textTemplateEntryRow(root string, entry document.TextTempl
 	}
 
 	populateEntryMenu := func(m *ui.Menu) {
-		menuui.Style(m)
+		a.contextMenuStyle(m)
 		menuui.Item(m, "本文へ挿入").OnClick(insertNow)
 		menuui.Item(m, "編集").OnClick(func() { a.startInlineEditTemplate(entry) })
 		menuui.Item(m, "複製").OnClick(func() { a.duplicateTextTemplate(root, entry) })
 		if len(allFolders) > 1 {
 			m.Submenu("フォルダーへ移動", func(sub *ui.Menu) {
-				menuui.Style(sub)
+				a.contextMenuStyle(sub)
 				for _, dest := range allFolders {
 					dest := dest
 					sub.Item(textTemplateFolderLabel(dest)).Radio(entry.Folder == dest).OnClick(func() {

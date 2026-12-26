@@ -54,6 +54,7 @@ func (a *application) addTab(text string, file document.File) *manuscriptTab {
 // newTab makes a tab of the current work without showing it.
 func (a *application) newTab(text string, file document.File) *manuscriptTab {
 	tab := &manuscriptTab{editor: editor.New(text, platform.DefaultFont(), float32(a.settings.size)), file: file}
+	tab.editor.SetMenuStyle(a.contextMenuStyle)
 	if a.libraryGate && a.project != nil {
 		tab.scope = a.project.Path
 	}

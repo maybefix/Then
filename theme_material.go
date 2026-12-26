@@ -47,7 +47,9 @@ func (p *writingPalette) applyBackdrop(shown bool) {
 }
 
 // isFluentTheme reports whether id is one of the Fluent themes.
-func isFluentTheme(id string) bool { return strings.HasPrefix(id, "fluent-") }
+func isFluentTheme(id string) bool {
+	return strings.HasPrefix(id, "fluent-") || strings.HasPrefix(id, "winui-")
+}
 
 // applyFluentTokens sets what Fluent 2 asks of the theme beyond its colors:
 // the focus visual in the primary text color rather than the accent

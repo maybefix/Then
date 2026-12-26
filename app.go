@@ -1362,7 +1362,7 @@ func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 					}
 					active := ui.NewMemo(func() bool { _ = a.ui.tabs.Get(); return tab == a.active })
 					tabMenu := func(m *ui.Menu) {
-						menuui.Style(m)
+						a.contextMenuStyle(m)
 						hasSplitMenu := false
 						if a.canSplit(tab) {
 							hasSplitMenu = true

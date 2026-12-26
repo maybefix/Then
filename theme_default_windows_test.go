@@ -330,6 +330,7 @@ func TestDarkThemesPanelEditorContrast(t *testing.T) {
 		"tui-plum-dark":      true,
 	}
 	editorDarkThemes := map[string]bool{
+		"winui-dark":     true,
 		"graphite-dark":  true,
 		"umber-dark":     true,
 		"bronze-dark":    true,
@@ -382,8 +383,8 @@ func TestDarkThemesPanelEditorContrast(t *testing.T) {
 			}
 		}
 	}
-	if checked != 28 {
-		t.Fatalf("expected 28 standard dark themes checked, got %d", checked)
+	if checked != 29 {
+		t.Fatalf("expected 29 standard dark themes checked, got %d", checked)
 	}
 
 	shotDir := os.Getenv("THEN_DARK_CONTRAST_SHOTS")

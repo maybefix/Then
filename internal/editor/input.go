@@ -429,7 +429,7 @@ func (e *Editor) command(name string) bool {
 }
 
 func (e *Editor) contextMenu(m *ui.Menu) {
-	menuui.Style(m)
+	e.styleMenu(m)
 	a, b := e.doc.Range()
 	for _, item := range []struct {
 		label, command string
@@ -459,7 +459,7 @@ func (e *Editor) contextMenu(m *ui.Menu) {
 	m.Separator()
 	wrap := e.CanWrapInline()
 	m.Submenu("独自記法", func(m *ui.Menu) {
-		menuui.Style(m)
+		e.styleMenu(m)
 		menuui.Item(m, "ルビ...").Disabled(!wrap).Tooltip("[本文(rb,ルビ)]").OnClick(func() {
 			e.RequestRuby()
 		})
@@ -494,7 +494,7 @@ func (e *Editor) contextMenu(m *ui.Menu) {
 		}
 	}
 	m.Submenu("行の操作", func(m *ui.Menu) {
-		menuui.Style(m)
+		e.styleMenu(m)
 		menuui.Item(m, "文章方向...").Tooltip("[(al:start|center|end)]").OnClick(func() {
 			e.RequestDirection()
 		})
@@ -507,7 +507,7 @@ func (e *Editor) contextMenu(m *ui.Menu) {
 	}
 	if a != b && len(e.pluginMenuItems) > 0 {
 		m.Submenu("プラグイン", func(m *ui.Menu) {
-			menuui.Style(m)
+			e.styleMenu(m)
 			for _, item := range e.pluginMenuItems {
 				it := item
 				menuui.Item(m, it.Label).OnClick(func() {
@@ -518,4 +518,12 @@ func (e *Editor) contextMenu(m *ui.Menu) {
 			}
 		})
 	}
+}
+
+func (e *Editor) styleMenu(m *ui.Menu) {
+	if e.menuStyle != nil {
+		e.menuStyle(m)
+		return
+	}
+	menuui.Style(m)
 }

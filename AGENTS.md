@@ -104,9 +104,9 @@
   - 中身は `writingSettings`（app.go）、画面は settings.go です。
   - 保存は settings_state.go で、Tauri の `EditorSettings` と同じキー名を使います。設定を足したら、ここにも足してください。
 
-## 現在地（2026年12月26日）
+## 現在地（2026年12月27日）
 
-- TestWinUIMock のみで winUIPreview を有効化。ファイル・画面モードメニュー、設定カテゴリと右端のスイッチ、主要ボタンのホバー・押下を試作。THEN_WINUI_PREVIEW に画像、THEN_WINUI_FRAMES にライトの連番を出力。mock/winui26-controls2/ に明暗と interaction.mp4。
+- 実験ブランチで WinUI 明暗をギャラリーの「シンプル」に追加（79テーマ、50ファミリー）。背景は不透明。contextMenuStyle を本文・ミラー・側注・各パネルで共有。TestWinUIContextMenus と mock/winui26-context/ を参照。通常版と分けて dist/winui-experiment-1226/ にビルドする。
 
 - 執筆計画 1.6.0 は行左端の6点で工程・締切・イベントを並べ替える。rowDrag は日程変更の drag と区別。TestPlanReorder と .tmp/plan25order2.png.drag.png を参照。
 
@@ -359,7 +359,7 @@
 
 ## 次の作業
 
-- WinUI 案は右クリックメニューへの展開、実機の Mica、低いタブ高、Segoe Fluent Icons がない環境の表示を検討する。
+- WinUI は実験ブランチに留める。保存済みの低いタブ高と Segoe Fluent Icons がない環境での見え方は未確認。
 
 - 執筆計画の行の並べ替えを実機の長い工程表で確認する。
 

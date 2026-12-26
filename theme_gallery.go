@@ -91,7 +91,7 @@ func (a *application) toggleFavorite(name string) {
 
 var galleryGroups = []struct{ title, labels string }{
 	{"すべて", ""}, {"お気に入り", ""}, {"最近使用", ""},
-	{"シンプル", "Glass Minimal Default Standard Islands Flat"},
+	{"シンプル", "WinUI Glass Minimal Default Standard Islands Flat"},
 	{"モノクロ", "Glass Monochrome Graphite Modus Standard Flat"},
 	{"ガラス・透明", "Glass Fluent Acrylic"},
 	{"端末風", "Modus Console Plum"},
