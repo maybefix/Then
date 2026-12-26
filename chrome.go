@@ -104,7 +104,18 @@ func writingColors(dark bool) writingPalette {
 	return writingColorsForTheme("default", "")
 }
 
+func (a *application) toolbarButton(symbol, label string, disabled bool) ui.Element {
+	if a.palette.def.winUIPreview {
+		return sizedChromeButton(symbol, label, 34, 32, disabled, 19)
+	}
+	return chromeButton(symbol, label, 24, 24, disabled)
+}
+
 func chromeButton(symbol, label string, width, height float32, disabled bool) ui.Element {
+	return sizedChromeButton(symbol, label, width, height, disabled, 16)
+}
+
+func sizedChromeButton(symbol, label string, width, height float32, disabled bool, size float32) ui.Element {
 	button := ui.ButtonBase().Role(ui.RoleButton).Label(label).Tooltip(label).
 		FocusRingOffset(-2).Disabled(disabled).
 		Style(
@@ -115,7 +126,6 @@ func chromeButton(symbol, label string, width, height float32, disabled bool) ui
 		)
 	return button.Children(func() {
 		if icon := writingIcons[symbol]; icon != nil {
-			size := float32(16)
 			if symbol == "plus" {
 				size = 20
 			}

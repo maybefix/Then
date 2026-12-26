@@ -106,7 +106,7 @@
 
 ## 現在地（2026年12月26日）
 
-- 実験ブランチの TestWinUIMock だけで winUIPreview を有効化。THEN_WINUI_PREVIEW に出力先を指定。mock/winui26-v3/ は主要ラベル14、補足12、無彩色に近い背景と入力欄の下線を試した版。
+- TestWinUIMock でのみ winUIPreview を有効化。タブ列の初期値46、下端44、主なボタン高32 DIP。下端は footerHeight で再構築。THEN_WINUI_PREVIEW に出力先を指定。mock/winui26-bars2/ に1360×840と960×720の明暗。
 
 - 執筆計画 1.6.0 は行左端の6点で工程・締切・イベントを並べ替える。rowDrag は日程変更の drag と区別。TestPlanReorder と .tmp/plan25order2.png.drag.png を参照。
 
@@ -359,7 +359,7 @@
 
 ## 次の作業
 
-- WinUI 案の上下バーのボタン寸法、狭いドック、実機の Mica 上での視認性を確認する。
+- WinUI 案は実機の Mica と保存済みの低いタブ高での操作感を確認する。
 
 - 執筆計画の行の並べ替えを実機の長い工程表で確認する。
 

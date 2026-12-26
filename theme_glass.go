@@ -38,7 +38,7 @@ func (a *application) footerHeight() float32 {
 	if a.palette.def.glass {
 		return 42
 	}
-	return workspaceFooterHeight
+	return a.palette.def.previewSize(workspaceFooterHeight, 44)
 }
 func (a *application) pinnedHeight(h float32) float32 {
 	if a.palette.def.glass {

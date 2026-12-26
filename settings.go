@@ -779,7 +779,7 @@ func (a *application) documentTabsHeight() float32 {
 	if raw, ok := a.state.settings["documentTabsHeight"]; ok && json.Unmarshal(raw, &h) == nil && !math.IsNaN(h) && !math.IsInf(h, 0) {
 		return float32(max(minTabbarHeight, min(int(math.Round(h)), maxTabbarHeight)))
 	}
-	return tabbarHeight
+	return a.palette.def.previewSize(tabbarHeight, 46)
 }
 
 // 2. フォント・書式

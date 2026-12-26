@@ -890,7 +890,7 @@ func (a *application) view() {
 				a.textPanelLayer()
 			})
 
-			ui.DynamicOn(func() bool { _ = a.ui.app.Get(); return a.palette.def.glass }, func(bool) { a.workspaceFooter() })
+			ui.DynamicOn(func() float32 { _ = a.ui.app.Get(); return a.footerHeight() }, func(float32) { a.workspaceFooter() })
 			type hoverTabsKey struct {
 				enabled     bool
 				height      float32
@@ -1055,7 +1055,7 @@ func (a *application) topbar(pinnedTabs bool, title ui.TitleBar) {
 				row.Style(style.Background(pal.topbarBg))
 			}
 			row.Children(func() {
-				chromeButton("menu", "ファイルメニュー", 24, 24, a.busy).
+				a.toolbarButton("menu", "ファイルメニュー", a.busy).
 					Disabled(func() bool { _ = a.ui.app.Get(); return a.busy }).
 					PopoverMenuButton(a.fileMenu)
 				if pinnedTabs && a.documentTabsDisplayMode() == tabsDisplayToggle {
@@ -1077,28 +1077,28 @@ func (a *application) topbar(pinnedTabs bool, title ui.TitleBar) {
 							if a.focusNativeFullscreen {
 								focusLabel = "エディタを完全フルスクリーン表示"
 							}
-							chromeButton("fullscreen", focusLabel, 24, 24, a.busy).OnClick(func() {
+							a.toolbarButton("fullscreen", focusLabel, a.busy).OnClick(func() {
 								a.toggleFocusMode()
 							})
 						}
 						if a.project != nil && a.checkpoints.studio == nil && a.exportStudio == nil {
-							chromeButton("checkpointAdd", "今の状態を保存点にする（Ctrl+Shift+S）", 24, 24, a.busy).OnClick(a.quickCheckpoint)
+							a.toolbarButton("checkpointAdd", "今の状態を保存点にする（Ctrl+Shift+S）", a.busy).OnClick(a.quickCheckpoint)
 						}
 						isNote := a.isNoteTab(a.currentEditingTab())
 						if isNote {
 							direction, label = "horizontal", "ノートは横書きで表示"
 						}
-						chromeButton(direction, label, 24, 24, a.busy || isNote).OnClick(func() {
+						a.toolbarButton(direction, label, a.busy || isNote).OnClick(func() {
 							a.settings.horizontal = !a.settings.horizontal
 							a.applyAllEditorSettings()
 							a.bumpApp()
 							a.focusManuscript()
 						})
 						pal.glassDivider()
-						chromeButton("theme", "テーマを選択", 24, 24, a.busy).OnClick(func() {
+						a.toolbarButton("theme", "テーマを選択", a.busy).OnClick(func() {
 							a.openThemePicker(false)
 						})
-						settings := chromeButton("settings", "設定", 24, 24, a.busy)
+						settings := a.toolbarButton("settings", "設定", a.busy)
 						settings.OnClick(func() {
 							a.openSettings()
 						})
@@ -1192,7 +1192,7 @@ func (a *application) documentTitle() {
 			})
 		})
 	})
-	chromeButton("plus", "新しいタブ", 24, 24, a.busy).Disabled(func() bool { _ = a.ui.tabs.Get(); return a.busy }).OnClick(func() {
+	a.toolbarButton("plus", "新しいタブ", a.busy).Disabled(func() bool { _ = a.ui.tabs.Get(); return a.busy }).OnClick(func() {
 		a.showTitleTabs = true
 		a.addTab("", document.File{})
 		a.bumpApp()
@@ -1295,7 +1295,7 @@ func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 	if innerH < 26 {
 		tabFontSize = 11
 	}
-	closeSize := min(float32(22), max(16, innerH-8))
+	closeSize := min(pal.def.previewSize(22, 28), max(16, innerH-8))
 	row.Children(func() {
 		scroller := ui.ScrollView().Key("tab strip scroller").Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Grow(1), style.MinWidth(0), style.Height(style.Fill)).ScrollbarAxes(false, false).
 			TrackScroll(a.tabScroll).OnScroll(a.tabStripWheel)
@@ -1505,7 +1505,7 @@ func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 											return .6
 										}))
 								})
-								ui.Text(name.Get).Style(style.FontSize(tabFontSize), style.FontWeight(650), style.TextColor(ink), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
+								ui.Text(name.Get).Style(style.FontSize(tabFontSize), style.FontWeight(style.Weight(pal.def.previewSize(650, 500))), style.TextColor(ink), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
 								ui.Show(func() bool { _ = a.ui.tabs.Get(); return tab.editor.Dirty() || tab.saveError != "" }, func() {
 									ui.Box().Style(style.Width(6), style.Height(6), style.NoShrink(true), style.Radius(3), style.Background(func() style.Color {
 										_ = a.ui.tabs.Get()
@@ -1805,7 +1805,7 @@ func (a *application) topbarModeSwitcher() {
 	btn := ui.ButtonBase().Key("topbar mode switcher").Role(ui.RoleButton).
 		Label("画面モード："+modeLabel).Tooltip("画面モードを切り替え").
 		Style(
-			style.Height(26), style.MaxWidth(180), style.NoShrink(true),
+			style.Height(a.palette.def.previewSize(26, 32)), style.MaxWidth(180), style.NoShrink(true),
 			style.Padding(0, 6, 0, 8), style.Gap(6), buttonRadius(radius),
 			style.BorderColor(base.Border), style.BorderWidth(1),
 			style.Align(style.Center),
@@ -1830,7 +1830,7 @@ func (a *application) topbarModeSwitcher() {
 		if icon != nil {
 			ui.Icon(icon).Style(style.Width(15), style.Height(15), style.NoShrink(true), style.TextColor(ink))
 		}
-		ui.Text(modeLabel).Style(style.FontSize(12), style.TextColor(ink), style.Shrink(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…")).Role(ui.RoleNone)
+		ui.Text(modeLabel).Style(style.FontSize(a.palette.def.previewSize(12, 14)), style.TextColor(ink), style.Shrink(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…")).Role(ui.RoleNone)
 		if chevron := writingIcons["chevronDown"]; chevron != nil {
 			ui.Icon(chevron).Style(style.Width(12), style.Height(12), style.NoShrink(true), style.TextColor(ink))
 		}
@@ -1987,7 +1987,7 @@ func (a *application) statusbarContent(joined bool) {
 					_ = a.ui.status.Get()
 					state, _, _ := a.saveStatusInfo()
 					return state
-				}).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.NoShrink(true))
+				}).Style(style.FontSize(a.palette.def.previewSize(11, 13)), style.TextColor(style.Palette.TextMuted), style.NoShrink(true))
 			})
 		})
 	}
@@ -2020,7 +2020,7 @@ func (a *application) statusbarContent(joined bool) {
 		ui.DynamicOn(detailsKey, func(k statusDetailsKey) {
 			if !k.hasTab {
 				if k.message != "" {
-					ui.Text(k.message).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.Shrink(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
+					ui.Text(k.message).Style(style.FontSize(a.palette.def.previewSize(11, 13)), style.TextColor(style.Palette.TextMuted), style.Shrink(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
 				}
 				if !joined {
 					a.checkpointStatus(false)
@@ -2032,14 +2032,14 @@ func (a *application) statusbarContent(joined bool) {
 				if path == "" {
 					path = "保存先未指定"
 				}
-				ui.Text(path).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Ellipsis("…"), style.MaxWidth(250), style.MinWidth(0), style.Shrink(1)).Tooltip(path)
+				ui.Text(path).Style(style.FontSize(a.palette.def.previewSize(11, 13)), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Ellipsis("…"), style.MaxWidth(250), style.MinWidth(0), style.Shrink(1)).Tooltip(path)
 			}
 			if k.message != "" {
 				ink := style.Palette.TextMuted
 				if k.msgDanger {
 					ink = style.Palette.Danger
 				}
-				ui.Text(k.message).Style(style.FontSize(11), style.TextColor(ink), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0)).Tooltip(k.message)
+				ui.Text(k.message).Style(style.FontSize(a.palette.def.previewSize(11, 13)), style.TextColor(ink), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0)).Tooltip(k.message)
 			}
 			if !joined {
 				a.checkpointStatus(false)
@@ -2077,7 +2077,7 @@ func (a *application) statusbarContent(joined bool) {
 			}
 			curPage, totalPages := a.continuous.view.PageSummary()
 			return fmt.Sprintf("%d / %dページ", curPage, totalPages)
-		}).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.NoShrink(true))
+		}).Style(style.FontSize(a.palette.def.previewSize(11, 13)), style.TextColor(style.Palette.TextMuted), style.NoShrink(true))
 	})
 
 	ui.Show(func() bool {
@@ -2095,7 +2095,7 @@ func (a *application) statusbarContent(joined bool) {
 			full, used := lines/per, lines%per
 			sheets := math.Floor((float64(full)+float64(used)/float64(per))*10) / 10
 			return fmt.Sprintf("原稿用紙 %.1f枚", sheets)
-		}).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.NoShrink(true)).Tooltip(func() string {
+		}).Style(style.FontSize(a.palette.def.previewSize(11, 13)), style.TextColor(style.Palette.TextMuted), style.NoShrink(true)).Tooltip(func() string {
 			_ = a.ui.status.Get()
 			tab := a.currentEditingTab()
 			if tab == nil || !tab.settings.manuscript || tab.settings.msLines <= 0 {
@@ -2113,7 +2113,7 @@ func (a *application) statusbarContent(joined bool) {
 	ui.Text(func() string {
 		_ = a.ui.status.Get()
 		return a.statusCharacterCountText()
-	}).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.NoShrink(true))
+	}).Style(style.FontSize(a.palette.def.previewSize(11, 13)), style.TextColor(style.Palette.TextMuted), style.NoShrink(true))
 	if joined {
 		ui.Show(func() bool {
 			_ = a.ui.status.Get()

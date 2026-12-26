@@ -127,7 +127,7 @@ func (a *application) projectTreeSection(path, title, icon string, entries []tre
 	colors := a.workspacePanelColors()
 	expanded := !a.collapsedFolders[path]
 	header := ui.Row().Key(title).Style(
-		s.Width(s.Fill), s.Height(26), s.NoShrink(true), s.Margin(10, 0, 4),
+		s.Width(s.Fill), s.Height(a.palette.def.previewSize(26, 34)), s.NoShrink(true), s.Margin(10, 0, 4),
 		s.Padding(0, 36, 0, 12), s.Gap(5), s.Align(s.Center), s.Justify(s.Start),
 	)
 	if path == "" {
@@ -150,16 +150,16 @@ func (a *application) projectTreeSection(path, title, icon string, entries []tre
 				ui.Text(title).Style(s.FontSize(a.palette.def.previewSize(12, 14)), s.FontWeight(690), s.TextColor(s.Palette.Text), s.SingleLine(true), s.Grow(1)).Role(ui.RoleNone)
 			})
 			if title == "素材" {
-				panelIconButton("idea-more", "素材のメニュー", 24, 24, 4, disabled, false).PopoverMenuButton(a.emptyMaterialsSectionMenu)
+				a.workspaceIconButton("idea-more", "素材のメニュー", 24, 24, 4, disabled, false).PopoverMenuButton(a.emptyMaterialsSectionMenu)
 				ui.ButtonBase().Key("create materials folder").Role(ui.RoleButton).Label("素材フォルダーを作る").
 					Disabled(disabled).FocusRingOffset(-2).
 					Style(
-						s.Height(20), s.NoShrink(true), s.Padding(0, 7), buttonRadius(4),
+						s.Height(a.palette.def.previewSize(20, 28)), s.NoShrink(true), s.Padding(0, 7), buttonRadius(4),
 						s.BorderWidth(1), s.BorderColor(s.Palette.Border),
 						s.Align(s.Center), s.Justify(s.Center),
 						styleHoverPressed(s.Background(colors.strong)),
 					).Children(func() {
-					ui.Text("素材フォルダーを作る").Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true)).Role(ui.RoleNone)
+					ui.Text("素材フォルダーを作る").Style(s.FontSize(a.palette.def.previewSize(11, 12)), s.TextColor(s.Palette.TextMuted), s.SingleLine(true)).Role(ui.RoleNone)
 				}).OnClick(a.askCreateMaterialsFolder)
 			}
 			return
@@ -176,7 +176,7 @@ func (a *application) projectTreeSection(path, title, icon string, entries []tre
 			panelIcon(icon, 14, colors.secondary)
 			ui.Text(title).Style(s.FontSize(a.palette.def.previewSize(12, 14)), s.FontWeight(690), s.TextColor(s.Palette.Text), s.SingleLine(true), s.Grow(1)).Role(ui.RoleNone)
 		})
-		panelIconButton("idea-more", title+"のメニュー", 24, 24, 4, disabled, false).PopoverMenuButton(func(m *ui.Menu) { a.sectionMenu(m, path) })
+		a.workspaceIconButton("idea-more", title+"のメニュー", 24, 24, 4, disabled, false).PopoverMenuButton(func(m *ui.Menu) { a.sectionMenu(m, path) })
 		if a.treeData.indexed {
 			a.treeCount(count)
 		}
@@ -192,7 +192,7 @@ func (a *application) projectTreeSection(path, title, icon string, entries []tre
 func (a *application) fileTreeToolbar(project *document.Project, libraryRoot, disabled bool) {
 	dark := ui.Current().Theme().Dark
 	colors := a.workspacePanelColors()
-	ui.Row().Style(s.Height(30), s.NoShrink(true), s.Padding(0, 9), s.Gap(6), s.Align(s.Center)).Children(func() {
+	ui.Row().Style(s.Height(a.palette.def.previewSize(30, 36)), s.NoShrink(true), s.Padding(0, 9), s.Gap(6), s.Align(s.Center)).Children(func() {
 		if project.LibraryRoot != "" && !libraryRoot {
 			label := "ライブラリ「" + a.libraryDisplayName + "」へ戻る"
 			ui.ButtonBase().Label(label).Tooltip(label).Style(s.Grow(1), s.MinWidth(0), s.Height(24), buttonRadius(4), s.Gap(4), s.Padding(0, 4), s.Align(s.Center), s.Justify(s.Start)).Disabled(disabled).
@@ -203,7 +203,7 @@ func (a *application) fileTreeToolbar(project *document.Project, libraryRoot, di
 		} else {
 			ui.Text(project.Name).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Ellipsis("…"))
 		}
-		panelIconButton("folder", "フォルダーを開く", 24, 24, 4, disabled, false).OnClick(a.openProject)
+		a.workspaceIconButton("folder", "フォルダーを開く", 24, 24, 4, disabled, false).OnClick(a.openProject)
 		label := treeProgressLabels[a.treeFilter]
 		panelButton("進捗で絞り込む："+label, 106, 24, disabled).Style(buttonRadius(4), s.Gap(4)).Children(func() {
 			ui.Text(label).Style(s.FontSize(11), s.TextColor(colors.secondary), s.SingleLine(true)).Role(ui.RoleNone)

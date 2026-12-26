@@ -360,9 +360,9 @@ func (a *application) panelSearchView(tab *manuscriptTab, disabled, scrollResult
 							style.Hover(style.Background(t.Accent.Alpha(.08).Over(colors.strong)), style.TextColor(style.Palette.Text)),
 						)
 					}
-					button := panelButton(option.label, 27, 25, disabled).Key(option.symbol).Style(attrs...).Checked(*option.active)
+					button := panelButton(option.label, a.palette.def.previewSize(27, 32), a.palette.def.previewSize(25, 30), disabled).Key(option.symbol).Style(attrs...).Checked(*option.active)
 					button.Children(func() {
-						ui.Text(option.symbol).Style(style.FontSize(10), style.FontWeight(600)).Role(ui.RoleNone)
+						ui.Text(option.symbol).Style(style.FontSize(a.palette.def.previewSize(10, 12)), style.FontWeight(600)).Role(ui.RoleNone)
 					}).OnClick(func() {
 						*option.active = !*option.active
 						s.bump()

@@ -144,6 +144,17 @@ func panelIconButton(icon, label string, width, height, radius float32, disabled
 // panelIconButtonOn is panelIconButton on a filled background: when on is
 // set, the icon keeps that colour, hovered or not.
 func panelIconButtonOn(icon, label string, width, height, radius float32, disabled, active bool, on s.Color) ui.Element {
+	return sizedPanelIconButton(icon, label, width, height, radius, disabled, active, on, 14)
+}
+
+func (a *application) workspaceIconButton(icon, label string, width, height, radius float32, disabled, active bool) ui.Element {
+	if a.palette.def.winUIPreview {
+		return sizedPanelIconButton(icon, label, max(32, width), 32, 4, disabled, active, s.Color{}, 16)
+	}
+	return panelIconButton(icon, label, width, height, radius, disabled, active)
+}
+
+func sizedPanelIconButton(icon, label string, width, height, radius float32, disabled, active bool, on s.Color, size float32) ui.Element {
 	ink := s.Palette.TextMuted
 	attrs := []s.Attr{buttonRadius(radius)}
 	switch {
@@ -162,7 +173,7 @@ func panelIconButtonOn(icon, label string, width, height, radius float32, disabl
 	button := panelButton(label, width, height, disabled).Style(attrs...)
 	if svg := writingIcons[icon]; svg != nil {
 		return button.Children(func() {
-			ui.Icon(svg).Style(s.Width(14), s.Height(14), s.NoShrink(true))
+			ui.Icon(svg).Style(s.Width(size), s.Height(size), s.NoShrink(true))
 		})
 	}
 	var hot bool
@@ -176,7 +187,7 @@ func panelIconButtonOn(icon, label string, width, height, radius float32, disabl
 		})
 	}
 	return button.Children(func() {
-		iconEl = panelIconDraw(icon, 14, func() s.Color {
+		iconEl = panelIconDraw(icon, size, func() s.Color {
 			if hot && !on.IsSet() {
 				return s.Palette.Text
 			}

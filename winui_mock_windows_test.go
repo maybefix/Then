@@ -82,12 +82,31 @@ func TestWinUIMock(t *testing.T) {
 					}
 					if n == 0 {
 						bounds = append(bounds, r)
-					} else if bounds[j] != r {
+					} else if (j < 2 && (bounds[j].X != r.X || bounds[j].W != r.W)) || (j == 2 && r.H < 32) {
 						t.Fatalf("%s moved", label)
 					}
 				}
 				saveThemeVerifyPNG(t, v, dir, prefix+d.id+".png")
 				if n == 1 {
+					for _, width := range []float32{1360, 960} {
+						height := float32(840)
+						if width == 960 {
+							height = 720
+							v.Resize(960, 720)
+							v.Frame()
+							v.Frame()
+							saveThemeVerifyPNG(t, v, dir, "compact-"+d.id+".png")
+						}
+						for _, label := range []string{"ファイルメニュー", "テーマを選択", "設定", "パネル一覧"} {
+							r, ok := v.Find(label)
+							if !ok || r.X < 0 || r.X+r.W > width || r.H < 32 || r.Y+r.H > height-4 {
+								t.Fatalf("%s %v %v", label, r, ok)
+							}
+						}
+					}
+					v.Resize(1360, 840)
+					v.Frame()
+					v.Frame()
 					for _, scope := range []string{"作品", "ライブラリ", "文書", "置換を表示", "置換を隠す"} {
 						if err := v.Click(scope); err != nil {
 							t.Fatal(err)

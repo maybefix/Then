@@ -276,7 +276,11 @@ func (a *application) panelTaskbar() {
 		launcherW = 26
 		buttonH = 22
 	}
-	const glyphWidth, glyphGap, labelSize = float32(14), float32(5), float32(11)
+	glyphWidth, glyphGap, labelSize := float32(14), float32(5), float32(11)
+	if a.palette.def.winUIPreview {
+		padding, launcherW, buttonH = 9, 34, 32
+		glyphWidth, glyphGap, labelSize = 16, 7, 13
+	}
 	c := ui.Current()
 	p := &a.panels
 	t, colors := c.Theme(), a.workspacePanelColors()
@@ -347,7 +351,7 @@ func (a *application) panelTaskbar() {
 	taskbar.Children(func() {
 		const launcherLabel = "パネル一覧"
 		launcherOpen := bindField(&p.launcher)
-		launcher := panelIconButton("launcher", launcherLabel, launcherW, buttonH, 0, disabled, p.launcher).
+		launcher := a.workspaceIconButton("launcher", launcherLabel, launcherW, buttonH, 0, disabled, p.launcher).
 			Expanded(launcherOpen.Get)
 		launcher.OnClick(func() {
 			open := !launcherOpen.Peek()
@@ -500,7 +504,7 @@ func (a *application) panelTaskbar() {
 					}
 					taskH := buttonH
 					if a.palette.defaultFolio || a.palette.fluent {
-						taskH = 21
+						taskH = a.palette.def.previewSize(21, 32)
 					}
 					clock := clocks[i]
 					label := item.title
@@ -561,7 +565,7 @@ func (a *application) panelTaskbar() {
 						} else if item.fallbackInitial != "" {
 							ui.Text(item.fallbackInitial).Style(s.FontSize(11), s.FontWeight(700), s.TextColor(ink)).Role(ui.RoleNone)
 						} else {
-							panelIcon(item.icon, 14, ink)
+							panelIcon(item.icon, glyphWidth, ink)
 						}
 						ui.Show(showTitle, func() {
 							name := ui.Text(item.title).Style(s.FontSize(labelSize), s.TextColor(ink), s.SingleLine(true)).Role(ui.RoleNone)
@@ -627,7 +631,7 @@ func (a *application) panelToggleAll() {
 	if canRestore {
 		label, symbol = "パネルを一括復元", "restore"
 	}
-	panelIconButton(symbol, label, 24, 23, 0, disabled || !anyOpen && !canRestore, false).OnClick(a.toggleAllPanels)
+	a.workspaceIconButton(symbol, label, 24, 23, 0, disabled || !anyOpen && !canRestore, false).OnClick(a.toggleAllPanels)
 }
 
 type panelItem struct {
@@ -1168,17 +1172,17 @@ func (a *application) floatingPanel(panel *panelWindow, dock dockLayout, title, 
 			}
 			buttons.Children(func() {
 				if panel == &a.panels.ideas {
-					panelIconButton("canvas", "Idea Board を開く", 25, 25, 4, disabled || a.project == nil, false).
+					a.workspaceIconButton("canvas", "Idea Board を開く", 25, 25, 4, disabled || a.project == nil, false).
 						OnClick(a.openCanvas)
 				}
 				snapOpen := bindField(&panel.snapMenuOpen)
-				snapBtn := panelIconButton("snap", title+"パネルを配置", 22, 25, 4, disabled, panel.snapMenuOpen).
+				snapBtn := a.workspaceIconButton("snap", title+"パネルを配置", 22, 25, 4, disabled, panel.snapMenuOpen).
 					Expanded(snapOpen.Get)
 				snapBtn.OnClick(func() { snapOpen.Set(!snapOpen.Peek()) })
 				a.panelSnapPopover(panel, snapBtn, snapOpen, disabled)
-				panelIconButton("minimize", title+"パネルを最小化", 25, 25, 4, disabled, false).
+				a.workspaceIconButton("minimize", title+"パネルを最小化", 25, 25, 4, disabled, false).
 					OnClick(func() { a.hidePanel(panel, panelMinimized) })
-				closeButton = panelIconButton("close", closeLabel, 25, 25, 4, disabled, false).
+				closeButton = a.workspaceIconButton("close", closeLabel, 25, 25, 4, disabled, false).
 					OnClick(func() { a.hidePanel(panel, panelClosed) })
 			})
 		})
