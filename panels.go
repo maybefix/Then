@@ -1003,6 +1003,9 @@ func (a *application) floatingPanel(panel *panelWindow, dock dockLayout, title, 
 	default:
 		boxAttrs = append(boxAttrs, s.Background(s.Palette.Background))
 	}
+	if a.palette.def.winUIPreview && panel == &a.panels.outline && dockCard && dockPushed {
+		boxAttrs = append(boxAttrs, s.Background(s.Transparent), s.BorderColor(s.Transparent))
+	}
 	box := ui.Column().Key(panel).Style(boxAttrs...).
 		Role(ui.RoleGroup).Label(title + "パネル").
 		Focusable().TabStop(false)

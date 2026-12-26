@@ -101,6 +101,9 @@ func (a *application) fileTreeHeading(path string, heading notation.Heading, ind
 	location := headingLocation{path, headingKey}
 	chosen := slices.Contains(a.selectedTreeHeadings, location)
 	boxAttrs := []s.Attr{s.Width(s.Fill), s.Height(25), s.NoShrink(true)}
+	if a.palette.def.winUIPreview {
+		boxAttrs = append(boxAttrs, s.Height(30), s.Padding(0, 5))
+	}
 	if a.palette.defaultFolio {
 		boxAttrs = append(boxAttrs, s.Padding(0, 6))
 	}
@@ -131,7 +134,9 @@ func (a *application) fileTreeHeading(path string, heading notation.Heading, ind
 		row := ui.ButtonBase().Role(ui.RoleTreeItem).Level(depth + 2 + heading.Depth).Label(label).Tooltip(heading.Title).
 			Style(rowAttrs...).
 			FocusRingOffset(-2).Disabled(disabled).AccessSelected(selected || chosen)
-		if a.palette.defaultFolio && (selected || chosen) {
+		if a.palette.def.winUIPreview && (selected || chosen) {
+			fluentSelectedRow(row, t, true)
+		} else if a.palette.defaultFolio && (selected || chosen) {
 			accent := t.Accent
 			row.Draw(func(p *ui.Painter, r ui.Rect) {
 				h := min(float32(13), max(0, r.H-10))

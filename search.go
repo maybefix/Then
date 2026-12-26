@@ -310,11 +310,18 @@ func (a *application) panelSearchView(tab *manuscriptTab, disabled, scrollResult
 				return errorColor.Alpha(.72)
 			}
 			if fieldEl.Valid() && fieldEl.FocusWithin() {
+				if a.palette.def.winUIPreview {
+					return style.Palette.Accent
+				}
 				return style.Hex("#c9a84a").Alpha(.55)
 			}
 			return style.Palette.Border
 		}),
 	)
+	preview := a.palette.def.winUIPreview
+	if preview {
+		field.Style(style.Background(style.Palette.Surface), style.BorderWidth(1, 1, 2, 1))
+	}
 	field.Children(func() {
 		panelIcon("search", 14, colors.faint)
 		s.field("本文を検索", disabled, s.bump).Style(style.Height(style.Fill), style.FontSize(12))
@@ -364,7 +371,11 @@ func (a *application) panelSearchView(tab *manuscriptTab, disabled, scrollResult
 		}
 	})
 
-	ui.Row().Style(style.Height(33), style.NoShrink(true), style.Gap(8), style.Align(style.Center), style.Padding(0, 10, 8)).Children(func() {
+	scopeHeight := float32(25)
+	if preview {
+		scopeHeight = 34
+	}
+	ui.Row().Style(style.Height(scopeHeight+8), style.NoShrink(true), style.Gap(8), style.Align(style.Center), style.Padding(0, 10, 8)).Children(func() {
 		ui.Text("範囲").Style(style.FontSize(10), style.TextColor(colors.faint), style.NoShrink(true))
 		ui.Dynamic(func() {
 			_ = rev.Get()
@@ -393,8 +404,14 @@ func (a *application) panelSearchView(tab *manuscriptTab, disabled, scrollResult
 					if button.unavailable {
 						attrs = append(attrs, style.Opacity(float32(.42)))
 					}
-					control := panelButton(button.label, 0, 25, disabled || button.unavailable).Key(button.mode).
+					if preview {
+						attrs = append(attrs, style.BorderWidth(0), style.Background(style.Transparent), style.Hover(style.Background(t.SurfaceHover)))
+					}
+					control := panelButton(button.label, 0, scopeHeight, disabled || button.unavailable).Key(button.mode).
 						Style(attrs...).Checked(current)
+					if preview && current {
+						control.Draw(func(p *ui.Painter, r ui.Rect) { fluentPill(p, r, t.Accent, true) })
+					}
 					control.Children(func() {
 						ui.Text(button.label).Style(style.FontSize(11), style.TextColor(ink), style.SingleLine(true), style.Ellipsis("…"), style.MinWidth(0)).Role(ui.RoleNone)
 					}).OnClick(func() {

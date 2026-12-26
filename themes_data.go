@@ -49,6 +49,7 @@ type themeAcrylicSpec struct {
 }
 
 type themeDefinition struct {
+	winUIPreview           bool // Enabled only by the experimental rendering test.
 	id, label, description string
 	dark                   bool
 	glass                  bool

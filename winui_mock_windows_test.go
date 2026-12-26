@@ -62,7 +62,8 @@ func TestWinUIMock(t *testing.T) {
 					}
 					m.status = m.tabs
 					m.topbarBg = m.tabs
-					m.surface = m.sidebarBg
+					m.surface = m.bg
+					m.winUIPreview = true
 					m.radiusControl = 5
 					m.radiusBtn = 5
 					themeCatalog[i] = m
@@ -86,6 +87,17 @@ func TestWinUIMock(t *testing.T) {
 					}
 				}
 				saveThemeVerifyPNG(t, v, dir, prefix+d.id+".png")
+				if n == 1 {
+					for _, scope := range []string{"作品", "ライブラリ", "文書", "置換を表示", "置換を隠す"} {
+						if err := v.Click(scope); err != nil {
+							t.Fatal(err)
+						}
+						v.Frame()
+					}
+					if a.projectSearch.scope != searchDocument || a.search.showReplace {
+						t.Fatal("search controls did not reset")
+					}
+				}
 			}
 		}()
 	}

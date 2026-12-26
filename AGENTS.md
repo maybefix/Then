@@ -106,7 +106,7 @@
 
 ## 現在地（2026年12月26日）
 
-- WinUI 案を TestWinUIMock で現行 Fluent と同条件で描画。THEN_WINUI_PREVIEW に出力先を指定する。mock/native26b/ に明暗の比較画像。アプリ本体は変更なし。
+- 実験ブランチの TestWinUIMock だけで winUIPreview を有効化。原稿面を分け、ドック時のツリーを枠なしにし、見出し選択線と検索タブを追加。THEN_WINUI_PREVIEW に出力先を指定。mock/components26/ に比較画像。
 
 - 執筆計画 1.6.0 は行左端の6点で工程・締切・イベントを並べ替える。rowDrag は日程変更の drag と区別。TestPlanReorder と .tmp/plan25order2.png.drag.png を参照。
 
@@ -359,7 +359,7 @@
 
 ## 次の作業
 
-- WinUI 案では原稿面とパネルの色を分け、検索範囲と選択行の見せ方を検討する。
+- WinUI 案の採用前に狭いドックと実機の Mica 上で余白と視認性を確認する。
 
 - 執筆計画の行の並べ替えを実機の長い工程表で確認する。
 

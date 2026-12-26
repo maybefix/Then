@@ -327,6 +327,9 @@ func (a *application) projectTreeRows(entries []treeRow, depth int, tab *manuscr
 
 		buildLine := func(keyed bool, rowIndent float32) {
 			lineAttrs := []s.Attr{s.Width(s.Fill), s.Height(28), s.NoShrink(true), s.Align(s.Center)}
+			if a.palette.def.winUIPreview {
+				lineAttrs = append(lineAttrs, s.Height(32))
+			}
 			if keyed && entry.Folder {
 				lineAttrs = append(lineAttrs, s.Margin(4, 0, 0))
 			}

@@ -302,6 +302,9 @@ func writingColorsForTheme(themeID, uiFont string) writingPalette {
 	}
 
 	canvasBgHex, cardBorderWidth, floatingCard := floatingCardThemeSpec(def.id)
+	if def.winUIPreview {
+		canvasBgHex = def.tabs
+	}
 	if def.tui {
 		canvasBgHex, cardBorderWidth, floatingCard = def.topbarBg, 1, true
 	}
