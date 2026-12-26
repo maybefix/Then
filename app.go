@@ -1124,42 +1124,43 @@ func (a *application) topbar(pinnedTabs bool, title ui.TitleBar) {
 }
 
 func (a *application) fileMenu(m *ui.Menu) {
-	m.Item("新規ファイル").Shortcut(ui.Cmd, ui.KeyN).OnClick(func() {
+	a.previewMenu(m)
+	a.fileItem(m, "新規ファイル", "new").Shortcut(ui.Cmd, ui.KeyN).OnClick(func() {
 		a.newDocument()
 	})
-	m.Item("ファイルを開く").Shortcut(ui.Cmd, ui.KeyO).OnClick(func() {
+	a.fileItem(m, "ファイルを開く", "open").Shortcut(ui.Cmd, ui.KeyO).OnClick(func() {
 		a.open()
 	})
-	m.Item("フォルダーを開く").OnClick(func() {
+	a.fileItem(m, "フォルダーを開く", "folder").OnClick(func() {
 		a.openProject()
 	})
 	m.Separator()
-	m.Item("保存").Shortcut(ui.Cmd, ui.KeyS).OnClick(func() {
+	a.fileItem(m, "保存", "save").Shortcut(ui.Cmd, ui.KeyS).OnClick(func() {
 		a.save(false)
 	})
-	m.Item("別名で保存").OnClick(func() {
+	a.fileItem(m, "別名で保存", "saveAs").OnClick(func() {
 		a.save(true)
 	})
 	m.Separator()
-	m.Item("テンプレートに登録").Disabled(!a.canRegisterTemplate()).OnClick(func() {
+	a.fileItem(m, "テンプレートに登録", "template").Disabled(!a.canRegisterTemplate()).OnClick(func() {
 		a.openTemplateDialog()
 	})
-	m.Item("原稿を整える").Disabled(!a.canTidyManuscript()).OnClick(func() {
+	a.fileItem(m, "原稿を整える", "format").Disabled(!a.canTidyManuscript()).OnClick(func() {
 		a.openTidyFromMenu()
 	})
-	m.Item("エクスポート").OnClick(func() {
+	a.fileItem(m, "エクスポート", "export").OnClick(func() {
 		a.openExportStudio()
 	})
 	m.Separator()
-	m.Item("ヘルプ").OnClick(func() {
+	a.fileItem(m, "ヘルプ", "help").OnClick(func() {
 		a.openHelp()
 	})
 	m.Separator()
 	// Tauri offers these in the command palette and the mode switcher.
-	m.Item("今の状態を保存点にする").Shortcut(ui.Cmd|ui.Shift, ui.KeyS).Disabled(a.project == nil).OnClick(func() {
+	a.fileItem(m, "今の状態を保存点にする", "pin").Shortcut(ui.Cmd|ui.Shift, ui.KeyS).Disabled(a.project == nil).OnClick(func() {
 		a.quickCheckpoint()
 	})
-	m.Item("チェックポイントを開く").Disabled(a.project == nil).OnClick(func() {
+	a.fileItem(m, "チェックポイントを開く", "history").Disabled(a.project == nil).OnClick(func() {
 		a.openCheckpointStudio("")
 	})
 }
@@ -1774,6 +1775,7 @@ func (a *application) switchToPluginScreenMode(screenKey string) {
 }
 
 func (a *application) modeMenu(m *ui.Menu) {
+	a.previewMenu(m)
 	isWrite := a.checkpoints.studio == nil && a.exportStudio == nil && !a.home.canvas && !a.corkboard.open && !a.continuous.open && !a.plugins.screenOpen
 	m.Item("本文").Radio(isWrite).OnClick(a.switchToWriteMode)
 	if a.project != nil {

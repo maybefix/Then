@@ -171,6 +171,10 @@ func sizedPanelIconButton(icon, label string, width, height, radius float32, dis
 		attrs = append(attrs, s.TextColor(ink), styleHoverPressed(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)))
 	}
 	button := panelButton(label, width, height, disabled).Style(attrs...)
+	if size == 16 && !disabled && !active {
+		button.Style(s.Hover(s.Background(s.Transparent)), s.Pressed(s.Background(s.Transparent)))
+		previewFeedback(button)
+	}
 	if size == 16 && fluentGlyphs[icon] != 0 && fluentIconFont() != "" {
 		if icon == "close" || icon == "minimize" || icon == "collapse" || icon == "restore" {
 			size = 12

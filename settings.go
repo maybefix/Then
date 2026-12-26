@@ -74,7 +74,7 @@ func (a *application) settingsCard(title, badge string, onBadge func(), body fun
 		if title != "" || badge != "" {
 			ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(8), style.Padding(0, 2)).Children(func() {
 				if title != "" {
-					ui.Text(title).Style(style.FontSize(12), style.FontWeight(650), style.TextColor(style.Palette.TextMuted), style.Grow(1), style.MinWidth(0))
+					ui.Text(title).Style(style.FontSize(a.palette.def.previewSize(12, 14)), style.FontWeight(650), style.TextColor(style.Palette.TextMuted), style.Grow(1), style.MinWidth(0))
 				}
 				if badge != "" && onBadge != nil {
 					ui.ButtonBase().Role(ui.RoleButton).Label(badge+"へ移動").Tooltip(badge+"カテゴリを開く").
@@ -91,8 +91,8 @@ func (a *application) settingsCard(title, badge string, onBadge func(), body fun
 		}
 		ui.Column().Style(
 			style.Width(style.Fill),
-			style.Padding(12, 14),
-			style.Gap(10),
+			style.Padding(a.palette.def.previewSize(12, 16), a.palette.def.previewSize(14, 18)),
+			style.Gap(a.palette.def.previewSize(10, 16)),
 			style.Background(style.Palette.Surface),
 			style.BorderWidth(1),
 			style.BorderColor(style.Palette.Border),
@@ -107,7 +107,7 @@ func (a *application) settingsControlRow(label, desc string, control func()) {
 	}
 	ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Gap(8), style.Align(style.Center)).Children(func() {
 		ui.Column().Style(style.Grow(1), style.MinWidth(160), style.Gap(2)).Children(func() {
-			ui.Text(label).Style(style.FontSize(13))
+			ui.Text(label).Style(style.FontSize(a.palette.def.previewSize(13, 14)))
 			if desc != "" {
 				ui.Text(desc).Style(style.FontSize(11), style.LineHeight(1.45), style.TextColor(style.Palette.TextMuted))
 			}
@@ -121,7 +121,12 @@ func (a *application) settingsToggleRow(sig *ui.Signal[bool], label, desc string
 		return
 	}
 	ui.Column().Style(style.Width(style.Fill), style.Gap(2)).Children(func() {
-		cb := ui.Checkbox(sig, label)
+		var cb ui.Element
+		if a.palette.def.winUIPreview {
+			cb = ui.Switch(sig, label).Style(style.Width(style.Fill), style.Reverse(true), style.Justify(style.SpaceBetween), style.MinHeight(28))
+		} else {
+			cb = ui.Checkbox(sig, label)
+		}
 		if disabled != nil {
 			cb.Disabled(disabled)
 		}
@@ -129,7 +134,7 @@ func (a *application) settingsToggleRow(sig *ui.Signal[bool], label, desc string
 			cb.OnChange(onChange)
 		}
 		if desc != "" {
-			ui.Text(desc).Style(style.FontSize(11), style.LineHeight(1.45), style.TextColor(style.Palette.TextMuted), style.Padding(0, 0, 0, 26))
+			ui.Text(desc).Style(style.FontSize(a.palette.def.previewSize(11, 12)), style.LineHeight(1.45), style.TextColor(style.Palette.TextMuted), style.Padding(0, 0, 0, a.palette.def.previewSize(26, 0)))
 		}
 	})
 }
@@ -143,6 +148,9 @@ func (a *application) settingsActionButton(key, label string, disabled bool, onC
 			style.Align(style.Center), style.Justify(style.Center),
 			style.Hover(style.Background(style.Palette.SurfaceHover)),
 		).Disabled(disabled)
+	if a.palette.def.winUIPreview && !disabled {
+		previewFeedback(btn)
+	}
 	btn.Children(func() {
 		ui.Text(label).Style(style.FontSize(12), style.FontWeight(600)).Role(ui.RoleNone)
 	})
@@ -258,6 +266,12 @@ func (a *application) settingsView() {
 	}
 
 	size := c.Size()
+	d := a.palette.def
+	base, navBg := style.Palette.Background, style.Palette.Surface
+	if d.winUIPreview {
+		base = style.Hex(d.sidebarBg)
+		navBg = style.Hex(d.tabs)
+	}
 	categories := settingsCategorySpecs()
 	if a.settingsTab < 0 || a.settingsTab >= len(categories) {
 		a.settingsTab = 0
@@ -275,9 +289,9 @@ func (a *application) settingsView() {
 		backdrop.Style(style.Background(style.Hex("#000000").Alpha(.38)))
 		modalRadius := min(float32(16), max(a.palette.def.radiusCard, 0))
 		panel.Key("settings dialog").Label("設定").Style(
-			style.Width(func() float32 { return min(820, max(0, size.Get().Width-32)) }),
-			style.Height(func() float32 { return min(640, max(0, size.Get().Height-32)) }),
-			style.Background(style.Palette.Background),
+			style.Width(func() float32 { return min(d.previewSize(820, 940), max(0, size.Get().Width-32)) }),
+			style.Height(func() float32 { return min(d.previewSize(640, 700), max(0, size.Get().Height-32)) }),
+			style.Background(base),
 			style.BorderWidth(1), style.BorderColor(style.Palette.Border),
 			style.Radius(modalRadius), style.Overflow(style.Clip),
 		)
@@ -290,28 +304,31 @@ func (a *application) settingsView() {
 
 		// Header with title, search field, and close button
 		ui.Row().Style(
-			style.Width(style.Fill), style.Height(54), style.NoShrink(true),
+			style.Width(style.Fill), style.Height(d.previewSize(54, 64)), style.NoShrink(true),
 			style.Align(style.Center), style.Gap(10), style.Padding(0, 16),
 			style.BorderColor(style.Palette.Border), style.BorderWidth(0, 0, 1, 0),
 		).Children(func() {
-			ui.Text("設定").Role(ui.RoleHeading).Style(style.FontSize(18), style.FontWeight(650), style.NoShrink(true))
+			ui.Text("設定").Role(ui.RoleHeading).Style(style.FontSize(d.previewSize(18, 20)), style.FontWeight(650), style.NoShrink(true))
 			ui.Box().Style(style.Grow(1))
 			searchBox := ui.Row().Style(
 				style.Width(func() float32 {
-					w := min(820, max(0, size.Get().Width-32))
-					return min(240, max(120, w*.34))
+					w := min(d.previewSize(820, 940), max(0, size.Get().Width-32))
+					return min(d.previewSize(240, 300), max(120, w*.34))
 				}),
-				style.Height(30), style.Align(style.Center), style.Padding(0, 6, 0, 10), style.Gap(4),
+				style.Height(d.previewSize(30, 34)), style.Align(style.Center), style.Padding(0, 6, 0, 10), style.Gap(4),
 				style.Background(style.Palette.Surface),
 				style.BorderWidth(1), style.BorderColor(style.Palette.Border),
 				style.Radius(clampButtonRadius(a.palette.def.radiusControl, 30)),
 			)
 			searchBox.Children(func() {
+				if d.winUIPreview {
+					fluentGlyph("search", 16, style.Palette.TextMuted)
+				}
 				searchInput = ui.TextInputBase(querySig).
 					Placeholder("設定を検索…").
 					Key("settings search").
 					Label("設定を検索").
-					Style(style.Grow(1), style.MinWidth(0), style.FontSize(12), style.BorderWidth(0), style.Background(style.Transparent), style.Padding(0))
+					Style(style.Grow(1), style.MinWidth(0), style.FontSize(d.previewSize(12, 14)), style.BorderWidth(0), style.Background(style.Transparent), style.Padding(0))
 				ui.Show(func() bool { return querySig.Get() != "" }, func() {
 					ui.ButtonBase().Key("clear settings search").Role(ui.RoleButton).Label("検索をクリア").Tooltip("検索をクリア").
 						Style(style.Width(20), style.Height(20), buttonRadius(4), style.Align(style.Center), style.Justify(style.Center),
@@ -338,9 +355,11 @@ func (a *application) settingsView() {
 				}
 			}
 			ui.ScrollView().Key("settings navigation").Style(
-				style.Width(func() float32 { return min(176, min(820, max(0, size.Get().Width-32))*.32) }),
+				style.Width(func() float32 {
+					return min(d.previewSize(176, 222), min(d.previewSize(820, 940), max(0, size.Get().Width-32))*.32)
+				}),
 				style.NoShrink(true), style.Height(style.Fill),
-				style.Background(style.Palette.Surface),
+				style.Background(navBg),
 				style.BorderColor(style.Palette.Border), style.BorderWidth(0, 1, 0, 0),
 			).ScrollbarAxes(false, true).TrackScroll(a.scrollState("settings:nav")).
 				Children(func() {
@@ -357,17 +376,32 @@ func (a *application) settingsView() {
 							button := ui.ButtonBase().Key(category.label).Role(ui.RoleTab).Label(category.label).
 								AccessSelected(func() bool { return len(splitSearchTokens(querySig.Get())) == 0 && tabSig.Get() == idx }).
 								Style(
-									style.Width(style.Fill), style.Height(34), style.NoShrink(true),
+									style.Width(style.Fill), style.Height(d.previewSize(34, 40)), style.NoShrink(true),
 									style.Padding(0, 10), style.Align(style.Center), style.Justify(style.Start), buttonRadius(6),
 									style.Dynamic(func() style.Attr {
 										if len(splitSearchTokens(querySig.Get())) == 0 && tabSig.Get() == idx {
+											if d.winUIPreview {
+												return style.Background(c.Theme().Text.Alpha(.065))
+											}
 											return style.Background(style.Palette.Accent.Alpha(.14))
 										}
 										return style.Hover(style.Background(style.Palette.SurfaceHover))
 									}),
 								)
+							if d.winUIPreview {
+								button.Style(style.Gap(12), style.Padding(0, 14))
+								accent := c.Theme().Accent
+								button.Draw(func(p *ui.Painter, r ui.Rect) {
+									if tabSig.Get() == idx && len(splitSearchTokens(querySig.Get())) == 0 {
+										fluentPill(p, r, accent, false)
+									}
+								})
+							}
 							button.Children(func() {
-								ui.Text(category.label).Style(style.FontSize(13), style.SingleLine(true), style.Ellipsis("…"))
+								if d.winUIPreview {
+									fluentGlyph(category.id, 16, style.Palette.Text)
+								}
+								ui.Text(category.label).Style(style.FontSize(d.previewSize(13, 14)), style.SingleLine(true), style.Ellipsis("…"))
 							})
 							nav[idx] = button
 							if a.settingsTab == idx {
@@ -391,7 +425,7 @@ func (a *application) settingsView() {
 					matched, hidden, count := searchSettings(sections, tokens)
 					a.settingsHidden = hidden
 					ui.ScrollView().Key("settings:search:results").Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill)).ScrollbarAxes(false, true).TrackScroll(a.scrollState("settings:body:search")).Children(func() {
-						ui.Column().Style(style.Width(style.Fill), style.Padding(16, 18), style.Gap(14)).Children(func() {
+						ui.Column().Style(style.Width(style.Fill), style.Padding(d.previewSize(16, 22), d.previewSize(18, 26)), style.Gap(14)).Children(func() {
 							ui.Text(fmt.Sprintf("検索結果（%d件）", count)).Role(ui.RoleHeading).Style(style.FontSize(18), style.FontWeight(650))
 							if len(matched) == 0 {
 								ui.Text("一致する設定がありません").Role(ui.RoleStatus).Style(style.FontSize(13), style.TextColor(style.Palette.TextMuted), style.Padding(16, 0))
@@ -412,7 +446,7 @@ func (a *application) settingsView() {
 				cat := categories[tabSig.Get()]
 				ui.ScrollView().Key(cat.label).Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill)).ScrollbarAxes(false, true).TrackScroll(a.scrollState("settings:body:" + cat.label)).Children(func() {
 					ui.Column().Style(style.Width(style.Fill), style.Padding(16, 18), style.Gap(14)).Children(func() {
-						ui.Text(cat.label).Role(ui.RoleHeading).Style(style.FontSize(20), style.FontWeight(650))
+						ui.Text(cat.label).Role(ui.RoleHeading).Style(style.FontSize(d.previewSize(20, 26)), style.FontWeight(650))
 						for _, sec := range sections {
 							if sec.category != cat.index {
 								continue

@@ -124,6 +124,10 @@ func sizedChromeButton(symbol, label string, width, height float32, disabled boo
 			s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)),
 			s.Pressed(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)),
 		)
+	if winUI && !disabled {
+		button.Style(s.Hover(s.Background(s.Transparent)), s.Pressed(s.Background(s.Transparent)))
+		previewFeedback(button)
+	}
 	return button.Children(func() {
 		if winUI && fluentGlyph(symbol, size, s.Color{}) {
 			return

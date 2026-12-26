@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"github.com/egoist/mygo/ui"
 	"os"
 	"testing"
@@ -119,6 +120,99 @@ func TestWinUIMock(t *testing.T) {
 					if a.projectSearch.scope != searchDocument || a.search.showReplace {
 						t.Fatal("search controls did not reset")
 					}
+					a.ui.ctx.SetMenuPresentation(ui.PopoverMenus)
+					if err := v.Click("ファイルメニュー"); err != nil {
+						t.Fatal(err)
+					}
+					v.Frame()
+					if _, ok := v.Find("新規ファイル"); !ok {
+						t.Fatal("file menu missing")
+					}
+					saveThemeVerifyPNG(t, v, dir, "menu-"+d.id+".png")
+					v.Key(0, ui.KeyEscape)
+					v.Frame()
+					v.SetPreferences(ui.Preferences{})
+					r, _ := v.Find("設定")
+					pt := ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}
+					frame := 0
+					record := func(count int) {
+						dest := os.Getenv("THEN_WINUI_FRAMES")
+						if dest == "" || d.dark {
+							return
+						}
+						for k := 0; k < count; k++ {
+							v.Advance(25 * time.Millisecond)
+							v.Frame()
+							saveThemeVerifyPNG(t, v, dest, fmt.Sprintf("%03d.png", frame))
+							frame++
+						}
+					}
+					record(10)
+					v.MoveTo(pt)
+					v.Frame()
+					record(14)
+					v.MoveTo(ui.Point{X: r.X - 6, Y: r.Y + 10})
+					v.Frame()
+					record(10)
+					v.MoveTo(pt)
+					v.Frame()
+					shot := func(name string, ms int) uint8 {
+						v.Advance(time.Duration(ms) * time.Millisecond)
+						v.Frame()
+						saveThemeVerifyPNG(t, v, dir, name+"-"+d.id+".png")
+						return v.Image().RGBAAt(int(r.X+4), int(r.Y+5)).R
+					}
+					mid := shot("hover-mid", 35)
+					hover := shot("hover", 110)
+					record(8)
+					v.Press(pt, 0)
+					v.Frame()
+					record(6)
+					pressed := shot("pressed", 70)
+					if mid == hover || hover == pressed {
+						t.Errorf("motion samples %v %v %v", mid, hover, pressed)
+					}
+					v.Release(pt)
+					v.Frame()
+					record(20)
+					v.Advance(time.Second)
+					v.Frame()
+					if !a.settingsOpen {
+						t.Fatal("settings missing")
+					}
+					saveThemeVerifyPNG(t, v, dir, "settings-"+d.id+".png")
+					if err := v.Click("画面構成"); err != nil {
+						t.Fatal(err)
+					}
+					v.Frame()
+					if a.settingsTab != settingsTabWorkspace {
+						t.Fatal("navigation failed")
+					}
+					saveThemeVerifyPNG(t, v, dir, "workspace-"+d.id+".png")
+					record(18)
+					const toggle = "タブにファイルの種類のアイコンを表示"
+					before := a.showDocumentTabIcons()
+					if err := v.Click(toggle); err != nil {
+						t.Fatal(err)
+					}
+					v.Frame()
+					record(18)
+					if before == a.showDocumentTabIcons() {
+						t.Fatal("switch did not change")
+					}
+					if err := v.Click(toggle); err != nil {
+						t.Fatal(err)
+					}
+					v.Frame()
+					record(24)
+					if before != a.showDocumentTabIcons() {
+						t.Fatal("switch did not reset")
+					}
+					if err := v.Click("設定を閉じる"); err != nil {
+						t.Fatal(err)
+					}
+					v.Frame()
+					v.SetPreferences(ui.Preferences{ReduceMotion: true})
 					if err := v.Click("パネル一覧"); err != nil {
 						t.Fatal(err)
 					}
