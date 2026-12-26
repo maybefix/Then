@@ -9,6 +9,42 @@ import (
 	"time"
 )
 
+func TestWinUIReadingChrome(t *testing.T) {
+	for _, id := range []string{"winui-light", "winui-dark"} {
+		t.Run(id, func(t *testing.T) {
+			fx := newSessionFixture(t)
+			path := filepath.Join(filepath.Dir(fx.second), "港町の記録と灯台のある風景.md")
+			const heading = "灯台の鍵と古いラジオの話"
+			if err := os.WriteFile(path, []byte("# "+heading+"\n　港にはまだ夜の匂いが残っていた。\n## 海辺の町に残された最後の渡し舟\n　朝の六時、船が着いた。"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			h := startSessionWork(t, portalModes[0], fx)
+			a, v := h.app, h.view
+			a.theme = id
+			a.refreshUI()
+			v.Resize(1200, 760)
+			h.open(path)
+			a.openPanel(&a.panels.outline)
+			a.snapPanel(&a.panels.outline, snapLeft)
+			v.Frame()
+			v.Frame()
+			h.treeRow(path)
+			if err := v.Hover("10-本文 の項目"); err != nil {
+				t.Fatal(err)
+			}
+			v.Frame()
+			dir := os.Getenv("THEN_WINUI_READING")
+			saveThemeVerifyPNG(t, v, dir, "tree-"+id+".png")
+			switchFilePanel(t, v, fileTreeTitle, documentOutlineTitle)
+			v.Frame()
+			if _, ok := v.Find("現在の原稿の見出し"); !ok {
+				t.Fatal("outline missing")
+			}
+			saveThemeVerifyPNG(t, v, dir, "outline-"+id+".png")
+		})
+	}
+}
+
 func TestWinUIContextMenus(t *testing.T) {
 	for _, id := range []string{"winui-light", "winui-dark"} {
 		t.Run(id, func(t *testing.T) {

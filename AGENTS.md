@@ -106,7 +106,7 @@
 
 ## 現在地（2026年12月27日）
 
-- 実験ブランチで WinUI 明暗をギャラリーの「シンプル」に追加（79テーマ、50ファミリー）。背景は不透明。contextMenuStyle を本文・ミラー・側注・各パネルで共有。TestWinUIContextMenus と mock/winui26-context/ を参照。通常版と分けて dist/winui-experiment-1226/ にビルドする。
+- 実験ブランチの WinUI 明暗は「シンプル」から選択。ファイル名と見出しは他テーマより 1 DIP 大きくし、パンくずは 13 DIP、各項目の上限は通常 220 DIP。背景を無彩色に調整。TestWinUIReadingChrome と .tmp/winui-reading27b/ を参照。出力は dist/winui-reading-1227/。
 
 - 執筆計画 1.6.0 は行左端の6点で工程・締切・イベントを並べ替える。rowDrag は日程変更の drag と区別。TestPlanReorder と .tmp/plan25order2.png.drag.png を参照。
 
@@ -359,7 +359,7 @@
 
 ## 次の作業
 
-- WinUI は実験ブランチに留める。保存済みの低いタブ高と Segoe Fluent Icons がない環境での見え方は未確認。
+- WinUI は実験ブランチに留める。実際の作品で長いファイル名の収まりを確認する。ツリーの構造、パンくずの階層省略規則、パネルのタイトルバーと下端バーは維持する。
 
 - 執筆計画の行の並べ替えを実機の長い工程表で確認する。
 

@@ -183,6 +183,12 @@ func (a *application) breadcrumbs(captionWidth float32, belowTabs bool) {
 	}
 	ui.Row().Key("breadcrumbs").Role(ui.RoleNavigation).Label("パンくず").Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Padding(0, 0, 0, 8), s.Align(s.Center), s.Overflow(s.Clip)).Children(func() {
 		gap := func(label string) {
+			if a.palette.def.winUIPreview {
+				ui.Box().Style(s.Width(18), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+					a.workspaceGlyph("chevron-right", 10, s.Palette.TextMuted)
+				})
+				return
+			}
 			ui.Text(label).Style(s.FontSize(12), s.Width(18), s.NoShrink(true), s.TextAlign(s.Center), s.TextColor(s.Palette.TextMuted), s.Opacity(.40)).Role(ui.RoleNone)
 		}
 		overflow := func(key, label string, includeScope bool, items []item) {
@@ -218,13 +224,13 @@ func (a *application) breadcrumbs(captionWidth float32, belowTabs bool) {
 		if scope != nil && scope.LibraryRoot != "" && !samePath(scope.LibraryRoot, scope.Path) {
 			name := cmpOr(a.libraryDisplayName, filepath.Base(scope.LibraryRoot))
 			ui.ButtonBase().Key("library").Label(name).Tooltip("ライブラリ「"+name+"」へ戻る").Disabled(a.busy).Style(
-				s.Height(26), s.Padding(0, 6), s.Gap(5), s.MaxWidth(152), s.MinWidth(0), buttonRadius(5),
-				s.TextColor(s.Palette.TextMuted), s.Opacity(.68),
+				s.Height(26), s.Padding(0, 6), s.Gap(5), s.MaxWidth(a.palette.def.previewSize(152, 220)), s.MinWidth(0), buttonRadius(5),
+				s.TextColor(s.Palette.TextMuted), s.Opacity(a.palette.def.previewSize(.68, 1)),
 				s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text), s.Opacity(1)),
 				s.Focused(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text), s.Opacity(1)),
 			).Children(func() {
 				ui.Icon(writingIcons["book"]).Style(s.Width(13), s.Height(13), s.NoShrink(true))
-				ui.Text(name).Style(s.FontSize(12), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Shrink(1)).Role(ui.RoleNone)
+				ui.Text(name).Style(s.FontSize(a.palette.def.previewSize(12, 13)), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Shrink(1)).Role(ui.RoleNone)
 			}).OnClick(func() { a.openWorkspace(scope.LibraryRoot) })
 			gap("›")
 		}
@@ -250,7 +256,12 @@ func (a *application) breadcrumbs(captionWidth float32, belowTabs bool) {
 				a.breadcrumbPopover(entry.Name, entry.Name+" の項目", "", entry.Path, 326, func() { a.folderBreadcrumb(entry.Path) })
 			} else {
 				file := ui.Text(entry.Name).Style(s.FontSize(12), s.FontWeight(600), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Shrink(1)).Tooltip(entry.Name)
-				if belowTabs {
+				if a.palette.def.winUIPreview {
+					file.Style(s.FontSize(13), s.TextColor(s.Palette.Text))
+					if belowTabs {
+						file.Style(s.MaxWidth(220))
+					}
+				} else if belowTabs {
 					file.Style(s.MaxWidth(150), s.FontWeight(400), s.TextColor(s.Palette.TextMuted), s.Opacity(.68))
 				}
 			}
@@ -301,10 +312,16 @@ func (a *application) breadcrumbPopover(name, label, icon, key string, width flo
 		btnAttrs = append(btnAttrs, s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text))
 	} else {
 		btnAttrs = append(btnAttrs,
-			s.Opacity(.68),
+			s.Opacity(a.palette.def.previewSize(.68, 1)),
 			s.Hover(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text), s.Opacity(1)),
 			s.Focused(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text), s.Opacity(1)),
 		)
+	}
+	if a.palette.def.winUIPreview {
+		btnAttrs = append(btnAttrs, s.MaxWidth(220), s.Radius(5), s.Hover(s.Background(c.Theme().Text.Alpha(.075))))
+		if strings.HasPrefix(key, "outline:") {
+			btnAttrs = append(btnAttrs, s.TextColor(s.Palette.Text), s.FontWeight(600))
+		}
 	}
 	button := ui.ButtonBase().Key(key).Label(label).Tooltip(name).Expanded(showing).Disabled(a.navigationDisabled()).
 		Style(btnAttrs...)
@@ -312,7 +329,7 @@ func (a *application) breadcrumbPopover(name, label, icon, key string, width flo
 		if icon != "" {
 			panelIcon(icon, 15, s.Palette.TextMuted)
 		}
-		ui.Text(name).Style(s.FontSize(12), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Shrink(1)).Role(ui.RoleNone)
+		ui.Text(name).Style(s.FontSize(a.palette.def.previewSize(12, 13)), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Shrink(1)).Role(ui.RoleNone)
 	}).OnClick(func() {
 		b.open, b.menu, b.folder, b.query = !showing, key, key, ""
 		a.bumpTopbar()

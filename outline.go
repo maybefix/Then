@@ -127,7 +127,7 @@ func (a *application) outlineView(tab *manuscriptTab, closeButton ui.Element, di
 								mark = level
 							}
 							ui.Text(mark).Style(s.FontSize(10), s.TextColor(colors.faint), s.Width(28), s.NoShrink(true), s.SingleLine(true)).Role(ui.RoleNone)
-							ui.Text(heading.Title).Style(s.FontSize(12), s.MinWidth(0), s.Grow(1), s.SingleLine(true), s.Ellipsis("…")).Role(ui.RoleNone)
+							ui.Text(heading.Title).Style(s.FontSize(a.palette.def.previewSize(12, 13)), s.MinWidth(0), s.Grow(1), s.SingleLine(true), s.Ellipsis("…")).Role(ui.RoleNone)
 							count := formatCount(heading.SectionCount)
 							ui.Text(count).Label(count+"字").Style(s.FontSize(10), s.TextColor(colors.faint), s.NoShrink(true), s.SingleLine(true))
 						}).OnClick(func() {

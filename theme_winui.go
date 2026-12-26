@@ -109,17 +109,19 @@ func init() {
 		d := getThemeDefinition(id)
 		m := d
 		if d.dark {
-			m.tabs = "#202124"
+			m.tabs = "#202020"
+			m.shadowCard = themeShadowSpec{y: 2, blur: 8, color: "#000000", alpha: .20}
 			m.sidebarBg = "#2b2b2b"
 			m.bg = "#252525"
 			m.accent = "#71c6ff"
 			m.border = "#404040"
 		} else {
-			m.tabs = "#eff1f5"
+			m.tabs = "#f3f3f3"
+			m.shadowCard = themeShadowSpec{y: 2, blur: 8, color: "#000000", alpha: .075}
 			m.sidebarBg = "#f9f9f9"
 			m.bg = "#ffffff"
 			m.accent = "#0067b5"
-			m.border = "#dedfe2"
+			m.border = "#e2e2e2"
 		}
 		m.status = m.tabs
 		m.topbarBg = m.tabs

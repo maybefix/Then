@@ -154,7 +154,7 @@ func (a *application) fileTreeHeading(path string, heading notation.Heading, ind
 				hashInk = t.AccentText
 			}
 			ui.Text("#").Style(s.FontSize(a.palette.def.previewSize(10, 12)), s.Width(17), s.NoShrink(true), s.TextColor(hashInk)).Role(ui.RoleNone)
-			ui.Text(heading.Title).Style(s.FontSize(a.palette.def.previewSize(11, 14)), s.MinWidth(0), s.Grow(1), s.SingleLine(true), s.Ellipsis("…")).Role(ui.RoleNone)
+			ui.Text(heading.Title).Style(s.FontSize(a.palette.def.previewSize(11, 12)), s.MinWidth(0), s.Grow(1), s.SingleLine(true), s.Ellipsis("…")).Role(ui.RoleNone)
 			if inverted {
 				a.treeCount(heading.SectionCount).Style(s.TextColor(t.AccentText))
 			} else {
