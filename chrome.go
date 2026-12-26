@@ -106,16 +106,16 @@ func writingColors(dark bool) writingPalette {
 
 func (a *application) toolbarButton(symbol, label string, disabled bool) ui.Element {
 	if a.palette.def.winUIPreview {
-		return sizedChromeButton(symbol, label, 34, 32, disabled, 19)
+		return sizedChromeButton(symbol, label, 34, 32, disabled, 16, true)
 	}
 	return chromeButton(symbol, label, 24, 24, disabled)
 }
 
 func chromeButton(symbol, label string, width, height float32, disabled bool) ui.Element {
-	return sizedChromeButton(symbol, label, width, height, disabled, 16)
+	return sizedChromeButton(symbol, label, width, height, disabled, 16, false)
 }
 
-func sizedChromeButton(symbol, label string, width, height float32, disabled bool, size float32) ui.Element {
+func sizedChromeButton(symbol, label string, width, height float32, disabled bool, size float32, winUI bool) ui.Element {
 	button := ui.ButtonBase().Role(ui.RoleButton).Label(label).Tooltip(label).
 		FocusRingOffset(-2).Disabled(disabled).
 		Style(
@@ -125,6 +125,9 @@ func sizedChromeButton(symbol, label string, width, height float32, disabled boo
 			s.Pressed(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)),
 		)
 	return button.Children(func() {
+		if winUI && fluentGlyph(symbol, size, s.Color{}) {
+			return
+		}
 		if icon := writingIcons[symbol]; icon != nil {
 			if symbol == "plus" {
 				size = 20

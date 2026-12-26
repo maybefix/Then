@@ -106,7 +106,7 @@
 
 ## 現在地（2026年12月26日）
 
-- TestWinUIMock でのみ winUIPreview を有効化。タブ列の初期値46、下端44、主なボタン高32 DIP。下端は footerHeight で再構築。THEN_WINUI_PREVIEW に出力先を指定。mock/winui26-bars2/ に1360×840と960×720の明暗。
+- TestWinUIMock でのみ winUIPreview を有効化。theme_winui.go でインストール済みの Segoe Fluent Icons を参照。文書タブのアイコン表示をオンにして比較。THEN_WINUI_PREVIEW に出力先を指定。mock/winui26-fluent/ に通常幅、狭幅、パネル一覧の明暗。
 
 - 執筆計画 1.6.0 は行左端の6点で工程・締切・イベントを並べ替える。rowDrag は日程変更の drag と区別。TestPlanReorder と .tmp/plan25order2.png.drag.png を参照。
 
@@ -359,7 +359,7 @@
 
 ## 次の作業
 
-- WinUI 案は実機の Mica と保存済みの低いタブ高での操作感を確認する。
+- WinUI 案は実機の Mica、低いタブ高、Segoe Fluent Icons がない環境の表示を確認する。
 
 - 執筆計画の行の並べ替えを実機の長い工程表で確認する。
 

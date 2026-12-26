@@ -4,6 +4,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"os"
 	"testing"
+	"time"
 )
 
 func TestWinUIMock(t *testing.T) {
@@ -32,6 +33,8 @@ func TestWinUIMock(t *testing.T) {
 			h := startSessionWork(t, portalModes[0], fx)
 			a, v := h.app, h.view
 			a.theme = d.id
+			a.state.setSettingBool("showDocumentTabIcons", true)
+			t.Log("icons", fluentIconFont())
 			a.settings.horizontal = false
 			v.Resize(1360, 840)
 			v.SetScale(1)
@@ -116,6 +119,15 @@ func TestWinUIMock(t *testing.T) {
 					if a.projectSearch.scope != searchDocument || a.search.showReplace {
 						t.Fatal("search controls did not reset")
 					}
+					if err := v.Click("パネル一覧"); err != nil {
+						t.Fatal(err)
+					}
+					v.Advance(time.Second)
+					v.Frame()
+					if _, ok := v.Find(ideaPanelTitle + "を開く"); !ok {
+						t.Fatal("launcher missing")
+					}
+					saveThemeVerifyPNG(t, v, dir, "launcher-"+d.id+".png")
 				}
 			}
 		}()

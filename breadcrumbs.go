@@ -75,7 +75,9 @@ func (a *application) workspaceBreadcrumbBar() {
 	}
 	bar := ui.Row().Key("workspace breadcrumb bar").Style(s.Height(height), s.NoShrink(true), s.Align(s.Center),
 		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border), s.Background(a.palette.canvasBg))
-	if a.palette.def.glass {
+	if a.palette.def.winUIPreview {
+		bar.Style(s.Background(s.Palette.Surface), s.BorderWidth(0))
+	} else if a.palette.def.glass {
 		bar.Style(s.BorderWidth(0))
 	} else if a.palette.backdrop && a.palette.fluent && a.palette.floatingCard {
 		// The selected tab joins this layer, as in Default (light).

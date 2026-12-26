@@ -24,7 +24,7 @@ func (a *application) filePanelScope(disabled bool) {
 			styleHoverPressed(s.Background(colors.strong)),
 		).FocusRingOffset(-2).Disabled(disabled).KeepFocus()
 	button.Children(func() {
-		panelIcon(icon, 14, s.Palette.TextMuted)
+		a.workspaceGlyph(icon, a.palette.def.previewSize(14, 16), s.Palette.TextMuted)
 		ui.Text(title).Style(s.FontSize(a.palette.def.previewSize(12, 14)), s.TextColor(colors.secondary), s.FontWeight(650), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Shrink(1)).Role(ui.RoleNone)
 		panelIcon("chevron-down", 13, s.Palette.TextMuted)
 	}).PopoverMenuButton(func(m *ui.Menu) {
@@ -519,7 +519,12 @@ func (a *application) treeRowBody(row ui.Element, data treeRow, indent float32, 
 	}
 	row.AccessSelected(current).Style(s.Padding(0, 5, 0, left), s.Gap(7)).Children(func() {
 		if entry.Folder {
-			panelIcon(icon, 14, folderInk)
+			a.workspaceGlyph(icon, 14, folderInk)
+			if a.palette.def.winUIPreview {
+				fluentGlyph("folder", 16, folderInk)
+			}
+		} else if a.palette.def.winUIPreview {
+			fluentGlyph("file", 16, folderInk)
 		}
 		ui.Text(entry.Title()).Style(s.FontSize(size), s.FontWeight(s.Weight(weight)), s.TextColor(ink), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0), s.Grow(1)).Role(ui.RoleNone)
 	})

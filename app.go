@@ -1441,6 +1441,10 @@ func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 					case connectedTabs:
 						bar.Style(style.Radius(8, 8, 0, 0))
 						fill, edge := pal.canvasBg, base.Border
+						if pal.def.winUIPreview {
+							fill = base.Surface
+							edge = style.Transparent
+						}
 						if pal.fluent && pal.backdrop {
 							fill, edge = pal.layer, pal.stroke
 						}
@@ -1493,6 +1497,15 @@ func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 								// Tauri's documentTabKind: a note's ruled sheet, a manuscript's
 								// folded one, at 0.6 opacity (0.85 on the active tab). Off by default.
 								ui.Show(func() bool { _ = a.ui.app.Get(); return a.showDocumentTabIcons() }, func() {
+									if pal.def.winUIPreview {
+										kind := "file"
+										if a.isNoteTab(tab) {
+											kind = "note"
+										}
+										if fluentGlyph(kind, 16, base.Text) {
+											return
+										}
+									}
 									icon := writingIcons["tabFile"]
 									if a.isNoteTab(tab) {
 										icon = writingIcons["tabNote"]
@@ -1574,7 +1587,7 @@ func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 			return
 		}
 		plusH := min(float32(26), max(18, innerH-4))
-		plusBtn := chromeButton("plus", "新しいタブ", 34, plusH, a.busy).Disabled(func() bool { _ = a.ui.tabs.Get(); return a.busy })
+		plusBtn := sizedChromeButton("plus", "新しいタブ", 34, plusH, a.busy, 16, pal.def.winUIPreview).Disabled(func() bool { _ = a.ui.tabs.Get(); return a.busy })
 		if roundedTabs {
 			plusBtn.Style(style.Radius(tabRadius))
 		}

@@ -366,7 +366,7 @@ func (a *application) panelTaskbar() {
 				// Tiles sit on the light popover, not on the navy footer.
 				colors.sidebar, colors.strong, colors.border = base.Surface, base.SurfaceHover, base.Border
 			}
-			popupWidth := func() float32 { return min(364, c.Size().Get().Width-10) }
+			popupWidth := func() float32 { return min(a.palette.def.previewSize(364, 408), c.Size().Get().Width-10) }
 			popupAttrs := []s.Attr{
 				s.Width(popupWidth), s.Padding(8), s.Background(s.Palette.Background),
 				s.BorderWidth(1), s.BorderColor(colors.border), s.Radius(8),
@@ -392,15 +392,21 @@ func (a *application) panelTaskbar() {
 								s.Hover(s.BorderColor(s.Palette.Accent), s.Background(colors.strong)),
 								s.Focused(s.BorderColor(s.Palette.Accent), s.Background(colors.strong)),
 							)
+						if a.palette.def.winUIPreview {
+							tile.Style(s.BorderWidth(0), s.Background(s.Transparent), s.Hover(s.Background(t.SurfaceHover)), s.Focused(s.Background(t.SurfaceHover)))
+							if item.panel.status == panelOpen {
+								tile.Style(s.Background(t.Accent.Alpha(.09)), s.TextColor(t.Accent))
+							}
+						}
 						tile.Children(func() {
 							if item.customIcon != nil {
 								ui.Icon(item.customIcon).Style(s.Width(18), s.Height(18), s.NoShrink(true), s.TextColor(s.Palette.Text))
 							} else if item.fallbackInitial != "" {
 								ui.Text(item.fallbackInitial).Style(s.FontSize(14), s.FontWeight(700), s.TextColor(s.Palette.Text)).Role(ui.RoleNone)
 							} else {
-								panelIcon(item.icon, 18, s.Palette.Text)
+								a.workspaceGlyph(item.icon, a.palette.def.previewSize(18, 20), s.Palette.Text)
 							}
-							ui.Text(item.title).Style(s.FontSize(11), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0)).Role(ui.RoleNone)
+							ui.Text(item.title).Style(s.FontSize(a.palette.def.previewSize(11, 13)), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0)).Role(ui.RoleNone)
 						}).OnClick(func() {
 							launcherOpen.Set(false)
 							p.launcher = false
@@ -495,6 +501,11 @@ func (a *application) panelTaskbar() {
 						} else {
 							taskAttrs = append(taskAttrs, s.BorderColor(s.Palette.Border.Alpha(.7)), s.Hover(s.Background(s.Palette.SurfaceHover)))
 						}
+					case a.palette.def.winUIPreview:
+						taskAttrs = append(taskAttrs, s.Radius(5), s.BorderWidth(0), s.Hover(s.Background(t.SurfaceHover)))
+						if shown {
+							taskAttrs = append(taskAttrs, s.Background(t.Text.Alpha(.06)))
+						}
 					case a.palette.fluent:
 						taskAttrs = append(taskAttrs, fluentTaskbarChipStyle(shown, a.palette)...)
 					case shown:
@@ -565,7 +576,7 @@ func (a *application) panelTaskbar() {
 						} else if item.fallbackInitial != "" {
 							ui.Text(item.fallbackInitial).Style(s.FontSize(11), s.FontWeight(700), s.TextColor(ink)).Role(ui.RoleNone)
 						} else {
-							panelIcon(item.icon, glyphWidth, ink)
+							a.workspaceGlyph(item.icon, glyphWidth, ink)
 						}
 						ui.Show(showTitle, func() {
 							name := ui.Text(item.title).Style(s.FontSize(labelSize), s.TextColor(ink), s.SingleLine(true)).Role(ui.RoleNone)
@@ -1161,7 +1172,7 @@ func (a *application) floatingPanel(panel *panelWindow, dock dockLayout, title, 
 						ui.Text(ch).Style(s.FontSize(12), s.FontWeight(700), s.TextColor(ink)).Role(ui.RoleNone)
 					}
 				} else {
-					panelIcon(icon, 14, ink)
+					a.workspaceGlyph(icon, a.palette.def.previewSize(14, 16), ink)
 				}
 				ui.Text(heading).Style(s.FontSize(a.palette.def.previewSize(12, 14)), s.TextColor(ink), s.FontWeight(650), s.SingleLine(true), s.Ellipsis("…"), s.MinWidth(0))
 			})

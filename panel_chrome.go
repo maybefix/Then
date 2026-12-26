@@ -171,6 +171,12 @@ func sizedPanelIconButton(icon, label string, width, height, radius float32, dis
 		attrs = append(attrs, s.TextColor(ink), styleHoverPressed(s.Background(s.Palette.SurfaceHover), s.TextColor(s.Palette.Text)))
 	}
 	button := panelButton(label, width, height, disabled).Style(attrs...)
+	if size == 16 && fluentGlyphs[icon] != 0 && fluentIconFont() != "" {
+		if icon == "close" || icon == "minimize" || icon == "collapse" || icon == "restore" {
+			size = 12
+		}
+		return button.Children(func() { fluentGlyph(icon, size, s.Color{}) })
+	}
 	if svg := writingIcons[icon]; svg != nil {
 		return button.Children(func() {
 			ui.Icon(svg).Style(s.Width(size), s.Height(size), s.NoShrink(true))
