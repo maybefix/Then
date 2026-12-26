@@ -1,0 +1,92 @@
+package main
+
+import (
+	"github.com/egoist/mygo/ui"
+	"os"
+	"testing"
+)
+
+func TestWinUIMock(t *testing.T) {
+	dir := os.Getenv("THEN_WINUI_PREVIEW")
+	if dir == "" {
+		t.Skip("preview only")
+	}
+	fx := newSessionFixture(t)
+	if err := os.WriteFile(fx.first, []byte(`# 灯台の鍵
+　朝の六時、港にはまだ夜の匂いが残っていた。
+　桟橋の端で、父が古いラジオを耳に当てている。天気予報の声が、波の音に混じって途切れた。
+「今日、渡れるかな」
+　父は答えず、上着のポケットから小さな鍵を取り出した。真鍮の、ずしりと重い鍵だった。
+「灯台の裏口だ。まだ使えるはずだよ」
+　掌にのせると、鍵は思いのほか温かかった。
+　沖の霧がゆっくりとほどけていく。その向こうに、白い塔の先がほんの少しだけ見えた。
+　十年ぶりに見る島は、記憶の中のものよりもずっと小さい。`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for i, d := range themeCatalog {
+		if !isFluentTheme(d.id) {
+			continue
+		}
+		func() {
+			defer func() { themeCatalog[i] = d }()
+			h := startSessionWork(t, portalModes[0], fx)
+			a, v := h.app, h.view
+			a.theme = d.id
+			a.settings.horizontal = false
+			v.Resize(1360, 840)
+			v.SetScale(1)
+			tab := h.open(fx.first)
+			h.open(fx.second)
+			a.selectTab(tab)
+			a.openPanel(&a.panels.outline)
+			a.snapPanel(&a.panels.outline, snapLeft)
+			a.openPanel(&a.panels.search)
+			a.snapPanel(&a.panels.search, snapRight)
+			a.search.query = "灯台"
+			var bounds []ui.Rect
+			for n, prefix := range []string{"current-", "preview-"} {
+				if n == 1 {
+					m := d
+					if d.dark {
+						m.tabs = "#1d2330"
+						m.sidebarBg = "#292936"
+						m.bg = "#262629"
+						m.accent = "#71c6ff"
+						m.border = "#41434f"
+					} else {
+						m.tabs = "#e4ebf7"
+						m.sidebarBg = "#f2f5fb"
+						m.bg = "#ffffff"
+						m.accent = "#0067b5"
+						m.border = "#d5dce8"
+					}
+					m.status = m.tabs
+					m.topbarBg = m.tabs
+					m.surface = m.sidebarBg
+					m.radiusControl = 5
+					m.radiusBtn = 5
+					themeCatalog[i] = m
+					a.theme = "default"
+					a.refreshUI()
+					v.Frame()
+					a.theme = d.id
+				}
+				a.refreshUI()
+				v.Frame()
+				v.Frame()
+				for j, label := range []string{outlinePanelTitle + "パネル", "検索パネル", "パネル一覧"} {
+					r, ok := v.Find(label)
+					if !ok {
+						t.Fatal(label)
+					}
+					if n == 0 {
+						bounds = append(bounds, r)
+					} else if bounds[j] != r {
+						t.Fatalf("%s moved", label)
+					}
+				}
+				saveThemeVerifyPNG(t, v, dir, prefix+d.id+".png")
+			}
+		}()
+	}
+}
