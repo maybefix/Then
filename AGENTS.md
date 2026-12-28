@@ -106,6 +106,8 @@
 
 ## 現在地（2026年12月29日）
 
+- コルクボードの見出しドラッグは corkDrop と moveTreeHeadings を共有。TestCorkSectionDrag と .tmp/corkboard-20261130/sections29-moved.png を参照。PDFium の Stdout と Stderr は Windows GUI 版で標準ハンドルが無効なため io.Discard を維持する。TestPDFWithoutConsole を参照。
+
 - コルクボードの「見出し別」は notation.Headings と treeHeadingLine を使用。TestCorkboardSections と .tmp/corkboard-20261130/sections29.png を参照。資料 PDF は readPDFSource で読み取り失敗時にメモリ経由で再試行する。TestReferencePDFRetry を参照。
 
 - タブの種類アイコンはファイル名の色を継承。設定カテゴリの色は settingsNavColors、メニュー背景は呼び出し元の Palette.Background。パネル名は幅不足でも表示し、余白と名前を詰める。TestTabAndSettingsInk、TestPanelTaskbarLabelModes と .tmp/tab-ink28final/ を参照。
@@ -369,7 +371,7 @@
 
 ## 次の作業
 
-- 利用者の PDF で失敗が続く場合は、パネルのエラー詳細と対象ファイルで原因を切り分ける。
+- 次回の配布版の実機確認で、エクスプローラーから起動した Then.exe で資料 PDF と見出し別ボードのドラッグを確認する。
 
 - 実際の作品で BIZ UDゴシックと Yu Gothic UI のパネル名の省略位置を比較する。
 

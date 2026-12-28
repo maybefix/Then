@@ -353,6 +353,7 @@ func (a *application) writeTreeHeadings(drag headingDrag, target headingLocation
 		a.postFileResult(func() {
 			a.busy = false
 			for f, next := range saved {
+				delete(a.corkboard.sources, projectSearchPath(f.file.Path))
 				if tab := f.tab; tab != nil {
 					tab.editor.ReplaceSearchBody(changes[f])
 					tab.editor.MarkSaved()

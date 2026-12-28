@@ -1785,6 +1785,20 @@ func (a *application) modeMenu(m *ui.Menu) {
 	if a.project != nil {
 		m.Item("連続編集").Radio(a.continuous.open).OnClick(a.switchToContinuousMode)
 		m.Item("コルクボード").Radio(a.corkboard.open).OnClick(a.switchToCorkboardMode)
+		if a.active != nil {
+			path := a.active.file.Path
+			folder := a.manuscriptFolderOf(filepath.Dir(path))
+			for _, file := range a.corkboardFiles(folder) {
+				if samePath(file.Path, path) {
+					m.Item("この原稿の見出し別ボード").OnClick(func() {
+						a.switchToCorkboardMode()
+						a.corkboard.folder = folder
+						a.showCorkHeadings(path)
+					})
+					break
+				}
+			}
+		}
 	}
 	m.Item("キャンバス").Radio(a.home.canvas).Disabled(a.project == nil).OnClick(a.switchToCanvasMode)
 	m.Item("エクスポート").Radio(a.exportStudio != nil).OnClick(a.switchToExportMode)

@@ -4,9 +4,35 @@ import (
 	"bytes"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"syscall"
 	"testing"
 )
+
+// A regular go test inherits stdout, masking WASI startup failures in Then.exe.
+func TestPDFWithoutConsole(t *testing.T) {
+	if os.Getenv("THEN_PDF_NO_CONSOLE") == "1" {
+		path := os.Getenv("THEN_CHECK_PDF")
+		if path == "" {
+			path = filepath.Join(t.TempDir(), "資料.pdf")
+			if err := os.WriteFile(path, []byte(writingTreeMultiPagePDF(2)), 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		bitmap, n, err := readReferencePDF(path, 0)
+		if err != nil || bitmap == nil || n < 1 {
+			t.Fatalf("no console: %v", err)
+		}
+		return
+	}
+	cmd := exec.Command(os.Args[0], "-test.run=^TestPDFWithoutConsole$")
+	cmd.Env = append(os.Environ(), "THEN_PDF_NO_CONSOLE=1")
+	cmd.SysProcAttr = &syscall.SysProcAttr{NoInheritHandles: true, HideWindow: true}
+	if err := cmd.Run(); err != nil {
+		t.Fatal("PDF reader without standard handles:", err)
+	}
+}
 
 type interruptedPDF struct {
 	*bytes.Reader

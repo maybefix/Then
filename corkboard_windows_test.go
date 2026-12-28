@@ -313,7 +313,7 @@ func TestCorkboardSections(t *testing.T) {
 	h.click("見出し別")
 	h.view.Frame()
 	writeCorkboardShot(t, "sections29", h.view.Image())
-	h.click("一覧に戻る")
+	h.click("ファイル別")
 	if h.app.corkboard.headingPath != "" {
 		t.Fatal("back")
 	}
@@ -323,5 +323,54 @@ func TestCorkboardSections(t *testing.T) {
 	h.settle()
 	if h.app.corkboard.open || h.app.active.editor.CaretLine() != 4 {
 		t.Fatal("jump failed")
+	}
+}
+
+func TestCorkSectionDrag(t *testing.T) {
+	fx := newSessionFixture(t)
+	writePortalTree(t, fx.work, map[string]string{"海辺の記録.md": "# 朝\n船\n## 港\n波\n# 夜\n星", "月.md": "---\nsynopsis: " + strings.Repeat("夜空の月。", 80) + "\n---\n# 月\n光"})
+	h := startSessionWork(t, portalModes[0], fx)
+	h.view.Frame()
+	if _, ok := h.view.AccessNamed("ファイル・見出しパネルを閉じる"); ok {
+		h.click("ファイル・見出しパネルを閉じる")
+	}
+	h.app.openCorkboard()
+	h.view.Frame()
+	short, _ := h.view.AccessByRole(ui.RoleGroup, "海辺の記録.md")
+	long, _ := h.view.AccessByRole(ui.RoleGroup, "月.md")
+	if short.Bounds.H != 176 || long.Bounds.H != short.Bounds.H || long.Bounds.W != short.Bounds.W {
+		t.Fatalf("card sizes: %v %v", short.Bounds, long.Bounds)
+	}
+	writeCorkboardShot(t, "cards29-equal", h.view.Image())
+	h.click("見出し別")
+	h.view.Frame()
+	first, ok := h.view.AccessByRole(ui.RoleButton, "H1 朝、1行目")
+	last, ok2 := h.view.AccessByRole(ui.RoleButton, "H1 夜、5行目")
+	if !ok || !ok2 {
+		t.Fatal("missing sections")
+	}
+	x0, y0 := first.Bounds.X+50, first.Bounds.Y+40
+	x1, y1 := last.Bounds.X+last.Bounds.W-18, last.Bounds.Y+40
+	h.view.Press(ui.Point{X: x0, Y: y0}, 0)
+	for i := 1; i <= 10; i++ {
+		h.view.MoveTo(ui.Point{X: x0 + (x1-x0)*float32(i)/10, Y: y0 + (y1-y0)*float32(i)/10})
+		h.view.Frame()
+	}
+	writeCorkboardShot(t, "sections29-drag", h.view.Image())
+	h.view.Release(ui.Point{X: x1, Y: y1})
+	h.view.Frame()
+	h.settle()
+	h.view.Frame()
+	want := "# 夜\n星\n# 朝\n船\n## 港\n波"
+	b, err := os.ReadFile(fx.first)
+	if err != nil || string(b) != want || h.app.active.editor.Text().String() != want || !h.app.corkboard.open {
+		t.Fatalf("move %q %v %s", b, err, h.app.status)
+	}
+	writeCorkboardShot(t, "sections29-moved", h.view.Image())
+	h.click("原稿を切り替え")
+	h.click("月.md")
+	h.view.Frame()
+	if _, ok := h.view.AccessByRole(ui.RoleButton, "H1 月、1行目"); !ok {
+		t.Fatal("file picker did not switch the board")
 	}
 }

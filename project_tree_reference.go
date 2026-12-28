@@ -51,6 +51,8 @@ func referencePDFPool() (pdfium.Pool, error) {
 		return referencePDF.pool, nil
 	}
 	pool, err := webassembly.Init(webassembly.Config{
+		// Windows GUI builds have no console handles for WASI to inspect.
+		Stdout: io.Discard, Stderr: io.Discard,
 		MaxTotal: 1, MaxIdle: 1, ReuseWorkers: true, FSConfig: wazero.NewFSConfig(),
 	})
 	if err == nil {
