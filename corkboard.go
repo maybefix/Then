@@ -25,6 +25,7 @@ import (
 const corkboardDoubleClick = 450 * time.Millisecond
 
 type corkboardState struct {
+	headingPath   string
 	open          bool
 	folder        string
 	selected      string
@@ -105,6 +106,7 @@ func (a *application) openCorkboard() {
 	a.closeContinuousMode()
 	a.home.canvas = false
 	a.corkboard.open = true
+	a.corkboard.headingPath = ""
 	a.corkboard.folder = folder
 	a.corkboard.selected = ""
 	a.corkboard.editing = ""
@@ -202,11 +204,12 @@ func (a *application) handleCorkboardFolderClick(path string) bool {
 	}
 	folder := a.manuscriptFolderOf(path)
 	current := a.currentCorkboardFolder()
-	if folder == "" || (current != "" && samePath(folder, current)) {
+	if folder == "" || (a.corkboard.headingPath == "" && current != "" && samePath(folder, current)) {
 		return false
 	}
 	a.commitCorkboardEdit()
 	a.focusedFolder = folder
+	a.corkboard.headingPath = ""
 	a.corkboard.folder = folder
 	a.corkboard.selected = ""
 	a.corkboard.lastClickPath = ""
@@ -486,6 +489,15 @@ func (a *application) corkboardView(width float32) {
 	}
 	a.loadTreeData()
 	files := a.corkboardFiles(folder)
+	if path := a.corkboard.headingPath; path != "" {
+		for _, file := range files {
+			if samePath(file.Path, path) {
+				a.headingBoard(width, file)
+				return
+			}
+		}
+		a.corkboard.headingPath = ""
+	}
 	folderName := a.corkboardFolderName(folder)
 
 	infos := make([]corkboardCardInfo, len(files))
@@ -515,26 +527,31 @@ func (a *application) corkboardView(width float32) {
 				ui.Text(summary).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.NoShrink(true), style.SingleLine(true))
 			})
 
-			// .corkboardGrid: repeat(auto-fill, minmax(200px, 1fr)), gap: 16px
-			avail := max(200, width-48)
-			cols := corkboardGridColumns(avail)
-			for rowStart := 0; rowStart < len(files); rowStart += cols {
-				rowEnd := min(rowStart+cols, len(files))
-				bottomMargin := float32(16)
-				if rowEnd >= len(files) {
-					bottomMargin = 0
-				}
-				ui.Row().Key(fmt.Sprintf("corkboard-row-%d", rowStart)).Style(style.Width(style.Fill), style.Gap(16), style.Margin(0, 0, bottomMargin, 0), style.Align(style.Stretch)).Children(func() {
-					for i := rowStart; i < rowEnd; i++ {
-						a.corkboardCardView(folder, files[i], infos[i], counts[i], hasCount[i], disabled, colors)
-					}
-					for pad := rowEnd - rowStart; pad < cols; pad++ {
-						ui.Box().Key(fmt.Sprintf("corkboard-pad-%d-%d", rowStart, pad)).Style(style.Grow(1), style.Basis(0), style.MinWidth(0))
-					}
-				})
-			}
+			corkGrid(width, len(files), func(i int) {
+				a.corkboardCardView(folder, files[i], infos[i], counts[i], hasCount[i], disabled, colors)
+			})
 		})
 	})
+}
+
+func corkGrid(width float32, n int, draw func(int)) {
+	avail := max(200, width-48)
+	cols := corkboardGridColumns(avail)
+	for rowStart := 0; rowStart < n; rowStart += cols {
+		rowEnd := min(rowStart+cols, n)
+		bottomMargin := float32(16)
+		if rowEnd >= n {
+			bottomMargin = 0
+		}
+		ui.Row().Key(fmt.Sprintf("corkboard-row-%d", rowStart)).Style(style.Width(style.Fill), style.Gap(16), style.Margin(0, 0, bottomMargin, 0), style.Align(style.Stretch)).Children(func() {
+			for i := rowStart; i < rowEnd; i++ {
+				draw(i)
+			}
+			for pad := rowEnd - rowStart; pad < cols; pad++ {
+				ui.Box().Key(fmt.Sprintf("corkboard-pad-%d-%d", rowStart, pad)).Style(style.Grow(1), style.Basis(0), style.MinWidth(0))
+			}
+		})
+	}
 }
 
 func (a *application) corkboardCardView(
@@ -761,14 +778,92 @@ func (a *application) corkboardCardView(
 		if hasCount {
 			footLabel = formatCount(chars) + "字"
 		}
-		foot := ui.ButtonBase().Key("card foot:"+file.Path).Role(ui.RoleNone).
-			Style(style.Width(style.Fill), style.MinHeight(26), style.Padding(5, 12), style.Align(style.Center), style.Justify(style.End)).
-			Disabled(disabled)
-		foot.Children(func() {
-			if footLabel != "" {
-				ui.Text(footLabel).Style(style.FontSize(10.5), style.TextColor(colors.faint), style.SingleLine(true))
-			}
+		ui.Row().Style(style.Width(style.Fill), style.Padding(2, 6)).Children(func() {
+			exportSmallButton("見出し別", disabled || editing, func() {
+				a.commitCorkboardEdit()
+				cb.headingPath = file.Path
+				cb.lastClickPath = ""
+				a.bumpScreen()
+			}).Tooltip(name + " の見出しを表示")
+			foot := ui.ButtonBase().Key("card foot:"+file.Path).Role(ui.RoleNone).
+				Style(style.Grow(1), style.MinHeight(26), style.Padding(5, 6), style.Align(style.Center), style.Justify(style.End)).
+				Disabled(disabled)
+			foot.Children(func() {
+				if footLabel != "" {
+					ui.Text(footLabel).Style(style.FontSize(10.5), style.TextColor(colors.faint), style.SingleLine(true))
+				}
+			})
+			foot.OnClick(handleCardSelectOrOpen)
 		})
-		foot.OnClick(handleCardSelectOrOpen)
+	})
+}
+
+func (a *application) headingBoard(width float32, file document.ProjectEntry) {
+	path := file.Path
+	var body string
+	ok := true
+	if tab := a.openTabForPath(path); tab != nil {
+		body = tab.editor.Text().String()
+	} else {
+		src := a.corkboardDiskRead(path, false)
+		body, ok = src.body, src.ok
+	}
+	headings := notation.Headings(body)
+	lines := strings.Split(body, "\n")
+	ui.ScrollView().Key("sections:"+path).Role(ui.RoleMain).Label("コルクボード").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill), style.Background(style.Palette.Background)).ScrollbarAxes(false, true).TrackScroll(a.scrollState("sections:" + path)).Children(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Padding(18, 24, 28, 24)).Children(func() {
+			ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(12), style.Margin(0, 0, 16, 0)).Children(func() {
+				exportSmallButton("一覧に戻る", a.busy, func() { a.corkboard.headingPath = ""; a.bumpScreen() })
+				ui.Text(file.Title()).Style(style.FontWeight(600), style.FontSize(15), style.Shrink(1), style.SingleLine(true), style.Ellipsis("…"))
+				ui.Text(fmt.Sprintf("見出し %d件", len(headings))).Style(style.TextColor(style.Palette.TextMuted), style.NoShrink(true))
+			})
+			if !ok {
+				ui.Text("原稿を読み込めませんでした")
+				return
+			}
+			if len(headings) == 0 {
+				ui.Text("本文に「# 見出し」のように入力すると、ここにカードが並びます。")
+				return
+			}
+			corkGrid(width, len(headings), func(i int) {
+				h := headings[i]
+				end := len(lines)
+				if i+1 < len(headings) {
+					end = headings[i+1].Line
+				}
+				preview := strings.TrimSpace(strings.Join(lines[h.Line+1:end], " "))
+				if len(preview) > 180 {
+					preview = fmt.Sprintf("%.180s", preview)
+				}
+				label := fmt.Sprintf("H%d %s、%d行目", h.Level, h.Title, h.Line+1)
+				ui.ButtonBase().Key(fmt.Sprintf("section:%d", h.Line)).Role(ui.RoleButton).Label(label).Tooltip(label).Disabled(a.busy).
+					Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Height(176), style.Padding(12), style.Background(style.Palette.Surface), style.BorderColor(style.Palette.Border), style.BorderWidth(1), style.Radius(6)).
+					OnClick(func() {
+						a.openPath(path, func(tab *manuscriptTab) {
+							if tab == nil {
+								return
+							}
+							line, found := treeHeadingLine(tab.editor.Text().String(), h)
+							if !found {
+								a.showToast("見出しが変更されました")
+								a.bumpScreen()
+								return
+							}
+							a.corkboard.open = false
+							tab.editor.JumpToLine(line)
+							tab.editor.Focus()
+							a.bumpApp()
+						})
+					}).Children(func() {
+					ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Gap(8)).Children(func() {
+						ui.Text(fmt.Sprintf("H%d   ·   %d行目   ·   %s字", h.Level, h.Line+1, formatCount(h.SectionCount))).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
+						ui.Text(h.Title).Style(style.FontSize(14), style.FontWeight(600), style.SingleLine(true), style.Ellipsis("…"), style.Width(style.Fill))
+						ui.Box().Style(style.Width(style.Fill), style.Grow(1), style.MinHeight(0), style.Overflow(style.Clip)).Children(func() {
+							ui.Text(preview).Style(style.Width(style.Fill), style.FontSize(12.5), style.LineHeight(1.6), style.TextColor(style.Palette.TextMuted))
+						})
+					})
+				})
+			})
+		})
 	})
 }

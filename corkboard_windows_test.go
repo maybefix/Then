@@ -298,3 +298,30 @@ func TestCorkboardViewEditReorderAndNavigation(t *testing.T) {
 	narrow.view.Frame()
 	writeCorkboardShot(t, "go-corkboard-narrow", narrow.view.Image())
 }
+
+func TestCorkboardSections(t *testing.T) {
+	fx := newSessionFixture(t)
+
+	writePortalTree(t, fx.work, map[string]string{"海辺の記録.md": "# 星の海\n船を出す。\n## 夜明け\n空が白む。\n# 星の海\n港へ戻る。"})
+	h := startSessionWork(t, portalModes[0], fx)
+	h.view.Frame()
+	if _, ok := h.view.AccessNamed("ファイル・見出しパネルを閉じる"); ok {
+		h.click("ファイル・見出しパネルを閉じる")
+	}
+	h.app.openCorkboard()
+	h.view.Frame()
+	h.click("見出し別")
+	h.view.Frame()
+	writeCorkboardShot(t, "sections29", h.view.Image())
+	h.click("一覧に戻る")
+	if h.app.corkboard.headingPath != "" {
+		t.Fatal("back")
+	}
+	h.click("見出し別")
+	h.view.Frame()
+	h.click("H1 星の海、5行目")
+	h.settle()
+	if h.app.corkboard.open || h.app.active.editor.CaretLine() != 4 {
+		t.Fatal("jump failed")
+	}
+}

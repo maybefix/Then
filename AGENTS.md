@@ -106,6 +106,8 @@
 
 ## 現在地（2026年12月29日）
 
+- コルクボードの「見出し別」は notation.Headings と treeHeadingLine を使用。TestCorkboardSections と .tmp/corkboard-20261130/sections29.png を参照。資料 PDF は readPDFSource で読み取り失敗時にメモリ経由で再試行する。TestReferencePDFRetry を参照。
+
 - タブの種類アイコンはファイル名の色を継承。設定カテゴリの色は settingsNavColors、メニュー背景は呼び出し元の Palette.Background。パネル名は幅不足でも表示し、余白と名前を詰める。TestTabAndSettingsInk、TestPanelTaskbarLabelModes と .tmp/tab-ink28final/ を参照。
 
 - main の d66c209 から experiment/all-theme-winui-1228 を作成。writingColorsForTheme で全テーマに WinUI の操作部品を適用。THEN_WINUI_READING=.tmp/alltheme-final28 で TestWinUIReadingChrome を実行すると全テーマのツリーと見出し一覧を出力する。比較は同フォルダーの index.html。exFAT では投稿テストのハードリンクが失敗するため、テスト実行時は TMP と TEMP も NTFS に戻す。
@@ -366,6 +368,8 @@
   - ページ送りは Tauri が滑らかにスクロールし、Go は用紙単位で即時に切り替える。
 
 ## 次の作業
+
+- 利用者の PDF で失敗が続く場合は、パネルのエラー詳細と対象ファイルで原因を切り分ける。
 
 - 実際の作品で BIZ UDゴシックと Yu Gothic UI のパネル名の省略位置を比較する。
 

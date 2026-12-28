@@ -1,7 +1,9 @@
 package main
 
 import (
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -15,6 +17,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/klippa-app/go-pdfium"
+	pdferr "github.com/klippa-app/go-pdfium/errors"
 	"github.com/klippa-app/go-pdfium/requests"
 	"github.com/klippa-app/go-pdfium/webassembly"
 	"github.com/tetratelabs/wazero"
@@ -30,15 +33,31 @@ type treeReference struct {
 	image       *ui.Bitmap
 	job         *byte
 	failed      bool
+	loadError   string
 	page, pages int
 	zoom        float32
 }
 
-var referencePDFPool = sync.OnceValues(func() (pdfium.Pool, error) {
-	return webassembly.Init(webassembly.Config{
+var referencePDF struct {
+	sync.Mutex
+	pool pdfium.Pool
+}
+
+// Cache successful initialization only, so a transient failure can be retried.
+func referencePDFPool() (pdfium.Pool, error) {
+	referencePDF.Lock()
+	defer referencePDF.Unlock()
+	if referencePDF.pool != nil {
+		return referencePDF.pool, nil
+	}
+	pool, err := webassembly.Init(webassembly.Config{
 		MaxTotal: 1, MaxIdle: 1, ReuseWorkers: true, FSConfig: wazero.NewFSConfig(),
 	})
-})
+	if err == nil {
+		referencePDF.pool = pool
+	}
+	return pool, err
+}
 
 func (a *application) referenceForPanel(p *panelWindow) *treeReference {
 	for _, r := range a.references {
@@ -85,6 +104,9 @@ func (a *application) revealReference(path string) bool {
 	}
 	for _, r := range a.references {
 		if samePath(path, r.path) {
+			if r.failed && r.isPDF() {
+				a.loadTreeReference(r, r.page)
+			}
 			a.openPanel(&r.panel)
 			return true
 		}
@@ -347,6 +369,7 @@ func (r *treeReference) isPDF() bool {
 func (a *application) loadTreeReference(r *treeReference, page int) {
 	path, isPDF, job := r.path, r.isPDF(), new(byte)
 	r.image, r.job, r.failed = nil, job, false
+	r.loadError = ""
 	load := func() {
 		var bitmap *ui.Bitmap
 		var pages int
@@ -367,6 +390,9 @@ func (a *application) loadTreeReference(r *treeReference, page int) {
 			if r.job == job {
 				r.image, r.page, r.pages = bitmap, page, pages
 				r.failed, r.job = err != nil, nil
+				if isPDF && err != nil {
+					r.loadError = pdfLoadMessage(err)
+				}
 				a.bumpPanels()
 			}
 		}
@@ -393,6 +419,28 @@ func readReferencePDF(path string, page int) (*ui.Bitmap, int, error) {
 	if err != nil {
 		return nil, 0, err
 	}
+	return readPDFSource(file, info.Size(), page)
+}
+
+func pdfLoadMessage(err error) string {
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		return "PDF が見つかりません"
+	case errors.Is(err, os.ErrPermission):
+		return "PDF を開く権限がありません"
+	case errors.Is(err, pdferr.ErrPassword):
+		return "パスワードが必要な PDF です"
+	case errors.Is(err, pdferr.ErrFormat):
+		return "PDF の形式を確認してください"
+	default:
+		return "PDF を読み込めませんでした\n" + err.Error()
+	}
+}
+
+func readPDFSource(file io.ReadSeeker, size int64, page int) (*ui.Bitmap, int, error) {
+	if size <= 0 {
+		return nil, 0, pdferr.ErrFormat
+	}
 	pool, err := referencePDFPool()
 	if err != nil {
 		return nil, 0, err
@@ -402,7 +450,18 @@ func readReferencePDF(path string, page int) (*ui.Bitmap, int, error) {
 		return nil, 0, err
 	}
 	defer engine.Close()
-	doc, err := engine.OpenDocument(&requests.OpenDocument{FileReader: file, FileReaderSize: info.Size()})
+	doc, err := engine.OpenDocument(&requests.OpenDocument{FileReader: file, FileReaderSize: size})
+	// Retry without PDFium's random-access callbacks. Bound duplicate Go/WASM memory.
+	if err != nil && size <= 64<<20 && !errors.Is(err, pdferr.ErrPassword) {
+		if _, seekErr := file.Seek(0, io.SeekStart); seekErr != nil {
+			return nil, 0, seekErr
+		}
+		data := make([]byte, size)
+		if _, readErr := io.ReadFull(file, data); readErr != nil {
+			return nil, 0, readErr
+		}
+		doc, err = engine.OpenDocument(&requests.OpenDocument{File: &data})
+	}
 	if err != nil {
 		return nil, 0, err
 	}
@@ -474,8 +533,14 @@ func (a *application) treeReferencePanel(r *treeReference, dock dockLayout, widt
 			if r.failed {
 				label = "資料を読み込めませんでした"
 			}
-			ui.Box().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+			if r.loadError != "" {
+				label = r.loadError
+			}
+			ui.Column().Style(s.Grow(1), s.Gap(8), s.Padding(10), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 				ui.Text(label).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+				if r.failed && r.isPDF() {
+					exportSmallButton("再読み込み", disabled, func() { a.loadTreeReference(r, r.page); a.bumpPanels() })
+				}
 			})
 			return
 		}
