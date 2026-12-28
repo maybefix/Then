@@ -132,8 +132,8 @@ func TestPanelTaskbarLabelModes(t *testing.T) {
 	saveAppearancePNG(t, v, "panel-bar-names.png")
 	v.Resize(480, 460)
 	v.Frame()
-	if _, ok := v.Find(searchPanelTitle); ok {
-		t.Fatal("panel bar did not switch to icons at the minimum width")
+	if _, ok := v.Find(searchPanelTitle); !ok || a.panels.taskScroll.MaxX() <= 0 {
+		t.Fatal("narrow panel bar should keep names and scroll")
 	}
 	v.Resize(2048, 720)
 	v.Frame()

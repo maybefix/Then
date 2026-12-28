@@ -32,7 +32,8 @@ func (a *application) previewMenu(m *ui.Menu) {
 	if !a.palette.def.winUIPreview {
 		return
 	}
-	m.Style(s.Padding(4), s.Radius(8), s.Background(s.Hex(a.palette.def.sidebarBg)), s.BorderColor(s.Palette.Border), s.BorderWidth(1), s.Shadow(s.BoxShadow{Y: 6, Blur: 22, Color: s.Hex("#000000").Alpha(.18)}))
+	// Match the inherited menu text, icons and shortcut colors, including on colored bars.
+	m.Style(s.Padding(4), s.Radius(8), s.Background(s.Palette.Background), s.BorderColor(s.Palette.Border), s.BorderWidth(1), s.Shadow(s.BoxShadow{Y: 6, Blur: 22, Color: s.Hex("#000000").Alpha(.18)}))
 	m.ItemStyle(s.Height(36), s.Padding(0, 12), s.Radius(4), s.FontSize(14))
 	m.SeparatorStyle(s.Margin(4, 8))
 }

@@ -94,6 +94,26 @@ func clampButtonRadius(r, height float32) float32 {
 	return min(r, height/2)
 }
 
+// The settings navigation uses the tab strip's background, which can have
+// the opposite brightness from the rest of the dialog.
+func (d themeDefinition) settingsNavColors() (text, muted, accent string) {
+	pick := func(minimum float64, choices ...string) string {
+		for _, color := range choices {
+			if len(color) == 7 && hexContrast(color, d.tabs) >= minimum {
+				return color
+			}
+		}
+		if hexContrast("#ffffff", d.tabs) > hexContrast("#000000", d.tabs) {
+			return "#ffffff"
+		}
+		return "#000000"
+	}
+	text = pick(4.5, d.text, d.topbarText)
+	muted = pick(4.5, d.textMuted, d.topbarTextMuted, text)
+	accent = pick(3, d.accent, text)
+	return
+}
+
 func (d themeDefinition) winUISurface() bool {
 	return d.id == "winui-light" || d.id == "winui-dark"
 }

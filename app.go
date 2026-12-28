@@ -1494,7 +1494,7 @@ func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 							selectButton := ui.ButtonBase().Role(ui.RoleTab).AccessSelected(active.Get).Label(name.Get).
 								Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Height(style.Fill), style.Padding(0, 3, 0, 10), style.Gap(8), style.Align(style.Center), style.Justify(style.Start), style.Overflow(style.Clip)).FocusRingOffset(-2).
 								Tooltip(name.Get).Disabled(func() bool { _ = a.ui.tabs.Get(); return a.busy })
-							selectButton.Children(func() {
+							selectButton.Style(style.TextColor(ink)).Children(func() {
 								// Tauri's documentTabKind: a note's ruled sheet, a manuscript's
 								// folded one, at 0.6 opacity (0.85 on the active tab). Off by default.
 								ui.Show(func() bool { _ = a.ui.app.Get(); return a.showDocumentTabIcons() }, func() {
@@ -1503,7 +1503,7 @@ func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 										if a.isNoteTab(tab) {
 											kind = "note"
 										}
-										if fluentGlyph(kind, 16, base.Text) {
+										if fluentGlyph(kind, 16, style.Color{}) {
 											return
 										}
 									}
@@ -1535,6 +1535,10 @@ func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 							})
 							menuOpen := ui.NewSignal(false)
 							more := panelIconButton("idea-more", name.Peek()+"のタブメニュー", closeSize, closeSize, 4, a.busy, false)
+							more.Style(style.Dynamic(func() style.Attr {
+								color := ink()
+								return style.Of(style.TextColor(color), style.Hover(style.TextColor(color), style.Background(color.Alpha(.12))))
+							}))
 							more.Label(func() string { return name.Get() + "のタブメニュー" }).Tooltip("タブの操作 (Shift+F10)").Disabled(func() bool { _ = a.ui.tabs.Get(); return a.busy }).
 								Hidden(func() bool { return !barHovered.Get() && !bar.FocusWithin() && !menuOpen.Get() }).
 								PopoverMenuButton(tabMenu, ui.PopoverMenuButtonOptions{Open: menuOpen})

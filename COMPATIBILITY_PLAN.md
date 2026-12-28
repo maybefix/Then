@@ -1,5 +1,7 @@
 # Then Go版の全面互換計画
 
+12月29日、固定版 base.css の .documentTabKind の currentColor に合わせて Fluent の原稿・ノートアイコンをタブ名と同色にした。固定版の不透明度 0.6／0.85 は従来の SVG に適用し、Fluent は等倍の濃さ。設定左欄とメニューの配色、幅43%のパネルバーで名前を省略して残す処理は Go 版の独自調整。
+
 全79テーマでツリーと単独の見出し一覧を描画（.tmp/alltheme-final28/）。WinUI の面色を全テーマに適用すると Default と Standard のタブ境界、Default のドック背景、Fluent の下端ボタンの枠が変わるため、winUISurface で分離した。広い行により一覧の表示件数が減り、狭い画面では従来よりスクロールが必要になる。
 
 全テーマの WinUI 表示実験（12月28日）。固定版 6b8766b の src/styles/app/fileTree.css は 12px、11.3px などを使う。今回は Go 独自の比較用にツリーと見出しを 13 DIP、字数を 11 DIP とし、設定・検索・メニューにも WinUI の寸法を適用。原稿面と素材はテーマ別に解決する。Segoe Fluent Icons のない環境はコード確認のみ。

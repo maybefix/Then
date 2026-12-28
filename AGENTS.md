@@ -104,7 +104,9 @@
   - 中身は `writingSettings`（app.go）、画面は settings.go です。
   - 保存は settings_state.go で、Tauri の `EditorSettings` と同じキー名を使います。設定を足したら、ここにも足してください。
 
-## 現在地（2026年12月28日）
+## 現在地（2026年12月29日）
+
+- タブの種類アイコンはファイル名の色を継承。設定カテゴリの色は settingsNavColors、メニュー背景は呼び出し元の Palette.Background。パネル名は幅不足でも表示し、余白と名前を詰める。TestTabAndSettingsInk、TestPanelTaskbarLabelModes と .tmp/tab-ink28final/ を参照。
 
 - main の d66c209 から experiment/all-theme-winui-1228 を作成。writingColorsForTheme で全テーマに WinUI の操作部品を適用。THEN_WINUI_READING=.tmp/alltheme-final28 で TestWinUIReadingChrome を実行すると全テーマのツリーと見出し一覧を出力する。比較は同フォルダーの index.html。exFAT では投稿テストのハードリンクが失敗するため、テスト実行時は TMP と TEMP も NTFS に戻す。
 
@@ -364,6 +366,8 @@
   - ページ送りは Tauri が滑らかにスクロールし、Go は用紙単位で即時に切り替える。
 
 ## 次の作業
+
+- 実際の作品で BIZ UDゴシックと Yu Gothic UI のパネル名の省略位置を比較する。
 
 - 全テーマ共通の文字サイズとアイコンを main と比較し、採用範囲を決める。
 

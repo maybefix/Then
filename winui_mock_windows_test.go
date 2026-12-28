@@ -9,6 +9,97 @@ import (
 	"time"
 )
 
+func TestTabAndSettingsInk(t *testing.T) {
+	for _, d := range themeCatalog {
+		fg, muted, accent := d.settingsNavColors()
+		if hexContrast(fg, d.tabs) < 4.5 || hexContrast(muted, d.tabs) < 4.5 || hexContrast(accent, d.tabs) < 3 {
+			t.Errorf("%s: navigation colors %s %s %s on %s", d.id, fg, muted, accent, d.tabs)
+		}
+	}
+	fx := newSessionFixture(t)
+	h := startSessionWork(t, portalModes[0], fx)
+	a, v := h.app, h.view
+	a.theme = "default"
+	a.state.setSettingBool("showDocumentTabIcons", true)
+	a.refreshUI()
+	v.Resize(1200, 760)
+	h.open(fx.second)
+	v.MoveTo(ui.Point{X: 600, Y: 500})
+	check := func(name string) {
+		t.Helper()
+		v.Frame()
+		img := v.Image()
+		saveThemeVerifyPNG(t, v, os.Getenv("THEN_TAB_INK"), name+".png")
+		count := 0
+		for _, tab := range v.AccessAll() {
+			if tab.Role != ui.RoleTab || tab.Bounds.Y > 50 {
+				continue
+			}
+			count++
+			b := tab.Bounds
+			visible := 0
+			for y := int(b.Y+b.H/2) - 9; y < int(b.Y+b.H/2)+9; y++ {
+				for x := int(b.X) + 10; x < int(b.X)+26; x++ {
+					c := img.RGBAAt(x, y)
+					if tab.Selected && c.R < 130 || !tab.Selected && c.R > 100 {
+						visible++
+					}
+				}
+			}
+			if visible < 6 {
+				t.Errorf("%s: low contrast icon on %s, selected=%v, bounds=%v", name, tab.Name, tab.Selected, b)
+			}
+		}
+		if count != 2 {
+			t.Fatalf("expected two tabs, got %d", count)
+		}
+	}
+	check("second")
+	h.open(fx.first)
+	check("first")
+	dir := os.Getenv("THEN_TAB_INK")
+	if err := v.Hover(a.active.name()); err != nil {
+		t.Fatal(err)
+	}
+	v.Frame()
+	h.click(a.active.name() + "のタブメニュー")
+	saveThemeVerifyPNG(t, v, dir, "tab-menu.png")
+	v.Key(0, ui.KeyEscape)
+	v.Frame()
+	h.click("ファイルメニュー")
+	saveThemeVerifyPNG(t, v, dir, "file-menu.png")
+	v.Key(0, ui.KeyEscape)
+	v.Frame()
+	h.click("設定")
+	saveThemeVerifyPNG(t, v, os.Getenv("THEN_TAB_INK"), "settings.png")
+	v.Key(0, ui.KeyEscape)
+	v.Frame()
+	a.theme = "precious-light"
+	a.refreshUI()
+	v.Frame()
+	h.click("ファイルメニュー")
+	saveThemeVerifyPNG(t, v, dir, "precious-file.png")
+	newFile := h.box("新規ファイル")
+	if c := v.Image().RGBAAt(int(newFile.X+newFile.W/2), int(newFile.Y+5)); c.R > 100 || c.B < c.R {
+		t.Errorf("expected blue file menu behind white labels, got %v", c)
+	}
+	v.Key(0, ui.KeyEscape)
+	a.theme = "default"
+	a.openPanel(&a.panels.ideas)
+	a.openPanel(&a.panels.search)
+	for i, font := range []string{"BIZ UDゴシック", "Yu Gothic UI"} {
+		a.uiFont = font
+		a.refreshUI()
+		v.Resize(580, 600)
+		v.Frame()
+		v.Frame()
+		if b := h.box(outlinePanelTitle + "（表示中）"); b.W < taskFileMinWidth || a.panels.taskScroll.MaxX() > 0 {
+			t.Errorf("%s: expected abbreviated names without overflow, got %v", font, b)
+		}
+		saveThemeVerifyPNG(t, v, dir, fmt.Sprintf("taskbar-%d.png", i))
+	}
+}
+
 func TestWinUIReadingChrome(t *testing.T) {
 	for _, d := range themeCatalog {
 		id := d.id

@@ -268,9 +268,12 @@ func (a *application) settingsView() {
 	size := c.Size()
 	d := a.palette.def
 	base, navBg := style.Palette.Background, style.Palette.Surface
+	navInk, navMuted, navAccent := c.Theme().Text, c.Theme().TextMuted, c.Theme().Accent
 	if d.winUIPreview {
 		base = style.Hex(d.sidebarBg)
 		navBg = style.Hex(d.tabs)
+		fg, muted, accent := d.settingsNavColors()
+		navInk, navMuted, navAccent = style.Hex(fg), style.Hex(muted), style.Hex(accent)
 	}
 	categories := settingsCategorySpecs()
 	if a.settingsTab < 0 || a.settingsTab >= len(categories) {
@@ -371,7 +374,7 @@ func (a *application) settingsView() {
 								if i == 0 {
 									topPad = 2
 								}
-								ui.Text(category.group).Style(style.FontSize(11), style.FontWeight(600), style.TextColor(style.Palette.TextMuted), style.Padding(topPad, 8, 2, 8))
+								ui.Text(category.group).Style(style.FontSize(11), style.FontWeight(600), style.TextColor(navMuted), style.Padding(topPad, 8, 2, 8))
 							}
 							button := ui.ButtonBase().Key(category.label).Role(ui.RoleTab).Label(category.label).
 								AccessSelected(func() bool { return len(splitSearchTokens(querySig.Get())) == 0 && tabSig.Get() == idx }).
@@ -381,27 +384,26 @@ func (a *application) settingsView() {
 									style.Dynamic(func() style.Attr {
 										if len(splitSearchTokens(querySig.Get())) == 0 && tabSig.Get() == idx {
 											if d.winUIPreview {
-												return style.Background(c.Theme().Text.Alpha(.065))
+												return style.Background(navInk.Alpha(.065))
 											}
 											return style.Background(style.Palette.Accent.Alpha(.14))
 										}
-										return style.Hover(style.Background(style.Palette.SurfaceHover))
+										return style.Hover(style.Background(navInk.Alpha(.045)))
 									}),
 								)
 							if d.winUIPreview {
 								button.Style(style.Gap(12), style.Padding(0, 14))
-								accent := c.Theme().Accent
 								button.Draw(func(p *ui.Painter, r ui.Rect) {
 									if tabSig.Get() == idx && len(splitSearchTokens(querySig.Get())) == 0 {
-										fluentPill(p, r, accent, false)
+										fluentPill(p, r, navAccent, false)
 									}
 								})
 							}
 							button.Children(func() {
 								if d.winUIPreview {
-									fluentGlyph(category.id, 16, style.Palette.Text)
+									fluentGlyph(category.id, 16, navInk)
 								}
-								ui.Text(category.label).Style(style.FontSize(d.previewSize(13, 14)), style.SingleLine(true), style.Ellipsis("…"))
+								ui.Text(category.label).Style(style.TextColor(navInk), style.FontSize(d.previewSize(13, 14)), style.SingleLine(true), style.Ellipsis("…"))
 							})
 							nav[idx] = button
 							if a.settingsTab == idx {
