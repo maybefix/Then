@@ -180,6 +180,8 @@ func TestPropertyValueSearchPanel(t *testing.T) {
 				t.Fatalf("mixed query %+v", outcome)
 			}
 			// First result should land on actual body text, not a YAML value.
+			h.app.scrollState("panel:search:results").ScrollTo(0, 80)
+			h.view.Frame()
 			h.clickRole(ui.RoleButton, "2行 1列")
 			start, end := h.app.active.editor.Selection().Range.Start, h.app.active.editor.Selection().Range.End
 			if end-start != len("Harbor") {

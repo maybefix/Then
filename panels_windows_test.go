@@ -62,6 +62,9 @@ func TestFloatingPanels(t *testing.T) {
 			}
 			drag := func(r ui.Rect, dx, dy float32) {
 				x, y := r.X+r.W-9, r.Y+r.H/2
+				if r.H > 30 {
+					y = r.Y + 3 // Above the file panel's scope button, even on a narrow grip.
+				}
 				v.Press(ui.Point{X: x, Y: y}, 0)
 				v.MoveTo(ui.Point{X: x + dx/2, Y: y + dy/2})
 				v.MoveTo(ui.Point{X: x + dx, Y: y + dy})
@@ -97,7 +100,7 @@ func TestFloatingPanels(t *testing.T) {
 			}
 			click("ファイル・見出しを開く")
 			left := find(outline)
-			stageTop := float32(2 * tabbarHeight) // Title and switchable navigation rows.
+			stageTop := 2 * app.documentTabsHeight() // Title and switchable navigation rows.
 			drag(find(outline+"を移動"), -8, -8)
 			if edge := find(outline); edge.X != 0 || edge.Y != stageTop {
 				t.Fatalf("outline did not snap to the workspace edge: %+v", edge)
@@ -106,8 +109,8 @@ func TestFloatingPanels(t *testing.T) {
 			launchPanel(t, v, searchPanelTitle)
 			right := find(search)
 			if mode.width == 960 {
-				wantOutline := ui.Rect{X: 16, Y: stageTop + 16, W: 360, H: 500}
-				wantSearch := ui.Rect{X: 524, Y: stageTop + 24, W: 420, H: 530}
+				wantOutline := ui.Rect{X: 16, Y: stageTop + 16, W: 360, H: min(500, float32(mode.height)-stageTop-app.footerHeight()-48)}
+				wantSearch := ui.Rect{X: 524, Y: stageTop + 24, W: 420, H: min(530, float32(mode.height)-stageTop-app.footerHeight()-29)}
 				if left != wantOutline || right != wantSearch {
 					t.Fatalf("reference frames: outline %+v, search %+v", left, right)
 				}
@@ -190,7 +193,7 @@ func TestFloatingPanels(t *testing.T) {
 			v.Resize(480, 420)
 			for _, label := range []string{outline, search} {
 				r := find(label)
-				if r.X < 0 || r.Y < stageTop || r.X+r.W > 480.1 || r.Y+r.H > 420-workspaceFooterHeight+.1 {
+				if r.X < 0 || r.Y < stageTop || r.X+r.W > 480.1 || r.Y+r.H > 420-app.footerHeight()+.1 {
 					t.Fatalf("%s outside the writing area after shrinking: %+v", label, r)
 				}
 				find(label + "を移動")

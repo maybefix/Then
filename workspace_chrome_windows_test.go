@@ -110,7 +110,7 @@ func TestPanelTaskbarLabelModes(t *testing.T) {
 	fixture := newSessionFixture(t)
 	h := startSessionWork(t, portalModes[0], fixture)
 	a, v := h.app, h.view
-	v.Resize(1660, 720)
+	v.Resize(2048, 720)
 	for _, item := range a.panelItems() {
 		a.hidePanel(item.panel, panelMinimized)
 	}
@@ -135,7 +135,7 @@ func TestPanelTaskbarLabelModes(t *testing.T) {
 	if _, ok := v.Find(searchPanelTitle); ok {
 		t.Fatal("panel bar did not switch to icons at the minimum width")
 	}
-	v.Resize(1660, 720)
+	v.Resize(2048, 720)
 	v.Frame()
 	checkNames(true)
 	h.click("設定")

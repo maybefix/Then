@@ -1442,7 +1442,7 @@ func (a *application) tabbar(background style.Color, overlay, inHeader bool) {
 					case connectedTabs:
 						bar.Style(style.Radius(8, 8, 0, 0))
 						fill, edge := pal.canvasBg, base.Border
-						if pal.def.winUIPreview {
+						if pal.def.winUISurface() {
 							fill = base.Surface
 							edge = style.Transparent
 						}

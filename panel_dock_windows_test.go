@@ -75,7 +75,7 @@ func TestPanelSnapAndDockWorkflow(t *testing.T) {
 		t.Fatalf("expected full-width body initially, got %+v", fullBody)
 	}
 	areaTop := fullBody.Y
-	areaHeight := float32(720) - areaTop - workspaceFooterHeight
+	areaHeight := float32(720) - areaTop - app.footerHeight()
 
 	// 1. Open outline floating, then drag its title bar to the left edge to snap full left.
 	launchPanel(t, v, outlinePanelTitle)
@@ -385,8 +385,9 @@ func TestIdeaDarkContinuousCardAndTabHeight(t *testing.T) {
 	app.snapPanel(&app.panels.ideas, snapRight)
 	app.refreshUI()
 	v.Frame()
-	if got := app.documentTabsHeight(); got != tabbarHeight {
-		t.Fatalf("default documentTabsHeight = %v, want %v", got, tabbarHeight)
+	const defaultHeight = 46
+	if got := app.documentTabsHeight(); got != defaultHeight {
+		t.Fatalf("default documentTabsHeight = %v, want %v", got, defaultHeight)
 	}
 	savePanelDockPNG(t, v, shotDir, "06-rounded-tabs-flat-light.png")
 
@@ -399,7 +400,7 @@ func TestIdeaDarkContinuousCardAndTabHeight(t *testing.T) {
 		t.Fatalf("documentTabsHeight = %v, want 26", got)
 	}
 	bodyCompact := h.find("縦書き本文")
-	if diff := (bodyDefault.Y - bodyCompact.Y) - (tabbarHeight - 26); math.Abs(float64(diff)) > 1 {
+	if diff := (bodyDefault.Y - bodyCompact.Y) - (defaultHeight - 26); math.Abs(float64(diff)) > 1 {
 		t.Fatalf("body did not shift up when tab height changed to 26: defaultY=%v compactY=%v", bodyDefault.Y, bodyCompact.Y)
 	}
 	savePanelDockPNG(t, v, shotDir, "07-compact-tabs-26px.png")

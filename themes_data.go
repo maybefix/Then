@@ -49,7 +49,7 @@ type themeAcrylicSpec struct {
 }
 
 type themeDefinition struct {
-	winUIPreview           bool // Opaque WinUI theme variants on the experimental branch.
+	winUIPreview           bool // Use WinUI controls in the resolved palette.
 	id, label, description string
 	dark                   bool
 	glass                  bool

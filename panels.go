@@ -501,7 +501,7 @@ func (a *application) panelTaskbar() {
 						} else {
 							taskAttrs = append(taskAttrs, s.BorderColor(s.Palette.Border.Alpha(.7)), s.Hover(s.Background(s.Palette.SurfaceHover)))
 						}
-					case a.palette.def.winUIPreview:
+					case a.palette.def.winUISurface():
 						taskAttrs = append(taskAttrs, s.Radius(5), s.BorderWidth(0), s.Hover(s.Background(t.SurfaceHover)))
 						if shown {
 							taskAttrs = append(taskAttrs, s.Background(t.Text.Alpha(.06)))
@@ -1018,7 +1018,7 @@ func (a *application) floatingPanel(panel *panelWindow, dock dockLayout, title, 
 	default:
 		boxAttrs = append(boxAttrs, s.Background(s.Palette.Background))
 	}
-	if a.palette.def.winUIPreview && panel == &a.panels.outline && dockCard && dockPushed {
+	if a.palette.def.winUISurface() && panel == &a.panels.outline && dockCard && dockPushed {
 		boxAttrs = append(boxAttrs, s.Background(s.Transparent), s.BorderColor(s.Transparent))
 	}
 	box := ui.Column().Key(panel).Style(boxAttrs...).

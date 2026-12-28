@@ -158,6 +158,7 @@ func TestProjectTreeComparison(t *testing.T) {
 			}
 			open := func(path string, tabs int) {
 				t.Helper()
+				(&fileOpsHarness{t: t, view: view}).reveal(filepath.Join(root, path))
 				r := requireRow(path).Bounds
 				view.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 				applyFileResult(path)
@@ -188,7 +189,7 @@ func TestProjectTreeComparison(t *testing.T) {
 			}
 			view.Frame()
 			titles := []string{primary, "10-本文", "02-岬.md", "01-前半", primary, "灯台", "20-空き", "00-序章"}
-			yOffsets := []float32{108, 140, 168, 200, 228, 256, 288, 316}
+			yOffsets := []float32{122, 162, 198, 238, 274, 310, 350, 386}
 			levels := []int{2, 2, 3, 3, 4, 4, 2, 2}
 			panel := find(outlinePanelTitle + "パネル")
 			treeBox := find("作品内のファイル")
@@ -196,7 +197,7 @@ func TestProjectTreeComparison(t *testing.T) {
 				item := requireRow(path)
 				wantY := panel.Y + yOffsets[i]
 				// MyGo 1.0 clips AccessInfo.Bounds to the ScrollView viewport.
-				wantH := min(float32(28), max(0, treeBox.Y+treeBox.H-wantY))
+				wantH := min(float32(36), max(0, treeBox.Y+treeBox.H-wantY))
 				if item.Name != titles[i] || item.Level != levels[i] || item.Bounds.H != wantH ||
 					item.Bounds.Y != wantY || item.Selected != (path == primary) {
 					t.Fatalf("row %q at %+v (panel %+v, tree %+v), want title %q, level %d, Y %v, H %v",

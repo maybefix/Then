@@ -75,7 +75,7 @@ func (a *application) workspaceBreadcrumbBar() {
 	}
 	bar := ui.Row().Key("workspace breadcrumb bar").Style(s.Height(height), s.NoShrink(true), s.Align(s.Center),
 		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.Border), s.Background(a.palette.canvasBg))
-	if a.palette.def.winUIPreview {
+	if a.palette.def.winUISurface() {
 		bar.Style(s.Background(s.Palette.Surface), s.BorderWidth(0))
 	} else if a.palette.def.glass {
 		bar.Style(s.BorderWidth(0))

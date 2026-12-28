@@ -212,7 +212,7 @@ func TestFluentTaskbarChipBorders(t *testing.T) {
 					}
 					// Top border edge of chip (y = b.Y) must differ from the taskbar background above it (y = b.Y - 1).
 					cx := int(b.X + b.W/2)
-					topY := int(b.Y)
+					topY := int(b.Y + .5)
 					if img.At(cx, topY) == img.At(cx, topY-1) {
 						t.Errorf("%s (%s): top chip border not visible at (%d,%d): chip=%v outside=%v",
 							id, label, cx, topY, img.At(cx, topY), img.At(cx, topY-1))

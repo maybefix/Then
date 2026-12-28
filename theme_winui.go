@@ -130,7 +130,6 @@ func init() {
 		if m.dark {
 			m.text, m.topbarText = "#eaeaea", "#eaeaea"
 		}
-		m.winUIPreview = true
 		m.radiusControl = 5
 		m.radiusBtn = 5
 

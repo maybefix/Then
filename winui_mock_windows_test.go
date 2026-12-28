@@ -10,7 +10,15 @@ import (
 )
 
 func TestWinUIReadingChrome(t *testing.T) {
-	for _, id := range []string{"winui-light", "winui-dark"} {
+	for _, d := range themeCatalog {
+		id := d.id
+		p := writingColorsForTheme(id, "")
+		if !p.def.winUIPreview || p.def.previewSize(11, 13) != 13 || p.def.material != d.material || p.def.editorBg != d.editorBg {
+			t.Fatalf("%s: expected WinUI controls and original manuscript and material", id)
+		}
+		if os.Getenv("THEN_WINUI_READING") == "" && id != "winui-light" && id != "winui-dark" && id != themeCatalog[0].id {
+			continue
+		}
 		t.Run(id, func(t *testing.T) {
 			fx := newSessionFixture(t)
 			path := filepath.Join(filepath.Dir(fx.second), "港町の記録と灯台のある風景.md")
@@ -114,7 +122,7 @@ func TestWinUIMock(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, d := range themeCatalog {
-		if !isFluentTheme(d.id) || d.winUIPreview {
+		if d.id != "fluent-light" && d.id != "fluent-dark" {
 			continue
 		}
 		func() {

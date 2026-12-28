@@ -544,8 +544,8 @@ func TestTopbarModeSwitcher(t *testing.T) {
 	if !ok {
 		t.Fatal("settings button missing")
 	}
-	if modeBtn.Y >= topbarHeight || modeBtn.H != 26 || modeBtn.X <= settingsBtn.X {
-		t.Fatalf("mode switcher bounds = %+v, settings = %+v; want inside topbar (h=26) right of settings",
+	if modeBtn.Y < 0 || modeBtn.Y+modeBtn.H > h.app.documentTabsHeight() || modeBtn.H != 32 || modeBtn.X <= settingsBtn.X {
+		t.Fatalf("mode switcher bounds = %+v, settings = %+v; want inside topbar (h=32) right of settings",
 			modeBtn, settingsBtn)
 	}
 	saveAppearancePNG(t, h.view, "go-topbar-mode-write.png")

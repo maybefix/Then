@@ -1,5 +1,9 @@
 # Then Go版の全面互換計画
 
+全79テーマでツリーと単独の見出し一覧を描画（.tmp/alltheme-final28/）。WinUI の面色を全テーマに適用すると Default と Standard のタブ境界、Default のドック背景、Fluent の下端ボタンの枠が変わるため、winUISurface で分離した。広い行により一覧の表示件数が減り、狭い画面では従来よりスクロールが必要になる。
+
+全テーマの WinUI 表示実験（12月28日）。固定版 6b8766b の src/styles/app/fileTree.css は 12px、11.3px などを使う。今回は Go 独自の比較用にツリーと見出しを 13 DIP、字数を 11 DIP とし、設定・検索・メニューにも WinUI の寸法を適用。原稿面と素材はテーマ別に解決する。Segoe Fluent Icons のない環境はコード確認のみ。
+
 「この文書の見出し」にもファイルツリーと同じ切り出しメニューを追加（TestOutlineHeadingExtract）。固定版の WorkspaceSidebar.tsx の操作を単独の一覧にも広げた。作品外は現在編集中の保存済みファイルに限る。
 
 見出しの切り出しは固定版 6b8766b の WorkspaceSidebar.tsx、headingMoveActions.ts、headingMove.ts とコードで比較。Go では子階層の選択と名前入力を一画面にまとめ、同名の出力先は上書きしない。TestTreeHeadingExtract を追加。

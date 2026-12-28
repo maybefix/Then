@@ -106,6 +106,8 @@
 
 ## 現在地（2026年12月28日）
 
+- main の d66c209 から experiment/all-theme-winui-1228 を作成。writingColorsForTheme で全テーマに WinUI の操作部品を適用。THEN_WINUI_READING=.tmp/alltheme-final28 で TestWinUIReadingChrome を実行すると全テーマのツリーと見出し一覧を出力する。比較は同フォルダーの index.html。exFAT では投稿テストのハードリンクが失敗するため、テスト実行時は TMP と TEMP も NTFS に戻す。
+
 - 「この文書の見出し」とツリーで headingExtractMenu を共有。TestOutlineHeadingExtract と .tmp/outline-extract28b.png を参照。
 
 - ファイルツリーの見出しに「別ファイルへ切り出す…」を追加。heading_move.go、TestTreeHeadingExtract を参照。
@@ -362,6 +364,8 @@
   - ページ送りは Tauri が滑らかにスクロールし、Go は用紙単位で即時に切り替える。
 
 ## 次の作業
+
+- 全テーマ共通の文字サイズとアイコンを main と比較し、採用範囲を決める。
 
 - 「この文書の見出し」とツリーで、保存中の再操作と同名ファイルの通知を実機確認する。
 

@@ -94,6 +94,10 @@ func clampButtonRadius(r, height float32) float32 {
 	return min(r, height/2)
 }
 
+func (d themeDefinition) winUISurface() bool {
+	return d.id == "winui-light" || d.id == "winui-dark"
+}
+
 func (d themeDefinition) previewSize(normal, winUI float32) float32 {
 	if d.winUIPreview {
 		return winUI
@@ -309,7 +313,7 @@ func writingColorsForTheme(themeID, uiFont string) writingPalette {
 	}
 
 	canvasBgHex, cardBorderWidth, floatingCard := floatingCardThemeSpec(def.id)
-	if def.winUIPreview {
+	if def.winUISurface() {
 		canvasBgHex, cardBorderWidth, floatingCard = def.tabs, 1, true
 	}
 	if def.tui {
@@ -326,6 +330,8 @@ func writingColorsForTheme(themeID, uiFont string) writingPalette {
 		sidebarGrad = &acrylicTransparent
 	}
 
+	// Share WinUI controls after resolving the theme's own canvas and materials.
+	def.winUIPreview = true
 	return writingPalette{
 		def:              def,
 		theme:            t,

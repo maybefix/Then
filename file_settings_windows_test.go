@@ -96,7 +96,7 @@ func TestFileSettingsOutlineGuidesAndDocumentTabs(t *testing.T) {
 	saveSettingsPNG(t, h.view, "go-file-settings-all.png")
 
 	// Toggle showOutlineGuides off.
-	h.click("見出しのガイド線を表示")
+	h.clickTreeSetting("見出しのガイド線を表示")
 	if h.app.showOutlineGuides() || h.app.state.settingBool("showOutlineGuides", true) {
 		t.Fatal("showOutlineGuides did not turn off")
 	}
@@ -220,7 +220,7 @@ func TestFileSettingsColorizeFileTreeNames(t *testing.T) {
 	h.click("設定")
 	h.click("画面構成")
 	saveSettingsPNG(t, h.view, "file-settings-tree-name-color.png")
-	h.click("ファイルツリーのファイル名を進捗の色で表示")
+	h.clickTreeSetting("ファイルツリーのファイル名を進捗の色で表示")
 	if !h.app.colorizeFileTreeNames() || !h.app.state.settingBool("colorizeFileTreeNames", false) {
 		t.Fatal("colorizeFileTreeNames did not turn on")
 	}
@@ -238,7 +238,7 @@ func TestFileSettingsColorizeFileTreeNames(t *testing.T) {
 
 	h.click("設定")
 	h.click("画面構成")
-	h.click("ファイルツリーのファイル名を進捗の色で表示")
+	h.clickTreeSetting("ファイルツリーのファイル名を進捗の色で表示")
 	if h.app.colorizeFileTreeNames() {
 		t.Fatal("colorizeFileTreeNames did not turn back off")
 	}
@@ -286,7 +286,7 @@ func TestFileSettingsTreeCountsOnInteraction(t *testing.T) {
 		t.Helper()
 		h.click("設定")
 		h.click("画面構成")
-		h.click(label)
+		h.clickTreeSetting(label)
 		saveSettingsPNG(t, h.view, "file-tree-count-settings.png")
 		h.view.Key(0, ui.KeyEscape)
 		h.view.MoveTo(outside)
@@ -416,4 +416,11 @@ func TestDocumentTabIconsSetting(t *testing.T) {
 	if !imagesEqualInRect(offImg, h.view.Image(), tabsRect) {
 		t.Fatal("turning the tab icons back off did not restore the tab strip")
 	}
+}
+
+func (h *portalHarness) clickTreeSetting(label string) {
+	h.t.Helper()
+	h.app.scrollState("settings:body:画面構成").ScrollTo(0, 320)
+	h.view.Frame()
+	h.click(label)
 }

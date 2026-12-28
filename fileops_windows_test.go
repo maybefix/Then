@@ -212,9 +212,9 @@ func (h *fileOpsHarness) reveal(path string) {
 		}
 		switch {
 		case r.Y+r.H > box.Y+box.H-48:
-			h.view.Scroll(ui.Point{X: box.X + box.W/2, Y: box.Y + box.H/2}, 0, 28)
+			h.view.Scroll(ui.Point{X: box.X + box.W/2, Y: box.Y + box.H/2}, 0, 36)
 		case r.Y < box.Y+48:
-			h.view.Scroll(ui.Point{X: box.X + box.W/2, Y: box.Y + box.H/2}, 0, -28)
+			h.view.Scroll(ui.Point{X: box.X + box.W/2, Y: box.Y + box.H/2}, 0, -36)
 		default:
 			return
 		}

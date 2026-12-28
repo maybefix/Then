@@ -63,14 +63,14 @@ func TestWritingViewRoundTrip(t *testing.T) {
 			if app.palette.floatingCard {
 				inset = dockCardGap + app.palette.cardBorderWidth
 			}
-			headerHeight := float32(2 * tabbarHeight) // Title and switchable navigation rows.
-			stageHeight := float32(mode.height-workspaceFooterHeight) - headerHeight
+			headerHeight := 2 * app.documentTabsHeight() // Title and switchable navigation rows.
+			stageHeight := float32(mode.height) - app.footerHeight() - headerHeight
 			if body, ok := view.Find("縦書き本文"); !ok || body.X != inset || body.Y != headerHeight+inset ||
 				body.W != float32(mode.width)-2*inset || body.H != stageHeight-10-2*inset {
 				t.Fatalf("vertical writing area: %+v, found=%v", body, ok)
 			}
 			if gutter, ok := view.Find("本文スクロール"); !ok ||
-				gutter.Y != float32(mode.height-workspaceFooterHeight-10)-inset || gutter.H != 10 {
+				gutter.Y != float32(mode.height-10)-app.footerHeight()-inset || gutter.H != 10 {
 				t.Fatalf("vertical writing scrollbar: %+v, found=%v", gutter, ok)
 			}
 			view.Key(0, ui.KeyDown)
@@ -157,6 +157,8 @@ func TestWritingViewRoundTrip(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
+			app.scrollState("settings:body:執筆サポート").ScrollTo(0, 180)
+			view.Frame()
 			if err := view.Click("行番号を表示"); err != nil || !app.settings.numbers {
 				t.Fatalf("line number setting did not apply: %v", err)
 			}

@@ -171,7 +171,7 @@ func TestProjectSearchComparison(t *testing.T) {
 				t.Fatalf("rendered %d results, want %d", i, len(want))
 			}
 			first, ok := result(intro, fmt.Sprintf("%d行 %d列", want[0].line, want[0].column))
-			if !ok || first.Bounds.H != 48 || first.Bounds.Y != panel.Y+204 || !strings.Contains(first.Description, "序章") {
+			if !ok || first.Bounds.H != 60 || first.Bounds.Y != panel.Y+223 || !strings.Contains(first.Description, "序章") {
 				t.Fatalf("first result: %+v", first)
 			}
 			if dir := os.Getenv("THEN_PROJECT_SEARCH_SCREENSHOTS"); dir != "" {
@@ -186,6 +186,7 @@ func TestProjectSearchComparison(t *testing.T) {
 				}
 			}
 
+			(&fileOpsHarness{t: t, view: view}).reveal(filepath.Join(root, "10-本文"))
 			click("10-本文")
 			find("この作品 · 8件・5ファイル")
 			click("10-本文")
