@@ -145,11 +145,7 @@ func (a *application) fileTreeHeading(path string, heading notation.Heading, ind
 		}
 		if !disabled {
 			row.Drag(a.headingDragFor(location))
-			row.ContextMenu(func(m *ui.Menu) {
-				m.Item("別ファイルへ切り出す…").Disabled(chosen && len(a.selectedTreeHeadings) > 1).OnClick(func() {
-					a.askExtractHeading(location)
-				})
-			})
+			a.headingExtractMenu(row, location, chosen && len(a.selectedTreeHeadings) > 1)
 			a.dragToDetachedCanvas(row)
 			a.headingDropZone(row, location)
 		}

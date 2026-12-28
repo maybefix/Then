@@ -118,6 +118,9 @@ func (a *application) outlineView(tab *manuscriptTab, closeButton ui.Element, di
 						}
 						row := ui.ButtonBase().Label(label).Tooltip(heading.Title).
 							Style(rowAttrs...).FocusRingOffset(-2).Disabled(disabled).AccessSelected(current)
+						if !disabled && tab.file.Path != "" {
+							a.headingExtractMenu(row, headingLocation{tab.file.Path, key}, false)
+						}
 						if focus && (i == max(0, active) || collapsed && current) {
 							row.AutoFocus()
 						}

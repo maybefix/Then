@@ -9,6 +9,14 @@ import (
 )
 
 func TestTreeHeadingExtract(t *testing.T) {
+	testHeadingExtract(t, false)
+}
+
+func TestOutlineHeadingExtract(t *testing.T) {
+	testHeadingExtract(t, true)
+}
+
+func testHeadingExtract(t *testing.T, outline bool) {
 	for _, children := range []bool{true, false} {
 		fx := newSessionFixture(t)
 		const prefix = "\uFEFF---\r\nstatus: test\r\n---\r\n"
@@ -17,6 +25,16 @@ func TestTreeHeadingExtract(t *testing.T) {
 		deadline := time.Now().Add(5 * time.Second)
 		for !h.app.treeData.indexed && time.Now().Before(deadline) {
 			h.pump()
+		}
+		shot := "tree-extract28b"
+		if outline {
+			shot = "outline-extract28b"
+			h.app.panels.showHeadings = true
+			h.app.bumpPanels()
+			h.view.Frame()
+			if _, ok := h.view.Find("現在の原稿の見出し"); !ok {
+				t.Fatal("outline missing")
+			}
 		}
 		if err := h.view.RightClick("H1 港、1行目"); err != nil {
 			t.Fatal(err)
@@ -31,7 +49,7 @@ func TestTreeHeadingExtract(t *testing.T) {
 			}
 		}
 		h.view.Frame()
-		writeTaskShot(t, "extract28", h.view.Image())
+		writeTaskShot(t, shot, h.view.Image())
 		if err := h.view.Click("切り出す"); err != nil {
 			t.Fatal(err)
 		}

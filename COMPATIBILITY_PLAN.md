@@ -1,5 +1,7 @@
 # Then Go版の全面互換計画
 
+「この文書の見出し」にもファイルツリーと同じ切り出しメニューを追加（TestOutlineHeadingExtract）。固定版の WorkspaceSidebar.tsx の操作を単独の一覧にも広げた。作品外は現在編集中の保存済みファイルに限る。
+
 見出しの切り出しは固定版 6b8766b の WorkspaceSidebar.tsx、headingMoveActions.ts、headingMove.ts とコードで比較。Go では子階層の選択と名前入力を一画面にまとめ、同名の出力先は上書きしない。TestTreeHeadingExtract を追加。
 
 WinUI のファイル名、フォルダー名、ツリー内の見出し、単独の見出し一覧は 13 DIP、字数は 11 DIP。パンくずは階層の省略判定を維持し、山形区切りと角丸のホバー表示を採用。TestWinUIReadingChrome で長い名前を含む原稿を開き、フォルダーへのホバーと「この文書の見出し」への切り替えを確認する。実機の利用者フォントで表示できる文字数は異なる。

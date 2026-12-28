@@ -194,6 +194,14 @@ func (a *application) moveTreeHeadings(drag headingDrag, target headingLocation,
 	a.writeTreeHeadings(drag, target, after, "", false)
 }
 
+func (a *application) headingExtractMenu(row ui.Element, h headingLocation, multiple bool) {
+	row.ContextMenu(func(m *ui.Menu) {
+		m.Item("別ファイルへ切り出す…").Disabled(multiple).OnClick(func() {
+			a.askExtractHeading(h)
+		})
+	})
+}
+
 func (a *application) askExtractHeading(h headingLocation) {
 	title := strings.Map(func(r rune) rune {
 		if strings.ContainsRune("\\/:*?\"<>|", r) {
@@ -247,7 +255,7 @@ func extractSection(src *headingMoveFile, key outlineHeadingKey, path string, ch
 }
 
 func (a *application) writeTreeHeadings(drag headingDrag, target headingLocation, after bool, extractName string, children bool) {
-	if a.navigationDisabled() || a.activeComposing() || a.project == nil {
+	if a.navigationDisabled() || a.activeComposing() {
 		return
 	}
 	files := map[string]*headingMoveFile{}
@@ -257,8 +265,12 @@ func (a *application) writeTreeHeadings(drag headingDrag, target headingLocation
 		if files[key] != nil {
 			continue
 		}
-		if !within(ref.path, a.project.Path) {
-			return
+		if a.project == nil || !within(ref.path, a.project.Path) {
+			// A standalone document can only extract from the current saved tab.
+			tab := a.currentEditingTab()
+			if extractName == "" || tab == nil || ref.path == "" || !samePath(tab.file.Path, ref.path) {
+				return
+			}
 		}
 		file := &headingMoveFile{file: document.File{Path: ref.path}}
 		for _, tab := range a.tabs {
