@@ -8,6 +8,54 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+func TestTreeHeadingExtract(t *testing.T) {
+	for _, children := range []bool{true, false} {
+		fx := newSessionFixture(t)
+		const prefix = "\uFEFF---\r\nstatus: test\r\n---\r\n"
+		writePortalTree(t, fx.work, map[string]string{filepath.Base(fx.first): prefix + "# 港\r\n船。\r\n## 桟橋\r\n波。\r\n# 丘\r\n空。"})
+		h := startSessionWork(t, portalModes[0], fx)
+		deadline := time.Now().Add(5 * time.Second)
+		for !h.app.treeData.indexed && time.Now().Before(deadline) {
+			h.pump()
+		}
+		if err := h.view.RightClick("H1 港、1行目"); err != nil {
+			t.Fatal(err)
+		}
+		if err := h.view.ChooseMenuItem("別ファイルへ切り出す…"); err != nil {
+			t.Fatal(err, h.view.Menu())
+		}
+		h.view.Frame()
+		if !children {
+			if err := h.view.Click("子階層も含める"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		h.view.Frame()
+		writeTaskShot(t, "extract28", h.view.Image())
+		if err := h.view.Click("切り出す"); err != nil {
+			t.Fatal(err)
+		}
+		h.view.Frame()
+		h.settle()
+		want, out := "# 丘\r\n空。", "# 港\n船。\n"
+		if children {
+			out += "## 桟橋\n波。\n"
+		} else {
+			want = "## 桟橋\r\n波。\r\n" + want
+		}
+		if got := readText(t, fx.first); got != prefix+want {
+			t.Fatalf("source %q status %s", got, h.app.status)
+		}
+		path := filepath.Join(filepath.Dir(fx.first), "港"+filepath.Ext(fx.first))
+		if got := readText(t, path); got != out {
+			t.Fatal(got)
+		}
+		if _, err := extractSection(&headingMoveFile{body: "# 港"}, outlineHeadingKey{0, 1, "港"}, path, true); err == nil || readText(t, path) != out {
+			t.Fatal("collision")
+		}
+	}
+}
+
 func TestTreeHeadingDragMove(t *testing.T) {
 	fx := newSessionFixture(t)
 	target := filepath.Join(fx.work, "移動先.md")

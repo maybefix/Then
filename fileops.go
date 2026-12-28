@@ -32,6 +32,8 @@ const (
 )
 
 type fileDialog struct {
+	heading          headingLocation
+	includeChildren  bool
 	open             bool
 	kind             string // "file", "folder", "materialsFolder", "rename", "delete", "stale", "transfer"
 	value, extension string
@@ -212,6 +214,16 @@ func retargetPath(path, from, to string) (string, bool) {
 func (a *application) submitFileDialog() {
 	d := &a.fileDialog
 	switch d.kind {
+	case "extract":
+		name, err := document.TextFileName(document.WithSourceExtension(d.value, d.heading.path))
+		if err != nil {
+			d.err = err.Error()
+			a.bumpModals()
+			return
+		}
+		d.open = false
+		a.bumpModals()
+		a.writeTreeHeadings(nil, d.heading, false, name, d.includeChildren)
 	case "file":
 		base := strings.TrimSpace(d.value)
 		if lower := strings.ToLower(base); strings.HasSuffix(lower, ".txt") || strings.HasSuffix(lower, ".md") {
@@ -1115,10 +1127,13 @@ func (a *application) fileDialogs() {
 	size := c.Size()
 	title := map[string]string{"file": createFileTitle, "folder": createFolderTitle, "materialsFolder": createMaterialsFolderTitle, "rename": renameTitle,
 		"delete": deleteTitle, "stale": staleImportTitle}[d.kind]
+	if d.kind == "extract" {
+		title = "見出しを別ファイルへ切り出す"
+	}
 	if d.kind == "transfer" {
 		title = transferDialogTitle(d.transferPaths)
 	}
-	confirm := map[string]string{"file": "作成", "folder": "作成", "materialsFolder": "作成", "rename": "変更", "delete": "削除", "stale": "削除", "transfer": "実行"}[d.kind]
+	confirm := map[string]string{"extract": "切り出す", "file": "作成", "folder": "作成", "materialsFolder": "作成", "rename": "変更", "delete": "削除", "stale": "削除", "transfer": "実行"}[d.kind]
 	openSig := bindDialogOpen(&d.open, func() {
 		a.bumpModals()
 	})
@@ -1142,7 +1157,7 @@ func (a *application) fileDialogs() {
 			ui.Column().Style(s.Padding(14), s.Gap(12)).Children(func() {
 				errSig := bindField(&d.err)
 				switch d.kind {
-				case "file", "folder", "materialsFolder", "rename":
+				case "file", "folder", "materialsFolder", "rename", "extract":
 					label := "フォルダー名"
 					placeholder := ""
 					switch {
@@ -1172,6 +1187,9 @@ func (a *application) fileDialogs() {
 							input.SetTextSelection(0, len([]rune(d.value)))
 						}
 					})
+					if d.kind == "extract" {
+						ui.Checkbox(bindField(&d.includeChildren), "子階層も含める")
+					}
 					if d.kind == "file" {
 						extSig := bindField(&d.extension)
 						ui.Column().Style(s.Gap(6)).Children(func() {

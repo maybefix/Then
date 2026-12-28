@@ -1,5 +1,7 @@
 # Then Go版の全面互換計画
 
+見出しの切り出しは固定版 6b8766b の WorkspaceSidebar.tsx、headingMoveActions.ts、headingMove.ts とコードで比較。Go では子階層の選択と名前入力を一画面にまとめ、同名の出力先は上書きしない。TestTreeHeadingExtract を追加。
+
 WinUI のファイル名、フォルダー名、ツリー内の見出し、単独の見出し一覧は 13 DIP、字数は 11 DIP。パンくずは階層の省略判定を維持し、山形区切りと角丸のホバー表示を採用。TestWinUIReadingChrome で長い名前を含む原稿を開き、フォルダーへのホバーと「この文書の見出し」への切り替えを確認する。実機の利用者フォントで表示できる文字数は異なる。
 
 実験ブランチの WinUI は Go 版独自のテーマ。既存の Fluent を残し、WinUI は Mica を使わない。TestWinUIContextMenus でギャラリーから明暗を選択し、ツリー、本文、タブの右クリックと行高を確認。mock/winui26-context/ に記録した。側注、分割・資料のミラー、キャンバス、配置メニュー、文章テンプレートは共通スタイルの呼び出しをコードで確認。OS 標準メニューと外部プラグインが独自に描くメニューは対象外。

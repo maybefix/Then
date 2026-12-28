@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -190,6 +191,62 @@ func (a *application) headingDropZone(row ui.Element, target headingLocation) {
 }
 
 func (a *application) moveTreeHeadings(drag headingDrag, target headingLocation, after bool) {
+	a.writeTreeHeadings(drag, target, after, "", false)
+}
+
+func (a *application) askExtractHeading(h headingLocation) {
+	title := strings.Map(func(r rune) rune {
+		if strings.ContainsRune("\\/:*?\"<>|", r) {
+			return ' '
+		}
+		return r
+	}, h.key.title)
+	title = strings.TrimRight(strings.Join(strings.Fields(title), " "), ". ")
+	if title == "" {
+		title = "切り出した見出し"
+	}
+	a.fileDialog = fileDialog{open: true, kind: "extract", heading: h, includeChildren: true, value: title + filepath.Ext(h.path), focus: true}
+	a.bumpModals()
+}
+
+func extractSection(src *headingMoveFile, key outlineHeadingKey, path string, children bool) (string, error) {
+	part, err := sectionAt(src, key)
+	if err != nil {
+		return "", err
+	}
+	lines, trailing := headingLines(src.body)
+	if !children {
+		for _, h := range notation.Headings(src.body) {
+			if h.Line > part.start && h.Line < part.end {
+				part.end = h.Line
+				break
+			}
+		}
+	}
+	out := strings.Join(lines[part.start:part.end], "\n")
+	if trailing || part.end < len(lines) {
+		out += "\n"
+	}
+	lines = slices.Delete(lines, part.start, part.end)
+	body := strings.Join(lines, "\n")
+	if trailing && len(lines) > 0 {
+		body += "\n"
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0644)
+	if err != nil {
+		return "", err
+	}
+	_, err = f.WriteString(out)
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return "", errors.Join(err, os.Remove(path))
+	}
+	return body, nil
+}
+
+func (a *application) writeTreeHeadings(drag headingDrag, target headingLocation, after bool, extractName string, children bool) {
 	if a.navigationDisabled() || a.activeComposing() || a.project == nil {
 		return
 	}
@@ -244,7 +301,15 @@ func (a *application) moveTreeHeadings(drag headingDrag, target headingLocation,
 			f.raw = raw
 		}
 		var changes map[*headingMoveFile]string
-		if err == nil {
+		newPath := ""
+		if err == nil && extractName != "" {
+			newPath = filepath.Join(filepath.Dir(target.path), extractName)
+			var body string
+			body, err = extractSection(order[0], target.key, newPath, children)
+			if err == nil {
+				changes = map[*headingMoveFile]string{order[0]: body}
+			}
+		} else if err == nil {
 			changes, err = planHeadingMove(files, drag, target, after)
 		}
 		saved := map[*headingMoveFile]document.File{}
@@ -256,6 +321,9 @@ func (a *application) moveTreeHeadings(drag headingDrag, target headingLocation,
 			next, writeErr := f.file.PreserveBodyLineEndings(body).SaveBody(f.file.Path, body)
 			if writeErr != nil {
 				err = writeErr
+				if newPath != "" {
+					err = errors.Join(err, os.Remove(newPath))
+				}
 				for i := len(order) - 1; i >= 0; i-- {
 					written := order[i]
 					if previous, ok := saved[written]; ok {
@@ -286,6 +354,12 @@ func (a *application) moveTreeHeadings(drag headingDrag, target headingLocation,
 			a.links.refresh = true
 			a.updateLinkIndex()
 			switch {
+			case extractName != "" && err != nil:
+				a.fileOpFailed("見出しを切り出せませんでした", err)
+			case extractName != "":
+				a.selectedTreeHeadings = nil
+				a.refreshProject()
+				a.showToast("「" + extractName + "」へ切り出しました")
 			case err != nil:
 				a.status = "見出しを移動できませんでした • " + err.Error()
 			case len(saved) == 0:
