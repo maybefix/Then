@@ -626,12 +626,13 @@ func (a *application) corkboardCardView(
 	if selected || editing {
 		borderColor = style.Palette.Accent
 	}
+	cardRadius, btnRadius, _, _, _, _ := a.corkRadii()
 	dragging := ui.NewSignal(false)
 	card := ui.Column().Key("card:"+file.Path).Group().Role(ui.RoleGroup).Label(name).Description(file.Path).
 		Style(
 			style.Grow(1), style.Basis(0), style.MinWidth(0), style.Height(176),
 			style.Background(style.Palette.Surface),
-			style.BorderWidth(1), style.BorderColor(borderColor), style.Radius(8),
+			style.BorderWidth(1), style.BorderColor(borderColor), style.Radius(cardRadius),
 			style.Hover(style.BorderColor(style.Palette.Accent)),
 			style.Opacity(func() float32 {
 				if dragging.Get() {
@@ -787,7 +788,7 @@ func (a *application) corkboardCardView(
 		}
 		ui.Row().Style(style.Width(style.Fill), style.Padding(2, 8, 6, 8), style.Align(style.Center)).Children(func() {
 			secAttrs := []style.Attr{
-				style.Height(24), style.Padding(0, 8), style.Radius(5), style.NoShrink(true),
+				style.Height(24), style.Padding(0, 8), style.Radius(clampButtonRadius(btnRadius, 24)), style.NoShrink(true),
 				style.Align(style.Center), style.Gap(4),
 				style.Background(style.Transparent),
 				style.Hover(style.Background(style.Palette.SurfaceHover)),
@@ -831,6 +832,7 @@ func (a *application) headingBoard(width float32, file document.ProjectEntry, fi
 	occs := sectionOccurrences(headings)
 	lines, _ := headingLines(body)
 	colors := panelTheme()
+	_, btnRadius, _, _, _, _ := a.corkRadii()
 
 	ui.Column().Key("sections-root:"+path).Role(ui.RoleMain).Label("セクションボード").
 		Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill), style.Height(style.Fill), style.Background(style.Palette.Background)).Children(func() {
@@ -846,7 +848,7 @@ func (a *application) headingBoard(width float32, file document.ProjectEntry, fi
 			if len(files) > 1 {
 				picker := ui.ButtonBase().Key("section-file-picker").Role(ui.RoleButton).Label(file.Title()).Tooltip("原稿を切り替え").
 					Style(
-						style.Height(28), style.Padding(0, 10), style.Radius(6), style.MinWidth(0), style.Shrink(1),
+						style.Height(28), style.Padding(0, 10), style.Radius(btnRadius), style.MinWidth(0), style.Shrink(1),
 						style.Align(style.Center), style.Gap(6),
 						style.Background(style.Transparent),
 						style.Hover(style.Background(style.Palette.SurfaceHover)),
@@ -874,7 +876,7 @@ func (a *application) headingBoard(width float32, file document.ProjectEntry, fi
 
 			addBtn := ui.ButtonBase().Key("section-add-btn").Role(ui.RoleButton).Label("セクションを追加").Tooltip("末尾に新しい見出しセクションを追加").
 				Style(
-					style.Height(28), style.Padding(0, 10), style.Radius(6), style.NoShrink(true),
+					style.Height(28), style.Padding(0, 10), style.Radius(btnRadius), style.NoShrink(true),
 					style.Align(style.Center), style.Gap(5),
 					style.Background(style.Palette.Surface),
 					style.BorderColor(style.Palette.Border), style.BorderWidth(1),
@@ -962,20 +964,38 @@ func corkDrop[T any](card ui.Element, valid func(T) bool, drop func(T, string)) 
 
 type corkSectionDrag struct{ loc headingLocation }
 
-func corkSegmentControl(items []struct {
+func (a *application) corkRadii() (card, btn, segOuter, segInner, input, ribbon float32) {
+	def := a.palette.def
+	if def.squareControls() {
+		return 0, 0, 0, 0, 0, 0
+	}
+	card = min(float32(12), max(0, def.radiusCard))
+	btn = clampButtonRadius(def.radiusBtn, 28)
+	segOuter = clampButtonRadius(def.radiusControl, 28)
+	if segOuter > 10 {
+		segOuter = 14
+	}
+	segInner = max(0, segOuter-2)
+	input = min(float32(8), max(0, def.radiusControl))
+	ribbon = 2
+	return card, btn, segOuter, segInner, input, ribbon
+}
+
+func (a *application) corkSegmentControl(items []struct {
 	label, tooltip string
 	active         bool
 	onClick        func()
 }, disabled bool) {
+	_, _, segOuter, segInner, _, _ := a.corkRadii()
 	ui.Row().Style(
-		style.NoShrink(true), style.Padding(2), style.Gap(2), style.Radius(7),
+		style.NoShrink(true), style.Padding(2), style.Gap(2), style.Radius(segOuter),
 		style.Background(style.Palette.SurfaceHover),
 		style.BorderColor(style.Palette.Border), style.BorderWidth(1),
 	).Children(func() {
 		for _, it := range items {
 			item := it
 			attrs := []style.Attr{
-				style.Height(24), style.Padding(0, 10), style.Radius(5),
+				style.Height(24), style.Padding(0, 10), style.Radius(segInner),
 				style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true),
 			}
 			textColor := style.Palette.TextMuted
@@ -1006,7 +1026,7 @@ func corkSegmentControl(items []struct {
 
 func (a *application) corkModeButtons(path string) {
 	sections := a.corkboard.headingPath != ""
-	corkSegmentControl([]struct {
+	a.corkSegmentControl([]struct {
 		label, tooltip string
 		active         bool
 		onClick        func()
@@ -1033,7 +1053,7 @@ func (a *application) corkModeButtons(path string) {
 
 func (a *application) corkSectionDisplayToggle() {
 	bodyMode := a.corkboard.sectionPreviewBody
-	corkSegmentControl([]struct {
+	a.corkSegmentControl([]struct {
 		label, tooltip string
 		active         bool
 		onClick        func()

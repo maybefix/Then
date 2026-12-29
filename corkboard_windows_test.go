@@ -781,6 +781,44 @@ func TestCorkSectionDelete(t *testing.T) {
 	}
 }
 
+func TestCorkThemeRadiiSquareAndRounded(t *testing.T) {
+	fx := newSessionFixture(t)
+	writePortalTree(t, fx.work, map[string]string{
+		"海辺の記録.md": "# 朝の港\n潮風が吹く。\n## 灯台\n白い塔が見える。\n# 夜明け\n静かな海。\n",
+		"別原稿.md":   "# 序章\nメモ",
+	})
+	h := startSessionWork(t, portalModes[0], fx)
+	h.view.Frame()
+	if _, ok := h.view.AccessNamed("ファイル・見出しパネルを閉じる"); ok {
+		h.click("ファイル・見出しパネルを閉じる")
+	}
+	h.app.switchToSectionBoardMode()
+	h.app.saveSectionSynopsis(fx.first, sectionSynopsisKey{level: 1, title: "朝の港", occurrence: 0}, 0, "旧友と再会する場面。")
+
+	// Default rounded theme keeps rounded radii.
+	card, btn, segO, segI, inp, rib := h.app.corkRadii()
+	if card <= 0 || btn <= 0 || segO <= 0 || segI <= 0 || inp <= 0 || rib <= 0 {
+		t.Fatalf("default theme should stay rounded: card=%v btn=%v seg=%v/%v inp=%v rib=%v", card, btn, segO, segI, inp, rib)
+	}
+
+	// Square themes (Index, Shaping, Paper) render sharp 0-radius cards, segments, buttons, and inputs.
+	for _, themeID := range []string{"index-light", "shaping-light", "paper-light"} {
+		h.app.theme = themeID
+		h.app.bumpAll()
+		h.view.Frame()
+		card, btn, segO, segI, inp, rib = h.app.corkRadii()
+		if card != 0 || btn != 0 || segO != 0 || segI != 0 || inp != 0 || rib != 0 {
+			t.Fatalf("square theme %s should use 0 radius: card=%v btn=%v seg=%v/%v inp=%v rib=%v", themeID, card, btn, segO, segI, inp, rib)
+		}
+		if themeID == "index-light" {
+			writeCorkboardShot(t, "sections32-square-index", h.view.Image())
+		}
+		if themeID == "shaping-light" {
+			writeCorkboardShot(t, "sections32-square-shaping", h.view.Image())
+		}
+	}
+}
+
 func TestSectionBodyReplaceEdges(t *testing.T) {
 	// Empty middle section -> add lines -> delete back to empty.
 	full := "# A\n# B\n末尾"
