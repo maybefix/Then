@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"thennative/internal/notation"
 )
 
 func writeCorkboardShot(t *testing.T, name string, img image.Image) {
@@ -689,6 +690,95 @@ func TestCorkSectionFixedHeaderScrollAndDenseGrid(t *testing.T) {
 		t.Fatalf("cards did not scroll under fixed header: before=%v after=%v", cardBefore.Bounds.Y, cardAfter.Bounds.Y)
 	}
 	writeCorkboardShot(t, "sections31-scrolled", h.view.Image())
+}
+
+func TestCorkSectionDelete(t *testing.T) {
+	fx := newSessionFixture(t)
+	initial := "# 第1章\n導入の文章。\n## シーンA\n港の場面。\n## シーンB\n灯台の場面。\n# 第2章\n次の章の文章。\n"
+	writePortalTree(t, fx.work, map[string]string{"海辺の記録.md": initial})
+	h := startSessionWork(t, portalModes[0], fx)
+	h.app.ui.ctx.SetMenuPresentation(ui.PopoverMenus)
+	h.view.Frame()
+	if _, ok := h.view.AccessNamed("ファイル・見出しパネルを閉じる"); ok {
+		h.click("ファイル・見出しパネルを閉じる")
+	}
+	h.app.switchToSectionBoardMode()
+	h.view.Frame()
+	h.app.saveSectionSynopsis(fx.first, sectionSynopsisKey{level: 2, title: "シーンA", occurrence: 0}, 2, "港の概要")
+	h.app.saveSectionSynopsis(fx.first, sectionSynopsisKey{level: 2, title: "シーンB", occurrence: 0}, 4, "灯台の概要")
+	h.app.saveSectionSynopsis(fx.first, sectionSynopsisKey{level: 1, title: "第2章", occurrence: 0}, 6, "第2章の概要")
+	h.app.bumpScreen()
+	h.view.Frame()
+
+	// 1. Right-click a leaf section ("シーンB") and delete via context menu + confirm prompt.
+	cardB, ok := h.view.AccessByRole(ui.RoleGroup, "H2 シーンB、5行目")
+	if !ok {
+		t.Fatal("シーンB card missing")
+	}
+	h.view.RightClickAt(ui.Point{X: cardB.Bounds.X + 40, Y: cardB.Bounds.Y + 40})
+	h.view.Frame()
+	writeCorkboardShot(t, "sections32-contextmenu", h.view.Image())
+	delItem, ok := h.view.AccessByRole(ui.RoleMenuItem, "このセクションを削除…")
+	if !ok {
+		t.Fatal("delete section menu item missing")
+	}
+	h.view.ClickAt(ui.Point{X: delItem.Bounds.X + delItem.Bounds.W/2, Y: delItem.Bounds.Y + delItem.Bounds.H/2})
+	h.view.Frame()
+	if !h.app.prompt.open || h.app.prompt.kind != "confirm" {
+		t.Fatalf("expected confirm prompt for leaf section, got %+v", h.app.prompt)
+	}
+	h.click("削除")
+	h.view.Frame()
+	wantAfterLeaf := "# 第1章\n導入の文章。\n## シーンA\n港の場面。\n# 第2章\n次の章の文章。\n"
+	if got := h.app.active.editor.Text().String(); got != wantAfterLeaf {
+		t.Fatalf("after deleting leaf section:\n got: %q\nwant: %q", got, wantAfterLeaf)
+	}
+	if got := h.app.sectionSynopsisOf(fx.first, sectionSynopsisKey{level: 2, title: "シーンB", occurrence: 0}); got != "" {
+		t.Fatalf("deleted section synopsis should be removed, got %q", got)
+	}
+	if got := h.app.sectionSynopsisOf(fx.first, sectionSynopsisKey{level: 1, title: "第2章", occurrence: 0}); got != "第2章の概要" {
+		t.Fatalf("remaining section synopsis lost: %q", got)
+	}
+
+	// Undo in write mode restores the deleted section.
+	h.app.switchToWriteMode()
+	h.view.Frame()
+	h.view.Key(ui.Cmd, ui.KeyZ)
+	h.view.Frame()
+	if got := h.app.active.editor.Text().String(); got != initial {
+		t.Fatalf("undo did not restore deleted section: %q", got)
+	}
+
+	// 2. Deleting a parent heading with children offers choice: body-only keeps children.
+	h.app.switchToSectionBoardMode()
+	h.view.Frame()
+	card1, ok := h.view.AccessByRole(ui.RoleGroup, "H1 第1章、1行目")
+	if !ok {
+		t.Fatal("第1章 card missing")
+	}
+	h.view.RightClickAt(ui.Point{X: card1.Bounds.X + 40, Y: card1.Bounds.Y + 40})
+	h.view.Frame()
+	delItem, ok = h.view.AccessByRole(ui.RoleMenuItem, "このセクションを削除…")
+	if !ok {
+		t.Fatal("delete menu item missing on parent card")
+	}
+	h.view.ClickAt(ui.Point{X: delItem.Bounds.X + delItem.Bounds.W/2, Y: delItem.Bounds.Y + delItem.Bounds.H/2})
+	h.view.Frame()
+	if !h.app.prompt.open || h.app.prompt.kind != "choice" {
+		t.Fatalf("expected choice prompt for parent heading with children, got %+v", h.app.prompt)
+	}
+	h.click("この見出しの本文だけ削除")
+	h.view.Frame()
+	wantBodyOnly := "## シーンA\n港の場面。\n## シーンB\n灯台の場面。\n# 第2章\n次の章の文章。\n"
+	if got := h.app.active.editor.Text().String(); got != wantBodyOnly {
+		t.Fatalf("body-only delete mismatch:\n got: %q\nwant: %q", got, wantBodyOnly)
+	}
+
+	// 3. Pure function check for includeChildren=true.
+	withChildrenRemoved, ok := deleteSectionInDocument(initial, notation.Heading{Line: 0, Level: 1, Title: "第1章"}, true)
+	if !ok || withChildrenRemoved != "# 第2章\n次の章の文章。\n" {
+		t.Fatalf("includeChildren delete mismatch: ok=%v got=%q", ok, withChildrenRemoved)
+	}
 }
 
 func TestSectionBodyReplaceEdges(t *testing.T) {

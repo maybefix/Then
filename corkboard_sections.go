@@ -501,6 +501,126 @@ func replaceHeadingTitleInLine(line, newTitle string) string {
 	return string(runes[:prefixRunes]) + trimmed
 }
 
+func sectionChildHeadingCount(body string, heading notation.Heading) int {
+	headings := notation.Headings(body)
+	at := slices.IndexFunc(headings, func(h notation.Heading) bool {
+		return h.Line == heading.Line && h.Level == heading.Level && h.Title == heading.Title
+	})
+	if at < 0 {
+		return 0
+	}
+	count := 0
+	for _, h := range headings[at+1:] {
+		if h.Level <= heading.Level {
+			break
+		}
+		count++
+	}
+	return count
+}
+
+func deleteSectionInDocument(body string, heading notation.Heading, includeChildren bool) (string, bool) {
+	lines, trailing := headingLines(body)
+	headings := notation.Headings(body)
+	at := slices.IndexFunc(headings, func(h notation.Heading) bool {
+		return h.Line == heading.Line && h.Level == heading.Level && h.Title == heading.Title
+	})
+	if at < 0 || heading.Line < 0 || heading.Line >= len(lines) {
+		return body, false
+	}
+	end := len(lines)
+	if includeChildren {
+		for _, h := range headings[at+1:] {
+			if h.Level <= heading.Level {
+				end = h.Line
+				break
+			}
+		}
+	} else if at+1 < len(headings) {
+		end = headings[at+1].Line
+	}
+	lines = slices.Delete(lines, heading.Line, end)
+	next := strings.Join(lines, "\n")
+	if trailing && len(lines) > 0 {
+		next += "\n"
+	}
+	return next, true
+}
+
+func (a *application) askDeleteCorkSection(path string, h notation.Heading) {
+	if a.navigationDisabled() || a.activeComposing() {
+		return
+	}
+	var body string
+	if tab := a.openTabForPath(path); tab != nil {
+		body = tab.editor.Text().String()
+	} else if src := a.corkboardDiskRead(path, false); src.ok {
+		body = src.body
+	}
+	childCount := sectionChildHeadingCount(body, h)
+	if childCount > 0 {
+		a.prompt = choicePrompt{
+			open:         true,
+			kind:         "choice",
+			title:        "セクションを削除",
+			message:      fmt.Sprintf("「%s」には配下の見出しが %d 件あります。", h.Title, childCount),
+			detail:       "配下の見出しもあわせて削除するか、この見出しの本文だけを削除するか選んでください。削除後も取り消し（Ctrl+Z）で戻せます。",
+			primaryLabel: "配下の見出しも含めて削除",
+			secondLabel:  "この見出しの本文だけ削除",
+			danger:       true,
+			confirm:      func() { a.deleteCorkSection(path, h, true) },
+			secondary:    func() { a.deleteCorkSection(path, h, false) },
+		}
+	} else {
+		a.prompt = choicePrompt{
+			open:         true,
+			kind:         "confirm",
+			title:        "セクションを削除",
+			message:      "「" + h.Title + "」を削除しますか？",
+			detail:       "この見出しと本文を原稿から削除します。削除後も取り消し（Ctrl+Z）で戻せます。",
+			primaryLabel: "削除",
+			secondLabel:  "キャンセル",
+			danger:       true,
+			confirm:      func() { a.deleteCorkSection(path, h, false) },
+		}
+	}
+	a.bumpModals()
+}
+
+func (a *application) deleteCorkSection(path string, h notation.Heading, includeChildren bool) {
+	a.commitCorkboardEdit()
+	a.commitSectionSynopsisEdit()
+	a.ensureCorkboardTab(path, func(tab *manuscriptTab) {
+		if tab == nil {
+			a.showToast("原稿を開けませんでした")
+			return
+		}
+		if tab.editor.Composing() {
+			a.showToast("日本語の変換を確定してから削除してください")
+			return
+		}
+		before := tab.editor.Text().String()
+		next, ok := deleteSectionInDocument(before, h, includeChildren)
+		if !ok {
+			a.showToast("見出しが見つかりませんでした")
+			a.bumpScreen()
+			return
+		}
+		tab.editor.ReplaceSearchBody(next)
+		a.remapSectionSynopses(map[string]string{path: before}, map[string]string{path: next})
+		a.updateTreeTab(tab)
+		a.trackEdits()
+		a.runAutosaves()
+		a.noteRecovery(tab)
+		a.corkboard.selectedSection = nil
+		a.showToast("「" + h.Title + "」を削除しました")
+		a.bumpTabs()
+		a.bumpStatus()
+		a.bumpPanels()
+		a.bumpScreen()
+	})
+}
+
 func sectionBodyPreview(lines []string, start, end int) string {
 	if start >= end {
 		return ""
@@ -1163,6 +1283,7 @@ func (a *application) corkSectionCardView(
 		})
 		m.Separator()
 		m.Item("別ファイルへ切り出す…").OnClick(func() { a.askExtractHeading(loc) })
+		m.Item("このセクションを削除…").OnClick(func() { a.askDeleteCorkSection(path, h) })
 	})
 
 	clickID := fmt.Sprintf("%s:%d:%s:%d", path, h.Level, h.Title, occ)

@@ -107,7 +107,7 @@
 
 ## 現在地（2026年12月29日）
 
-- コルクボード・セクションボードの上部ツールバーを固定（一体型セグメント「ファイル / セクション」、統合原稿ピッカー、「概要 / 本文」表示切替、「+ 追加」）し、下のカード一覧だけをスクロール可能にした。セクションカードは概要を主役とし、概要設定済みは左アクセント縦線付きで表示、未入力時は本文冒頭を自動プレビュー表示してクリックで即概要編集に入れる。ホバー／選択時に「ここだけ書く」と「原稿全体で開く」アイコン、右クリックメニューを出し、コマンドパレット（table_palette.go）からも「セクションボードを開く」を追加した。TestCorkboardSections、TestCorkSectionDrag、TestCorkNewSection、TestCorkSectionSynopsisAndFocusEdit、TestCorkSectionFixedHeaderScrollAndDenseGrid と .tmp/corkboard-20261130/sections31-dense.png・sections31-scrolled.png・go-corkboard-light.png を参照。
+- コルクボード・セクションボードの上部ツールバーを固定（一体型セグメント「ファイル / セクション」、統合原稿ピッカー、「概要 / 本文」表示切替、「+ 追加」）し、下のカード一覧だけをスクロール可能にした。セクションカードは概要を主役とし、概要設定済みは左アクセント縦線付きで表示、未入力時は本文冒頭を自動プレビュー表示してクリックで即概要編集に入れる。ホバー／選択時に「ここだけ書く」と「原稿全体で開く」アイコン、右クリックメニュー（「このセクションを削除…」確認・子見出し有無の選択・Ctrl+Z 復元・概要追従を含む）を出し、コマンドパレット（table_palette.go）からも「セクションボードを開く」を追加した。TestCorkboardSections、TestCorkSectionDrag、TestCorkNewSection、TestCorkSectionSynopsisAndFocusEdit、TestCorkSectionFixedHeaderScrollAndDenseGrid、TestCorkSectionDelete と .tmp/corkboard-20261130/sections31-dense.png・sections31-scrolled.png・sections31-editing.png・sections32-contextmenu.png・go-corkboard-light.png を参照。
 
 - コルクボードの見出し表示を「セクションボード」（画面内切替「ファイル / セクション」）へ改称し、corkboard_sections.go で見出しごとの概要（.then/section-synopses.json、本文 Markdown 非汚染、並べ替え・切り出し・タイトル変更時に自動追従）と本文抜粋、および見出し単独の集中編集画面（概要バー・見出し名編集・前後セクション移動・ボード復帰・元タブ同期）を実装した。TestCorkboardSections、TestCorkSectionDrag、TestCorkNewSection、TestCorkSectionSynopsisAndFocusEdit、TestSectionBodyReplaceEdges と .tmp/corkboard-20261130/sections30-cards.png・sections30-synopses.png・section30-focus-edit.png・sections30-after-edit.png を参照。
 
