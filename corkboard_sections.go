@@ -1122,6 +1122,8 @@ func (a *application) corkSectionCardView(
 	preview := sectionBodyPreview(bodyLines, bodyStart, bodyEnd)
 	selected := cb.selectedSection != nil && samePath(cb.selectedSection.path, path) && cb.selectedSection.key == key
 	editing := cb.sectionSynEdit != nil && samePath(cb.sectionSynEdit.path, path) && cb.sectionSynEdit.key == key
+	hasSynopsis := strings.TrimSpace(synopsis) != ""
+	showBodyOnly := cb.sectionPreviewBody && !editing
 
 	borderColor := style.Palette.Border
 	if selected || editing {
@@ -1130,11 +1132,12 @@ func (a *application) corkSectionCardView(
 
 	label := fmt.Sprintf("H%d %s、%d行目", h.Level, h.Title, h.Line+1)
 	dragging := ui.NewSignal(false)
-	card := ui.Column().Key(fmt.Sprintf("section:%d:%d", h.Line, occ)).Role(ui.RoleGroup).Label(label).Description(fmt.Sprintf("%s#%d", path, h.Line+1)).
+	card := ui.Column().Key(fmt.Sprintf("section:%d:%d", h.Line, occ)).Group().Role(ui.RoleGroup).Label(label).Description(fmt.Sprintf("%s#%d", path, h.Line+1)).
 		Style(
-			style.Grow(1), style.Basis(0), style.MinWidth(0), style.Height(196),
+			style.Grow(1), style.Basis(0), style.MinWidth(0), style.Height(180),
 			style.Background(style.Palette.Surface),
-			style.BorderWidth(1), style.BorderColor(borderColor), style.Radius(6),
+			style.BorderWidth(1), style.BorderColor(borderColor), style.Radius(8),
+			style.Hover(style.BorderColor(style.Palette.Accent)),
 			style.Opacity(func() float32 {
 				if dragging.Get() {
 					return 0.5
@@ -1149,6 +1152,17 @@ func (a *application) corkSectionCardView(
 	}
 	corkDrop(card, func(d corkSectionDrag) bool { return d.loc.path == path && d.loc != loc }, func(d corkSectionDrag, pos string) {
 		a.moveTreeHeadings(headingDrag{d.loc}, loc, pos == "after")
+	})
+	card.ContextMenu(func(m *ui.Menu) {
+		a.previewMenu(m)
+		m.Item("ここだけ書く").OnClick(func() { a.openCorkSectionEditor(path, h, occ) })
+		m.Item("原稿全体で開く").OnClick(func() { a.openHeadingInFullDocument(path, h) })
+		m.Item("概要を編集").OnClick(func() {
+			cb.sectionPreviewBody = false
+			a.startSectionSynopsisEdit(path, key, h.Line, synopsis)
+		})
+		m.Separator()
+		m.Item("別ファイルへ切り出す…").OnClick(func() { a.askExtractHeading(loc) })
 	})
 
 	clickID := fmt.Sprintf("%s:%d:%s:%d", path, h.Level, h.Title, occ)
@@ -1169,39 +1183,40 @@ func (a *application) corkSectionCardView(
 		a.bumpScreen()
 	}
 
+	levelColor := colors.faint
+	if h.Level == 1 {
+		levelColor = style.Palette.Accent
+	}
+
 	card.Children(func() {
-		// Header row: level badge + heading title + char count
+		// Clean header: subtle level tag + title + character count (line number stays in tooltip)
 		ui.Row().Key(fmt.Sprintf("section-head-row:%d", h.Line)).Style(
-			style.Width(style.Fill), style.Padding(8, 10, 7, 10), style.Gap(6), style.Align(style.Center),
-			style.BorderColor(style.Palette.Border), style.BorderWidth(0, 0, 1, 0),
+			style.Width(style.Fill), style.NoShrink(true),
+			style.Padding(10, 12, 6, 12), style.Gap(6), style.Align(style.Center),
 		).Children(func() {
-			ui.Box().Style(
-				style.Padding(1, 5), style.Radius(4), style.NoShrink(true),
-				style.Background(style.Palette.Background),
-				style.BorderColor(style.Palette.Border), style.BorderWidth(1),
-			).Children(func() {
-				ui.Text(fmt.Sprintf("H%d", h.Level)).Style(style.FontSize(10), style.FontWeight(600), style.TextColor(style.Palette.TextMuted))
-			})
-			head := ui.ButtonBase().Key(fmt.Sprintf("section-head:%d", h.Line)).Role(ui.RoleButton).Label(label).Tooltip(label+"（ダブルクリックでこのセクションを編集）").
+			ui.Text(fmt.Sprintf("H%d", h.Level)).Style(
+				style.FontSize(10.5), style.FontWeight(600), style.TextColor(levelColor), style.NoShrink(true),
+			)
+			head := ui.ButtonBase().Key(fmt.Sprintf("section-head:%d", h.Line)).Role(ui.RoleButton).Label(label).Tooltip(label+"（ダブルクリックでここだけ書く）").
 				Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Align(style.Center), style.Justify(style.Start)).
 				FocusRingOffset(-2).Disabled(disabled)
 			head.Children(func() {
-				ui.Text(h.Title).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(style.Palette.Text), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…")).Role(ui.RoleNone)
+				ui.Text(h.Title).Style(style.FontSize(13.5), style.FontWeight(600), style.TextColor(style.Palette.Text), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…")).Role(ui.RoleNone)
 			})
 			head.OnClick(handleSelectOrEdit)
 			head.OnShortcut(0, ui.KeyEnter, func() {
 				a.openCorkSectionEditor(path, h, occ)
 			})
-			ui.Text(formatCount(h.SectionCount)+"字").Style(style.FontSize(10.5), style.TextColor(colors.faint), style.NoShrink(true), style.SingleLine(true))
+			ui.Text(formatCount(h.SectionCount)+"字").Style(style.FontSize(11), style.TextColor(colors.faint), style.NoShrink(true), style.SingleLine(true))
 		})
 
-		// Synopsis area (click to edit inline)
+		// Main card face: synopsis is the star; empty synopsis gracefully falls back to body prose preview.
 		if editing {
 			prevDraft := cb.sectionSynDraft
 			draftSig := bindFieldSynced(&cb.sectionSynDraft, a.ui.screen)
 			var area *ui.TextAreaElement
 			area = ui.TextAreaBase(draftSig).
-				Lines(2, 3).
+				Lines(3, 4).
 				OnTextKey(func(k ui.TextKey) bool {
 					if k.Mods != 0 {
 						return false
@@ -1241,8 +1256,9 @@ func (a *application) corkSectionCardView(
 			area.Key(fmt.Sprintf("section-syn-edit:%d", h.Line)).
 				Label("見出し概要").
 				Style(
-					style.FontSize(12), style.LineHeight(1.6), style.Grow(1), style.Width(style.Fill),
-					style.Padding(6, 10), style.TextColor(colors.secondary),
+					style.FontSize(12.5), style.LineHeight(1.6), style.Grow(1), style.Width(style.Fill),
+					style.Margin(2, 10, 4, 10), style.Padding(6, 8), style.Radius(6),
+					style.TextColor(colors.secondary),
 					style.Background(style.Palette.Background),
 					style.BorderWidth(1), style.BorderColor(style.Palette.Accent),
 				).
@@ -1258,15 +1274,38 @@ func (a *application) corkSectionCardView(
 				area.SetTextSelection(n, n)
 				cb.sectionSynFocus = false
 			}
+		} else if showBodyOnly {
+			bodyBtn := ui.ButtonBase().Key(fmt.Sprintf("section-body:%d", h.Line)).Role(ui.RoleButton).Label("本文抜粋").Tooltip("ダブルクリックでここだけ書く").
+				Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0), style.Basis(0), style.Overflow(style.Clip), style.Padding(4, 12, 4, 12), style.Align(style.Start), style.Justify(style.Start)).
+				FocusRingOffset(-1).Disabled(disabled)
+			bodyBtn.Children(func() {
+				if preview != "" {
+					ui.Text(preview).Style(style.MaxLines(4), style.Ellipsis("…"), style.FontSize(12), style.LineHeight(1.6), style.TextColor(style.Palette.TextMuted), style.Width(style.Fill), style.MinWidth(0)).Role(ui.RoleNone)
+				} else {
+					ui.Text("（本文はまだありません）").Style(style.FontSize(11.5), style.LineHeight(1.5), style.TextColor(colors.faint), style.Width(style.Fill), style.MinWidth(0)).Role(ui.RoleNone)
+				}
+			})
+			bodyBtn.OnClick(handleSelectOrEdit)
 		} else {
-			syn := ui.ButtonBase().Key(fmt.Sprintf("section-syn:%d", h.Line)).Role(ui.RoleButton).Label("見出し概要").Tooltip("クリックして概要を編集").
-				Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0), style.Basis(0), style.Overflow(style.Clip), style.Padding(7, 10, 4, 10), style.Align(style.Start), style.Justify(style.Start), style.Cursor(style.CursorText)).
+			synTooltip := "クリックして概要を入力（本文冒頭を表示中）"
+			if hasSynopsis {
+				synTooltip = "クリックして概要を編集"
+			}
+			syn := ui.ButtonBase().Key(fmt.Sprintf("section-syn:%d", h.Line)).Role(ui.RoleButton).Label("見出し概要").Tooltip(synTooltip).
+				Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0), style.Basis(0), style.Overflow(style.Clip), style.Padding(4, 12, 4, 12), style.Align(style.Start), style.Justify(style.Start), style.Cursor(style.CursorText)).
 				FocusRingOffset(-1).Disabled(disabled)
 			syn.Children(func() {
-				if synopsis != "" {
-					ui.Text(synopsis).Style(style.MaxLines(3), style.Ellipsis("…"), style.FontSize(12), style.LineHeight(1.55), style.TextColor(colors.secondary), style.Width(style.Fill), style.MinWidth(0)).Role(ui.RoleNone)
+				if hasSynopsis {
+					// Accent-ribboned synopsis block distinguishes user-authored synopsis at a glance.
+					ui.Row().Style(style.Width(style.Fill), style.Gap(8), style.Align(style.Stretch)).Children(func() {
+						ui.Box().Style(style.Width(2.5), style.Radius(2), style.NoShrink(true), style.Background(style.Palette.Accent))
+						ui.Text(synopsis).Style(style.MaxLines(4), style.Ellipsis("…"), style.FontSize(12.5), style.LineHeight(1.6), style.TextColor(colors.secondary), style.Grow(1), style.MinWidth(0)).Role(ui.RoleNone)
+					})
+				} else if preview != "" {
+					// Auto-generated fallback from section prose (Scrivener-style).
+					ui.Text(preview).Style(style.MaxLines(4), style.Ellipsis("…"), style.FontSize(12), style.LineHeight(1.6), style.TextColor(style.Palette.TextMuted), style.Width(style.Fill), style.MinWidth(0)).Role(ui.RoleNone)
 				} else {
-					ui.Text("概要を追加…").Style(style.FontSize(11.5), style.LineHeight(1.5), style.TextColor(colors.faint), style.Width(style.Fill), style.MinWidth(0)).Role(ui.RoleNone)
+					ui.Text("概要を入力…").Style(style.FontSize(12), style.LineHeight(1.55), style.TextColor(colors.faint), style.Width(style.Fill), style.MinWidth(0)).Role(ui.RoleNone)
 				}
 			})
 			syn.OnClick(func() {
@@ -1277,33 +1316,45 @@ func (a *application) corkSectionCardView(
 			})
 		}
 
-		// Body preview strip (glance at actual prose inside the section)
-		excerptBtn := ui.ButtonBase().Key(fmt.Sprintf("section-excerpt:%d", h.Line)).Role(ui.RoleNone).Tooltip("ダブルクリックでこのセクションを編集").
-			Style(
-				style.Width(style.Fill), style.NoShrink(true), style.Height(36), style.Overflow(style.Clip),
-				style.Padding(4, 10), style.Align(style.Start), style.Justify(style.Start),
-				style.Background(style.Palette.Background),
-				style.BorderColor(style.Palette.Border), style.BorderWidth(1, 0, 0, 0),
-			).Disabled(disabled)
-		excerptBtn.Children(func() {
-			if preview != "" {
-				ui.Text(preview).Style(style.MaxLines(2), style.Ellipsis("…"), style.FontSize(11), style.LineHeight(1.35), style.TextColor(style.Palette.TextMuted), style.Width(style.Fill), style.MinWidth(0)).Role(ui.RoleNone)
-			} else {
-				ui.Text("（本文なし）").Style(style.FontSize(10.5), style.LineHeight(1.35), style.TextColor(colors.faint), style.SingleLine(true)).Role(ui.RoleNone)
-			}
-		})
-		excerptBtn.OnClick(handleSelectOrEdit)
-
-		// Footer: edit section / open full document + line number
-		ui.Row().Style(style.Width(style.Fill), style.NoShrink(true), style.Padding(3, 6), style.Gap(4), style.Align(style.Center)).Children(func() {
-			exportSmallButton("編集", disabled || editing, func() {
+		// Quiet footer: ghost actions appear cleanly on hover or selection.
+		footAttrs := []style.Attr{
+			style.Width(style.Fill), style.NoShrink(true), style.Height(30),
+			style.Padding(0, 8, 6, 8), style.Gap(4), style.Align(style.Center),
+		}
+		if !selected {
+			footAttrs = append(footAttrs, style.Opacity(0), style.GroupHover(style.Opacity(1)), style.GroupFocusWithin(style.Opacity(1)), style.FocusWithin(style.Opacity(1)))
+		}
+		ui.Row().Key(fmt.Sprintf("section-foot:%d", h.Line)).Style(footAttrs...).Children(func() {
+			writeBtn := ui.ButtonBase().Key(fmt.Sprintf("section-write:%d", h.Line)).Role(ui.RoleButton).Label("ここだけ書く").Tooltip("このセクションだけを集中編集で開く").
+				Style(
+					style.Height(24), style.Padding(0, 8), style.Radius(5), style.NoShrink(true),
+					style.Align(style.Center), style.Gap(5),
+					style.Background(style.Transparent),
+					style.Hover(style.Background(style.Palette.SurfaceHover)),
+				).Disabled(disabled || editing)
+			writeBtn.Children(func() {
+				panelIcon("pen", 12, style.Palette.Accent)
+				ui.Text("ここだけ書く").Style(style.FontSize(11), style.FontWeight(500), style.TextColor(style.Palette.Text), style.SingleLine(true)).Role(ui.RoleNone)
+			})
+			writeBtn.OnClick(func() {
 				a.openCorkSectionEditor(path, h, occ)
-			}).Tooltip("この見出しだけを編集")
-			exportSmallButton("全文", disabled || editing, func() {
-				a.openHeadingInFullDocument(path, h)
-			}).Tooltip("原稿全体のこの見出しへ移動")
+			})
+
 			ui.Box().Style(style.Grow(1))
-			ui.Text(fmt.Sprintf("%d行目", h.Line+1)).Style(style.FontSize(10.5), style.TextColor(colors.faint), style.SingleLine(true), style.NoShrink(true))
+
+			fullBtn := ui.ButtonBase().Key(fmt.Sprintf("section-full:%d", h.Line)).Role(ui.RoleButton).Label("原稿全体で開く").Tooltip("原稿全体のこの見出しへ移動（"+fmt.Sprintf("%d行目", h.Line+1)+"）").
+				Style(
+					style.Width(24), style.Height(24), style.Radius(5), style.NoShrink(true),
+					style.Align(style.Center), style.Justify(style.Center),
+					style.Background(style.Transparent),
+					style.Hover(style.Background(style.Palette.SurfaceHover)),
+				).Disabled(disabled || editing)
+			fullBtn.Children(func() {
+				panelIcon("write", 13, colors.faint)
+			})
+			fullBtn.OnClick(func() {
+				a.openHeadingInFullDocument(path, h)
+			})
 		})
 	})
 }

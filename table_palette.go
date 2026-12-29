@@ -207,10 +207,27 @@ func (a *application) buildPaletteCommands(s *tablePaletteState) []paletteComman
 	add(paletteCommand{
 		id: "screen.corkboard", section: "画面を切り替え",
 		label:      "コルクボードを開く",
-		hint:       modeHint(a.corkboard.open, "カード一覧"),
+		hint:       modeHint(a.corkboard.open && a.corkboard.headingPath == "", "カード一覧"),
 		searchText: "corkboard コルクボード カード 構成 画面 切替 切り替え",
-		app:        a.switchToCorkboardMode,
-		reason:     projectReason,
+		app: func() {
+			a.corkboard.headingPath = ""
+			a.switchToCorkboardMode()
+		},
+		reason: projectReason,
+	})
+	sectionReason := projectReason
+	if sectionReason == "" {
+		if _, p := a.sectionBoardTarget(); p == "" {
+			sectionReason = "フォルダー内に原稿がありません"
+		}
+	}
+	add(paletteCommand{
+		id: "screen.sections", section: "画面を切り替え",
+		label:      "セクションボードを開く",
+		hint:       modeHint(a.corkboard.open && a.corkboard.headingPath != "", "見出しごとのカード一覧"),
+		searchText: "section board corkboard heading outline セクションボード コルクボード 見出し カード 構成 画面 切替 切り替え",
+		app:        a.switchToSectionBoardMode,
+		reason:     sectionReason,
 	})
 	add(paletteCommand{
 		id: "screen.canvas", section: "画面を切り替え",

@@ -1,5 +1,7 @@
 # Then Go版の全面互換計画
 
+12月29日追記（セクションボード UI 刷新）。コルクボード・セクションボードの上部ツールバーを固定してカード一覧のみをスクロール可能にし、一体型セグメント（ファイル / セクション）・統合原稿ピッカー・「概要 / 本文」切替を導入。見出しカードは概要設定済みに左アクセント縦線を付けて区別し、未設定時は本文冒頭を自動プレビュー表示（クリックで即概要入力）。常設の枠付きボタン・行番号表示を廃止し、ホバー／選択時に「ここだけ書く」と「原稿全体で開く」アイコン、および右クリックメニューを表示。コマンドパレットにも「セクションボードを開く」を追加。TestCorkSectionFixedHeaderScrollAndDenseGrid・TestCorkboardSections と `.tmp/corkboard-20261130/sections31-dense.png`・`sections31-scrolled.png`・`go-corkboard-light.png` で確認。
+
 12月29日、Go 版独自のコルクボード見出し表示を「セクションボード」（画面内切替は「ファイル / セクション」）へ整理し、見出し単位の概要管理と見出し単独の集中編集を追加（固定版 6b8766b の Corkboard.tsx はファイル単位のみ）。見出しごとの概要は本文 Markdown にコメントを入れず `.then/section-synopses.json` に `(level, title, occurrence)` 基準で保存し、ドラッグ並べ替え・別ファイル切り出し・見出し名変更時に自動追従する。見出しカード上で概要をインライン編集しながら本文の冒頭抜粋を確認でき、カードヘッダーのダブルクリックや「編集」からその見出しだけの集中編集画面（上部に概要バー・見出し名編集・前後セクション切替・ボード復帰、下に本編と同じ縦書き／横書きエディタを安定マウント）へ切り替え、変更を元タブと自動保存へ即時反映する。TestCorkboardSections・TestCorkSectionDrag・TestCorkNewSection・TestCorkSectionSynopsisAndFocusEdit・TestSectionBodyReplaceEdges と `.tmp/corkboard-20261130/sections30-cards.png`・`sections30-synopses.png`・`section30-focus-edit.png`・`sections30-after-edit.png` で確認。
 
 12月29日、資料 PDF のスクロール中に背後の本文が動く現象を Windows の MyGo ウィンドウで再現（.tmp/scan29/midpoint.log）。固定版 6b8766b の referencePdfScroller は overflow:auto。連続表示は Go 版独自。パネル外枠を保持し、通常・精密・横方向の入力を上下端でも消費。表示範囲と現在ページが変わるときだけスクロールに伴う再構築を行い、画像到着は該当 PDF のみに通知する。独立した PDFium インスタンスを最大2つ使い、進行方向に最大5枚先読みする。長辺1280pxの描画とピクセル複製を維持。TestPDFContinuousScroll で上端・ヘッダー・末尾・横入力、背後の本文位置、画像幅を確認。

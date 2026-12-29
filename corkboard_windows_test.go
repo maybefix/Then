@@ -330,7 +330,7 @@ func TestCorkboardSections(t *testing.T) {
 	}
 	h.click("セクション")
 	h.view.Frame()
-	// Open full document at the second "# 星の海" heading (line 5) via the card's "全文" button.
+	// Open full document at the second "# 星の海" heading (line 5) via the card's "原稿全体で開く" button.
 	secondCard, ok := h.view.AccessByRole(ui.RoleGroup, "H1 星の海、5行目")
 	if !ok {
 		t.Fatal("second heading card missing")
@@ -338,7 +338,7 @@ func TestCorkboardSections(t *testing.T) {
 	var fullBtn ui.Point
 	foundFull := false
 	for _, el := range h.view.AccessAll() {
-		if el.Role == ui.RoleButton && el.Name == "全文" &&
+		if el.Role == ui.RoleButton && el.Name == "原稿全体で開く" &&
 			el.Bounds.X >= secondCard.Bounds.X && el.Bounds.X+el.Bounds.W <= secondCard.Bounds.X+secondCard.Bounds.W+2 &&
 			el.Bounds.Y >= secondCard.Bounds.Y && el.Bounds.Y+el.Bounds.H <= secondCard.Bounds.Y+secondCard.Bounds.H+2 {
 			fullBtn = ui.Point{X: el.Bounds.X + el.Bounds.W/2, Y: el.Bounds.Y + el.Bounds.H/2}
@@ -347,12 +347,24 @@ func TestCorkboardSections(t *testing.T) {
 		}
 	}
 	if !foundFull {
-		t.Fatal("全文 button missing on second heading card")
+		t.Fatal("原稿全体で開く button missing on second heading card")
 	}
 	h.view.ClickAt(fullBtn)
 	h.settle()
 	if h.app.corkboard.open || h.app.active.editor.CaretLine() != 4 {
 		t.Fatalf("jump failed: open=%v line=%d", h.app.corkboard.open, h.app.active.editor.CaretLine())
+	}
+
+	// Open section board directly from the command palette.
+	h.view.Key(ui.Cmd, ui.KeyP)
+	h.view.Frame()
+	h.view.Type("セクションボード")
+	h.view.Frame()
+	h.view.Key(0, ui.KeyEnter)
+	h.view.Frame()
+	h.view.Frame()
+	if !h.app.corkboard.open || h.app.corkboard.headingPath == "" {
+		t.Fatalf("command palette did not open section board: open=%v heading=%q", h.app.corkboard.open, h.app.corkboard.headingPath)
 	}
 }
 
@@ -410,7 +422,7 @@ func TestCorkSectionDrag(t *testing.T) {
 		t.Fatalf("night synopsis lost after reorder: %q", got)
 	}
 	writeCorkboardShot(t, "sections29-moved", h.view.Image())
-	h.click("原稿を切り替え")
+	h.click("海辺の記録.md")
 	h.click("月.md")
 	h.view.Frame()
 	if _, ok := h.view.AccessByRole(ui.RoleGroup, "H1 月、1行目"); !ok {
@@ -595,7 +607,79 @@ func TestCorkSectionSynopsisAndFocusEdit(t *testing.T) {
 	if _, ok := h.view.AccessByRole(ui.RoleGroup, "H2 白い灯台、4行目"); !ok {
 		t.Fatal("renamed section card missing after returning to board")
 	}
+	// Toggle between 概要 and 本文 display modes.
+	h.click("本文")
+	h.view.Frame()
+	if !h.app.corkboard.sectionPreviewBody {
+		t.Fatal("display toggle did not switch to 本文")
+	}
+	h.click("概要")
+	h.view.Frame()
+	if h.app.corkboard.sectionPreviewBody {
+		t.Fatal("display toggle did not switch back to 概要")
+	}
 	writeCorkboardShot(t, "sections30-after-edit", h.view.Image())
+}
+
+func TestCorkSectionFixedHeaderScrollAndDenseGrid(t *testing.T) {
+	fx := newSessionFixture(t)
+	var b strings.Builder
+	titles := []string{
+		"Thenエディタ", "縦書きが成功している", "やはり構造の整理", "全文再解析の課題", "独自Undoの実装",
+		"今後の展望について", "未知領域のアプローチ", "パフォーマンス改善", "擬似AST版の検証", "完全AST化への道",
+		"プロトタイプ開発", "縦書きエディタの現状", "現在の課題まとめ", "テーマ機能の実装", "一日中縦書きエディタ",
+		"エクスポートを実装", "エディタとしての環境", "細々とした実装", "タイプライタースクロール", "横書き対応",
+	}
+	for i, title := range titles {
+		if i%4 == 1 {
+			b.WriteString("## " + title + "\n")
+		} else {
+			b.WriteString("# " + title + "\n")
+		}
+		b.WriteString("このセクションでは「" + title + "」に関する試行錯誤と設計の意図を記録している。細かな調整を重ねた。\n")
+	}
+	writePortalTree(t, fx.work, map[string]string{"Then開発ログ.md": b.String(), "別原稿.md": "# 序章\nメモ"})
+	fx.first = filepath.Join(fx.work, "Then開発ログ.md")
+	h := startSessionWork(t, portalModes[0], fx)
+	h.view.Frame()
+	if _, ok := h.view.AccessNamed("ファイル・見出しパネルを閉じる"); ok {
+		h.click("ファイル・見出しパネルを閉じる")
+	}
+	h.app.switchToSectionBoardMode()
+	h.view.Frame()
+	h.app.saveSectionSynopsis(fx.first, sectionSynopsisKey{level: 1, title: "Thenエディタ", occurrence: 0}, 0, "名前の由来と初期コンセプトの記録。")
+	h.app.saveSectionSynopsis(fx.first, sectionSynopsisKey{level: 1, title: "独自Undoの実装", occurrence: 0}, 8, "タイプライター位置を保ったまま元に戻せる設計の要点。")
+	h.app.saveSectionSynopsis(fx.first, sectionSynopsisKey{level: 2, title: "今後の展望について", occurrence: 0}, 10, "アイデア連携とプラグイン拡張の方向性を整理する節。")
+	h.app.bumpScreen()
+	h.view.Frame()
+	writeCorkboardShot(t, "sections31-dense", h.view.Image())
+
+	// Verify the top toolbar stays fixed while the cards scroll underneath.
+	headerBefore, ok := h.view.AccessByRole(ui.RoleButton, "セクション")
+	if !ok {
+		t.Fatal("section mode button missing")
+	}
+	cardBefore, ok := h.view.AccessByRole(ui.RoleGroup, "H1 Thenエディタ、1行目")
+	if !ok {
+		t.Fatal("first card missing")
+	}
+	h.view.Scroll(ui.Point{X: cardBefore.Bounds.X + 40, Y: cardBefore.Bounds.Y + 40}, 0, 260)
+	h.view.Frame()
+	headerAfter, ok := h.view.AccessByRole(ui.RoleButton, "セクション")
+	if !ok {
+		t.Fatal("section mode button missing after scroll")
+	}
+	cardAfter, ok := h.view.AccessByRole(ui.RoleGroup, "H1 Thenエディタ、1行目")
+	if !ok {
+		t.Fatal("first card missing after scroll")
+	}
+	if headerAfter.Bounds.Y != headerBefore.Bounds.Y {
+		t.Fatalf("top toolbar moved on scroll: before=%v after=%v", headerBefore.Bounds.Y, headerAfter.Bounds.Y)
+	}
+	if cardAfter.Bounds.Y >= cardBefore.Bounds.Y {
+		t.Fatalf("cards did not scroll under fixed header: before=%v after=%v", cardBefore.Bounds.Y, cardAfter.Bounds.Y)
+	}
+	writeCorkboardShot(t, "sections31-scrolled", h.view.Image())
 }
 
 func TestSectionBodyReplaceEdges(t *testing.T) {

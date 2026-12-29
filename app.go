@@ -1803,19 +1803,8 @@ func (a *application) modeMenu(m *ui.Menu) {
 			a.corkboard.headingPath = ""
 			a.switchToCorkboardMode()
 		})
-		if a.active != nil {
-			path := a.active.file.Path
-			folder := a.manuscriptFolderOf(filepath.Dir(path))
-			for _, file := range a.corkboardFiles(folder) {
-				if samePath(file.Path, path) {
-					m.Item("セクションボード").Radio(a.corkboard.open && a.corkboard.headingPath != "").OnClick(func() {
-						a.switchToCorkboardMode()
-						a.corkboard.folder = folder
-						a.showCorkHeadings(path)
-					})
-					break
-				}
-			}
+		if _, path := a.sectionBoardTarget(); path != "" {
+			m.Item("セクションボード").Radio(a.corkboard.open && a.corkboard.headingPath != "").OnClick(a.switchToSectionBoardMode)
 		}
 	}
 	m.Item("キャンバス").Radio(a.home.canvas).Disabled(a.project == nil).OnClick(a.switchToCanvasMode)
