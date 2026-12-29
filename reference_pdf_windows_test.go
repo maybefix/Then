@@ -107,7 +107,17 @@ func TestReferencePDFLocal(t *testing.T) {
 }
 
 func TestPDFContinuousScroll(t *testing.T) {
-	h := startSessionWork(t, portalModes[0], newSessionFixture(t))
+	fx := newSessionFixture(t)
+	fx.first = fx.second
+	h := startSessionWork(t, portalModes[0], fx)
+	h.view.Frame()
+	ed := h.app.active.editor
+	ed.SetScrollUnit(.5)
+	h.view.Frame()
+	before := ed.ScrollUnit()
+	if before <= 0 || before >= 1 {
+		t.Fatal("need scrollable manuscript", before)
+	}
 	path := filepath.Join(t.TempDir(), "連続.pdf")
 	if err := os.WriteFile(path, []byte(writingTreeMultiPagePDF(20)), 0600); err != nil {
 		t.Fatal(err)
@@ -123,8 +133,15 @@ func TestPDFContinuousScroll(t *testing.T) {
 	if next == nil {
 		t.Fatal("no prefetch")
 	}
-	if r.pdf.wheel(ui.ScrollEvent{DY: 99, Precise: true}) || r.pdf.wheel(ui.ScrollEvent{DY: 99, Mods: ui.Shift}) {
-		t.Fatal("intercepted trackpad or horizontal scroll")
+	if !r.pdf.wheel(ui.ScrollEvent{DY: -99, Precise: true}) || !r.pdf.wheel(ui.ScrollEvent{DY: 99, Mods: ui.Shift}) {
+		t.Fatal("wheel escaped panel at boundary")
+	}
+	point := ui.Point{X: box.X + 90, Y: box.Y + 60}
+	h.view.Scroll(point, 0, -100)
+	h.view.Scroll(ui.Point{X: point.X, Y: box.Y - 20}, 0, 90)
+	h.view.Frame()
+	if ed.ScrollUnit() != before || r.pdf.scroll.Y() != 0 {
+		t.Fatal("header or top edge scrolled", ed.ScrollUnit())
 	}
 	if !r.pdf.wheel(ui.ScrollEvent{DY: 90}) {
 		t.Fatal("wheel not handled")
@@ -174,6 +191,19 @@ func TestPDFContinuousScroll(t *testing.T) {
 	for range 3 {
 		h.view.Frame()
 	}
+	h.view.Scroll(point, 0, 300)
+	h.view.Scroll(point, 90, 0)
+	h.view.Frame()
+	if ed.ScrollUnit() != before {
+		t.Fatal("PDF moved manuscript", before, ed.ScrollUnit())
+	}
+	if r.pdf.cache[19] == nil {
+		t.Fatal("missing last page", r.page)
+	}
+	if w, _ := r.pdf.cache[19].Size(); w != 1280 {
+		t.Fatal("PDF lost resolution", w)
+	}
+	writeCorkboardShot(t, "pdf-shield29", h.view.Image())
 	if r.page != 19 || r.pdf.cache[19] == nil || len(r.pdf.cache) > 6 {
 		t.Fatal("last page/cache", r.page, len(r.pdf.cache), r.pdf.scroll.Y(), r.pdf.scroll.MaxY())
 	}

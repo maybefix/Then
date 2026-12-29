@@ -12,7 +12,7 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// The pool has one worker. Keep only the most recently used document open.
+// Each worker owns one PDFium instance. Never share a document across instances.
 type pdfSessionState struct {
 	sync.Mutex
 	owner *byte
@@ -22,7 +22,7 @@ type pdfSessionState struct {
 	timer *time.Timer
 }
 
-var pdfSession pdfSessionState
+var pdfSession, pdfAhead pdfSessionState
 
 func (p *pdfSessionState) reset() {
 	if p.timer != nil {
@@ -97,6 +97,9 @@ func (p *pdfSessionState) page(owner *byte, path string, index int) (*ui.Bitmap,
 }
 
 type pdfReader struct {
+	revision *ui.Signal[uint64]
+	inFlight [2]*int
+
 	id                   *byte
 	scroll               *ui.ScrollState
 	cache                map[int]*ui.Bitmap
@@ -111,7 +114,7 @@ type pdfReader struct {
 
 func (a *application) jumpPDF(r *treeReference, page int) {
 	if r.pdf == nil || r.failed {
-		r.pdf = &pdfReader{id: new(byte), scroll: ui.NewScrollState(), cache: map[int]*ui.Bitmap{}, errors: map[int]string{}, ratios: map[int]float32{}}
+		r.pdf = &pdfReader{revision: ui.NewSignal(uint64(0)), id: new(byte), scroll: ui.NewScrollState(), cache: map[int]*ui.Bitmap{}, errors: map[int]string{}, ratios: map[int]float32{}}
 		r.failed = false
 		r.loadError = ""
 	}
@@ -128,21 +131,45 @@ func (a *application) jumpPDF(r *treeReference, page int) {
 }
 
 func (a *application) requestPDF(r *treeReference, index int) {
-	p, path, job := r.pdf, r.path, new(byte)
-	r.job = job
+	p, path := r.pdf, r.path
+	slot := 0
+	for _, pending := range p.inFlight {
+		if pending != nil && *pending == index {
+			return
+		}
+	}
+	if p.inFlight[0] != nil {
+		slot = 1
+	}
+	if p.inFlight[slot] != nil {
+		return
+	}
+	worker := &pdfSession
+	if slot == 1 {
+		worker = &pdfAhead
+	}
+	requested := index
+	p.inFlight[slot] = &requested
+	if r.job == nil {
+		r.job = new(byte)
+	}
+	job := r.job
 	initial := r.image == nil
 	async := a.window != nil
 	load := func() {
-		img, n, err := pdfSession.page(p.id, path, index)
+		img, n, err := worker.page(p.id, path, index)
 		if initial && n > 0 && index >= n {
 			index = n - 1
-			img, n, err = pdfSession.page(p.id, path, index)
+			img, n, err = worker.page(p.id, path, index)
 		}
 		apply := func() {
 			if r.job != job || r.pdf != p {
 				return
 			}
-			r.job = nil
+			p.inFlight[slot] = nil
+			if p.inFlight[0] == nil && p.inFlight[1] == nil {
+				r.job = nil
+			}
 			if err != nil {
 				p.errors[index] = pdfLoadMessage(err)
 				if initial {
@@ -165,7 +192,7 @@ func (a *application) requestPDF(r *treeReference, index int) {
 				}
 			}
 			if async || initial {
-				a.bumpPanels()
+				bumpSig(p.revision)
 			}
 		}
 		if async {
@@ -209,7 +236,7 @@ func (a *application) preparePDF(r *treeReference, frame ui.Rect) {
 	if p == nil || r.image == nil {
 		return
 	}
-	y := p.scroll.Y()
+	y := ui.Untrack(p.scroll.Y)
 	width := max(1, frame.W-24) * r.zoom
 	oldTop := p.top(r.page)
 	if p.jump || width != p.width || oldTop-p.offset > .5 || oldTop-p.offset < -.5 {
@@ -220,7 +247,7 @@ func (a *application) preparePDF(r *treeReference, frame ui.Rect) {
 		}
 		p.width = width
 		y = max(0, p.top(r.page)+fraction*p.height(r.page))
-		p.scroll.ScrollTo(p.scroll.X(), y)
+		p.scroll.ScrollTo(ui.Untrack(p.scroll.X), y)
 	}
 	if y != p.lastY {
 		p.backward = y < p.lastY
@@ -237,7 +264,7 @@ func (a *application) preparePDF(r *treeReference, frame ui.Rect) {
 	}
 	p.first = lo
 	r.page = lo
-	if p.scroll.MaxY() > 0 && y >= p.scroll.MaxY()-1 && y == p.scroll.Y() {
+	if bottom := ui.Untrack(p.scroll.MaxY); bottom > 0 && y >= bottom-1 && y == ui.Untrack(p.scroll.Y) {
 		r.page = r.pages - 1
 	} else if y-p.top(lo) > p.height(lo)*.65 && lo+1 < r.pages {
 		r.page++
@@ -249,9 +276,34 @@ func (a *application) preparePDF(r *treeReference, frame ui.Rect) {
 	}
 	// Retain a page behind the reader but spend decoding time in the direction of travel.
 	visibleEnd := p.last
+	// Keep the scroll container mounted between page boundaries.
+	ui.Watch(func() bool {
+		at := p.scroll.Y()
+		if at < p.top(lo)-1 || lo+1 < r.pages && at >= p.top(lo+1)-1 {
+			return true
+		}
+		if visibleEnd < r.pages && at+frame.H > p.top(visibleEnd) || visibleEnd > lo+1 && at+frame.H <= p.top(visibleEnd-1) {
+			return true
+		}
+		current := lo
+		if p.scroll.MaxY() > 0 && at >= p.scroll.MaxY()-1 {
+			current = r.pages - 1
+		} else if at-p.top(lo) > p.height(lo)*.65 && lo+1 < r.pages {
+			current++
+		}
+		return current != r.page
+	}, func(changed, _ bool) {
+		if changed && p.scroll.Y() != y {
+			bumpSig(p.revision)
+		}
+	})
+
 	ahead, behind := 2, 1
+	if a.window != nil {
+		ahead = 5
+	}
 	if p.backward {
-		ahead, behind = 1, 2
+		ahead, behind = behind, ahead
 	}
 	p.first = max(0, p.first-behind)
 	p.last = min(r.pages, p.last+ahead)
@@ -261,20 +313,20 @@ func (a *application) preparePDF(r *treeReference, frame ui.Rect) {
 		}
 	}
 	request := func(i int) {
-		if r.job == nil && i >= p.first && i < p.last && p.cache[i] == nil && p.errors[i] == "" {
+		if i >= p.first && i < p.last && p.cache[i] == nil && p.errors[i] == "" {
 			a.requestPDF(r, i)
 		}
 	}
 	request(r.page)
-	for i := lo; i < visibleEnd && r.job == nil; i++ {
+	for i := lo; i < visibleEnd; i++ {
 		request(i)
 	}
 	if p.backward {
-		for i := lo - 1; i >= p.first && r.job == nil; i-- {
+		for i := lo - 1; i >= p.first; i-- {
 			request(i)
 		}
 	} else {
-		for i := visibleEnd; i < p.last && r.job == nil; i++ {
+		for i := visibleEnd; i < p.last; i++ {
 			request(i)
 		}
 	}
@@ -283,19 +335,19 @@ func (a *application) preparePDF(r *treeReference, frame ui.Rect) {
 	}
 }
 
-// TrackScroll restores the last presented position whenever the page window
-// is rebuilt. Apply discrete wheel steps immediately so that restoration
-// cannot interrupt MyGo's animated wheel movement.
+// Consume both axes even at the boundary. A wheel over the PDF must never
+// transfer to the manuscript behind it.
 func (p *pdfReader) wheel(ev ui.ScrollEvent) bool {
-	if ev.Precise || ev.DY == 0 || ev.DX != 0 || ev.Mods&(ui.Shift|ui.Ctrl) != 0 {
-		return false
+	dx, dy := ev.DX, ev.DY
+	if ev.Mods&ui.Shift != 0 && dx == 0 {
+		dx, dy = dy, 0
 	}
-	y := p.scroll.Y()
-	next := max(0, min(p.scroll.MaxY(), y+ev.DY))
-	if next == y {
-		return false
+	x, y := p.scroll.X(), p.scroll.Y()
+	nextX := max(0, min(p.scroll.MaxX(), x+dx))
+	nextY := max(0, min(p.scroll.MaxY(), y+dy))
+	if x != nextX || y != nextY {
+		p.scroll.ScrollTo(nextX, nextY)
 	}
-	p.scroll.ScrollTo(p.scroll.X(), next)
 	return true
 }
 

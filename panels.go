@@ -811,12 +811,7 @@ func (a *application) panelLayer(tab *manuscriptTab, dock dockLayout, width, hei
 			func(_ ui.Element, _ float32) { a.pluginToolPanelBody(v) })
 	}
 	for _, r := range a.references {
-		if r.view == nil && r.isPDF() {
-			ui.Dynamic(func() {
-				_ = a.ui.panels.Get()
-				a.treeReferencePanel(r, dock, width, height, disabled)
-			})
-		} else if r.view == nil {
+		if r.view == nil {
 			a.treeReferencePanel(r, dock, width, height, disabled)
 		}
 	}
@@ -1077,6 +1072,10 @@ func (a *application) floatingPanel(panel *panelWindow, dock dockLayout, title, 
 		}
 		panel.focusWithin = focused
 	})
+	if ref := a.referenceForPanel(panel); ref != nil && ref.isPDF() {
+		// Keep an input target over the editor while page contents change.
+		box.OnScroll(func(ui.ScrollEvent) bool { return true })
+	}
 	box.OnPointer(func(ui.PointerEvent) {})
 	box.ObserveInput(func(ev ui.InputEvent) {
 		if ev.Kind == ui.InputPointerDown && ev.Button == 0 {

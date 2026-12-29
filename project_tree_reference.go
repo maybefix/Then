@@ -62,7 +62,7 @@ func referencePDFPool() (pdfium.Pool, error) {
 	config := webassembly.Config{RuntimeConfig: runtime,
 		// Windows GUI builds have no console handles for WASI to inspect.
 		Stdout: io.Discard, Stderr: io.Discard,
-		MaxTotal: 1, MaxIdle: 1, ReuseWorkers: true, FSConfig: wazero.NewFSConfig(),
+		MaxTotal: 2, MaxIdle: 2, ReuseWorkers: true, FSConfig: wazero.NewFSConfig(),
 	}
 	pool, err := webassembly.Init(config)
 	if err != nil && runtime != nil {
@@ -95,6 +95,8 @@ func (a *application) releaseReference(p *panelWindow) {
 	r.job = nil
 	if r.pdf != nil {
 		go pdfSession.release(r.pdf.id)
+		go pdfAhead.release(r.pdf.id)
+		r.pdf = nil
 	}
 	a.references = slices.DeleteFunc(a.references, func(other *treeReference) bool { return other == r })
 	a.panels.order = slices.DeleteFunc(a.panels.order, func(other *panelWindow) bool { return other == p })
@@ -566,31 +568,45 @@ func (a *application) treeReferencePanel(r *treeReference, dock dockLayout, widt
 			return
 		}
 		if r.isPDF() {
-			a.preparePDF(r, actual)
-			a.pdfReferenceToolbar(r, disabled)
-		}
-		if r.image == nil {
-			label := "読み込み中..."
-			if r.failed {
-				label = "資料を読み込めませんでした"
-			}
-			if r.loadError != "" {
-				label = r.loadError
-			}
-			ui.Column().Style(s.Grow(1), s.Gap(8), s.Padding(10), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-				ui.Text(label).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
-				if r.failed && r.isPDF() {
-					exportSmallButton("再読み込み", disabled, func() { a.loadTreeReference(r, r.page); a.bumpPanels() })
+			ui.Dynamic(func() {
+				_ = a.ui.panels.Get()
+				if r.pdf != nil {
+					_ = r.pdf.revision.Get()
 				}
+				a.referenceImageBody(r, actual, disabled)
 			})
 			return
 		}
-		if !r.isPDF() {
-			ui.Image(r.image).Fit(ui.ScaleDown).Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)).Label(filepath.Base(r.path))
-			return
-		}
-		a.pdfPages(r, actual)
+		a.referenceImageBody(r, actual, disabled)
 	})
+}
+
+func (a *application) referenceImageBody(r *treeReference, actual ui.Rect, disabled bool) {
+	if r.isPDF() {
+		a.preparePDF(r, actual)
+		a.pdfReferenceToolbar(r, disabled)
+	}
+	if r.image == nil {
+		label := "読み込み中..."
+		if r.failed {
+			label = "資料を読み込めませんでした"
+		}
+		if r.loadError != "" {
+			label = r.loadError
+		}
+		ui.Column().Style(s.Grow(1), s.Gap(8), s.Padding(10), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+			ui.Text(label).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+			if r.failed && r.isPDF() {
+				exportSmallButton("再読み込み", disabled, func() { a.loadTreeReference(r, r.page); a.bumpPanels() })
+			}
+		})
+		return
+	}
+	if !r.isPDF() {
+		ui.Image(r.image).Fit(ui.ScaleDown).Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)).Label(filepath.Base(r.path))
+		return
+	}
+	a.pdfPages(r, actual)
 }
 
 func (a *application) pdfReferenceToolbar(r *treeReference, disabled bool) {
