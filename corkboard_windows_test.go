@@ -495,6 +495,15 @@ func TestCorkSectionSynopsisAndFocusEdit(t *testing.T) {
 	}
 	h.app.corkboard.sectionSynDraft = "主人公が旧友と港で再会する導入シーン。"
 	h.view.Frame()
+	if editField, ok := h.view.AccessByRole(ui.RoleTextField, "見出し概要"); !ok {
+		t.Fatal("section synopsis textarea missing")
+	} else {
+		cb, eb := card1.Bounds, editField.Bounds
+		if eb.X < cb.X || eb.X+eb.W > cb.X+cb.W || eb.Y < cb.Y || eb.Y+eb.H > cb.Y+cb.H {
+			t.Fatalf("section synopsis textarea overflowed card bounds: card=%+v edit=%+v", cb, eb)
+		}
+	}
+	writeCorkboardShot(t, "sections31-editing", h.view.Image())
 	h.view.Key(0, ui.KeyEnter)
 	h.view.Frame()
 	if h.app.corkboard.sectionSynEdit != nil {

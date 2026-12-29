@@ -1134,7 +1134,7 @@ func (a *application) corkSectionCardView(
 	dragging := ui.NewSignal(false)
 	card := ui.Column().Key(fmt.Sprintf("section:%d:%d", h.Line, occ)).Group().Role(ui.RoleGroup).Label(label).Description(fmt.Sprintf("%s#%d", path, h.Line+1)).
 		Style(
-			style.Grow(1), style.Basis(0), style.MinWidth(0), style.Height(180),
+			style.Grow(1), style.Basis(0), style.MinWidth(0), style.Height(180), style.Overflow(style.Clip),
 			style.Background(style.Palette.Surface),
 			style.BorderWidth(1), style.BorderColor(borderColor), style.Radius(8),
 			style.Hover(style.BorderColor(style.Palette.Accent)),
@@ -1212,68 +1212,74 @@ func (a *application) corkSectionCardView(
 
 		// Main card face: synopsis is the star; empty synopsis gracefully falls back to body prose preview.
 		if editing {
-			prevDraft := cb.sectionSynDraft
-			draftSig := bindFieldSynced(&cb.sectionSynDraft, a.ui.screen)
-			var area *ui.TextAreaElement
-			area = ui.TextAreaBase(draftSig).
-				Lines(3, 4).
-				OnTextKey(func(k ui.TextKey) bool {
-					if k.Mods != 0 {
-						return false
-					}
-					switch k.Key {
-					case ui.KeyEnter:
-						a.commitSectionSynopsisEdit()
-						return true
-					case ui.KeyEscape:
-						a.cancelSectionSynopsisEdit()
-						return true
-					}
-					return false
-				}).
-				OnChange(func() {
-					cur := draftSig.Peek()
-					if area.Composing() {
-						prevDraft = cur
-						return
-					}
-					if strings.Contains(cur, "\n") || strings.Contains(cur, "\r") {
-						entered := strings.Contains(cur, "\n") && !strings.Contains(prevDraft, "\n")
-						cleaned := corkboardLineBreaks.Replace(cur)
-						cb.sectionSynDraft = cleaned
-						prevDraft = cleaned
-						if cleaned != cur {
-							draftSig.Set(cleaned)
+			ui.Box().Key(fmt.Sprintf("section-syn-edit-wrap:%d", h.Line)).Style(
+				style.Grow(1), style.Basis(0), style.MinHeight(0), style.Width(style.Fill),
+				style.Padding(2, 10, 4, 10),
+			).Children(func() {
+				prevDraft := cb.sectionSynDraft
+				draftSig := bindFieldSynced(&cb.sectionSynDraft, a.ui.screen)
+				var area *ui.TextAreaElement
+				area = ui.TextAreaBase(draftSig).
+					Lines(3, 4).
+					OnTextKey(func(k ui.TextKey) bool {
+						if k.Mods != 0 {
+							return false
 						}
-						if entered {
+						switch k.Key {
+						case ui.KeyEnter:
+							a.commitSectionSynopsisEdit()
+							return true
+						case ui.KeyEscape:
+							a.cancelSectionSynopsisEdit()
+							return true
+						}
+						return false
+					}).
+					OnChange(func() {
+						cur := draftSig.Peek()
+						if area.Composing() {
+							prevDraft = cur
+							return
+						}
+						if strings.Contains(cur, "\n") || strings.Contains(cur, "\r") {
+							entered := strings.Contains(cur, "\n") && !strings.Contains(prevDraft, "\n")
+							cleaned := corkboardLineBreaks.Replace(cur)
+							cb.sectionSynDraft = cleaned
+							prevDraft = cleaned
+							if cleaned != cur {
+								draftSig.Set(cleaned)
+							}
+							if entered {
+								a.commitSectionSynopsisEdit()
+							}
+							return
+						}
+						cb.sectionSynDraft = cur
+						prevDraft = cur
+					})
+				area.Key(fmt.Sprintf("section-syn-edit:%d", h.Line)).
+					Label("見出し概要").
+					Style(
+						style.FontSize(12.5), style.LineHeight(1.6),
+						style.Width(style.Fill), style.Height(style.Fill), style.MinWidth(0), style.MinHeight(0),
+						style.Padding(6, 8), style.Radius(6),
+						style.TextColor(colors.secondary),
+						style.Background(style.Palette.Background),
+						style.BorderWidth(1), style.BorderColor(style.Palette.Accent),
+					).
+					Disabled(disabled).
+					OnFocusLeave(func() {
+						if !area.Composing() && cb.sectionSynEdit != nil && cb.sectionSynEdit.key == key && samePath(cb.sectionSynEdit.path, path) {
 							a.commitSectionSynopsisEdit()
 						}
-						return
-					}
-					cb.sectionSynDraft = cur
-					prevDraft = cur
-				})
-			area.Key(fmt.Sprintf("section-syn-edit:%d", h.Line)).
-				Label("見出し概要").
-				Style(
-					style.FontSize(12.5), style.LineHeight(1.6), style.Grow(1), style.Width(style.Fill),
-					style.Margin(2, 10, 4, 10), style.Padding(6, 8), style.Radius(6),
-					style.TextColor(colors.secondary),
-					style.Background(style.Palette.Background),
-					style.BorderWidth(1), style.BorderColor(style.Palette.Accent),
-				).
-				Disabled(disabled).
-				OnFocusLeave(func() {
-					if !area.Composing() && cb.sectionSynEdit != nil && cb.sectionSynEdit.key == key && samePath(cb.sectionSynEdit.path, path) {
-						a.commitSectionSynopsisEdit()
-					}
-				})
-			if cb.sectionSynFocus {
-				n := len([]rune(cb.sectionSynDraft))
-				area.AutoFocus()
-				area.SetTextSelection(n, n)
-				cb.sectionSynFocus = false
-			}
+					})
+				if cb.sectionSynFocus {
+					n := len([]rune(cb.sectionSynDraft))
+					area.AutoFocus()
+					area.SetTextSelection(n, n)
+					cb.sectionSynFocus = false
+				}
+			})
 		} else if showBodyOnly {
 			bodyBtn := ui.ButtonBase().Key(fmt.Sprintf("section-body:%d", h.Line)).Role(ui.RoleButton).Label("本文抜粋").Tooltip("ダブルクリックでここだけ書く").
 				Style(style.Grow(1), style.Width(style.Fill), style.MinHeight(0), style.Basis(0), style.Overflow(style.Clip), style.Padding(4, 12, 4, 12), style.Align(style.Start), style.Justify(style.Start)).
