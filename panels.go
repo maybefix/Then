@@ -811,7 +811,12 @@ func (a *application) panelLayer(tab *manuscriptTab, dock dockLayout, width, hei
 			func(_ ui.Element, _ float32) { a.pluginToolPanelBody(v) })
 	}
 	for _, r := range a.references {
-		if r.view == nil {
+		if r.view == nil && r.isPDF() {
+			ui.Dynamic(func() {
+				_ = a.ui.panels.Get()
+				a.treeReferencePanel(r, dock, width, height, disabled)
+			})
+		} else if r.view == nil {
 			a.treeReferencePanel(r, dock, width, height, disabled)
 		}
 	}

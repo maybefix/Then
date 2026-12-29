@@ -58,7 +58,8 @@ func (p *pdfSessionState) page(owner *byte, path string, index int) (*ui.Bitmap,
 		}
 		info, err := file.Stat()
 		if err == nil {
-			var source io.ReadSeeker = file
+			// PDFium seeks before every block. SectionReader uses ReadAt without a separate file seek.
+			var source io.ReadSeeker = io.NewSectionReader(file, 0, info.Size())
 			if info.Size() <= 16<<20 {
 				data := make([]byte, info.Size())
 				_, err = io.ReadFull(file, data)
@@ -104,6 +105,8 @@ type pdfReader struct {
 	ratio, width, offset float32
 	jump                 bool
 	first, last          int
+	backward             bool
+	lastY                float32
 }
 
 func (a *application) jumpPDF(r *treeReference, page int) {
@@ -166,7 +169,8 @@ func (a *application) requestPDF(r *treeReference, index int) {
 			}
 		}
 		if async {
-			a.postFileResult(apply)
+			// Page arrival only invalidates the reference panel.
+			a.window.Update(apply)
 		} else {
 			apply()
 		}
@@ -218,6 +222,10 @@ func (a *application) preparePDF(r *treeReference, frame ui.Rect) {
 		y = max(0, p.top(r.page)+fraction*p.height(r.page))
 		p.scroll.ScrollTo(p.scroll.X(), y)
 	}
+	if y != p.lastY {
+		p.backward = y < p.lastY
+		p.lastY = y
+	}
 	lo, hi := 0, r.pages
 	for lo+1 < hi {
 		mid := (lo + hi) / 2
@@ -239,21 +247,35 @@ func (a *application) preparePDF(r *treeReference, frame ui.Rect) {
 	for p.last < r.pages && p.top(p.last) < y+frame.H {
 		p.last++
 	}
-	p.first = max(0, p.first-1)
-	p.last = min(r.pages, p.last+1)
+	// Retain a page behind the reader but spend decoding time in the direction of travel.
+	visibleEnd := p.last
+	ahead, behind := 2, 1
+	if p.backward {
+		ahead, behind = 1, 2
+	}
+	p.first = max(0, p.first-behind)
+	p.last = min(r.pages, p.last+ahead)
 	for i := range p.cache {
 		if i < p.first || i >= p.last {
 			delete(p.cache, i)
 		}
 	}
-	for _, i := range []int{r.page, r.page + 1, r.page - 1} {
+	request := func(i int) {
 		if r.job == nil && i >= p.first && i < p.last && p.cache[i] == nil && p.errors[i] == "" {
 			a.requestPDF(r, i)
 		}
 	}
-	for i := p.first; i < p.last && r.job == nil; i++ {
-		if p.cache[i] == nil && p.errors[i] == "" {
-			a.requestPDF(r, i)
+	request(r.page)
+	for i := lo; i < visibleEnd && r.job == nil; i++ {
+		request(i)
+	}
+	if p.backward {
+		for i := lo - 1; i >= p.first && r.job == nil; i-- {
+			request(i)
+		}
+	} else {
+		for i := visibleEnd; i < p.last && r.job == nil; i++ {
+			request(i)
 		}
 	}
 	if img := p.cache[r.page]; img != nil {
@@ -261,9 +283,25 @@ func (a *application) preparePDF(r *treeReference, frame ui.Rect) {
 	}
 }
 
+// TrackScroll restores the last presented position whenever the page window
+// is rebuilt. Apply discrete wheel steps immediately so that restoration
+// cannot interrupt MyGo's animated wheel movement.
+func (p *pdfReader) wheel(ev ui.ScrollEvent) bool {
+	if ev.Precise || ev.DY == 0 || ev.DX != 0 || ev.Mods&(ui.Shift|ui.Ctrl) != 0 {
+		return false
+	}
+	y := p.scroll.Y()
+	next := max(0, min(p.scroll.MaxY(), y+ev.DY))
+	if next == y {
+		return false
+	}
+	p.scroll.ScrollTo(p.scroll.X(), next)
+	return true
+}
+
 func (a *application) pdfPages(r *treeReference, frame ui.Rect) {
 	p := r.pdf
-	ui.ScrollView().Key("pdf").Style(s.Grow(1), s.MinHeight(0), s.Background(s.Palette.Border)).ScrollbarAxes(true, true).TrackScroll(p.scroll).Children(func() {
+	ui.ScrollView().Key("pdf").Style(s.Grow(1), s.MinHeight(0), s.Background(s.Palette.Border)).ScrollbarAxes(true, true).TrackScroll(p.scroll).OnScroll(p.wheel).Children(func() {
 		ui.Column().Style(s.Width(max(p.width+12, frame.W-12)), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 			ui.Box().Style(s.Height(p.top(p.first)+5), s.NoShrink(true))
 			for i := p.first; i < p.last; i++ {

@@ -389,12 +389,24 @@ func TestCorkNewSection(t *testing.T) {
 	h.click("セクションを追加")
 	h.view.Frame()
 	h.view.Type("帰港")
+	h.click("H3")
+	h.view.Frame()
+	writeCorkboardShot(t, "level29-choice", h.view.Image())
 	h.click("追加")
 	h.settle()
 	h.view.Frame()
-	first, last := h.find("H1 朝、1行目"), h.find("H1 帰港、9行目")
-	if first.W != last.W || first.H != last.H || !strings.HasSuffix(h.app.active.editor.Text().String(), "海\n# 帰港\n") {
+	first, last := h.find("H1 朝、1行目"), h.find("H3 帰港、9行目")
+	if first.W != last.W || first.H != last.H || !strings.HasSuffix(h.app.active.editor.Text().String(), "海\n### 帰港\n") {
 		t.Fatal(first, last)
 	}
-	writeCorkboardShot(t, "sections30-new", h.view.Image())
+	writeCorkboardShot(t, "level29-result", h.view.Image())
+	h.click("セクションを追加")
+	if h.app.fileDialog.sectionLevel != 3 {
+		t.Fatal("last level")
+	}
+	h.view.Type("終章")
+	h.click("H6")
+	h.click("追加")
+	h.settle()
+	h.find("H6 終章、10行目")
 }

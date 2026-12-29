@@ -799,7 +799,11 @@ func (a *application) headingBoard(width float32, file document.ProjectEntry, fi
 					})
 				}
 				exportSmallButton("セクションを追加", a.busy || !ok, func() {
-					a.fileDialog = fileDialog{open: true, kind: "section", path: path, focus: true}
+					level := 1
+					if len(headings) > 0 {
+						level = headings[len(headings)-1].Level
+					}
+					a.fileDialog = fileDialog{open: true, kind: "section", path: path, focus: true, sectionLevel: level}
 					a.bumpModals()
 				})
 				ui.Text(file.Title()).Style(style.MinWidth(0), style.FontWeight(600), style.FontSize(15), style.Shrink(1), style.SingleLine(true), style.Ellipsis("…"))
@@ -944,7 +948,7 @@ func (a *application) showCorkHeadings(path string) {
 	a.bumpScreen()
 }
 
-func (a *application) addCorkSection(path, title string) {
+func (a *application) addCorkSection(path, title string, level int) {
 	appendSection := func(tab *manuscriptTab) {
 		if tab == nil {
 			a.showToast("原稿を開けませんでした")
@@ -960,7 +964,7 @@ func (a *application) addCorkSection(path, title string) {
 		if body != "" && !strings.HasSuffix(body, "\n") {
 			body += "\n"
 		}
-		next := body + "# " + title + "\n"
+		next := body + strings.Repeat("#", level) + " " + title + "\n"
 		headings := notation.Headings(next)
 		if len(headings) == 0 || headings[len(headings)-1].Line != strings.Count(body, "\n") {
 			a.showToast("原稿末尾のコメントやコードブロックを閉じてください")

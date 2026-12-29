@@ -34,6 +34,7 @@ const (
 type fileDialog struct {
 	heading          headingLocation
 	includeChildren  bool
+	sectionLevel     int
 	open             bool
 	kind             string // "file", "folder", "materialsFolder", "rename", "delete", "stale", "transfer"
 	value, extension string
@@ -223,7 +224,7 @@ func (a *application) submitFileDialog() {
 		}
 		d.open = false
 		a.bumpModals()
-		a.addCorkSection(d.path, title)
+		a.addCorkSection(d.path, title, d.sectionLevel)
 	case "extract":
 		name, err := document.TextFileName(document.WithSourceExtension(d.value, d.heading.path))
 		if err != nil {
@@ -1172,7 +1173,7 @@ func (a *application) fileDialogs() {
 					placeholder := ""
 					switch {
 					case d.kind == "section":
-						label, placeholder = "見出し（H1）", "例　旅立ち"
+						label, placeholder = "見出し", "例　旅立ち"
 					case d.kind == "file":
 						label, placeholder = "テキストファイル名", "例: chapter-01"
 					case d.kind == "folder":
@@ -1199,6 +1200,15 @@ func (a *application) fileDialogs() {
 							input.SetTextSelection(0, len([]rune(d.value)))
 						}
 					})
+					if d.kind == "section" {
+						ui.Text("見出しレベル").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+						level := bindField(&d.sectionLevel)
+						ui.Row().Style(s.Gap(10)).Children(func() {
+							for i := 1; i <= 6; i++ {
+								ui.Radio(level, i, fmt.Sprintf("H%d", i)).Style(s.FontSize(13))
+							}
+						})
+					}
 					if d.kind == "extract" {
 						ui.Checkbox(bindField(&d.includeChildren), "子階層も含める")
 					}

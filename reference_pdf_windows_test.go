@@ -123,7 +123,18 @@ func TestPDFContinuousScroll(t *testing.T) {
 	if next == nil {
 		t.Fatal("no prefetch")
 	}
-	for range 4 {
+	if r.pdf.wheel(ui.ScrollEvent{DY: 99, Precise: true}) || r.pdf.wheel(ui.ScrollEvent{DY: 99, Mods: ui.Shift}) {
+		t.Fatal("intercepted trackpad or horizontal scroll")
+	}
+	if !r.pdf.wheel(ui.ScrollEvent{DY: 90}) {
+		t.Fatal("wheel not handled")
+	}
+	h.view.Frame()
+	h.view.Frame()
+	if r.pdf.scroll.Y() != 90 {
+		t.Fatal("lost wheel step", r.pdf.scroll.Y())
+	}
+	for range 3 {
 		h.view.Scroll(ui.Point{X: box.X + 90, Y: box.Y + 60}, 0, 90)
 		h.view.Frame()
 	}
@@ -139,7 +150,7 @@ func TestPDFContinuousScroll(t *testing.T) {
 	if blue <= red {
 		t.Fatal("prefetch damaged page pixels", red, blue)
 	}
-	writeCorkboardShot(t, "pdf30-scroll-fixed", shot)
+	writeCorkboardShot(t, "scan29-wheel", shot)
 	h.click("次")
 	h.view.Frame()
 	if r.page != 2 {
@@ -159,7 +170,6 @@ func TestPDFContinuousScroll(t *testing.T) {
 		}
 		h.view.Scroll(ui.Point{X: box.X + 90, Y: box.Y + 60}, 0, 4000)
 		h.view.Frame()
-
 	}
 	for range 3 {
 		h.view.Frame()
