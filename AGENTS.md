@@ -106,6 +106,8 @@
 
 ## 現在地（2026年12月29日）
 
+- 資料 PDF は pdf_reader.go の連続表示と前後の先読みを使用。PDFium の Cleanup 前に必ず Pix を複製する。Windows セットアップは --prepare-pdf で ThenNative のキャッシュを準備。TestPDFContinuousScroll、TestReferencePDFLocal と .tmp/corkboard-20261130/pdf30-guide-fixed.png を参照。コルクボードの等幅列と H1 追加は TestCorkNewSection、同 sections30-new.png を参照。
+
 - コルクボードの見出しドラッグは corkDrop と moveTreeHeadings を共有。TestCorkSectionDrag と .tmp/corkboard-20261130/sections29-moved.png を参照。PDFium の Stdout と Stderr は Windows GUI 版で標準ハンドルが無効なため io.Discard を維持する。TestPDFWithoutConsole を参照。
 
 - コルクボードの「見出し別」は notation.Headings と treeHeadingLine を使用。TestCorkboardSections と .tmp/corkboard-20261130/sections29.png を参照。資料 PDF は readPDFSource で読み取り失敗時にメモリ経由で再試行する。TestReferencePDFRetry を参照。
@@ -370,6 +372,8 @@
   - ページ送りは Tauri が滑らかにスクロールし、Go は用紙単位で即時に切り替える。
 
 ## 次の作業
+
+- Windows の新規セットアップ直後に大きいスキャン PDF を開き、ホイール・スクロールバー・混在サイズのページ移動を確認する。コルクボードでは追加後の並べ替えと再起動後の保存状態を確認する。
 
 - 次回の配布版の実機確認で、エクスプローラーから起動した Then.exe で資料 PDF と見出し別ボードのドラッグを確認する。
 

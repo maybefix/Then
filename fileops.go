@@ -214,6 +214,16 @@ func retargetPath(path, from, to string) (string, bool) {
 func (a *application) submitFileDialog() {
 	d := &a.fileDialog
 	switch d.kind {
+	case "section":
+		title := strings.TrimSpace(d.value)
+		if title == "" || strings.ContainsAny(title, "\r\n") {
+			d.err = "見出しを1行で入力してください"
+			a.bumpModals()
+			return
+		}
+		d.open = false
+		a.bumpModals()
+		a.addCorkSection(d.path, title)
 	case "extract":
 		name, err := document.TextFileName(document.WithSourceExtension(d.value, d.heading.path))
 		if err != nil {
@@ -1125,7 +1135,7 @@ func (a *application) fileDialogs() {
 	}
 	p := portalColors()
 	size := c.Size()
-	title := map[string]string{"file": createFileTitle, "folder": createFolderTitle, "materialsFolder": createMaterialsFolderTitle, "rename": renameTitle,
+	title := map[string]string{"section": "原稿の末尾にセクションを追加", "file": createFileTitle, "folder": createFolderTitle, "materialsFolder": createMaterialsFolderTitle, "rename": renameTitle,
 		"delete": deleteTitle, "stale": staleImportTitle}[d.kind]
 	if d.kind == "extract" {
 		title = "見出しを別ファイルへ切り出す"
@@ -1133,7 +1143,7 @@ func (a *application) fileDialogs() {
 	if d.kind == "transfer" {
 		title = transferDialogTitle(d.transferPaths)
 	}
-	confirm := map[string]string{"extract": "切り出す", "file": "作成", "folder": "作成", "materialsFolder": "作成", "rename": "変更", "delete": "削除", "stale": "削除", "transfer": "実行"}[d.kind]
+	confirm := map[string]string{"section": "追加", "extract": "切り出す", "file": "作成", "folder": "作成", "materialsFolder": "作成", "rename": "変更", "delete": "削除", "stale": "削除", "transfer": "実行"}[d.kind]
 	openSig := bindDialogOpen(&d.open, func() {
 		a.bumpModals()
 	})
@@ -1157,10 +1167,12 @@ func (a *application) fileDialogs() {
 			ui.Column().Style(s.Padding(14), s.Gap(12)).Children(func() {
 				errSig := bindField(&d.err)
 				switch d.kind {
-				case "file", "folder", "materialsFolder", "rename", "extract":
+				case "file", "folder", "materialsFolder", "rename", "extract", "section":
 					label := "フォルダー名"
 					placeholder := ""
 					switch {
+					case d.kind == "section":
+						label, placeholder = "見出し（H1）", "例　旅立ち"
 					case d.kind == "file":
 						label, placeholder = "テキストファイル名", "例: chapter-01"
 					case d.kind == "folder":

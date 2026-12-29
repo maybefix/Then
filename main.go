@@ -19,6 +19,10 @@ func init() {
 }
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--prepare-pdf" {
+		referencePDFPool()
+		return
+	}
 	if pluginChild() {
 		return
 	}
@@ -33,6 +37,7 @@ func main() {
 		}
 	}
 	mygo.App.WhenReady(func() {
+		go referencePDFPool() // Compile in the background before the first PDF is requested.
 		if runtime.GOOS != "windows" {
 			if err := mygo.App.Dock.SetIcon(brand.AppIconPNG()); err != nil {
 				log.Printf("app icon setup failed: %v", err)

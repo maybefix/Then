@@ -374,3 +374,27 @@ func TestCorkSectionDrag(t *testing.T) {
 		t.Fatal("file picker did not switch the board")
 	}
 }
+
+func TestCorkNewSection(t *testing.T) {
+	fx := newSessionFixture(t)
+	writePortalTree(t, fx.work, map[string]string{"海辺の記録.md": "# 朝\n船\n# 昼\n港\n# 夜\n星\n# 月\n海"})
+	h := startSessionWork(t, portalModes[0], fx)
+	h.view.Frame()
+	if _, ok := h.view.AccessNamed("ファイル・見出しパネルを閉じる"); ok {
+		h.click("ファイル・見出しパネルを閉じる")
+	}
+	h.app.openCorkboard()
+	h.view.Frame()
+	h.click("見出し別")
+	h.click("セクションを追加")
+	h.view.Frame()
+	h.view.Type("帰港")
+	h.click("追加")
+	h.settle()
+	h.view.Frame()
+	first, last := h.find("H1 朝、1行目"), h.find("H1 帰港、9行目")
+	if first.W != last.W || first.H != last.H || !strings.HasSuffix(h.app.active.editor.Text().String(), "海\n# 帰港\n") {
+		t.Fatal(first, last)
+	}
+	writeCorkboardShot(t, "sections30-new", h.view.Image())
+}

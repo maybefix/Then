@@ -563,7 +563,7 @@ func corkGrid(width float32, n int, draw func(int)) {
 		}
 		ui.Row().Key(fmt.Sprintf("corkboard-row-%d", rowStart)).Style(style.Width(style.Fill), style.Gap(16), style.Margin(0, 0, bottomMargin, 0), style.Align(style.Stretch)).Children(func() {
 			for i := rowStart; i < rowEnd; i++ {
-				draw(i)
+				ui.Row().Key(i).Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() { draw(i) })
 			}
 			for pad := rowEnd - rowStart; pad < cols; pad++ {
 				ui.Box().Key(fmt.Sprintf("corkboard-pad-%d-%d", rowStart, pad)).Style(style.Grow(1), style.Basis(0), style.MinWidth(0))
@@ -798,7 +798,11 @@ func (a *application) headingBoard(width float32, file document.ProjectEntry, fi
 						}
 					})
 				}
-				ui.Text(file.Title()).Style(style.FontWeight(600), style.FontSize(15), style.Shrink(1), style.SingleLine(true), style.Ellipsis("…"))
+				exportSmallButton("セクションを追加", a.busy || !ok, func() {
+					a.fileDialog = fileDialog{open: true, kind: "section", path: path, focus: true}
+					a.bumpModals()
+				})
+				ui.Text(file.Title()).Style(style.MinWidth(0), style.FontWeight(600), style.FontSize(15), style.Shrink(1), style.SingleLine(true), style.Ellipsis("…"))
 				ui.Text(fmt.Sprintf("見出し %d件", len(headings))).Style(style.TextColor(style.Palette.TextMuted), style.NoShrink(true))
 			})
 			if !ok {
@@ -938,4 +942,39 @@ func (a *application) showCorkHeadings(path string) {
 	a.corkboard.headingPath = path
 	a.corkboard.lastClickPath = ""
 	a.bumpScreen()
+}
+
+func (a *application) addCorkSection(path, title string) {
+	appendSection := func(tab *manuscriptTab) {
+		if tab == nil {
+			a.showToast("原稿を開けませんでした")
+			return
+		}
+		if tab.editor.Composing() {
+			a.showToast("日本語の変換を確定してから追加してください")
+			return
+		}
+		a.corkboard.open = true
+		a.showCorkHeadings(path)
+		body := tab.editor.Text().String()
+		if body != "" && !strings.HasSuffix(body, "\n") {
+			body += "\n"
+		}
+		next := body + "# " + title + "\n"
+		headings := notation.Headings(next)
+		if len(headings) == 0 || headings[len(headings)-1].Line != strings.Count(body, "\n") {
+			a.showToast("原稿末尾のコメントやコードブロックを閉じてください")
+			return
+		}
+		tab.editor.ReplaceSearchBody(next)
+		a.updateTreeTab(tab)
+		a.noteRecovery(tab)
+		a.scrollState("sections:"+path).ScrollTo(0, math.MaxFloat32)
+		a.bumpScreen()
+	}
+	if tab := a.openTabForPath(path); tab != nil {
+		appendSection(tab)
+		return
+	}
+	a.openPath(path, appendSection)
 }

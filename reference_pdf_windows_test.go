@@ -8,6 +8,9 @@ import (
 	"path/filepath"
 	"syscall"
 	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // A regular go test inherits stdout, masking WASI startup failures in Then.exe.
@@ -84,7 +87,12 @@ func TestReferencePDFLocal(t *testing.T) {
 	}
 	h := startSessionWork(t, portalModes[0], newSessionFixture(t))
 	a := h.app
+	start := time.Now()
 	a.openTreeReference(path)
+	t.Log("first bitmap", time.Since(start))
+	h.view.Frame()
+	h.view.Frame()
+	writeCorkboardShot(t, "pdf30-guide-fixed", h.view.Image())
 	r := a.references[len(a.references)-1]
 	if r.failed || r.image == nil {
 		t.Fatal(r.loadError)
@@ -95,5 +103,68 @@ func TestReferencePDFLocal(t *testing.T) {
 		if r.failed || r.image == nil || r.page != page {
 			t.Fatalf("page %d: %s", page+1, r.loadError)
 		}
+	}
+}
+
+func TestPDFContinuousScroll(t *testing.T) {
+	h := startSessionWork(t, portalModes[0], newSessionFixture(t))
+	path := filepath.Join(t.TempDir(), "連続.pdf")
+	if err := os.WriteFile(path, []byte(writingTreeMultiPagePDF(20)), 0600); err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	h.app.openTreeReference(path)
+	t.Log("first bitmap", time.Since(start))
+	r := h.app.references[len(h.app.references)-1]
+	h.view.Frame()
+	h.view.Frame()
+	box := h.find("PDF の 1 ページ目")
+	next := r.pdf.cache[1]
+	if next == nil {
+		t.Fatal("no prefetch")
+	}
+	for range 4 {
+		h.view.Scroll(ui.Point{X: box.X + 90, Y: box.Y + 60}, 0, 90)
+		h.view.Frame()
+	}
+	h.view.Frame()
+	if r.page != 1 || r.image != next {
+		t.Fatalf("page=%d scroll=%v box=%v", r.page, r.pdf.scroll.Y(), box)
+	}
+	// The blue rectangle starts at 10% of the page. A recycled PDFium buffer
+	// can displace pixels after rendering adjacent pages.
+	second := h.find("PDF の 2 ページ目")
+	shot := h.view.Image()
+	red, _, blue, _ := shot.At(int(second.X+second.W*.14), int(second.Y+second.H*.5)).RGBA()
+	if blue <= red {
+		t.Fatal("prefetch damaged page pixels", red, blue)
+	}
+	writeCorkboardShot(t, "pdf30-scroll-fixed", shot)
+	h.click("次")
+	h.view.Frame()
+	if r.page != 2 {
+		t.Fatal(r.page)
+	}
+	h.click("拡大")
+	h.view.Frame()
+	if r.page != 2 || r.zoom != 1.25 {
+		t.Fatal(r.page, r.zoom)
+	}
+	for range 4 {
+		h.view.Frame()
+	}
+	for range 8 {
+		if r.page == 19 {
+			break
+		}
+		h.view.Scroll(ui.Point{X: box.X + 90, Y: box.Y + 60}, 0, 4000)
+		h.view.Frame()
+
+	}
+	for range 3 {
+		h.view.Frame()
+	}
+	if r.page != 19 || r.pdf.cache[19] == nil || len(r.pdf.cache) > 6 {
+		t.Fatal("last page/cache", r.page, len(r.pdf.cache), r.pdf.scroll.Y(), r.pdf.scroll.MaxY())
 	}
 }

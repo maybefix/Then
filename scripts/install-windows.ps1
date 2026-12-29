@@ -190,6 +190,14 @@ if (Test-Path -LiteralPath $previousExe -PathType Leaf) {
 }
 
 $actionLabel = if ($isUpdate) { "更新" } else { "インストール" }
+# Prepare the local PDFium compilation cache before the first launch.
+try {
+    Write-Host "PDF の表示を準備しています。"
+    Start-Process -FilePath $targetExe -ArgumentList "--prepare-pdf" -WindowStyle Hidden -Wait
+} catch {
+    Write-Warning "PDF の表示は次回起動時に準備します。"
+}
+
 Write-Host "Then $Version の${actionLabel}が完了しました。"
 Write-Host "  配置先: $targetExe"
 Write-Host "  SHA-256: $hash"
