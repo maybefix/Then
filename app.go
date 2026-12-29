@@ -350,6 +350,7 @@ type centerStageKey struct {
 	mode            uint8 // 0=none, 1=corkboard, 2=continuous, 3=canvas, 4=document, 5=scopeHome
 	tab             *manuscriptTab
 	beside          *manuscriptTab
+	sectionEdit     *corkSectionEditor
 	sameFileSplit   bool
 	activeRight     bool
 	floatingCard    bool
@@ -497,6 +498,7 @@ func (a *application) centerStageKey() centerStageKey {
 		mode:            mode,
 		tab:             tab,
 		beside:          beside,
+		sectionEdit:     a.corkboard.sectionEdit,
 		sameFileSplit:   sameFile,
 		activeRight:     activeRight,
 		floatingCard:    colors.floatingCard && !a.focusMode,
@@ -766,11 +768,15 @@ func (a *application) view() {
 							}
 							switch ck.mode {
 							case 1:
-								ui.Dynamic(func() {
-									_ = a.ui.screen.Get()
-									_, _, _, cw := a.currentStageSize()
-									a.corkboardView(cw)
-								})
+								if ck.sectionEdit != nil {
+									a.corkSectionEditView(ck.sectionEdit)
+								} else {
+									ui.Dynamic(func() {
+										_ = a.ui.screen.Get()
+										_, _, _, cw := a.currentStageSize()
+										a.corkboardView(cw)
+									})
+								}
 							case 2:
 								_, _, _, width := a.peekStageSize()
 								a.continuousView(width)
@@ -1669,6 +1675,8 @@ func (a *application) screenModeLabel() string {
 		return "本文"
 	case a.continuous.open:
 		return "連続編集"
+	case a.corkboard.open && a.corkboard.headingPath != "":
+		return "セクションボード"
 	case a.corkboard.open:
 		return "コルクボード"
 	case a.home.canvas:
@@ -1697,6 +1705,7 @@ func (a *application) screenModeIcon() string {
 
 func (a *application) switchToWriteMode() {
 	a.commitCorkboardEdit()
+	a.closeSectionEdit()
 	a.closeContinuousMode()
 	a.checkpoints.studio = nil
 	a.closeExportStudio()
@@ -1712,6 +1721,7 @@ func (a *application) switchToContinuousMode() {
 		return
 	}
 	a.commitCorkboardEdit()
+	a.closeSectionEdit()
 	a.checkpoints.studio = nil
 	a.closeExportStudio()
 	a.closePluginScreen()
@@ -1724,6 +1734,7 @@ func (a *application) switchToCorkboardMode() {
 	if a.project == nil {
 		return
 	}
+	a.closeSectionEdit()
 	a.closeContinuousMode()
 	a.checkpoints.studio = nil
 	a.closeExportStudio()
@@ -1737,6 +1748,7 @@ func (a *application) switchToCanvasMode() {
 		return
 	}
 	a.commitCorkboardEdit()
+	a.closeSectionEdit()
 	a.closeContinuousMode()
 	a.checkpoints.studio = nil
 	a.closeExportStudio()
@@ -1747,6 +1759,7 @@ func (a *application) switchToCanvasMode() {
 
 func (a *application) switchToExportMode() {
 	a.commitCorkboardEdit()
+	a.closeSectionEdit()
 	a.closeContinuousMode()
 	a.checkpoints.studio = nil
 	a.closePluginScreen()
@@ -1760,6 +1773,7 @@ func (a *application) switchToCheckpointMode() {
 		return
 	}
 	a.commitCorkboardEdit()
+	a.closeSectionEdit()
 	a.closeContinuousMode()
 	a.closeExportStudio()
 	a.closePluginScreen()
@@ -1770,6 +1784,7 @@ func (a *application) switchToCheckpointMode() {
 
 func (a *application) switchToPluginScreenMode(screenKey string) {
 	a.commitCorkboardEdit()
+	a.closeSectionEdit()
 	a.closeContinuousMode()
 	a.checkpoints.studio = nil
 	a.closeExportStudio()
@@ -1784,13 +1799,16 @@ func (a *application) modeMenu(m *ui.Menu) {
 	m.Item("本文").Radio(isWrite).OnClick(a.switchToWriteMode)
 	if a.project != nil {
 		m.Item("連続編集").Radio(a.continuous.open).OnClick(a.switchToContinuousMode)
-		m.Item("コルクボード").Radio(a.corkboard.open).OnClick(a.switchToCorkboardMode)
+		m.Item("コルクボード").Radio(a.corkboard.open && a.corkboard.headingPath == "").OnClick(func() {
+			a.corkboard.headingPath = ""
+			a.switchToCorkboardMode()
+		})
 		if a.active != nil {
 			path := a.active.file.Path
 			folder := a.manuscriptFolderOf(filepath.Dir(path))
 			for _, file := range a.corkboardFiles(folder) {
 				if samePath(file.Path, path) {
-					m.Item("この原稿の見出し別ボード").OnClick(func() {
+					m.Item("セクションボード").Radio(a.corkboard.open && a.corkboard.headingPath != "").OnClick(func() {
 						a.switchToCorkboardMode()
 						a.corkboard.folder = folder
 						a.showCorkHeadings(path)

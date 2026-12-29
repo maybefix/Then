@@ -93,7 +93,9 @@ func (a *application) writingEditorInstance(tab *manuscriptTab, ed *editor.Edito
 					_ = a.ui.app.Get()
 					return a.busy
 				})
-				a.adjacentLinksOverlay(tab, ed)
+				if a.corkboard.sectionEdit == nil || ed != a.corkboard.sectionEdit.editor {
+					a.adjacentLinksOverlay(tab, ed)
+				}
 			})
 			ui.Show(func() bool { _ = a.ui.app.Get(); return tab.settings.paged && tab.settings.paperMode }, func() { a.paperToolbar(ed) })
 		})

@@ -211,6 +211,7 @@ func (a *application) applyAllEditorSettings() {
 			a.applyTextPanelSettings(r)
 		}
 	}
+	a.applySectionEditorSettings()
 }
 
 // scheduleWake runs autosaves/toasts/background timers on the UI thread after d.

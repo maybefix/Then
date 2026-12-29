@@ -308,21 +308,51 @@ func TestCorkboardSections(t *testing.T) {
 	if _, ok := h.view.AccessNamed("ファイル・見出しパネルを閉じる"); ok {
 		h.click("ファイル・見出しパネルを閉じる")
 	}
-	h.app.openCorkboard()
+	// Mode menu uses the concise "セクションボード" label.
+	h.click("画面モード：本文")
+	item, ok := h.view.AccessByRole(ui.RoleMenuItemRadio, "セクションボード")
+	if !ok {
+		t.Fatal("セクションボード mode menu item missing")
+	}
+	if _, old := h.view.AccessByRole(ui.RoleMenuItem, "この原稿の見出し別ボード"); old {
+		t.Fatal("legacy verbose mode label should be removed")
+	}
+	h.view.ClickAt(ui.Point{X: item.Bounds.X + item.Bounds.W/2, Y: item.Bounds.Y + item.Bounds.H/2})
 	h.view.Frame()
-	h.click("見出し別")
 	h.view.Frame()
-	writeCorkboardShot(t, "sections29", h.view.Image())
-	h.click("ファイル別")
+	if _, ok := h.view.Find("画面モード：セクションボード"); !ok {
+		t.Fatal("topbar mode label did not switch to セクションボード")
+	}
+	writeCorkboardShot(t, "sections30-cards", h.view.Image())
+	h.click("ファイル")
 	if h.app.corkboard.headingPath != "" {
 		t.Fatal("back")
 	}
-	h.click("見出し別")
+	h.click("セクション")
 	h.view.Frame()
-	h.click("H1 星の海、5行目")
+	// Open full document at the second "# 星の海" heading (line 5) via the card's "全文" button.
+	secondCard, ok := h.view.AccessByRole(ui.RoleGroup, "H1 星の海、5行目")
+	if !ok {
+		t.Fatal("second heading card missing")
+	}
+	var fullBtn ui.Point
+	foundFull := false
+	for _, el := range h.view.AccessAll() {
+		if el.Role == ui.RoleButton && el.Name == "全文" &&
+			el.Bounds.X >= secondCard.Bounds.X && el.Bounds.X+el.Bounds.W <= secondCard.Bounds.X+secondCard.Bounds.W+2 &&
+			el.Bounds.Y >= secondCard.Bounds.Y && el.Bounds.Y+el.Bounds.H <= secondCard.Bounds.Y+secondCard.Bounds.H+2 {
+			fullBtn = ui.Point{X: el.Bounds.X + el.Bounds.W/2, Y: el.Bounds.Y + el.Bounds.H/2}
+			foundFull = true
+			break
+		}
+	}
+	if !foundFull {
+		t.Fatal("全文 button missing on second heading card")
+	}
+	h.view.ClickAt(fullBtn)
 	h.settle()
 	if h.app.corkboard.open || h.app.active.editor.CaretLine() != 4 {
-		t.Fatal("jump failed")
+		t.Fatalf("jump failed: open=%v line=%d", h.app.corkboard.open, h.app.active.editor.CaretLine())
 	}
 }
 
@@ -342,15 +372,22 @@ func TestCorkSectionDrag(t *testing.T) {
 		t.Fatalf("card sizes: %v %v", short.Bounds, long.Bounds)
 	}
 	writeCorkboardShot(t, "cards29-equal", h.view.Image())
-	h.click("見出し別")
+	h.click("セクション")
 	h.view.Frame()
-	first, ok := h.view.AccessByRole(ui.RoleButton, "H1 朝、1行目")
-	last, ok2 := h.view.AccessByRole(ui.RoleButton, "H1 夜、5行目")
+	// Set synopses before reordering to verify they follow the moved headings.
+	h.app.saveSectionSynopsis(fx.first, sectionSynopsisKey{level: 1, title: "朝", occurrence: 0}, 0, "朝に出航する。")
+	h.app.saveSectionSynopsis(fx.first, sectionSynopsisKey{level: 1, title: "夜", occurrence: 0}, 4, "夜空の星を見る。")
+	h.view.Frame()
+	first, ok := h.view.AccessByRole(ui.RoleGroup, "H1 朝、1行目")
+	last, ok2 := h.view.AccessByRole(ui.RoleGroup, "H1 夜、5行目")
 	if !ok || !ok2 {
 		t.Fatal("missing sections")
 	}
-	x0, y0 := first.Bounds.X+50, first.Bounds.Y+40
-	x1, y1 := last.Bounds.X+last.Bounds.W-18, last.Bounds.Y+40
+	if first.Bounds.H != last.Bounds.H || first.Bounds.W != last.Bounds.W {
+		t.Fatalf("section card sizes differ: %v vs %v", first.Bounds, last.Bounds)
+	}
+	x0, y0 := first.Bounds.X+50, first.Bounds.Y+16
+	x1, y1 := last.Bounds.X+last.Bounds.W-18, last.Bounds.Y+16
 	h.view.Press(ui.Point{X: x0, Y: y0}, 0)
 	for i := 1; i <= 10; i++ {
 		h.view.MoveTo(ui.Point{X: x0 + (x1-x0)*float32(i)/10, Y: y0 + (y1-y0)*float32(i)/10})
@@ -366,11 +403,17 @@ func TestCorkSectionDrag(t *testing.T) {
 	if err != nil || string(b) != want || h.app.active.editor.Text().String() != want || !h.app.corkboard.open {
 		t.Fatalf("move %q %v %s", b, err, h.app.status)
 	}
+	if got := h.app.sectionSynopsisOf(fx.first, sectionSynopsisKey{level: 1, title: "朝", occurrence: 0}); got != "朝に出航する。" {
+		t.Fatalf("synopsis did not follow moved heading: %q", got)
+	}
+	if got := h.app.sectionSynopsisOf(fx.first, sectionSynopsisKey{level: 1, title: "夜", occurrence: 0}); got != "夜空の星を見る。" {
+		t.Fatalf("night synopsis lost after reorder: %q", got)
+	}
 	writeCorkboardShot(t, "sections29-moved", h.view.Image())
 	h.click("原稿を切り替え")
 	h.click("月.md")
 	h.view.Frame()
-	if _, ok := h.view.AccessByRole(ui.RoleButton, "H1 月、1行目"); !ok {
+	if _, ok := h.view.AccessByRole(ui.RoleGroup, "H1 月、1行目"); !ok {
 		t.Fatal("file picker did not switch the board")
 	}
 }
@@ -385,7 +428,7 @@ func TestCorkNewSection(t *testing.T) {
 	}
 	h.app.openCorkboard()
 	h.view.Frame()
-	h.click("見出し別")
+	h.click("セクション")
 	h.click("セクションを追加")
 	h.view.Frame()
 	h.view.Type("帰港")
@@ -395,9 +438,10 @@ func TestCorkNewSection(t *testing.T) {
 	h.click("追加")
 	h.settle()
 	h.view.Frame()
-	first, last := h.find("H1 朝、1行目"), h.find("H3 帰港、9行目")
-	if first.W != last.W || first.H != last.H || !strings.HasSuffix(h.app.active.editor.Text().String(), "海\n### 帰港\n") {
-		t.Fatal(first, last)
+	first, ok1 := h.view.AccessByRole(ui.RoleGroup, "H1 朝、1行目")
+	last, ok2 := h.view.AccessByRole(ui.RoleGroup, "H3 帰港、9行目")
+	if !ok1 || !ok2 || first.Bounds.W != last.Bounds.W || first.Bounds.H != last.Bounds.H || !strings.HasSuffix(h.app.active.editor.Text().String(), "海\n### 帰港\n") {
+		t.Fatal(ok1, ok2, first.Bounds, last.Bounds)
 	}
 	writeCorkboardShot(t, "level29-result", h.view.Image())
 	h.click("セクションを追加")
@@ -408,5 +452,167 @@ func TestCorkNewSection(t *testing.T) {
 	h.click("H6")
 	h.click("追加")
 	h.settle()
-	h.find("H6 終章、10行目")
+	if _, ok := h.view.AccessByRole(ui.RoleGroup, "H6 終章、10行目"); !ok {
+		t.Fatal("H6 heading card missing")
+	}
+}
+
+func TestCorkSectionSynopsisAndFocusEdit(t *testing.T) {
+	fx := newSessionFixture(t)
+	initial := "# 朝の港\n潮風が吹いていた。\n船影が近づく。\n## 灯台の下\n白い石段を登る。\n# 夜明け前\n静かな波音。\n"
+	writePortalTree(t, fx.work, map[string]string{"海辺の記録.md": initial})
+	h := startSessionWork(t, portalModes[0], fx)
+	h.view.Frame()
+	if _, ok := h.view.AccessNamed("ファイル・見出しパネルを閉じる"); ok {
+		h.click("ファイル・見出しパネルを閉じる")
+	}
+	h.app.openCorkboard()
+	h.view.Frame()
+	h.click("セクション")
+	h.view.Frame()
+
+	// 1. Inline edit synopsis on the first section card and verify it is stored in .then/section-synopses.json, not in the manuscript.
+	card1, ok := h.view.AccessByRole(ui.RoleGroup, "H1 朝の港、1行目")
+	if !ok {
+		t.Fatal("section card 1 missing")
+	}
+	h.view.ClickAt(ui.Point{X: card1.Bounds.X + card1.Bounds.W/2, Y: card1.Bounds.Y + 72})
+	h.view.Frame()
+	if h.app.corkboard.sectionSynEdit == nil {
+		t.Fatal("clicking synopsis area did not enter section synopsis edit")
+	}
+	h.app.corkboard.sectionSynDraft = "主人公が旧友と港で再会する導入シーン。"
+	h.view.Frame()
+	h.view.Key(0, ui.KeyEnter)
+	h.view.Frame()
+	if h.app.corkboard.sectionSynEdit != nil {
+		t.Fatal("Enter did not finish section synopsis edit")
+	}
+	synJSON, err := os.ReadFile(filepath.Join(fx.work, ".then", "section-synopses.json"))
+	if err != nil {
+		t.Fatalf("section-synopses.json missing: %v", err)
+	}
+	if !strings.Contains(string(synJSON), "主人公が旧友と港で再会する導入シーン。") {
+		t.Fatalf("synopsis not saved to .then/section-synopses.json: %s", synJSON)
+	}
+	if gotDoc := h.app.active.editor.Text().String(); gotDoc != initial {
+		t.Fatalf("manuscript markdown must stay clean, got %q", gotDoc)
+	}
+
+	// 2. Escape cancels section synopsis edit without saving.
+	card2, ok := h.view.AccessByRole(ui.RoleGroup, "H2 灯台の下、4行目")
+	if !ok {
+		t.Fatal("section card 2 missing")
+	}
+	h.view.ClickAt(ui.Point{X: card2.Bounds.X + card2.Bounds.W/2, Y: card2.Bounds.Y + 72})
+	h.view.Frame()
+	h.app.corkboard.sectionSynDraft = "保存されない概要"
+	h.view.Key(0, ui.KeyEscape)
+	h.view.Frame()
+	if got := h.app.sectionSynopsisOf(fx.first, sectionSynopsisKey{level: 2, title: "灯台の下", occurrence: 0}); got != "" {
+		t.Fatalf("Escape should cancel synopsis edit, got %q", got)
+	}
+	writeCorkboardShot(t, "sections30-synopses", h.view.Image())
+
+	// 3. Double-click card 2 header to open focused section editor.
+	head2, ok := h.view.AccessByRole(ui.RoleButton, "H2 灯台の下、4行目")
+	if !ok {
+		t.Fatal("section card 2 header missing")
+	}
+	h.view.Advance(time.Second)
+	h.view.ClickAt(ui.Point{X: head2.Bounds.X + head2.Bounds.W/2, Y: head2.Bounds.Y + head2.Bounds.H/2})
+	h.view.ClickAt(ui.Point{X: head2.Bounds.X + head2.Bounds.W/2, Y: head2.Bounds.Y + head2.Bounds.H/2})
+	h.view.Frame()
+	h.view.Frame()
+	se := h.app.corkboard.sectionEdit
+	if se == nil {
+		t.Fatal("double-clicking section card header did not open focused section editor")
+	}
+	if got := se.editor.Text().String(); got != "白い石段を登る。" {
+		t.Fatalf("focused section editor body mismatch: %q", got)
+	}
+
+	// 4. Edit synopsis from the top synopsis bar while in focused section editor.
+	h.click("セクション概要")
+	h.view.Frame()
+	se.synDraft = "灯台守から古い鍵を託される。"
+	h.view.Frame()
+	h.view.Key(0, ui.KeyEnter)
+	h.view.Frame()
+	if got := h.app.sectionSynopsisOf(fx.first, sectionSynopsisKey{level: 2, title: "灯台の下", occurrence: 0}); got != "灯台守から古い鍵を託される。" {
+		t.Fatalf("synopsis bar did not save synopsis: %q", got)
+	}
+	writeCorkboardShot(t, "section30-focus-edit", h.view.Image())
+
+	// 5. Edit prose inside the focused section editor and verify only that section changes in the manuscript.
+	se.editor.ReplaceSearchBody("白い石段を一段ずつ登り切った。\n風が頬を打つ。")
+	h.app.syncSectionEditToTab(se, true)
+	h.view.Frame()
+	wantBody := "# 朝の港\n潮風が吹いていた。\n船影が近づく。\n## 灯台の下\n白い石段を一段ずつ登り切った。\n風が頬を打つ。\n# 夜明け前\n静かな波音。\n"
+	if got := h.app.active.editor.Text().String(); got != wantBody {
+		t.Fatalf("section edit did not sync cleanly to manuscript:\n got: %q\nwant: %q", got, wantBody)
+	}
+
+	// 6. Rename the heading title from the focused header bar and verify synopsis follows the new title.
+	h.click("見出しタイトル：灯台の下")
+	h.view.Frame()
+	se.titleDraft = "白い灯台"
+	h.view.Frame()
+	h.view.Key(0, ui.KeyEnter)
+	h.view.Frame()
+	if se.title != "白い灯台" {
+		t.Fatalf("heading title not updated: %q", se.title)
+	}
+	if got := h.app.sectionSynopsisOf(fx.first, sectionSynopsisKey{level: 2, title: "白い灯台", occurrence: 0}); got != "灯台守から古い鍵を託される。" {
+		t.Fatalf("synopsis did not migrate to renamed heading: %q", got)
+	}
+	if !strings.Contains(h.app.active.editor.Text().String(), "## 白い灯台\n白い石段を一段ずつ登り切った。") {
+		t.Fatalf("manuscript heading line not updated: %q", h.app.active.editor.Text().String())
+	}
+
+	// 7. Navigate to next section and back to previous section.
+	h.click("次 ›")
+	h.view.Frame()
+	if h.app.corkboard.sectionEdit == nil || h.app.corkboard.sectionEdit.title != "夜明け前" {
+		t.Fatalf("next section navigation failed: %+v", h.app.corkboard.sectionEdit)
+	}
+	if got := h.app.corkboard.sectionEdit.editor.Text().String(); got != "静かな波音。" {
+		t.Fatalf("next section body mismatch: %q", got)
+	}
+	h.click("‹ 前")
+	h.view.Frame()
+	if h.app.corkboard.sectionEdit == nil || h.app.corkboard.sectionEdit.title != "白い灯台" {
+		t.Fatalf("previous section navigation failed: %+v", h.app.corkboard.sectionEdit)
+	}
+
+	// 8. Return to the section board and verify updated card state.
+	h.click("← ボードへ戻る")
+	h.view.Frame()
+	h.view.Frame()
+	if h.app.corkboard.sectionEdit != nil || !h.app.corkboard.open || h.app.corkboard.headingPath == "" {
+		t.Fatalf("returning to section board failed: open=%v heading=%q edit=%v", h.app.corkboard.open, h.app.corkboard.headingPath, h.app.corkboard.sectionEdit)
+	}
+	if _, ok := h.view.AccessByRole(ui.RoleGroup, "H2 白い灯台、4行目"); !ok {
+		t.Fatal("renamed section card missing after returning to board")
+	}
+	writeCorkboardShot(t, "sections30-after-edit", h.view.Image())
+}
+
+func TestSectionBodyReplaceEdges(t *testing.T) {
+	// Empty middle section -> add lines -> delete back to empty.
+	full := "# A\n# B\n末尾"
+	next, end := replaceSectionBodyInDocument(full, 1, 1, "一段落目\n二段落目")
+	if next != "# A\n一段落目\n二段落目\n# B\n末尾" || end != 3 {
+		t.Fatalf("insert into empty section: %q end=%d", next, end)
+	}
+	restored, end2 := replaceSectionBodyInDocument(next, 1, end, "")
+	if restored != full || end2 != 1 {
+		t.Fatalf("clear back to empty section: %q end=%d", restored, end2)
+	}
+	// Preserve trailing newline when replacing last section.
+	withNL := "# A\n前\n# B\n旧\n"
+	updated, end3 := replaceSectionBodyInDocument(withNL, 3, 4, "新1\n新2")
+	if updated != "# A\n前\n# B\n新1\n新2\n" || end3 != 5 {
+		t.Fatalf("trailing newline not preserved: %q end=%d", updated, end3)
+	}
 }

@@ -29,6 +29,8 @@ func (a *application) selectTab(tab *manuscriptTab) {
 	a.active, a.revealTab, a.status = tab, tab, ""
 	a.breadcrumb.open = false
 	a.home.canvas = false
+	a.commitCorkboardEdit()
+	a.closeSectionEdit()
 	a.corkboard.open = false
 	a.closeContinuousMode()
 	a.closePluginScreen()
@@ -81,6 +83,10 @@ func (a *application) finishFileAction() {
 }
 
 func (a *application) focusManuscript() {
+	if a.corkboard.open && a.corkboard.sectionEdit != nil && a.corkboard.sectionEdit.editor != nil {
+		a.corkboard.sectionEdit.editor.Focus()
+		return
+	}
 	if a.continuous.open && a.continuous.view != nil {
 		a.continuous.view.Focus()
 		return
@@ -300,6 +306,7 @@ func (a *application) readTab(path string, open []document.File, afterOpen func(
 }
 
 func (a *application) save(saveAs bool) {
+	a.flushSectionEdit(true)
 	tab := a.currentEditingTab()
 	if a.busy || tab == nil {
 		return

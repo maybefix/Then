@@ -133,6 +133,9 @@ func (a *application) navigationDisabled() bool {
 }
 
 func (a *application) activeComposing() bool {
+	if a.corkboard.open && a.corkboard.sectionEdit != nil && a.corkboard.sectionEdit.editor != nil && a.corkboard.sectionEdit.editor.Composing() {
+		return true
+	}
 	tab := a.currentEditingTab()
 	return tab != nil && tab.editor.Composing()
 }

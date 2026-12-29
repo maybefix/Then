@@ -45,6 +45,9 @@ type continuousQuickFindState struct {
 // currentEditingTab returns the active section's tab when in continuous mode,
 // or the active document tab otherwise.
 func (a *application) currentEditingTab() *manuscriptTab {
+	if a.corkboard.open && a.corkboard.sectionEdit != nil && a.corkboard.sectionEdit.tab != nil {
+		return a.corkboard.sectionEdit.tab
+	}
 	if a.continuous.open {
 		if sec := a.continuousActiveSection(); sec != nil {
 			return sec.tab

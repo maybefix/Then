@@ -25,18 +25,24 @@ import (
 const corkboardDoubleClick = 450 * time.Millisecond
 
 type corkboardState struct {
-	headingPath   string
-	open          bool
-	folder        string
-	selected      string
-	editing       string
-	draft         string
-	focusEdit     bool
-	editFocused   bool
-	editBase      *corkboardDiskSource
-	sources       map[string]*corkboardDiskSource
-	lastClickPath string
-	lastClickAt   time.Time
+	headingPath     string
+	open            bool
+	folder          string
+	selected        string
+	editing         string
+	draft           string
+	focusEdit       bool
+	editFocused     bool
+	editBase        *corkboardDiskSource
+	sources         map[string]*corkboardDiskSource
+	lastClickPath   string
+	lastClickAt     time.Time
+	sectionSynopses sectionSynopsisCache
+	selectedSection *corkSectionEditTarget
+	sectionSynEdit  *corkSectionEditTarget
+	sectionSynDraft string
+	sectionSynFocus bool
+	sectionEdit     *corkSectionEditor
 }
 
 type corkboardDiskSource struct {
@@ -112,6 +118,8 @@ func (a *application) openCorkboard() {
 			a.corkboard.headingPath = a.active.file.Path
 		}
 	}
+	a.closeSectionEdit()
+	a.commitSectionSynopsisEdit()
 	a.corkboard.folder = folder
 	a.corkboard.selected = ""
 	a.corkboard.editing = ""
@@ -119,6 +127,7 @@ func (a *application) openCorkboard() {
 	a.corkboard.focusEdit = false
 	a.corkboard.editFocused = false
 	a.corkboard.editBase = nil
+	a.corkboard.selectedSection = nil
 	a.corkboard.lastClickPath = ""
 	a.corkboard.lastClickAt = time.Time{}
 	a.bumpApp()
@@ -213,10 +222,12 @@ func (a *application) handleCorkboardFolderClick(path string) bool {
 		return false
 	}
 	a.commitCorkboardEdit()
+	a.closeSectionEdit()
 	a.focusedFolder = folder
 	a.corkboard.headingPath = ""
 	a.corkboard.folder = folder
 	a.corkboard.selected = ""
+	a.corkboard.selectedSection = nil
 	a.corkboard.lastClickPath = ""
 	a.corkboard.lastClickAt = time.Time{}
 	if a.collapsedFolders[folder] {
@@ -229,6 +240,7 @@ func (a *application) handleCorkboardFolderClick(path string) bool {
 
 func (a *application) openFromCorkboard(path string) {
 	a.commitCorkboardEdit()
+	a.closeSectionEdit()
 	a.corkboard.open = false
 	a.bumpApp()
 	a.openPath(path, func(tab *manuscriptTab) {
@@ -338,6 +350,8 @@ func (a *application) cancelCorkboardEdit() {
 }
 
 func (a *application) commitCorkboardEdit() {
+	a.commitSectionSynopsisEdit()
+	a.flushSectionEdit(true)
 	cb := &a.corkboard
 	if cb.editing == "" {
 		return
@@ -758,9 +772,9 @@ func (a *application) corkboardCardView(
 			footLabel = formatCount(chars) + "字"
 		}
 		ui.Row().Style(style.Width(style.Fill), style.Padding(2, 6)).Children(func() {
-			exportSmallButton("見出しを開く", disabled || editing, func() {
+			exportSmallButton("セクション", disabled || editing, func() {
 				a.showCorkHeadings(file.Path)
-			}).Tooltip(name + " の見出しを表示")
+			}).Tooltip(name + " のセクションボードを開く")
 			foot := ui.ButtonBase().Key("card foot:"+file.Path).Role(ui.RoleNone).
 				Style(style.Grow(1), style.MinHeight(26), style.Padding(5, 6), style.Align(style.Center), style.Justify(style.End)).
 				Disabled(disabled)
@@ -785,8 +799,10 @@ func (a *application) headingBoard(width float32, file document.ProjectEntry, fi
 		body, ok = src.body, src.ok
 	}
 	headings := notation.Headings(body)
-	lines := strings.Split(body, "\n")
-	ui.ScrollView().Key("sections:"+path).Role(ui.RoleMain).Label("コルクボード").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill), style.Background(style.Palette.Background)).ScrollbarAxes(false, true).TrackScroll(a.scrollState("sections:" + path)).Children(func() {
+	occs := sectionOccurrences(headings)
+	lines, _ := headingLines(body)
+	colors := panelTheme()
+	ui.ScrollView().Key("sections:"+path).Role(ui.RoleMain).Label("セクションボード").Style(style.Grow(1), style.MinHeight(0), style.Width(style.Fill), style.Background(style.Palette.Background)).ScrollbarAxes(false, true).TrackScroll(a.scrollState("sections:" + path)).Children(func() {
 		ui.Column().Style(style.Width(style.Fill), style.Padding(18, 24, 28, 24)).Children(func() {
 			ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(12), style.Margin(0, 0, 16, 0)).Children(func() {
 				a.corkModeButtons(path)
@@ -807,61 +823,19 @@ func (a *application) headingBoard(width float32, file document.ProjectEntry, fi
 					a.bumpModals()
 				})
 				ui.Text(file.Title()).Style(style.MinWidth(0), style.FontWeight(600), style.FontSize(15), style.Shrink(1), style.SingleLine(true), style.Ellipsis("…"))
-				ui.Text(fmt.Sprintf("見出し %d件", len(headings))).Style(style.TextColor(style.Palette.TextMuted), style.NoShrink(true))
+				ui.Text(fmt.Sprintf("%d セクション", len(headings))).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.NoShrink(true), style.SingleLine(true))
 			})
 			if !ok {
 				ui.Text("原稿を読み込めませんでした")
 				return
 			}
 			if len(headings) == 0 {
-				ui.Text("本文に「# 見出し」のように入力すると、ここにカードが並びます。")
+				ui.Text("本文に「# 見出し」のように入力すると、ここにセクションカードが並びます。")
 				return
 			}
 			corkGrid(width, len(headings), func(i int) {
-				h := headings[i]
-				end := len(lines)
-				if i+1 < len(headings) {
-					end = headings[i+1].Line
-				}
-				preview := strings.TrimSpace(strings.Join(lines[h.Line+1:end], " "))
-				if len(preview) > 180 {
-					preview = fmt.Sprintf("%.180s", preview)
-				}
-				label := fmt.Sprintf("H%d %s、%d行目", h.Level, h.Title, h.Line+1)
-				card := ui.ButtonBase().Key(fmt.Sprintf("section:%d", h.Line)).Role(ui.RoleButton).Label(label).Tooltip(label).Disabled(a.busy).
-					Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Height(176), style.Padding(12), style.Background(style.Palette.Surface), style.BorderColor(style.Palette.Border), style.BorderWidth(1), style.Radius(6))
-				loc := headingLocation{path, outlineHeadingKey{h.Line, h.Level, h.Title}}
-				if !a.busy {
-					card.Drag(corkSectionDrag{loc}).Style(style.Cursor(style.CursorGrab))
-					corkDrop(card, func(d corkSectionDrag) bool { return d.loc.path == path && d.loc != loc }, func(d corkSectionDrag, pos string) {
-						a.moveTreeHeadings(headingDrag{d.loc}, loc, pos == "after")
-					})
-				}
-				card.OnClick(func() {
-					a.openPath(path, func(tab *manuscriptTab) {
-						if tab == nil {
-							return
-						}
-						line, found := treeHeadingLine(tab.editor.Text().String(), h)
-						if !found {
-							a.showToast("見出しが変更されました")
-							a.bumpScreen()
-							return
-						}
-						a.corkboard.open = false
-						tab.editor.JumpToLine(line)
-						tab.editor.Focus()
-						a.bumpApp()
-					})
-				}).Children(func() {
-					ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Gap(8)).Children(func() {
-						ui.Text(fmt.Sprintf("H%d   ·   %d行目   ·   %s字", h.Level, h.Line+1, formatCount(h.SectionCount))).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
-						ui.Text(h.Title).Style(style.FontSize(14), style.FontWeight(600), style.SingleLine(true), style.Ellipsis("…"), style.Width(style.Fill))
-						ui.Box().Style(style.Width(style.Fill), style.Grow(1), style.MinHeight(0), style.Overflow(style.Clip)).Children(func() {
-							ui.Text(preview).Style(style.MaxLines(4), style.Ellipsis("…"), style.Width(style.Fill), style.FontSize(12.5), style.LineHeight(1.6), style.TextColor(style.Palette.TextMuted))
-						})
-					})
-				})
+				start, end := sectionBodyBounds(lines, headings, i)
+				a.corkSectionCardView(path, headings[i], occs[i], lines, start, end, a.busy, colors)
 			})
 		})
 	})
@@ -916,8 +890,8 @@ type corkSectionDrag struct{ loc headingLocation }
 func (a *application) corkModeButtons(path string) {
 	sections := a.corkboard.headingPath != ""
 	ui.Row().Style(style.Gap(2), style.NoShrink(true)).Children(func() {
-		for _, mode := range []string{"ファイル別", "見出し別"} {
-			isSection := mode == "見出し別"
+		for _, mode := range []string{"ファイル", "セクション"} {
+			isSection := mode == "セクション"
 			active := sections == isSection
 			btn := exportSmallButton(mode, a.busy, func() {
 				if active {
@@ -927,8 +901,10 @@ func (a *application) corkModeButtons(path string) {
 					a.showCorkHeadings(path)
 					return
 				}
+				a.commitCorkboardEdit()
+				a.closeSectionEdit()
 				a.corkboard.headingPath = ""
-				a.bumpScreen()
+				a.bumpApp()
 			})
 			if active {
 				btn.Style(style.BorderColor(style.Palette.Accent), style.BorderWidth(1, 1, 2, 1))
@@ -942,10 +918,12 @@ func (a *application) corkModeButtons(path string) {
 
 func (a *application) showCorkHeadings(path string) {
 	a.commitCorkboardEdit()
+	a.closeSectionEdit()
 	a.corkboard.selected = path
 	a.corkboard.headingPath = path
+	a.corkboard.selectedSection = nil
 	a.corkboard.lastClickPath = ""
-	a.bumpScreen()
+	a.bumpApp()
 }
 
 func (a *application) addCorkSection(path, title string, level int) {

@@ -352,6 +352,20 @@ func (a *application) writeTreeHeadings(drag headingDrag, target headingLocation
 		}
 		a.postFileResult(func() {
 			a.busy = false
+			if err == nil && len(saved) > 0 {
+				beforeBodies := make(map[string]string, len(saved))
+				afterBodies := make(map[string]string, len(saved)+1)
+				for f := range saved {
+					beforeBodies[f.file.Path] = f.body
+					afterBodies[f.file.Path] = changes[f]
+				}
+				if newPath != "" {
+					if rawNew, readErr := os.ReadFile(newPath); readErr == nil {
+						afterBodies[newPath] = document.SplitContents(string(rawNew))
+					}
+				}
+				a.remapSectionSynopses(beforeBodies, afterBodies)
+			}
 			for f, next := range saved {
 				delete(a.corkboard.sources, projectSearchPath(f.file.Path))
 				if tab := f.tab; tab != nil {

@@ -106,6 +106,8 @@
 
 ## 現在地（2026年12月29日）
 
+- コルクボードの見出し表示を「セクションボード」（画面内切替「ファイル / セクション」）へ改称し、corkboard_sections.go で見出しごとの概要（.then/section-synopses.json、本文 Markdown 非汚染、並べ替え・切り出し・タイトル変更時に自動追従）と本文抜粋、および見出し単独の集中編集画面（概要バー・見出し名編集・前後セクション移動・ボード復帰・元タブ同期）を実装した。TestCorkboardSections、TestCorkSectionDrag、TestCorkNewSection、TestCorkSectionSynopsisAndFocusEdit、TestSectionBodyReplaceEdges と .tmp/corkboard-20261130/sections30-cards.png・sections30-synopses.png・section30-focus-edit.png・sections30-after-edit.png を参照。
+
 - PDF の入力は panels.go の外枠で遮断し、内容だけを ui.Dynamic で更新する。pdfReader.wheel は精密入力と上下端も受け取る。PDFium 2系統で長辺1280pxを維持。TestPDFContinuousScroll、.tmp/scan29/midpoint.log と stress1.log、stress1after.png を参照。
 
 - PDF 初期の単一ワーカー版では通常ホイールのみ直接移動していた。Windows 実機の計測は .tmp/scan29/ の probe.txt と follow.log（長辺1280px の採用版） を参照。セクション追加は H1〜H6 を選択可能。TestCorkNewSection と .tmp/corkboard-20261130/level29-choice.png を参照。
@@ -376,6 +378,8 @@
   - ページ送りは Tauri が滑らかにスクロールし、Go は用紙単位で即時に切り替える。
 
 ## 次の作業
+
+- セクションボードの概要インライン編集と見出し単独編集画面で、Windows 実機の日本語 IME・自動保存・ドラッグ並べ替え後の概要追従を確認する。
 
 - 大容量の資料 PDF を2枚以上同時に開いた状態のメモリ使用量と、ドッキング時の横スクロールを実機で確認する。
 
