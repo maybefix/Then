@@ -483,7 +483,7 @@ func (a *application) panelTaskbar() {
 					if shown {
 						state, ink = "（表示中）", s.Palette.Text
 					}
-					taskAttrs := []s.Attr{s.Gap(glyphGap), s.Padding(0, padding)}
+					var taskAttrs []s.Attr
 					switch {
 					case a.palette.def.glass:
 						taskAttrs = append(taskAttrs, s.Radius(11), s.BorderWidth(0))
@@ -499,7 +499,7 @@ func (a *application) panelTaskbar() {
 							taskAttrs = append(taskAttrs, s.Hover(s.Background(s.Palette.SurfaceHover)))
 						}
 					case a.palette.defaultFolio:
-						taskAttrs = append(taskAttrs, buttonRadius(5), s.Padding(0, 4), s.BorderWidth(1))
+						taskAttrs = append(taskAttrs, buttonRadius(5), s.BorderWidth(1))
 						if shown {
 							taskAttrs = append(taskAttrs, s.Background(s.Palette.SurfaceHover), s.BorderColor(s.Palette.Border))
 						} else {
@@ -534,7 +534,8 @@ func (a *application) panelTaskbar() {
 						if !showLabels && (!clock.Active || clock.Compact == "" || !compact.Get()) {
 							return s.Of(s.Padding(0), s.Gap(0), s.Justify(s.Center))
 						}
-						return s.Of()
+						// Keep the icon at the measured inset even when the label is truncated.
+						return s.Of(s.Padding(0, padding), s.Gap(glyphGap), s.Justify(s.Start))
 					}))
 					task.Style(s.Width(func() s.Length {
 						if showLabels {

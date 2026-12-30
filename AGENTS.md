@@ -107,6 +107,10 @@
 
 ## 現在地（2026年12月30日）
 
+- パネルヘッダーのアイコン縦位置は `fluentGlyphTopMargin`（`files`/`snap`/`minimize`/`close` の上寄せ補正）、`snap` の 14 DIP 化、`panelIconDraw` の `chevron-down` 中央揃えで横軸を統一。`TestPanelHeaderAlignment` と `.tmp/panel-header-after2/` を参照。
+
+- 名前付きパネルボタンの余白はテーマ適用後に幅計算と同じ値を指定。`TestTaskbarLabelInset`（100%・125% 倍率、`アイデア` ボタンの実ピクセル検査含む）と `.tmp/task30fixed/` を参照。
+
 - 本文・側注・連続編集の行移動は preferredOffset で行の先頭基準の距離を保持。TestVisualArrowGoal と .tmp/arrow30a/ を参照。
 
 - カーソルは caretMotion.frame で表示行の差から移動を判定する。折り返し・改行ともに前回の lastTarget をスクロール量で補正する。TestWrappedCaretMotion、TestEnterCaretMotion、TestBackspaceMotion と .tmp/wrap30a/ を参照。
@@ -401,6 +405,8 @@
   - ページ送りは Tauri が滑らかにスクロールし、Go は用紙単位で即時に切り替える。
 
 ## 次の作業
+
+- Windows の表示倍率125%で、名前付きパネルボタンの省略前後の位置と、パネル上部のアイコン横軸（ファイルツリー・アイデア・検索）を実機でも確認する。
 
 - Windows 実機で英字混じりの原稿の矢印移動を、見開きや原稿の境界でも確認する。
 

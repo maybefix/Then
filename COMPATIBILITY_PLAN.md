@@ -1,5 +1,11 @@
 # Then Go版の全面互換計画
 
+### 2026-12-30 パネルヘッダーのアイコン横軸揃えとパネルタスクバーの左余白
+
+固定版 FloatingPanels.tsx と floatingPanels.css はコードで確認。左右7pxの固定余白と名前の省略を使用。Go は WinUI の9 DIPを維持し、Default で4 DIPに上書きされる問題と中央揃えによるずれを修正。幅640で「ファイル・見出し」の文字開始位置が Noto Sans JP と Yu Gothic UI の両方で左端から28 DIPになる現象を修正前に再現。TestTaskbarLabelInset で幅640と1600および100%・125%倍率を比較し、「アイデア」ボタンの実ピクセル左余白も検証。
+
+パネルヘッダーでは Segoe Fluent Icons の一部グリフ（`files`/`snap`/`minimize`/`close`）が em ボックス中央より上寄りに描画され、`snap` が 16 DIP で他の右端アイコン（12 DIP）より大きく突き出し、`panelIconDraw` の `chevron-down` が下寄り（y=10..15/24）だったため横軸が揃って見えなかった。`theme_winui.go` に上寄せ補正（`fluentGlyphTopMargin`）を追加し、`panel_chrome.go` で `snap` を 14 DIP・`chevron-down` を y=9.5..14.5 に修正。`TestPanelHeaderAlignment` で 100%・125% 倍率および Noto Sans JP・Yu Gothic UI のファイルツリー・アイデア・検索ヘッダーのアイコン中心 Y のばらつきを検証。なお `ファイルツリー` ヘッダー高さ（35 DIP）はツリーの行座標互換のため維持し、他パネル（42 DIP）とは高さを分けてある。
+
 ### 2026-12-30 本文カーソル
 
 固定版の VerticalTextEditor.tsx と base.css はコードで確認。Go 版は表示行が隣に移るとき、操作の種類を問わず、画面内の直前の位置から80msで補間する。Enter・Backspace 専用の判定を廃止し、再組版前の座標をスクロール量で補正する。TestWrappedCaretMotion で縦横の自動折り返しを入力・削除、IME 未確定入力・取り消し、矢印キーで往復し、ReduceMotion も確認。画面外からの移動やレイアウト寸法変更時は即時表示。

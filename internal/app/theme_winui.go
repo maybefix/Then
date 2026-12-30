@@ -86,12 +86,25 @@ func previewFeedback(el ui.Element) {
 	})
 }
 
+// fluentGlyphTopMargin compensates for Segoe Fluent Icons glyphs whose ink sits
+// above the vertical midpoint of their em-box. In flexbox Align(Center), a top
+// margin of m shifts the glyph down by m/2 DIP.
+var fluentGlyphTopMargin = map[string]float32{
+	"files":    2,
+	"snap":     2,
+	"minimize": 2,
+	"close":    2,
+}
+
 func fluentGlyph(name string, size float32, ink s.Color) bool {
 	glyph := fluentGlyphs[name]
 	if glyph == 0 || fluentIconFont() == "" {
 		return false
 	}
 	text := ui.Text(string(glyph)).Role(ui.RoleNone).Style(s.Font(fluentIconFont()), s.FontSize(size), s.FontWeight(400), s.LineHeight(1), s.NoShrink(true), s.SingleLine(true))
+	if top := fluentGlyphTopMargin[name]; top != 0 {
+		text.Style(s.Margin(top, 0, 0, 0))
+	}
 	if ink.IsSet() {
 		text.Style(s.TextColor(ink))
 	}

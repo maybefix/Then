@@ -134,6 +134,171 @@ func TestTaskbarIconCenters(t *testing.T) {
 	}
 }
 
+func TestTaskbarLabelInset(t *testing.T) {
+	h := startSessionWork(t, portalModes[0], newSessionFixture(t))
+	a, v := h.app, h.view
+	a.theme = "default"
+	a.state.setSettingBool("showPanelTaskbarLabels", true)
+	a.hidePanel(&a.panels.ideas, panelMinimized)
+	a.hidePanel(&a.panels.search, panelMinimized)
+	for _, scale := range []float32{1, 1.25} {
+		v.SetScale(scale)
+		for i, font := range []string{"Noto Sans JP", "Yu Gothic UI"} {
+			a.uiFont = font
+			a.refreshUI()
+			for _, width := range []int{640, 1600} {
+				v.Resize(float32(width), 480)
+				h.settle()
+				if scale == 1 {
+					saveThemeVerifyPNG(t, v, os.Getenv("THEN_TAB_INK"), fmt.Sprintf("labels-%d-%d.png", i, width))
+				}
+				img := v.Image()
+				for title, state := range map[string]string{outlinePanelTitle: "（表示中）", ideaPanelTitle: "（最小化中）", searchPanelTitle: "（最小化中）"} {
+					b := h.box(title + state)
+					// Measure the first bright glyph pixel inside the dark taskbar button
+					// so buttons whose title also appears in the file tree (like アイデア) are checked too.
+					x0 := int(b.X * scale)
+					y0 := int(b.Y * scale)
+					bw := int(b.W * scale)
+					bh := int(b.H * scale)
+					firstInk := -1
+					for x := int(3 * scale); x < bw-int(3*scale) && firstInk < 0; x++ {
+						for y := int(5 * scale); y < bh-int(5*scale); y++ {
+							c := img.RGBAAt(x0+x, y0+y)
+							if int(c.R)+int(c.G)+int(c.B) > 220 {
+								firstInk = x
+								break
+							}
+						}
+					}
+					insetDIP := float32(firstInk) / scale
+					// 9 DIP left padding + 1 DIP border; SVG icons have ~2 DIP internal viewBox margin.
+					if firstInk < 0 || insetDIP < 8.5 || insetDIP > 14 {
+						t.Errorf("scale=%.2f %s %d %s icon ink starts at %.2f DIP (button=%v)", scale, font, width, title, insetDIP, b)
+					}
+					if title != ideaPanelTitle {
+						label := h.box(title)
+						// 9 DIP inset, 16 DIP icon, 7 DIP gap, plus a possible border.
+						if x := label.X - b.X; x < 31 || x > 34 {
+							t.Errorf("scale=%.2f %s %d %s label starts at %v (button=%v label=%v)", scale, font, width, title, x, b, label)
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+func TestPanelHeaderAlignment(t *testing.T) {
+	h := startSessionWork(t, portalModes[0], newSessionFixture(t))
+	a, v := h.app, h.view
+	a.theme = "default"
+	a.openPanel(&a.panels.ideas)
+	a.openPanel(&a.panels.search)
+	a.panels.outline.frame = ui.Rect{X: 16, Y: 16, W: 300, H: 200}
+	a.panels.ideas.frame = ui.Rect{X: 332, Y: 16, W: 300, H: 200}
+	a.panels.search.frame = ui.Rect{X: 648, Y: 16, W: 300, H: 200}
+	v.Resize(980, 320)
+	absInt := func(v int) int {
+		if v < 0 {
+			return -v
+		}
+		return v
+	}
+	for _, scale := range []float32{1, 1.25} {
+		v.SetScale(scale)
+		for i, font := range []string{"Noto Sans JP", "Yu Gothic UI"} {
+			a.uiFont = font
+			a.refreshUI()
+			h.settle()
+			saveThemeVerifyPNG(t, v, os.Getenv("THEN_PANEL_HEADER"), fmt.Sprintf("headers-s%d-f%d.png", int(scale*100), i))
+			img := v.Image()
+			measureMid := func(x0, x1, y0, y1 int) (float32, int) {
+				bg := img.RGBAAt(x0, y0)
+				minY, maxY := 9999, -1
+				for y := y0; y <= y1; y++ {
+					for x := x0; x <= x1; x++ {
+						c := img.RGBAAt(x, y)
+						diff := absInt(int(c.R)-int(bg.R)) + absInt(int(c.G)-int(bg.G)) + absInt(int(c.B)-int(bg.B))
+						if diff > 40 {
+							if y < minY {
+								minY = y
+							}
+							if y > maxY {
+								maxY = y
+							}
+						}
+					}
+				}
+				if maxY < 0 {
+					return 0, 0
+				}
+				return float32(minY+maxY) / 2, maxY - minY + 1
+			}
+			checkPanel := func(name string, headerRect ui.Rect, btnLabels []string) {
+				t.Helper()
+				hy0 := int(headerRect.Y*scale) + 2
+				hy1 := int((headerRect.Y+headerRect.H)*scale) - 2
+				var mids []float32
+				// Leftmost icon in the panel header.
+				lx0 := int((headerRect.X + 8) * scale)
+				lx1 := int((headerRect.X + 34) * scale)
+				if lm, lh := measureMid(lx0, lx1, hy0, hy1); lh == 0 {
+					t.Errorf("s=%.2f %s %s: missing left icon ink", scale, font, name)
+				} else {
+					mids = append(mids, lm)
+				}
+				for _, label := range btnLabels {
+					b, ok := v.Find(label)
+					if !ok {
+						t.Fatalf("missing button %q", label)
+					}
+					bx0 := int(b.X*scale) + 2
+					bx1 := int((b.X+b.W)*scale) - 2
+					by0 := int(b.Y*scale) + 2
+					by1 := int((b.Y+b.H)*scale) - 2
+					bm, bh := measureMid(bx0, bx1, by0, by1)
+					if bh == 0 {
+						t.Errorf("s=%.2f %s %s %s: missing ink", scale, font, name, label)
+						continue
+					}
+					mids = append(mids, bm)
+				}
+				minM, maxM := mids[0], mids[0]
+				for _, m := range mids[1:] {
+					if m < minM {
+						minM = m
+					}
+					if m > maxM {
+						maxM = m
+					}
+				}
+				if maxM-minM > 1.5*scale {
+					t.Errorf("s=%.2f %s %s header icon centers diverge: %v (spread=%.2fpx)", scale, font, name, mids, maxM-minM)
+				}
+			}
+			outlineGrip, _ := v.Find(outlinePanelTitle + "パネルを移動")
+			checkPanel("outline", outlineGrip, []string{
+				outlinePanelTitle + "パネルを配置",
+				outlinePanelTitle + "パネルを最小化",
+				"ファイル・見出しパネルを閉じる",
+			})
+			ideasGrip, _ := v.Find(ideaPanelTitle + "パネルを移動")
+			checkPanel("ideas", ideasGrip, []string{
+				"Idea Board を開く",
+				ideaPanelTitle + "パネルを配置",
+				ideaPanelTitle + "パネルを最小化",
+				"アイデアパネルを閉じる",
+			})
+			searchGrip, _ := v.Find(searchPanelTitle + "パネルを移動")
+			checkPanel("search", searchGrip, []string{
+				searchPanelTitle + "パネルを配置",
+				searchPanelTitle + "パネルを最小化",
+			})
+		}
+	}
+}
+
 func TestWinUIReadingChrome(t *testing.T) {
 	for _, d := range themeCatalog {
 		id := d.id

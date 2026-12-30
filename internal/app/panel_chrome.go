@@ -130,8 +130,8 @@ func panelIconDraw(name string, size float32, inkFn func() s.Color) ui.Element {
 			line(15, 5, 8, 12)
 			line(8, 12, 15, 19)
 		case "chevron-down":
-			line(7, 10, 12, 15)
-			line(12, 15, 17, 10)
+			line(7, 9.5, 12, 14.5)
+			line(12, 14.5, 17, 9.5)
 		}
 		p.StrokePath(&path, 1.65*scale, ink)
 	})
@@ -178,6 +178,8 @@ func sizedPanelIconButton(icon, label string, width, height, radius float32, dis
 	if size == 16 && fluentGlyphs[icon] != 0 && fluentIconFont() != "" {
 		if icon == "close" || icon == "minimize" || icon == "collapse" || icon == "restore" {
 			size = 12
+		} else if icon == "snap" {
+			size = 14
 		}
 		return button.Children(func() { fluentGlyph(icon, size, s.Color{}) })
 	}
