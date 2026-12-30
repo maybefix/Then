@@ -107,7 +107,7 @@
 
 ## 現在地（2026年12月30日）
 
-- Enter で次の表示行へ進むときは長い行でもカーソルを補間する。TestEnterCaretMotion と .tmp/enter30a/enter.png を参照。
+- Enter と行頭の Backspace は caretMotion.lineStep で方向を区別する。改行削除時は消えた行の lastTarget を使う。TestEnterCaretMotion、TestBackspaceMotion と .tmp/join30a/join.png を参照。
 
 - 本文のクリックは押下時からカーソルを補間し、範囲選択時に止める。TestClickCaretMotion と .tmp/click30a/click.png を参照。
 
@@ -400,7 +400,7 @@
 
 ## 次の作業
 
-- Windows 実機でクリック・Enter 改行直後の日本語入力と Backspace 長押しへの追従、セクション概要の IME 確定直後に終了した場合の復元を確認する。
+- Windows 実機で Enter 直後の Backspace と改行をまたぐ長押し時の追従、セクション概要の IME 確定直後に終了した場合の復元を確認する。
 
 - 次の実機確認で、Windows の表示倍率を変えても深い階層の見出しと開閉矢印が中央に揃うか確認する。
 

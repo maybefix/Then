@@ -13,7 +13,7 @@ const caretDuration = 80 * time.Millisecond
 type caretMotion struct {
 	valid      bool
 	click      bool
-	enter      bool
+	lineStep   int // Enter (+1) or Backspace at a line start (-1)
 	revision   uint64
 	geometry   vertical.Geometry
 	col, row   int
@@ -27,8 +27,8 @@ func (m *caretMotion) frame(now time.Time, g vertical.Geometry, rev uint64, col,
 	shape := g
 	shape.Scroll = 0 // Follow scrolling in document coordinates.
 	shortEdit := m.col == col && row >= m.row-4 && row <= m.row+4
-	lineBreak := m.enter && m.revision != rev && col == m.col+1
-	m.enter = false
+	lineBreak := m.lineStep != 0 && m.revision != rev && col == m.col+m.lineStep
+	m.lineStep = 0
 	if !m.valid || m.revision != rev && !shortEdit && !lineBreak || m.geometry != shape {
 		*m = caretMotion{valid: true, revision: rev, geometry: shape, col: col, row: row, lastTarget: target}
 		return target, false
@@ -44,7 +44,10 @@ func (m *caretMotion) frame(now time.Time, g vertical.Geometry, rev uint64, col,
 		// Deleted glyphs no longer have an advance in the new layout.
 		// Keep the previous inline coordinate but follow scrolling across lines.
 		if m.col != col {
-			prev = g.Caret(m.col, m.row)
+			// Joining lines can remove the old column. Keep its last target.
+			if !lineBreak || col > m.col {
+				prev = g.Caret(m.col, m.row)
+			}
 		} else if g.Horizontal {
 			prev.Y = target.Y
 		} else {
@@ -54,7 +57,7 @@ func (m *caretMotion) frame(now time.Time, g vertical.Geometry, rev uint64, col,
 		m.dy = prev.Y + m.dy*weight - target.Y
 		m.col, m.row, m.start = col, row, now
 		weight = 1
-		// Clicks and Enter can cross the viewport even on long lines.
+		// Clicks and line breaks can cross the viewport even on long lines.
 		visible := prev.X+prev.W > 0 && prev.X < g.Width && prev.Y+prev.H > 0 && prev.Y < g.Height
 		if !((click || lineBreak) && visible) && m.dx*m.dx+m.dy*m.dy > 64*g.Size*g.Size {
 			m.dx, m.dy = 0, 0

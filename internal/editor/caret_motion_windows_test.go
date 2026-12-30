@@ -34,6 +34,22 @@ func TestEnterCaretMotion(t *testing.T) {
 			if e.cursorMotion.col != 2 || e.cursorMotion.dx == 0 && e.cursorMotion.dy == 0 {
 				t.Fatal("blank line", horizontal)
 			}
+			v.Advance(caretDuration)
+			v.Key(0, ui.KeyBackspace)
+			if e.cursorMotion.col != 1 || e.cursorMotion.dx == 0 && e.cursorMotion.dy == 0 {
+				t.Fatal("join blank line", horizontal)
+			}
+			v.Advance(caretDuration)
+			from := e.geometry.Caret(1, 0)
+			v.Key(0, ui.KeyBackspace)
+			m = e.cursorMotion
+			if e.Text().String() != line+tail || e.doc.Caret != 10 || m.dx != from.X-before.X || m.dy != from.Y-before.Y {
+				t.Fatalf("join horizontal=%v text=%q motion=%+v", horizontal, e.Text().String(), m)
+			}
+			v.Advance(16 * time.Millisecond)
+			if dir := os.Getenv("THEN_CURSOR_PNG"); dir != "" && tail != "" && !horizontal {
+				writePagePNG(t, filepath.Join(dir, "join.png"), v.Image())
+			}
 		}
 	}
 }
@@ -95,7 +111,7 @@ func TestBackspaceMotion(t *testing.T) {
 		v.Type("\n")
 		v.Advance(caretDuration)
 		v.Key(0, ui.KeyBackspace)
-		if e.Text().String() != "春の" || e.cursorMotion.dx != 0 || e.cursorMotion.dy != 0 {
+		if e.Text().String() != "春の" || e.cursorMotion.dx == 0 || e.cursorMotion.dy == 0 {
 			t.Fatal("line join", horizontal)
 		}
 	}
