@@ -2,6 +2,8 @@
 
 ### 2026-12-30 本文カーソル
 
+固定版の DOM カーソルに対し、Go 版では選択なしの Enter で次の表示行へ進むときも80msで補間する。TestEnterCaretMotion で縦横の行末・途中・空行を確認。改行削除は従来どおり即時移動。
+
 固定版の VerticalTextEditor.tsx の pointerdown と base.css の caret-color をコードで確認。Go 版は画面内の通常クリック時に8字幅を超える移動も80msで補間する。TestClickCaretMotion で縦横の別行への移動とドラッグ選択時の停止を確認。連続編集の同一原稿内では handlePointer を共有することをコードで確認。
 
 固定版の Backspace 処理と caret-color はコードで確認。Go 版は同じ表示行での後退も4セルまで80msで補間する。削除前の描画目標を保持して字幅を反映する。TestBackspaceMotion で縦横の半角英字・全角文字の連続削除と改行削除時の即時移動を確認。

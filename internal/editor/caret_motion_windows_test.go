@@ -10,6 +10,34 @@ import (
 	"thennative/internal/platform"
 )
 
+func TestEnterCaretMotion(t *testing.T) {
+	for _, horizontal := range []bool{false, true} {
+		for _, tail := range []string{"", "遠い島。"} {
+			const line = "春の海を越えて見える"
+			e := New(line+tail, platform.DefaultFont(), 22)
+			e.SetViewOptions(ViewOptions{Horizontal: horizontal})
+			v := newTester(e)
+			before := e.geometry.Caret(0, 10)
+			v.ClickAt(ui.Point{X: before.X + before.W/2, Y: before.Y + before.H/2})
+			v.Advance(caretDuration)
+			v.Key(0, ui.KeyEnter)
+			m := e.cursorMotion
+			if e.Text().String() != line+"\n"+tail || e.doc.Caret != 11 || m.col != 1 || m.row != 0 || m.dx == 0 || m.dy == 0 {
+				t.Fatalf("horizontal=%v text=%q motion=%+v", horizontal, e.Text().String(), m)
+			}
+			v.Advance(16 * time.Millisecond)
+			if dir := os.Getenv("THEN_CURSOR_PNG"); dir != "" && tail != "" && !horizontal {
+				writePagePNG(t, filepath.Join(dir, "enter.png"), v.Image())
+			}
+			v.Advance(caretDuration)
+			v.Key(0, ui.KeyEnter)
+			if e.cursorMotion.col != 2 || e.cursorMotion.dx == 0 && e.cursorMotion.dy == 0 {
+				t.Fatal("blank line", horizontal)
+			}
+		}
+	}
+}
+
 func TestClickCaretMotion(t *testing.T) {
 	for _, horizontal := range []bool{false, true} {
 		e := New("春の海を越えて遠くへ行こう。\n港には白い船が待っていた。", platform.DefaultFont(), 22)

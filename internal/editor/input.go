@@ -359,6 +359,7 @@ func (e *Editor) key(ev ui.KeyEvent) bool {
 		}
 		e.delete(backward)
 	case ui.KeyEnter:
+		e.cursorMotion.enter = e.doc.Anchor == e.doc.Caret
 		e.ReplaceText(nil, "\n")
 	default:
 		return false

@@ -13,6 +13,7 @@ const caretDuration = 80 * time.Millisecond
 type caretMotion struct {
 	valid      bool
 	click      bool
+	enter      bool
 	revision   uint64
 	geometry   vertical.Geometry
 	col, row   int
@@ -26,7 +27,9 @@ func (m *caretMotion) frame(now time.Time, g vertical.Geometry, rev uint64, col,
 	shape := g
 	shape.Scroll = 0 // Follow scrolling in document coordinates.
 	shortEdit := m.col == col && row >= m.row-4 && row <= m.row+4
-	if !m.valid || m.revision != rev && !shortEdit || m.geometry != shape {
+	lineBreak := m.enter && m.revision != rev && col == m.col+1
+	m.enter = false
+	if !m.valid || m.revision != rev && !shortEdit && !lineBreak || m.geometry != shape {
 		*m = caretMotion{valid: true, revision: rev, geometry: shape, col: col, row: row, lastTarget: target}
 		return target, false
 	}
@@ -51,9 +54,9 @@ func (m *caretMotion) frame(now time.Time, g vertical.Geometry, rev uint64, col,
 		m.dy = prev.Y + m.dy*weight - target.Y
 		m.col, m.row, m.start = col, row, now
 		weight = 1
-		// A click can cross the viewport. Keep keyboard jumps instantaneous.
+		// Clicks and Enter can cross the viewport even on long lines.
 		visible := prev.X+prev.W > 0 && prev.X < g.Width && prev.Y+prev.H > 0 && prev.Y < g.Height
-		if !(click && visible) && m.dx*m.dx+m.dy*m.dy > 64*g.Size*g.Size {
+		if !((click || lineBreak) && visible) && m.dx*m.dx+m.dy*m.dy > 64*g.Size*g.Size {
 			m.dx, m.dy = 0, 0
 		}
 	}
