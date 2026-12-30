@@ -3,12 +3,76 @@ package editor
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/platform"
 )
+
+func TestWrappedCaretMotion(t *testing.T) {
+	for _, horizontal := range []bool{false, true} {
+		for _, mode := range []string{"type", "compose", "arrow", "reduced"} {
+			e := New("", platform.DefaultFont(), 22)
+			e.SetViewOptions(ViewOptions{Horizontal: horizontal})
+			v := newTester(e)
+			if mode == "reduced" {
+				v.SetPreferences(ui.Preferences{ReduceMotion: true})
+			}
+			n := e.geometry.Rows()
+			line := strings.Repeat("春", n)
+			v.Type(line)
+			forward, back := ui.KeyDown, ui.KeyUp
+			if horizontal {
+				forward, back = ui.KeyRight, ui.KeyLeft
+			}
+			if mode == "arrow" {
+				v.Type("風")
+				v.Key(0, back)
+				if col, _ := e.caret(); col == 1 {
+					v.Key(0, back)
+				}
+			}
+			v.Advance(caretDuration)
+			check := func(col int) {
+				t.Helper()
+				m := e.cursorMotion
+				actual, _ := e.caret()
+				if actual != col || (mode == "reduced" && m.valid) || (mode != "reduced" && (m.col != col || m.dx == 0 || m.dy == 0)) {
+					t.Fatalf("%s horizontal=%v n=%d actual=%d want=%d motion=%+v", mode, horizontal, n, actual, col, m)
+				}
+			}
+			switch mode {
+			case "compose":
+				v.Compose("か", 1)
+			case "arrow":
+				v.Key(0, forward)
+			default:
+				v.Type("風")
+			}
+			check(1)
+			v.Advance(16 * time.Millisecond)
+			if dir := os.Getenv("THEN_CURSOR_PNG"); dir != "" && mode == "type" {
+				name := "vertical.png"
+				if horizontal {
+					name = "horizontal.png"
+				}
+				writePagePNG(t, filepath.Join(dir, name), v.Image())
+			}
+			v.Advance(caretDuration)
+			switch mode {
+			case "compose":
+				v.Compose("", 0)
+			case "arrow":
+				v.Key(0, back)
+			default:
+				v.Key(0, ui.KeyBackspace)
+			}
+			check(0)
+		}
+	}
+}
 
 func TestEnterCaretMotion(t *testing.T) {
 	for _, horizontal := range []bool{false, true} {

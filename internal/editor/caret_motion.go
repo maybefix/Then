@@ -13,7 +13,7 @@ const caretDuration = 80 * time.Millisecond
 type caretMotion struct {
 	valid      bool
 	click      bool
-	lineStep   int // Enter (+1) or Backspace at a line start (-1)
+	scroll     float32
 	revision   uint64
 	geometry   vertical.Geometry
 	col, row   int
@@ -27,13 +27,21 @@ func (m *caretMotion) frame(now time.Time, g vertical.Geometry, rev uint64, col,
 	shape := g
 	shape.Scroll = 0 // Follow scrolling in document coordinates.
 	shortEdit := m.col == col && row >= m.row-4 && row <= m.row+4
-	lineBreak := m.lineStep != 0 && m.revision != rev && col == m.col+m.lineStep
-	m.lineStep = 0
-	if !m.valid || m.revision != rev && !shortEdit && !lineBreak || m.geometry != shape {
-		*m = caretMotion{valid: true, revision: rev, geometry: shape, col: col, row: row, lastTarget: target}
+	// A wrap and an explicit line break are the same visual transition.
+	adjacent := col == m.col+1 || col == m.col-1
+	if !m.valid || m.revision != rev && !shortEdit && !adjacent || m.geometry != shape {
+		*m = caretMotion{valid: true, revision: rev, geometry: shape, scroll: g.Scroll, col: col, row: row, lastTarget: target}
 		return target, false
 	}
 	prev := m.lastTarget
+	// Reflow can remove the previous line. Translate its saved position by
+	// the scroll delta instead of looking it up in the new layout.
+	if g.Horizontal {
+		prev.Y -= g.Scroll - m.scroll
+	} else {
+		prev.X += g.Scroll - m.scroll
+	}
+	m.scroll = g.Scroll
 	click := m.click
 	m.click = false
 	m.revision, m.lastTarget = rev, target
@@ -41,25 +49,13 @@ func (m *caretMotion) frame(now time.Time, g vertical.Geometry, rev uint64, col,
 	weight := left * left * left
 	if m.col != col || m.row != row {
 		// Retarget from the current interpolated point during key repeat.
-		// Deleted glyphs no longer have an advance in the new layout.
-		// Keep the previous inline coordinate but follow scrolling across lines.
-		if m.col != col {
-			// Joining lines can remove the old column. Keep its last target.
-			if !lineBreak || col > m.col {
-				prev = g.Caret(m.col, m.row)
-			}
-		} else if g.Horizontal {
-			prev.Y = target.Y
-		} else {
-			prev.X = target.X
-		}
 		m.dx = prev.X + m.dx*weight - target.X
 		m.dy = prev.Y + m.dy*weight - target.Y
 		m.col, m.row, m.start = col, row, now
 		weight = 1
-		// Clicks and line breaks can cross the viewport even on long lines.
+		// Allow the full return from the end of a long line to the next start.
 		visible := prev.X+prev.W > 0 && prev.X < g.Width && prev.Y+prev.H > 0 && prev.Y < g.Height
-		if !((click || lineBreak) && visible) && m.dx*m.dx+m.dy*m.dy > 64*g.Size*g.Size {
+		if !visible || !click && !adjacent && m.dx*m.dx+m.dy*m.dy > 64*g.Size*g.Size {
 			m.dx, m.dy = 0, 0
 		}
 	}

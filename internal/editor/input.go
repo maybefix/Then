@@ -354,17 +354,11 @@ func (e *Editor) key(ev ui.KeyEvent) bool {
 		e.move(to, extend, true)
 	case ui.KeyBackspace, ui.KeyDelete:
 		backward := ev.Key == ui.KeyBackspace
-		if backward && e.doc.Anchor == e.doc.Caret && e.doc.Caret > 0 && e.Text().Slice(e.doc.Caret-1, e.doc.Caret) == "\n" {
-			e.cursorMotion.lineStep = -1
-		}
 		if ev.Mods&ui.Cmd == 0 && (e.joinAcrossFoldedComments(backward) || e.joinAcrossFoldedFootnotes(backward)) {
 			return true
 		}
 		e.delete(backward)
 	case ui.KeyEnter:
-		if e.doc.Anchor == e.doc.Caret {
-			e.cursorMotion.lineStep = 1
-		}
 		e.ReplaceText(nil, "\n")
 	default:
 		return false
