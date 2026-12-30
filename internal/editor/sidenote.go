@@ -97,7 +97,7 @@ type sidenoteState struct {
 	revealPendingID string
 	sel             document.Selection // local rune offsets within active item's content
 	upstream        bool
-	preferredRow    int
+	preferredOffset float32
 	dragging        bool
 	dragStart       document.Selection
 	dragUpstream    bool
@@ -1046,7 +1046,7 @@ func (e *Editor) handleSidenotePointer(ev ui.PointerEvent) {
 		st.dragging = true
 		st.dragStart = st.sel
 		st.dragUpstream = st.upstream
-		st.preferredRow = -1
+		st.preferredOffset = -1
 		if ev.Mods&ui.Shift == 0 {
 			st.sel.Anchor = pos.Index
 		}
@@ -1259,7 +1259,7 @@ func (e *Editor) sidenoteKey(ev ui.KeyEvent) bool {
 	}
 	switch ev.Key {
 	case inlineBack, inlineForward:
-		st.preferredRow = -1
+		st.preferredOffset = -1
 		idx := max(0, min(st.sel.Caret, item.text.Len()))
 		dir := 1
 		if ev.Key == inlineBack {
@@ -1276,17 +1276,17 @@ func (e *Editor) sidenoteKey(ev ui.KeyEvent) bool {
 		moveLocal(vertical.Position{Index: idx})
 	case lineBack, lineForward:
 		col, row := e.sidenoteCaret(item)
-		if st.preferredRow < 0 {
-			st.preferredRow = row
+		if st.preferredOffset < 0 {
+			st.preferredOffset = item.geometry.InlineOffset(col, row)
 		}
 		delta := 1
 		if ev.Key == lineBack {
 			delta = -1
 		}
 		next := max(0, min(col+delta, item.layout.Columns()-1))
-		moveLocal(item.layout.Column(item.text, next).Position(st.preferredRow))
+		moveLocal(item.layout.Column(item.text, next).Position(item.geometry.RowAtOffset(next, st.preferredOffset)))
 	case ui.KeyHome, ui.KeyEnd:
-		st.preferredRow = -1
+		st.preferredOffset = -1
 		col, _ := e.sidenoteCaret(item)
 		column := item.layout.Column(item.text, col)
 		to := column.Position(0)
@@ -1339,7 +1339,7 @@ func (e *Editor) sidenoteCommand(name string) bool {
 	st := &e.sidenote
 	e.sidenoteUnmarkText()
 	st.pending = nil
-	st.preferredRow = -1
+	st.preferredOffset = -1
 	switch name {
 	case "undo", "redo":
 		return e.command(name)
@@ -1906,7 +1906,7 @@ func (e *Editor) JumpToFootnote(id string) {
 		}
 		st.sel = document.Selection{Anchor: end, Caret: end}
 		st.upstream = false
-		st.preferredRow = -1
+		st.preferredOffset = -1
 		e.focusSidenote()
 		e.showSourceLine()
 		e.repaint()
@@ -1921,7 +1921,7 @@ func (e *Editor) JumpToFootnote(id string) {
 	lineStart, lineEnd := e.Text().LineRange(entry.Def.Line)
 	target := min(lineStart+entry.Def.PrefixRunes, lineEnd)
 	e.pending = nil
-	e.preferredRow = -1
+	e.preferredOffset = -1
 	e.move(vertical.Position{Index: target}, false, true)
 	e.Focus()
 }
@@ -1952,7 +1952,7 @@ func (e *Editor) JumpToFootnoteReference(id string) {
 	e.sidenoteUnmarkText()
 	e.sidenote.hadFocus = false
 	e.pending = nil
-	e.preferredRow = -1
+	e.preferredOffset = -1
 	e.move(vertical.Position{Index: target}, false, true)
 	e.Focus()
 }
@@ -1966,7 +1966,7 @@ func (e *Editor) InsertFootnote() {
 	e.claimSelection()
 	e.UnmarkText()
 	e.sidenoteUnmarkText()
-	e.preferredRow = -1
+	e.preferredOffset = -1
 	e.links.suggest = linkSuggest{}
 	e.pending = nil
 

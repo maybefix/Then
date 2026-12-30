@@ -233,3 +233,42 @@ func TestCaretMotion(t *testing.T) {
 		}
 	}
 }
+
+func TestVisualArrowGoal(t *testing.T) {
+	for _, horizontal := range []bool{false, true} {
+		e := New("", platform.DefaultFont(), 22)
+		e.SetViewOptions(ViewOptions{Horizontal: horizontal})
+		v := newTester(e)
+		v.Type("あんな感じになるんですかね。\n短\n「千本桜」、ELLEGARDEN「風の日」\n　あんな感じになるんです")
+		back, forward, name := ui.KeyRight, ui.KeyLeft, "vertical.png"
+		if horizontal {
+			back, forward, name = ui.KeyUp, ui.KeyDown, "horizontal.png"
+		}
+		check := func(want int) {
+			t.Helper()
+			c, r := e.caret()
+			if c != want || (c == 1 && r != 1) || (c != 1 && (e.geometry.InlineOffset(c, r) < 11.49*e.geometry.Advance() || e.geometry.InlineOffset(c, r) > 12.51*e.geometry.Advance())) {
+				t.Fatalf("horizontal=%v col=%d row=%d want col=%d", horizontal, c, r, want)
+			}
+		}
+		check(3)
+		v.Key(0, back)
+		check(2)
+		v.Advance(caretDuration)
+		if dir := os.Getenv("THEN_ARROW_PNG"); dir != "" {
+			writePagePNG(t, filepath.Join(dir, name), v.Image())
+		}
+		v.Key(0, back)
+		check(1)
+		v.Key(0, back)
+		check(0)
+		anchor := e.doc.Caret
+		for i := 1; i <= 3; i++ {
+			v.Key(ui.Shift, forward)
+			check(i)
+			if e.doc.Anchor != anchor {
+				t.Fatal("selection anchor moved")
+			}
+		}
+	}
+}

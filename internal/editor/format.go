@@ -97,7 +97,7 @@ func (e *Editor) ToggleLineComments() {
 
 func (e *Editor) applyFormat(edit notation.Edit) {
 	e.UnmarkText()
-	e.preferredRow = -1
+	e.preferredOffset = -1
 	e.links.suggest = linkSuggest{}
 	begin, before := metrics.Now(), e.doc.State()
 	e.pending = nil

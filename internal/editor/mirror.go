@@ -23,16 +23,16 @@ func (e *Editor) NewMirror() *Editor {
 	}
 	sel := e.selection()
 	m := &Editor{
-		menuStyle:    e.menuStyle,
-		doc:          e.doc,
-		geometry:     vertical.Geometry{Size: e.geometry.Size},
-		preferredRow: -1,
-		passive:      true,
-		shared:       e.shared,
-		syncedText:   e.doc.Text(),
-		peerSel:      sel,
-		peerUpstream: e.upstream,
-		peerTableCol: e.tableColumn,
+		menuStyle:       e.menuStyle,
+		doc:             e.doc,
+		geometry:        vertical.Geometry{Size: e.geometry.Size},
+		preferredOffset: -1,
+		passive:         true,
+		shared:          e.shared,
+		syncedText:      e.doc.Text(),
+		peerSel:         sel,
+		peerUpstream:    e.upstream,
+		peerTableCol:    e.tableColumn,
 	}
 	m.geometry.Layout = &m.layout
 	if e.glyphs.font.Family != "" {

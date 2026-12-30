@@ -68,7 +68,7 @@ type Editor struct {
 	dragUpstream         bool
 	tableColumn          int
 	dragTableColumn      int
-	preferredRow         int
+	preferredOffset      float32
 	canvas               ui.Element
 	scrollbarEl          ui.Element
 	ctx                  *ui.Context
@@ -98,7 +98,7 @@ type Editor struct {
 	peerUpstream         bool
 	peerTableCol         int
 	continuousMode       bool
-	onBoundaryMove       func(delta, preferredRow int)
+	onBoundaryMove       func(delta int, preferredOffset float32)
 	onReveal             func(smooth bool)
 	onRepaint            func()
 	OnChange             func()
@@ -125,7 +125,7 @@ func (e *Editor) SetExtraContextMenu(fn func(*ui.Menu)) {
 func New(text, family string, size float32) *Editor {
 	e := &Editor{
 		doc: document.New(text), geometry: vertical.Geometry{Size: size},
-		preferredRow: -1,
+		preferredOffset: -1,
 	}
 	e.geometry.Layout = &e.layout
 	e.SetFont(family, size)
@@ -401,7 +401,7 @@ func (e *Editor) SetViewOptions(options ViewOptions) {
 		}
 	}
 	if g.Horizontal != options.Horizontal {
-		e.upstream, e.preferredRow = false, -1
+		e.upstream, e.preferredOffset = false, -1
 		e.scroll.offset, g.Scroll = 0, 0
 		e.glyphs.items, e.rubyGlyphs.items, e.boldGlyphs.items, e.monoGlyphs.items = nil, nil, nil, nil
 		for i := range e.headingGlyphs {
@@ -545,7 +545,7 @@ func (e *Editor) Load(text string) {
 	e.sidenote.sel = document.Selection{}
 	e.layout.SetOpenFootnote(-1)
 	e.links.suggest = linkSuggest{}
-	e.upstream, e.dragging, e.preferredRow = false, false, -1
+	e.upstream, e.dragging, e.preferredOffset = false, false, -1
 	e.tableColumn = 0
 	e.scroll.offset = 0
 	e.scroll.follow = caretFollow{}
@@ -670,7 +670,7 @@ func (e *Editor) resize(width, height float32) {
 	}
 	work, changed := e.layout.ConfigureWriting(flow, text)
 	if changed {
-		e.upstream, e.preferredRow = false, -1
+		e.upstream, e.preferredOffset = false, -1
 		e.showSourceLine()
 		e.recordLayout(start, work)
 	}
@@ -699,7 +699,7 @@ func (e *Editor) recordLayout(start metrics.Instant, work vertical.Work) {
 
 func (e *Editor) changed(start metrics.Instant, change document.Change, changed bool) {
 	e.stats.Edit, e.stats.EditOK = start.Elapsed()
-	e.upstream, e.preferredRow = false, -1
+	e.upstream, e.preferredOffset = false, -1
 	start = metrics.Now()
 	e.stats.Layout, e.stats.Paragraphs, e.stats.Runes = 0, 0, 0
 	e.stats.LayoutOK = false

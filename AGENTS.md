@@ -107,6 +107,8 @@
 
 ## 現在地（2026年12月30日）
 
+- 本文・側注・連続編集の行移動は preferredOffset で行の先頭基準の距離を保持。TestVisualArrowGoal と .tmp/arrow30a/ を参照。
+
 - カーソルは caretMotion.frame で表示行の差から移動を判定する。折り返し・改行ともに前回の lastTarget をスクロール量で補正する。TestWrappedCaretMotion、TestEnterCaretMotion、TestBackspaceMotion と .tmp/wrap30a/ を参照。
 
 - 本文のクリックは押下時からカーソルを補間し、範囲選択時に止める。TestClickCaretMotion と .tmp/click30a/click.png を参照。
@@ -399,6 +401,8 @@
   - ページ送りは Tauri が滑らかにスクロールし、Go は用紙単位で即時に切り替える。
 
 ## 次の作業
+
+- Windows 実機で英字混じりの原稿の矢印移動を、見開きや原稿の境界でも確認する。
 
 - Windows 実機で折り返しとスクロールが重なる位置での連続入力・日本語変換・連続削除、セクション概要の IME 確定直後に終了した場合の復元を確認する。
 
