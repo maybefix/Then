@@ -95,6 +95,8 @@ func TestTabAndSettingsInk(t *testing.T) {
 		v.Frame()
 		if b := h.box(outlinePanelTitle + "（表示中）"); b.W < taskFileMinWidth || a.panels.taskScroll.MaxX() > 0 {
 			t.Errorf("%s: expected abbreviated names without overflow, got %v", font, b)
+		} else if label, ok := v.Find(outlinePanelTitle); !ok || label.X-b.X < 7+16+4 {
+			t.Errorf("%s: insufficient inset before icon, button=%v label=%v", font, b, label)
 		}
 		saveThemeVerifyPNG(t, v, dir, fmt.Sprintf("taskbar-%d.png", i))
 	}

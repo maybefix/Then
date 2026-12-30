@@ -327,15 +327,15 @@ func (a *application) panelTaskbar() {
 		}
 	}
 	showLabels := a.showPanelTaskbarLabels()
-	// Keep full panel names while shortening file names first. Then tighten
-	// padding and cap the longest labels. At minimum width the strip scrolls.
+	// Preserve the icon inset even when wider fonts force shorter labels.
+	tightPadding := min(padding, 7)
 	type taskLayout struct {
 		tight        bool
 		limit, total float32
 	}
 	tightWidths := make([]float32, len(items))
 	for i, w := range labelWidths {
-		tightWidths[i] = max(taskFileMinWidth, w-2*(padding-3)-(glyphGap-4))
+		tightWidths[i] = max(taskFileMinWidth, w-2*(padding-tightPadding)-(glyphGap-4))
 	}
 	layout := ui.NewMemo(func() taskLayout {
 		available := widthAvailable()
@@ -532,7 +532,7 @@ func (a *application) panelTaskbar() {
 					panel.task = task
 					task.Style(s.Dynamic(func() s.Attr {
 						if showLabels && layout.Get().tight {
-							return s.Of(s.Padding(0, 3), s.Gap(4))
+							return s.Of(s.Padding(0, tightPadding), s.Gap(4))
 						}
 						return s.Of()
 					}))
