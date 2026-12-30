@@ -1,5 +1,55 @@
 # Then Go版の全面互換計画
 
+### 2026-12-30 パネルヘッダーのアイコン横軸揃えとパネルタスクバーの左余白
+
+固定版 FloatingPanels.tsx と floatingPanels.css はコードで確認。左右7pxの固定余白と名前の省略を使用。Go は WinUI の9 DIPを維持し、Default で4 DIPに上書きされる問題と中央揃えによるずれを修正。幅640で「ファイル・見出し」の文字開始位置が Noto Sans JP と Yu Gothic UI の両方で左端から28 DIPになる現象を修正前に再現。TestTaskbarLabelInset で幅640と1600および100%・125%倍率を比較し、「アイデア」ボタンの実ピクセル左余白も検証。
+
+パネルヘッダーでは Segoe Fluent Icons の一部グリフ（`files`/`snap`/`minimize`/`close`）が em ボックス中央より上寄りに描画され、`snap` が 16 DIP で他の右端アイコン（12 DIP）より大きく突き出し、`panelIconDraw` の `chevron-down` が下寄り（y=10..15/24）だったため横軸が揃って見えなかった。`theme_winui.go` に上寄せ補正（`fluentGlyphTopMargin`）を追加し、`panel_chrome.go` で `snap` を 14 DIP・`chevron-down` を y=9.5..14.5 に修正。`TestPanelHeaderAlignment` で 100%・125% 倍率および Noto Sans JP・Yu Gothic UI のファイルツリー・アイデア・検索ヘッダーのアイコン中心 Y のばらつきを検証。なお `ファイルツリー` ヘッダー高さ（35 DIP）はツリーの行座標互換のため維持し、他パネル（42 DIP）とは高さを分けてある。
+
+### 2026-12-30 本文カーソル
+
+固定版の VerticalTextEditor.tsx と base.css はコードで確認。Go 版は表示行が隣に移るとき、操作の種類を問わず、画面内の直前の位置から80msで補間する。Enter・Backspace 専用の判定を廃止し、再組版前の座標をスクロール量で補正する。TestWrappedCaretMotion で縦横の自動折り返しを入力・削除、IME 未確定入力・取り消し、矢印キーで往復し、ReduceMotion も確認。画面外からの移動やレイアウト寸法変更時は即時表示。
+
+固定版の DOM カーソルに対し、Go 版では選択なしの Enter と行頭の Backspace で隣の表示行に移る際も80msで補間する。削除前の座標を保持し、結合後のレイアウトで消えた行を参照しない。TestEnterCaretMotion と TestBackspaceMotion で縦横の行末・途中・空行を確認。固定版の折りたたみコメントをまたぐ結合処理はコードのみ確認。
+
+固定版の VerticalTextEditor.tsx の pointerdown と base.css の caret-color をコードで確認。Go 版は画面内の通常クリック時に8字幅を超える移動も80msで補間する。TestClickCaretMotion で縦横の別行への移動とドラッグ選択時の停止を確認。連続編集の同一原稿内では handlePointer を共有することをコードで確認。
+
+固定版の Backspace 処理と caret-color はコードで確認。Go 版は同じ表示行での後退も4セルまで80msで補間する。削除前の描画目標を保持して字幅を反映する。TestBackspaceMotion で縦横の半角英字・全角文字の連続削除と改行削除時の即時移動を確認。
+
+固定版 6b8766b の VerticalTextEditor.tsx と base.css は DOM の選択と caret-color を使用（コード確認）。Go 版では近距離の移動と同じ表示行での入力（IME の未確定入力を含む、前進4セルまで）を描画だけ 80ms で補間する。選択・ドラッグ・ReduceMotion では補間しない。IME の座標計算は従来どおり。TestCaretMotion を参照。
+
+固定版 synopsisWriter.ts のファイル概要はフロントマターに書く。Go 版のセクション概要は .then/section-synopses.json で管理する。TestSectionSynopsisRestart でカード入力後の saveOnClose と新規セッションの読み戻しを確認。手動保存・作品切り替えは同じ flushSectionEdit を通ることをコードで確認。異常終了時の下書き復旧は対象外。
+
+- 2026-12-30 固定版 fileTree.css の開閉ボタンは中央配置（コード確認）。Go 版では見出し行と矢印の高さを共有し、34 DIP の行で矢印が 4.5 DIP 上にずれていた問題を修正。アプリ本体とテストを internal/app に移し、起動と Windows リソース生成の入口は直下に維持。
+
+- 2026-12-30 固定版の Corkboard.tsx と corkboard.css では進捗は表示のみ。Go 版はファイルカード右上からツリーと共通のメニューで進捗を変更できる。保存先は作品の fileProgress。セクションごとの進捗は追加していない。
+
+- 2026-12-30 追記。固定版 FloatingPanels.tsx はアイコンと名前を併記（コード確認）。Go 独自のアイコン単独表示で左右9 DIPの余白が残り3 DIP右にずれる問題を修正。名前付きも下記の7 DIPへの切替を廃止し通常の間隔を維持。Precious Light で2書体の描画を検査。
+
+- 2026-12-30 パネルバー。固定版 floatingPanels.css の左右7pxを参考に、Go の WinUI で幅不足時の余白を3から7 DIPに変更。名前の省略と横スクロールはGo版のまま。固定版はコードのみ確認。
+
+12月29日追記（セクションボード UI 刷新）。コルクボード・セクションボードの上部ツールバーを固定してカード一覧のみをスクロール可能にし、一体型セグメント（ファイル / セクション）・統合原稿ピッカー・「概要 / 本文」切替を導入。カード・セグメント・ボタン・入力欄の角丸はテーマ定義（`corkRadii` / `squareControls`）に追従し、Index・Shaping・Paper 等の四角系テーマではすべて直角（0）で描画する。見出しカードは概要設定済みに左アクセント縦線を付けて区別し、未設定時は本文冒頭を自動プレビュー表示（クリックで即概要入力）。常設の枠付きボタン・行番号表示を廃止し、ホバー／選択時に「ここだけ書く」と「原稿全体で開く」アイコン、および右クリックメニュー（「このセクションを削除…」：確認ダイアログ・子見出しあり時は配下含む／本文のみ選択・Ctrl+Z で復元・概要自動追従）を表示。コマンドパレットにも「セクションボードを開く」を追加。TestCorkSectionFixedHeaderScrollAndDenseGrid・TestCorkboardSections・TestCorkSectionDelete・TestCorkThemeRadiiSquareAndRounded と `.tmp/corkboard-20261130/sections31-dense.png`・`sections31-scrolled.png`・`sections31-editing.png`・`sections32-contextmenu.png`・`sections32-square-index.png`・`sections32-square-shaping.png`・`go-corkboard-light.png` で確認。
+
+12月29日、Go 版独自のコルクボード見出し表示を「セクションボード」（画面内切替は「ファイル / セクション」）へ整理し、見出し単位の概要管理と見出し単独の集中編集を追加（固定版 6b8766b の Corkboard.tsx はファイル単位のみ）。見出しごとの概要は本文 Markdown にコメントを入れず `.then/section-synopses.json` に `(level, title, occurrence)` 基準で保存し、ドラッグ並べ替え・別ファイル切り出し・見出し名変更時に自動追従する。見出しカード上で概要をインライン編集しながら本文の冒頭抜粋を確認でき、カードヘッダーのダブルクリックや「編集」からその見出しだけの集中編集画面（上部に概要バー・見出し名編集・前後セクション切替・ボード復帰、下に本編と同じ縦書き／横書きエディタを安定マウント）へ切り替え、変更を元タブと自動保存へ即時反映する。TestCorkboardSections・TestCorkSectionDrag・TestCorkNewSection・TestCorkSectionSynopsisAndFocusEdit・TestSectionBodyReplaceEdges と `.tmp/corkboard-20261130/sections30-cards.png`・`sections30-synopses.png`・`section30-focus-edit.png`・`sections30-after-edit.png` で確認。
+
+12月29日、資料 PDF のスクロール中に背後の本文が動く現象を Windows の MyGo ウィンドウで再現（.tmp/scan29/midpoint.log）。固定版 6b8766b の referencePdfScroller は overflow:auto。連続表示は Go 版独自。パネル外枠を保持し、通常・精密・横方向の入力を上下端でも消費。表示範囲と現在ページが変わるときだけスクロールに伴う再構築を行い、画像到着は該当 PDF のみに通知する。独立した PDFium インスタンスを最大2つ使い、進行方向に最大5枚先読みする。長辺1280pxの描画とピクセル複製を維持。TestPDFContinuousScroll で上端・ヘッダー・末尾・横入力、背後の本文位置、画像幅を確認。
+Windows 実機で3万字の原稿を中央に置き、前回と同じ生成方法の約257MB、100ページのグレー画像 PDF を確認。全体テストと並走した .tmp/scan29/stress1.log でホイール入力790回のうち本文位置の変化0回、現在ページの画像未取得4回、UIへの確認処理の最長待ち約102ms。100ページ目から97ページ目へ戻り、stress1after.png で確認。旧計測と入力列・負荷のタイミングが異なるため単純な速度比は出せない。同時に複数の大容量資料を開いた際のメモリ消費は未計測。
+
+12月29日、固定版 6b8766b の ReferenceLayer.tsx の単ページ表示と異なる連続表示を Windows 実機で検証。MyGo の実ウィンドウへ WM_MOUSEWHEEL を送り、通常ホイールの移動が再描画で中断される問題を修正。精密入力は従来どおり。大きいファイルは SectionReader を使い、表示中のページと進行方向の2ページを優先し、PDF の更新で全画面を再構築しない。検証資料は .tmp/scan29/gen.py で生成した A4 相当のグレー JPEG 100枚（2480×3508、257,334,974 バイト）。エンジン準備後の単独試験 follow.log で先頭画像まで343ms、通常入力770回の現在ページ画像未取得0回、最終ページ到達後97ページに戻った。画面は followlast.png、followafter.png。全体テスト並走の busy.log は341回未取得。長辺864pxも試したが単独時の未取得数が変わらず文字がぼけたため1280pxを維持。スキャナーの実出力、カラー、混在用紙は未検証。
+コルクボードの見出し別は固定版にない。追加時に H1〜H6 を選べるようにした。最後の見出しと同じレベルを初期選択し、見出しなしなら H1。TestCorkNewSection で H3、H6 の追加を確認。
+
+12月29日、資料 PDF とコルクボードを更新。固定版 6b8766b の ReferenceLayer.tsx と base.css は単ページの canvas とスクロール領域。Go 版は幅基準の連続表示で、表示範囲と前後の画像だけを保持する。直近の文書を最大20秒のアイドル時間まで再利用し、別文書の描画時は切り替える。Windows セットアップ時の --prepare-pdf とアプリ起動時の非同期準備で WASM コンパイルを先に行う。配布用 Then.exe の --prepare-pdf を .tmp/pdf30-clean-profile で実行し、初回9.70秒、再利用時0.29秒。キャッシュ未作成のポータブル初回は待つ場合がある。入門 PDF（8ページ）はコンパイル済みキャッシュから別プロセスで先頭画像まで約0.43秒、エンジン準備後は約0.13秒。画面表示完了までの時間は未計測。TestPDFContinuousScroll で20ページのホイール移動、拡大、画像保持を検証。PDFium の描画領域の再利用でページが壊れるため Cleanup 前にコピーした。固定版 Corkboard.tsx・corkboard.css の列幅を参考に、空き列と実カードを同じ枠で配分。Go 独自の見出し別で原稿末尾に H1 を追加し通常の保存・取り消し経路に渡す。TestCorkNewSection で末尾1枚の寸法と本文を確認。インストール全体と大容量資料の実機操作は未確認。
+
+12月29日追記。固定版のカード左右で前後を判定する操作を見出し別にも適用。見出し移動はツリーと同じく子孫を含み、原稿を保存する。カードは固定版の最小高176pxを基に高さ176 DIPに統一。見出し別と原稿選択はGo版独自。Windows GUI版のPDF初期化失敗はWASIが無効な標準出力を調べるため。PDFiumに明示的に io.Discard を渡した。-H=windowsgui と NoInheritHandles の子プロセスで指定PDFを開き、資料パネルでは全6ページを確認した。
+
+12月29日、固定版 6b8766b の Corkboard.tsx と corkboard.css はフォルダー直下の原稿単位。Go 版では同じグリッドで見出し別の閲覧と本文への移動を追加。字数は見出し一覧と同じで、子見出しは独立したカードになる。見出しのドラッグ移動と概要編集は未対応。資料 PDF はガイド、横書き出力、縦書き出力で従来の失敗が再現せず、読み取り中断のテストを追加。64 MiB 以下で開けなかった場合はパスワードエラーを除いて一括読み込みを試す。指定資料は従来の方法で開け、TestReferencePDFLocal で全6ページを描画した。初回失敗の原因は未特定。初期化エラーの永続化と失敗したパネルを開き直しても再試行しない問題を修正。TestReferencePDFReopen、.tmp/test29pdf-final.log と .tmp/tree29pdf/ を参照。
+
+12月29日、固定版 base.css の .documentTabKind の currentColor に合わせて Fluent の原稿・ノートアイコンをタブ名と同色にした。固定版の不透明度 0.6／0.85 は従来の SVG に適用し、Fluent は等倍の濃さ。設定左欄とメニューの配色、幅43%のパネルバーで名前を省略して残す処理は Go 版の独自調整。
+
+全79テーマでツリーと単独の見出し一覧を描画（.tmp/alltheme-final28/）。WinUI の面色を全テーマに適用すると Default と Standard のタブ境界、Default のドック背景、Fluent の下端ボタンの枠が変わるため、winUISurface で分離した。広い行により一覧の表示件数が減り、狭い画面では従来よりスクロールが必要になる。
+
+全テーマの WinUI 表示実験（12月28日）。固定版 6b8766b の src/styles/app/fileTree.css は 12px、11.3px などを使う。今回は Go 独自の比較用にツリーと見出しを 13 DIP、字数を 11 DIP とし、設定・検索・メニューにも WinUI の寸法を適用。原稿面と素材はテーマ別に解決する。Segoe Fluent Icons のない環境はコード確認のみ。
+
 「この文書の見出し」にもファイルツリーと同じ切り出しメニューを追加（TestOutlineHeadingExtract）。固定版の WorkspaceSidebar.tsx の操作を単独の一覧にも広げた。作品外は現在編集中の保存済みファイルに限る。
 
 見出しの切り出しは固定版 6b8766b の WorkspaceSidebar.tsx、headingMoveActions.ts、headingMove.ts とコードで比較。Go では子階層の選択と名前入力を一画面にまとめ、同名の出力先は上書きしない。TestTreeHeadingExtract を追加。
@@ -1451,3 +1501,5 @@ Default ライトと Fluent のライト・ダークでは、ファイル名で�
 ## 2026年12月22日　表記の統一と一覧の整理
 
 固定版と意図的に変えた点：画面の表記は「フォルダ」「リネーム」「書き出し」を「フォルダー」「名前を変更」「エクスポート」に統一した（チェックポイント比較の要約文は、照合テスト側で表記だけ読み替える）。コルクボードの進捗は文字（執・推・完・未・ア）ではなくファイルツリーと同じアイコンで示す。作品のファイルツリー下端の合計は「原稿」見出しの字数と重なるため表示せず、見出し行の字数はファイル行と右端をそろえた。
+
+2026-12-30 行移動。固定版 6b8766b の nativeIme.ts は Selection.modify の line を使用。Go は行内の距離を字幅と見出し倍率から求め、RowAt で移動先を決める。TestVisualArrowGoal と .tmp/arrow30a/ で縦横の混在文、短行、Shift 往復を確認。側注・連続編集の境界・ページ移動への適用はコード確認。書体によって着地点の文字は変わる。

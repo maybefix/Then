@@ -258,6 +258,60 @@ func SaveExportCoverImage(root, sourcePath string) (*export.CoverImage, error) {
 	return readExportCoverFile(dest)
 }
 
+// StoredExportColophon is the project-scoped colophon persisted in .then/project.json.
+type StoredExportColophon struct {
+	Enabled   bool   `json:"enabled,omitempty"`
+	Title     string `json:"title,omitempty"`
+	Author    string `json:"author,omitempty"`
+	IssueDate string `json:"issueDate,omitempty"`
+	Publisher string `json:"publisher,omitempty"`
+	Printer   string `json:"printer,omitempty"`
+	Note      string `json:"note,omitempty"`
+}
+
+func (c StoredExportColophon) isEmpty() bool {
+	return !c.Enabled && c.Title == "" && c.Author == "" && c.IssueDate == "" && c.Publisher == "" && c.Printer == "" && c.Note == ""
+}
+
+// LoadExportColophon reads exportColophon from .then/project.json.
+func LoadExportColophon(root string) (StoredExportColophon, error) {
+	if err := ensureProjectRootDir(root); err != nil {
+		return StoredExportColophon{}, err
+	}
+	doc, err := readProjectDoc(root)
+	if err != nil {
+		return StoredExportColophon{}, err
+	}
+	var cfg StoredExportColophon
+	if err := doc.get("exportColophon", &cfg); err != nil {
+		return StoredExportColophon{}, err
+	}
+	return cfg, nil
+}
+
+// SaveExportColophon saves exportColophon into .then/project.json.
+func SaveExportColophon(root string, col StoredExportColophon) error {
+	if err := ensureProjectRootDir(root); err != nil {
+		return err
+	}
+	doc, err := readProjectDoc(root)
+	if err != nil {
+		return err
+	}
+	col.Title = strings.TrimSpace(col.Title)
+	col.Author = strings.TrimSpace(col.Author)
+	col.IssueDate = strings.TrimSpace(col.IssueDate)
+	col.Publisher = strings.TrimSpace(col.Publisher)
+	col.Printer = strings.TrimSpace(col.Printer)
+	col.Note = strings.TrimSpace(col.Note)
+	if col.isEmpty() {
+		doc.deleteKey("exportColophon")
+	} else {
+		doc.set("exportColophon", col)
+	}
+	return doc.save()
+}
+
 // ClearExportCoverImage removes .then/export/cover.* and clears coverImage in .then/project.json.
 func ClearExportCoverImage(root string) error {
 	if err := ensureProjectRootDir(root); err != nil {

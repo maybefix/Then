@@ -323,14 +323,28 @@ func (e *Editor) draw(p *ui.Painter, bounds ui.Rect, focused bool, theme *ui.The
 	if snapshot.Len() == 0 {
 		e.drawPlaceholder(p, bounds, theme)
 	}
+	visibleCaret := false
 	if focused {
 		col, row := e.caret()
 		if col >= first && col < end {
+			visibleCaret = true
 			r := g.Caret(col, row)
+			if e.doc.Anchor != e.doc.Caret || e.ctx == nil || e.ctx.Preferences().ReduceMotion {
+				e.cursorMotion = caretMotion{}
+			} else {
+				var moving bool
+				r, moving = e.cursorMotion.frame(p.Now(), g, e.Revision(), col, row)
+				if moving {
+					p.AnimationFrame()
+				}
+			}
 			r.X += bounds.X
 			r.Y += bounds.Y
 			p.Fill(r, accent, 1)
 		}
+	}
+	if !visibleCaret {
+		e.cursorMotion = caretMotion{}
 	}
 	e.stats.Draw, e.stats.DrawOK = start.Elapsed()
 	e.stats.DrawCells = count

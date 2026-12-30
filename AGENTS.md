@@ -54,6 +54,7 @@
 - `ui.Text(...).LineHeight(v)` や TextArea の `LineHeight` は、文字サイズに対する倍率です。Tauri の CSS の `line-height: 18px` を移すときは、文字サイズで割ります（12px の文字なら 1.5）。px のまま渡すと、行が極端に高くなります。テストでは気づきにくく、PNG で見つかりました。
 - 要素の大きさがおかしいときは、使い捨てのテストで `AccessAll()` の範囲を出して確かめます。
 - パレットやメニューのボタンの `OnClick` は、フレームの外で実行されます（コマンドパレットの app 系コマンドで再発。`stay` の付いたものだけ本文へ戻す）。閉じたときの後始末を描画の中に書くと、次のフレームで早期 return されて届きません。本文へフォーカスを戻すなどの処理は、実行する関数の中で行います。
+- `style.Width(style.Fill)` と横方向の `style.Margin` を同じ要素に付けると親幅から右へはみ出します。内側の余白は外側コンテナの `style.Padding` で取ります。
 
 ## MyGo Tester の注意
 
@@ -104,7 +105,51 @@
   - 中身は `writingSettings`（app.go）、画面は settings.go です。
   - 保存は settings_state.go で、Tauri の `EditorSettings` と同じキー名を使います。設定を足したら、ここにも足してください。
 
-## 現在地（2026年12月28日）
+## 現在地（2026年12月30日）
+
+- main に experiment/all-theme-winui-1228（4451378 まで）を統合。全テーマの操作部品、本文カーソル、セクションボード、資料 PDF と書き出しの変更を含む。
+
+- パネルヘッダーのアイコン縦位置は `fluentGlyphTopMargin`（`files`/`snap`/`minimize`/`close` の上寄せ補正）、`snap` の 14 DIP 化、`panelIconDraw` の `chevron-down` 中央揃えで横軸を統一。`TestPanelHeaderAlignment` と `.tmp/panel-header-after2/` を参照。
+
+- 名前付きパネルボタンの余白はテーマ適用後に幅計算と同じ値を指定。`TestTaskbarLabelInset`（100%・125% 倍率、`アイデア` ボタンの実ピクセル検査含む）と `.tmp/task30fixed/` を参照。
+
+- 本文・側注・連続編集の行移動は preferredOffset で行の先頭基準の距離を保持。TestVisualArrowGoal と .tmp/arrow30a/ を参照。
+
+- カーソルは caretMotion.frame で表示行の差から移動を判定する。折り返し・改行ともに前回の lastTarget をスクロール量で補正する。TestWrappedCaretMotion、TestEnterCaretMotion、TestBackspaceMotion と .tmp/wrap30a/ を参照。
+
+- 本文のクリックは押下時からカーソルを補間し、範囲選択時に止める。TestClickCaretMotion と .tmp/click30a/click.png を参照。
+
+- Backspace で削除した文字の幅は caretMotion.lastTarget から求める。TestBackspaceMotion と .tmp/backspace30/backspace.png を参照。
+
+- 本文カーソルは文字入力・IME 入力時も描画位置だけを補間する。TestCaretMotion と .tmp/typing30b/ を参照。セクション概要の下書きは flushSectionEdit で保存する。TestSectionSynopsisRestart と .tmp/corkboard-20261130/sections34-reopened.png を参照。
+
+- アプリ本体とテストは internal/app に移動。以下の旧直下 Go ファイル名は同フォルダーを参照。go generate . と go build . は従来どおり。ツリーの見出し行と開閉ボタンの中央位置は TestWritingTreeNavigation と .tmp/layout30tree/ で確認する。
+
+- コルクボードのファイルカードとツリーの進捗変更は fileProgressMenu を共有。TestCorkboardViewEditReorderAndNavigation と .tmp/corkboard-20261130/progress30-menu.png を参照。
+
+- パネルバーのアイコン単独表示は余白ゼロで中央配置。名前付きは幅不足でも余白と間隔を維持。TestTaskbarIconCenters、TestTabAndSettingsInk、.tmp/center30fixed/ を参照。
+
+- セクションボードのカード上でセクション名（見出し）を直接インライン編集できるようにした（`corkboard.go`・`corkboard_sections.go`：カードフッター「名前」ボタン・右クリックメニュー「セクション名を変更」・F2、Enter 確定／Esc キャンセル・IME 対応・`#` 見出し記号保持・Ctrl+Z 復元・セクション概要自動追従）。`TestCorkSectionInlineRename` と `.tmp/corkboard-20261130/sections33-rename-editing.png`・`sections33-renamed.png` を参照。
+
+- 小説本向け PDF 出力を全面改善した。純 Go PDF 解析・検査器（`internal/export/pdfinspect.go`）を追加し、書き出し完了時に保存した PDF から実ページ数（前付け・白紙・奥付含む）、全ページの用紙寸法、使用フォントの埋め込み状態（サブセット認識含む）、白紙候補、検査できなかった項目、代替書体を検査して表示し、解析失敗時はファイル保存成功とページ数取得失敗を分けて通知する。プレビュー（`export_pdf.go`）は Vivliostyle Viewer の `spread=true/false` 切替・綴じ方向表示・組版完了後の実ページ数優先表示（設定変更時は古いページ数を無効化して更新前と明記、推定値には「推定」明記）・白紙候補一覧からのページ移動（章開始の白紙は自動削除しない）に対応した。`internal/export/vivliostyle.go` の `:recto`/`:verso` による左右反転バグを物理 `:left`/`:right` へ修正し、縦書き右綴じ・横書き左綴じともノド 25mm・小口 10mm・外側ノンブル・白紙挟み・開始番号 3→4 の不反転を実 PDF で検証した。字数・行数計算（`internal/export/grid.go`：従来方式と字数・行数指定方式の切替、自動計算中の字間・行送り読み取り専用、従来方式復元、物理的困難理由表示、40字×16行×1段＝640字収容）、端末任意書体の保持と不在・代替通知、塗り足し（仕上がり基準維持・A6+3mm→111×154mm・改行位置維持）、章扉・見出し設定のプリセット保存復元、奥付の作品別保存（初期無効・目次非掲載・原稿非変更、`.then/project.json` の `exportColophon`）を実装し、DOCX・投稿用テキストへの非干渉を確認した。`TestInspectPDF*`・`TestLeftRightMarginsAndOuterPageNumbers`・`TestBodyMetricsLegacyAndGridMode`・`TestBleedMaintainsContentAreaAndExpandsPDFSheet`・`TestCustomFontHeadingsColophonAndNonInterference`・`TestExportPDFImprovementsUIAndPreflight`・`TestLiveVivliostyleBookVerification` と `.tmp/export-pdf-20261229/` の UI・実 PDF PNG を参照。
+
+- コルクボード・セクションボードの上部ツールバーを固定（一体型セグメント「ファイル / セクション」、統合原稿ピッカー、「概要 / 本文」表示切替、「+ 追加」）し、下のカード一覧だけをスクロール可能にした。カード・セグメント・ボタン・入力欄の角丸はテーマ定義（corkRadii / squareControls）へ連動し、Index・Shaping・Paper 等の四角系テーマでは直角になる。セクションカードは概要を主役とし、概要設定済みは左アクセント縦線付きで表示、未入力時は本文冒頭を自動プレビュー表示してクリックで即概要編集に入れる。ホバー／選択時に「ここだけ書く」と「原稿全体で開く」アイコン、右クリックメニュー（「このセクションを削除…」確認・子見出し有無の選択・Ctrl+Z 復元・概要追従を含む）を出し、コマンドパレット（table_palette.go）からも「セクションボードを開く」を追加した。TestCorkboardSections、TestCorkSectionDrag、TestCorkNewSection、TestCorkSectionSynopsisAndFocusEdit、TestCorkSectionFixedHeaderScrollAndDenseGrid、TestCorkSectionDelete、TestCorkThemeRadiiSquareAndRounded と .tmp/corkboard-20261130/sections31-dense.png・sections31-scrolled.png・sections31-editing.png・sections32-contextmenu.png・sections32-square-index.png・sections32-square-shaping.png・go-corkboard-light.png を参照。
+
+- コルクボードの見出し表示を「セクションボード」（画面内切替「ファイル / セクション」）へ改称し、corkboard_sections.go で見出しごとの概要（.then/section-synopses.json、本文 Markdown 非汚染、並べ替え・切り出し・タイトル変更時に自動追従）と本文抜粋、および見出し単独の集中編集画面（概要バー・見出し名編集・前後セクション移動・ボード復帰・元タブ同期）を実装した。TestCorkboardSections、TestCorkSectionDrag、TestCorkNewSection、TestCorkSectionSynopsisAndFocusEdit、TestSectionBodyReplaceEdges と .tmp/corkboard-20261130/sections30-cards.png・sections30-synopses.png・section30-focus-edit.png・sections30-after-edit.png を参照。
+
+- PDF の入力は panels.go の外枠で遮断し、内容だけを ui.Dynamic で更新する。pdfReader.wheel は精密入力と上下端も受け取る。PDFium 2系統で長辺1280pxを維持。TestPDFContinuousScroll、.tmp/scan29/midpoint.log と stress1.log、stress1after.png を参照。
+
+- PDF 初期の単一ワーカー版では通常ホイールのみ直接移動していた。Windows 実機の計測は .tmp/scan29/ の probe.txt と follow.log（長辺1280px の採用版） を参照。セクション追加は H1〜H6 を選択可能。TestCorkNewSection と .tmp/corkboard-20261130/level29-choice.png を参照。
+
+- 資料 PDF は pdf_reader.go の連続表示と前後の先読みを使用。PDFium の Cleanup 前に必ず Pix を複製する。Windows セットアップは --prepare-pdf で ThenNative のキャッシュを準備。TestPDFContinuousScroll、TestReferencePDFLocal と .tmp/corkboard-20261130/pdf30-guide-fixed.png を参照。コルクボードの等幅列と見出し追加は TestCorkNewSection、同 sections30-new.png を参照。
+
+- コルクボードの見出しドラッグは corkDrop と moveTreeHeadings を共有。TestCorkSectionDrag と .tmp/corkboard-20261130/sections29-moved.png を参照。PDFium の Stdout と Stderr は Windows GUI 版で標準ハンドルが無効なため io.Discard を維持する。TestPDFWithoutConsole を参照。
+
+- コルクボードの「見出し別」は notation.Headings と treeHeadingLine を使用。TestCorkboardSections と .tmp/corkboard-20261130/sections29.png を参照。資料 PDF は readPDFSource で読み取り失敗時にメモリ経由で再試行する。TestReferencePDFRetry を参照。
+
+- タブの種類アイコンはファイル名の色を継承。設定カテゴリの色は settingsNavColors、メニュー背景は呼び出し元の Palette.Background。パネル名は幅不足でも表示し、余白と名前を詰める。TestTabAndSettingsInk、TestPanelTaskbarLabelModes と .tmp/tab-ink28final/ を参照。
+
+- main の d66c209 から experiment/all-theme-winui-1228 を作成。writingColorsForTheme で全テーマに WinUI の操作部品を適用。THEN_WINUI_READING=.tmp/alltheme-final28 で TestWinUIReadingChrome を実行すると全テーマのツリーと見出し一覧を出力する。比較は同フォルダーの index.html。exFAT では投稿テストのハードリンクが失敗するため、テスト実行時は TMP と TEMP も NTFS に戻す。
 
 - 「この文書の見出し」とツリーで headingExtractMenu を共有。TestOutlineHeadingExtract と .tmp/outline-extract28b.png を参照。
 
@@ -362,6 +407,34 @@
   - ページ送りは Tauri が滑らかにスクロールし、Go は用紙単位で即時に切り替える。
 
 ## 次の作業
+
+- 統合版でセクション概要の保存・再起動後の復元と、資料 PDF を開いたままの本文入力を実機確認する。
+
+- Windows の表示倍率125%で、名前付きパネルボタンの省略前後の位置と、パネル上部のアイコン横軸（ファイルツリー・アイデア・検索）を実機でも確認する。
+
+- Windows 実機で英字混じりの原稿の矢印移動を、見開きや原稿の境界でも確認する。
+
+- Windows 実機で折り返しとスクロールが重なる位置での連続入力・日本語変換・連続削除、セクション概要の IME 確定直後に終了した場合の復元を確認する。
+
+- 次の実機確認で、Windows の表示倍率を変えても深い階層の見出しと開閉矢印が中央に揃うか確認する。
+
+- 実作品のコルクボードでカード右上の進捗を変更し、ツリーの進捗フィルターと再起動後の表示を確認する。
+
+- Windows の表示倍率125%で、BIZ UDゴシックのアイコン中央配置と長い資料名の収まりを確認する。
+
+- エクスポート画面の WebView2 埋め込みプレビュー実機で、見開き／単ページ切替、白紙候補リストからのページジャンプ、任意書体選択時のライブ組版完了通知（実ページ数更新）を Windows 実機操作で確認する。
+
+- セクションボードの概要インライン編集と見出し単独編集画面で、Windows 実機の日本語 IME・自動保存・ドラッグ並べ替え後の概要追従を確認する。
+
+- 大容量の資料 PDF を2枚以上同時に開いた状態のメモリ使用量と、ドッキング時の横スクロールを実機で確認する。
+
+- Windows の新規セットアップ直後に、縦横の混在したカラー資料のスクロールバー移動を確認する。コルクボードでは追加後の並べ替えと再起動後の保存状態を確認する。
+
+- 次回の配布版の実機確認で、エクスプローラーから起動した Then.exe で資料 PDF と見出し別ボードのドラッグを確認する。
+
+- 実際の作品で BIZ UDゴシックと Yu Gothic UI のパネル名の省略位置を比較する。
+
+- 全テーマ共通の文字サイズとアイコンを main と比較し、採用範囲を決める。
 
 - 「この文書の見出し」とツリーで、保存中の再操作と同名ファイルの通知を実機確認する。
 

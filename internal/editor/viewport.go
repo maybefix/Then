@@ -50,7 +50,7 @@ func (e *Editor) RestoreCaret(offset, length int) bool {
 	}
 	index := text.RuneOffset(offset)
 	e.pending = nil
-	e.preferredRow = -1
+	e.preferredOffset = -1
 	e.doc.Anchor, e.doc.Caret, e.upstream = index, index, false
 	e.tableColumn = 0
 	e.showSourceLine()

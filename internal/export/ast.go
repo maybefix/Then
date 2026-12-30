@@ -937,12 +937,34 @@ func CreateLinkedDocument(job Job, loadedSources []LoadedSource) (LinkedDocument
 		fm = &ResolvedFrontMatter{Cover: cover, Toc: resolvedToc}
 	}
 
+	var colophon *ResolvedColophon
+	if layout.Colophon.Enabled {
+		col := ResolvedColophon{
+			Title:  title,
+			Author: author,
+		}
+		if job.Colophon != nil {
+			if t := strings.TrimSpace(job.Colophon.Title); t != "" {
+				col.Title = t
+			}
+			if a := strings.TrimSpace(job.Colophon.Author); a != "" {
+				col.Author = a
+			}
+			col.IssueDate = strings.TrimSpace(job.Colophon.IssueDate)
+			col.Publisher = strings.TrimSpace(job.Colophon.Publisher)
+			col.Printer = strings.TrimSpace(job.Colophon.Printer)
+			col.Note = strings.TrimSpace(job.Colophon.Note)
+		}
+		colophon = &col
+	}
+
 	return LinkedDocument{
 		SchemaVersion: 2,
 		Title:         title,
 		Layout:        layout,
 		Sections:      sections,
 		FrontMatter:   fm,
+		Colophon:      colophon,
 		Author:        author,
 	}, nil
 }
@@ -1257,7 +1279,11 @@ func PaginateLinkedDocument(doc LinkedDocument) []PageModel {
 	return out
 }
 
-// EstimateTotalPages returns estimated body + front-matter page count.
+// EstimateTotalPages returns estimated body + front-matter (+ colophon) page count.
 func EstimateTotalPages(doc LinkedDocument) int {
-	return len(PaginateLinkedDocument(doc)) + EstimateFrontMatterPages(doc)
+	total := len(PaginateLinkedDocument(doc)) + EstimateFrontMatterPages(doc)
+	if doc.Colophon != nil {
+		total++
+	}
+	return total
 }

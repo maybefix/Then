@@ -26,7 +26,7 @@ func (e *Editor) JumpToLine(line int) {
 	}
 	start, _ := e.Text().LineRange(line)
 	e.pending = nil
-	e.preferredRow = -1
+	e.preferredOffset = -1
 	e.move(vertical.Position{Index: start}, false, true)
 	e.revealAfterResize = true
 	e.Focus()
@@ -81,7 +81,9 @@ func (e *Editor) handlePointer(ev ui.PointerEvent) {
 		e.pending = nil
 		e.dragging, e.dragStart, e.dragUpstream = true, e.doc.Selection, e.upstream
 		e.dragTableColumn = e.tableColumn
-		e.preferredRow = -1
+		// A press starts drag tracking even for a simple click.
+		e.cursorMotion.click = ev.Mods&ui.Shift == 0
+		e.preferredOffset = -1
 		e.move(e.positionAt(ev.X, ev.Y), ev.Mods&ui.Shift != 0, false)
 	case ui.PointerMove:
 		if e.dragging {
@@ -95,6 +97,7 @@ func (e *Editor) handlePointer(ev ui.PointerEvent) {
 		if (ev.Kind == ui.PointerCancel || ev.Button == 0) && e.dragging {
 			canceled := ev.Kind == ui.PointerCancel
 			if canceled {
+				e.cursorMotion = caretMotion{}
 				e.doc.Selection, e.upstream = e.dragStart, e.dragUpstream
 				e.tableColumn = e.dragTableColumn
 			} else {
@@ -257,7 +260,7 @@ func (e *Editor) key(ev ui.KeyEvent) bool {
 	}
 	switch ev.Key {
 	case inlineBack, inlineForward:
-		e.preferredRow = -1
+		e.preferredOffset = -1
 		index := e.doc.Caret
 		direction := 1
 		if ev.Key == inlineBack {
@@ -279,8 +282,8 @@ func (e *Editor) key(ev ui.KeyEvent) bool {
 		e.move(vertical.Position{Index: index}, extend, true)
 	case lineBack, lineForward, ui.KeyPageUp, ui.KeyPageDown:
 		column, row := e.caret()
-		if e.preferredRow < 0 {
-			e.preferredRow = row
+		if e.preferredOffset < 0 {
+			e.preferredOffset = e.geometry.InlineOffset(column, row)
 		}
 		delta := 1
 		if ev.Key == lineBack || ev.Key == ui.KeyPageUp {
@@ -289,11 +292,11 @@ func (e *Editor) key(ev ui.KeyEvent) bool {
 		cols := e.layout.Columns()
 		if !extend && e.onBoundaryMove != nil {
 			if delta < 0 && column <= 0 {
-				e.onBoundaryMove(-1, e.preferredRow)
+				e.onBoundaryMove(-1, e.preferredOffset)
 				return true
 			}
 			if delta > 0 && column >= cols-1 {
-				e.onBoundaryMove(1, e.preferredRow)
+				e.onBoundaryMove(1, e.preferredOffset)
 				return true
 			}
 		}
@@ -304,11 +307,11 @@ func (e *Editor) key(ev ui.KeyEvent) bool {
 				page := e.pages.pageOf(column)
 				if !extend && e.onBoundaryMove != nil {
 					if delta < 0 && page <= 0 {
-						e.onBoundaryMove(-1, e.preferredRow)
+						e.onBoundaryMove(-1, e.preferredOffset)
 						return true
 					}
 					if delta > 0 && page >= len(e.pages.starts)-2 {
-						e.onBoundaryMove(1, e.preferredRow)
+						e.onBoundaryMove(1, e.preferredOffset)
 						return true
 					}
 				}
@@ -316,7 +319,7 @@ func (e *Editor) key(ev ui.KeyEvent) bool {
 				from, _ := e.pageBodyRange(page)
 				first, end := e.pageBodyRange(target)
 				next = max(first, min(end-1, first+column-from))
-				e.move(e.layout.Column(e.Text(), next).Position(e.preferredRow), extend, true)
+				e.move(e.layout.Column(e.Text(), next).Position(e.geometry.RowAtOffset(next, e.preferredOffset)), extend, true)
 				return true
 			}
 			g := e.geometry
@@ -333,9 +336,9 @@ func (e *Editor) key(ev ui.KeyEvent) bool {
 			}
 		}
 		next = max(0, min(next, cols-1))
-		e.move(e.layout.Column(e.Text(), next).Position(e.preferredRow), extend, true)
+		e.move(e.layout.Column(e.Text(), next).Position(e.geometry.RowAtOffset(next, e.preferredOffset)), extend, true)
 	case ui.KeyHome, ui.KeyEnd:
-		e.preferredRow = -1
+		e.preferredOffset = -1
 		col, _ := e.caret()
 		column := e.layout.Column(e.Text(), col)
 		to := column.Position(0)
@@ -382,7 +385,7 @@ func (e *Editor) delete(backward bool) {
 func (e *Editor) command(name string) bool {
 	e.UnmarkText()
 	e.pending = nil
-	e.preferredRow = -1
+	e.preferredOffset = -1
 	e.clearSuggest()
 	switch name {
 	case "selectAll":

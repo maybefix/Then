@@ -152,8 +152,39 @@ func TestExportMatchesTauri6b8766b(t *testing.T) {
 			}
 
 			gotHTML := BuildVivliostyleHTML(doc, expected.BaseURL)
-			if gotHTML != tc.VivliostyleHTML {
-				t.Errorf("Vivliostyle HTML mismatch (len got=%d want=%d):\n%s", len(gotHTML), len(tc.VivliostyleHTML), firstDiff(gotHTML, tc.VivliostyleHTML))
+			wantHTML := tc.VivliostyleHTML
+			// Tauri 6b8766b used :recto/:verso with fixed left/right margins and outer page numbers,
+			// which inverted inner/outer margins in vertical RTL books and outer page numbers in horizontal LTR books.
+			// Go fixes both using physical :left/:right selectors and clears running headers/footers on :blank pages.
+			wantSideMargin := "@page :left { margin-left: 14mm; margin-right: 20mm; }\n@page :right { margin-left: 20mm; margin-right: 14mm; }\n@page :blank { " + vivEmptyMarginBoxes() + " }"
+			if !layout.Page.FacingPages {
+				if layout.Body.WritingMode == WritingHorizontal {
+					wantSideMargin = "@page { margin-left: 20mm; margin-right: 14mm; }\n@page :blank { " + vivEmptyMarginBoxes() + " }"
+				} else {
+					wantSideMargin = "@page { margin-left: 14mm; margin-right: 20mm; }\n@page :blank { " + vivEmptyMarginBoxes() + " }"
+				}
+			}
+			wantHTML = strings.Replace(
+				wantHTML,
+				"@page :recto { margin-left: 20mm; margin-right: 14mm; }\n@page :verso { margin-left: 14mm; margin-right: 20mm; }",
+				wantSideMargin,
+				1,
+			)
+			wantHTML = strings.Replace(
+				wantHTML,
+				"@page :recto { @bottom-left { content: counter(page); font-size: 8pt; color: #555; writing-mode: horizontal-tb; text-orientation: mixed; } }\n@page :verso { @bottom-right { content: counter(page); font-size: 8pt; color: #555; writing-mode: horizontal-tb; text-orientation: mixed; } }",
+				"@page :left { @bottom-left { content: counter(page); font-size: 8pt; color: #555; writing-mode: horizontal-tb; text-orientation: mixed; } }\n@page :right { @bottom-right { content: counter(page); font-size: 8pt; color: #555; writing-mode: horizontal-tb; text-orientation: mixed; } }",
+				1,
+			)
+			// Go sets body paragraphs to text-align: justify (両端揃え) for clean Japanese book line ends.
+			wantHTML = strings.Replace(
+				wantHTML,
+				"p, h1, h2, h3, h4, h5, h6 { margin-block: 0 0.9em; margin-inline: 0; padding: 0; text-align: start; }\np.then-blank",
+				"p, h1, h2, h3, h4, h5, h6 { margin-block: 0 0.9em; margin-inline: 0; padding: 0; text-align: start; }\np { text-align: justify; }\np.then-blank",
+				1,
+			)
+			if gotHTML != wantHTML {
+				t.Errorf("Vivliostyle HTML mismatch (len got=%d want=%d):\n%s", len(gotHTML), len(wantHTML), firstDiff(gotHTML, wantHTML))
 			}
 
 			docxBytes, err := GenerateDocx(doc)
