@@ -329,7 +329,7 @@ func (e *Editor) draw(p *ui.Painter, bounds ui.Rect, focused bool, theme *ui.The
 		if col >= first && col < end {
 			visibleCaret = true
 			r := g.Caret(col, row)
-			if e.dragging || e.doc.Anchor != e.doc.Caret || e.ctx == nil || e.ctx.Preferences().ReduceMotion {
+			if e.doc.Anchor != e.doc.Caret || e.ctx == nil || e.ctx.Preferences().ReduceMotion {
 				e.cursorMotion = caretMotion{}
 			} else {
 				var moving bool

@@ -10,6 +10,37 @@ import (
 	"thennative/internal/platform"
 )
 
+func TestClickCaretMotion(t *testing.T) {
+	for _, horizontal := range []bool{false, true} {
+		e := New("春の海を越えて遠くへ行こう。\n港には白い船が待っていた。", platform.DefaultFont(), 22)
+		e.SetViewOptions(ViewOptions{Horizontal: horizontal})
+		v := newTester(e)
+		point := func(col, row int) ui.Point {
+			r := e.geometry.Caret(col, row)
+			return ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}
+		}
+		v.ClickAt(point(1, 10))
+		m := e.cursorMotion
+		if m.col != 1 || m.row != 10 || m.dx == 0 || m.dy == 0 || e.SelectedLength() != 0 {
+			t.Fatalf("click horizontal=%v: %+v", horizontal, m)
+		}
+		v.Advance(16 * time.Millisecond)
+		if dir := os.Getenv("THEN_CURSOR_PNG"); dir != "" && !horizontal {
+			writePagePNG(t, filepath.Join(dir, "click.png"), v.Image())
+		}
+		v.Advance(caretDuration)
+		v.Press(point(0, 2), 0)
+		if e.cursorMotion.dx == 0 && e.cursorMotion.dy == 0 {
+			t.Fatal("press did not animate")
+		}
+		v.MoveTo(point(0, 5))
+		v.Release(point(0, 5))
+		if e.SelectedLength() != 3 || e.cursorMotion.valid {
+			t.Fatal("drag", e.SelectedLength())
+		}
+	}
+}
+
 func TestBackspaceMotion(t *testing.T) {
 	for _, horizontal := range []bool{false, true} {
 		e := New("", platform.DefaultFont(), 22)

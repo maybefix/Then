@@ -12,6 +12,7 @@ const caretDuration = 80 * time.Millisecond
 // Only the painted caret moves. IME and hit testing always use the real position.
 type caretMotion struct {
 	valid      bool
+	click      bool
 	revision   uint64
 	geometry   vertical.Geometry
 	col, row   int
@@ -30,6 +31,8 @@ func (m *caretMotion) frame(now time.Time, g vertical.Geometry, rev uint64, col,
 		return target, false
 	}
 	prev := m.lastTarget
+	click := m.click
+	m.click = false
 	m.revision, m.lastTarget = rev, target
 	left := max(0, 1-float32(now.Sub(m.start))/float32(caretDuration))
 	weight := left * left * left
@@ -48,7 +51,9 @@ func (m *caretMotion) frame(now time.Time, g vertical.Geometry, rev uint64, col,
 		m.dy = prev.Y + m.dy*weight - target.Y
 		m.col, m.row, m.start = col, row, now
 		weight = 1
-		if m.dx*m.dx+m.dy*m.dy > 64*g.Size*g.Size {
+		// A click can cross the viewport. Keep keyboard jumps instantaneous.
+		visible := prev.X+prev.W > 0 && prev.X < g.Width && prev.Y+prev.H > 0 && prev.Y < g.Height
+		if !(click && visible) && m.dx*m.dx+m.dy*m.dy > 64*g.Size*g.Size {
 			m.dx, m.dy = 0, 0
 		}
 	}

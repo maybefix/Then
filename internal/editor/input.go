@@ -81,6 +81,8 @@ func (e *Editor) handlePointer(ev ui.PointerEvent) {
 		e.pending = nil
 		e.dragging, e.dragStart, e.dragUpstream = true, e.doc.Selection, e.upstream
 		e.dragTableColumn = e.tableColumn
+		// A press starts drag tracking even for a simple click.
+		e.cursorMotion.click = ev.Mods&ui.Shift == 0
 		e.preferredRow = -1
 		e.move(e.positionAt(ev.X, ev.Y), ev.Mods&ui.Shift != 0, false)
 	case ui.PointerMove:
@@ -95,6 +97,7 @@ func (e *Editor) handlePointer(ev ui.PointerEvent) {
 		if (ev.Kind == ui.PointerCancel || ev.Button == 0) && e.dragging {
 			canceled := ev.Kind == ui.PointerCancel
 			if canceled {
+				e.cursorMotion = caretMotion{}
 				e.doc.Selection, e.upstream = e.dragStart, e.dragUpstream
 				e.tableColumn = e.dragTableColumn
 			} else {
