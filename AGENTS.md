@@ -111,6 +111,10 @@
 
 - パネルバーのアイコン単独表示は余白ゼロで中央配置。名前付きは幅不足でも余白と間隔を維持。TestTaskbarIconCenters、TestTabAndSettingsInk、.tmp/center30fixed/ を参照。
 
+- セクションボードのカード上でセクション名（見出し）を直接インライン編集できるようにした（`corkboard.go`・`corkboard_sections.go`：カードフッター「名前」ボタン・右クリックメニュー「セクション名を変更」・F2、Enter 確定／Esc キャンセル・IME 対応・`#` 見出し記号保持・Ctrl+Z 復元・セクション概要自動追従）。`TestCorkSectionInlineRename` と `.tmp/corkboard-20261130/sections33-rename-editing.png`・`sections33-renamed.png` を参照。
+
+- 小説本向け PDF 出力を全面改善した。純 Go PDF 解析・検査器（`internal/export/pdfinspect.go`）を追加し、書き出し完了時に保存した PDF から実ページ数（前付け・白紙・奥付含む）、全ページの用紙寸法、使用フォントの埋め込み状態（サブセット認識含む）、白紙候補、検査できなかった項目、代替書体を検査して表示し、解析失敗時はファイル保存成功とページ数取得失敗を分けて通知する。プレビュー（`export_pdf.go`）は Vivliostyle Viewer の `spread=true/false` 切替・綴じ方向表示・組版完了後の実ページ数優先表示（設定変更時は古いページ数を無効化して更新前と明記、推定値には「推定」明記）・白紙候補一覧からのページ移動（章開始の白紙は自動削除しない）に対応した。`internal/export/vivliostyle.go` の `:recto`/`:verso` による左右反転バグを物理 `:left`/`:right` へ修正し、縦書き右綴じ・横書き左綴じともノド 25mm・小口 10mm・外側ノンブル・白紙挟み・開始番号 3→4 の不反転を実 PDF で検証した。字数・行数計算（`internal/export/grid.go`：従来方式と字数・行数指定方式の切替、自動計算中の字間・行送り読み取り専用、従来方式復元、物理的困難理由表示、40字×16行×1段＝640字収容）、端末任意書体の保持と不在・代替通知、塗り足し（仕上がり基準維持・A6+3mm→111×154mm・改行位置維持）、章扉・見出し設定のプリセット保存復元、奥付の作品別保存（初期無効・目次非掲載・原稿非変更、`.then/project.json` の `exportColophon`）を実装し、DOCX・投稿用テキストへの非干渉を確認した。`TestInspectPDF*`・`TestLeftRightMarginsAndOuterPageNumbers`・`TestBodyMetricsLegacyAndGridMode`・`TestBleedMaintainsContentAreaAndExpandsPDFSheet`・`TestCustomFontHeadingsColophonAndNonInterference`・`TestExportPDFImprovementsUIAndPreflight`・`TestLiveVivliostyleBookVerification` と `.tmp/export-pdf-20261229/` の UI・実 PDF PNG を参照。
+
 - コルクボード・セクションボードの上部ツールバーを固定（一体型セグメント「ファイル / セクション」、統合原稿ピッカー、「概要 / 本文」表示切替、「+ 追加」）し、下のカード一覧だけをスクロール可能にした。カード・セグメント・ボタン・入力欄の角丸はテーマ定義（corkRadii / squareControls）へ連動し、Index・Shaping・Paper 等の四角系テーマでは直角になる。セクションカードは概要を主役とし、概要設定済みは左アクセント縦線付きで表示、未入力時は本文冒頭を自動プレビュー表示してクリックで即概要編集に入れる。ホバー／選択時に「ここだけ書く」と「原稿全体で開く」アイコン、右クリックメニュー（「このセクションを削除…」確認・子見出し有無の選択・Ctrl+Z 復元・概要追従を含む）を出し、コマンドパレット（table_palette.go）からも「セクションボードを開く」を追加した。TestCorkboardSections、TestCorkSectionDrag、TestCorkNewSection、TestCorkSectionSynopsisAndFocusEdit、TestCorkSectionFixedHeaderScrollAndDenseGrid、TestCorkSectionDelete、TestCorkThemeRadiiSquareAndRounded と .tmp/corkboard-20261130/sections31-dense.png・sections31-scrolled.png・sections31-editing.png・sections32-contextmenu.png・sections32-square-index.png・sections32-square-shaping.png・go-corkboard-light.png を参照。
 
 - コルクボードの見出し表示を「セクションボード」（画面内切替「ファイル / セクション」）へ改称し、corkboard_sections.go で見出しごとの概要（.then/section-synopses.json、本文 Markdown 非汚染、並べ替え・切り出し・タイトル変更時に自動追従）と本文抜粋、および見出し単独の集中編集画面（概要バー・見出し名編集・前後セクション移動・ボード復帰・元タブ同期）を実装した。TestCorkboardSections、TestCorkSectionDrag、TestCorkNewSection、TestCorkSectionSynopsisAndFocusEdit、TestSectionBodyReplaceEdges と .tmp/corkboard-20261130/sections30-cards.png・sections30-synopses.png・section30-focus-edit.png・sections30-after-edit.png を参照。
@@ -389,6 +393,8 @@
 - 実作品のコルクボードでカード右上の進捗を変更し、ツリーの進捗フィルターと再起動後の表示を確認する。
 
 - Windows の表示倍率125%で、BIZ UDゴシックのアイコン中央配置と長い資料名の収まりを確認する。
+
+- エクスポート画面の WebView2 埋め込みプレビュー実機で、見開き／単ページ切替、白紙候補リストからのページジャンプ、任意書体選択時のライブ組版完了通知（実ページ数更新）を Windows 実機操作で確認する。
 
 - セクションボードの概要インライン編集と見出し単独編集画面で、Windows 実機の日本語 IME・自動保存・ドラッグ並べ替え後の概要追従を確認する。
 

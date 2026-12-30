@@ -23,24 +23,39 @@ const (
 )
 
 type exportCompletedInfo struct {
-	path      string
-	name      string
-	format    export.Format
-	pageCount int
+	path           string
+	name           string
+	format         export.Format
+	pageCount      int
+	pageCountIsEst bool
+	pageCountErr   string
+	inspection     *export.PDFInspection
+	fontNotices    []string
 }
 
 type exportNumInputs struct {
-	widthMm         string
-	heightMm        string
-	marginTopMm     string
-	marginBottomMm  string
-	marginInnerMm   string
-	marginOuterMm   string
-	fontSize        string
-	lineHeight      string
-	columnGapMm     string
-	startPageNumber string
-	titleScale      string
+	widthMm          string
+	heightMm         string
+	bleedMm          string
+	marginTopMm      string
+	marginBottomMm   string
+	marginInnerMm    string
+	marginOuterMm    string
+	fontSize         string
+	lineHeight       string
+	lineFeedMm       string
+	letterSpacingMm  string
+	charsPerLine     string
+	linesPerPage     string
+	columnGapMm      string
+	startPageNumber  string
+	titleScale       string
+	chSizeEm         string
+	chSpaceBeforeEm  string
+	chSpaceAfterEm   string
+	subSizeEm        string
+	subSpaceBeforeEm string
+	subSpaceAfterEm  string
 }
 
 type exportStudioState struct {
@@ -72,16 +87,31 @@ type exportStudioState struct {
 	frontLayoutDirty bool
 	frontSaveAt      time.Time
 
+	// Colophon (work-scoped text in .then/project.json).
+	colophonTitle     string
+	colophonAuthor    string
+	colophonIssueDate string
+	colophonPublisher string
+	colophonPrinter   string
+	colophonNote      string
+	colophonDirty     bool
+
 	// Print preview & export progress.
-	viewState         string // "no-preview" | "preview-loading" | "preview-ready" | "preview-error" | "pdf-generating" | "pdf-complete"
-	previewStale      bool
-	previewDocToken   string
-	previewHTML       string
-	previewPageCount  int
-	previewWV         *mygo.WebView
-	imageSchemeBase   string
-	unavailableImages []string
-	imageListOpen     bool
+	viewState           string // "no-preview" | "preview-loading" | "preview-ready" | "preview-error" | "pdf-generating" | "pdf-complete"
+	previewStale        bool
+	previewSpread       bool
+	previewDocToken     string
+	previewHTML         string
+	previewPageCount    int // estimated total pages
+	previewActualPages  int // actual laid-out page count from Vivliostyle (0 when unknown or stale)
+	previewProgression  string
+	previewBlankPages   []int
+	blankListOpen       bool
+	previewLastJumpPage int
+	previewWV           *mygo.WebView
+	imageSchemeBase     string
+	unavailableImages   []string
+	imageListOpen       bool
 
 	failureKind       string
 	failureMessage    string
@@ -113,18 +143,68 @@ type exportStudioState struct {
 
 func (s *exportStudioState) syncNumInputsFromLayout() {
 	w, h := export.ResolvePageDimensions(s.layout)
+	m := export.ComputeBodyMetrics(s.layout)
+	charsVal := s.layout.Body.CharsPerLine
+	if charsVal <= 0 {
+		charsVal = m.CharsPerLine
+	}
+	linesVal := s.layout.Body.LinesPerPage
+	if linesVal <= 0 {
+		linesVal = m.LinesPerPage
+	}
+	lineFeedStr := ""
+	if s.layout.Body.LineFeedMm > 0 {
+		lineFeedStr = formatFloatCompact(s.layout.Body.LineFeedMm)
+	}
+	chSize := 1.4
+	chBefore := 0.0
+	chAfter := 0.9
+	subSize := 1.25
+	subBefore := 0.0
+	subAfter := 0.9
+	if hs := s.layout.Headings; hs != nil {
+		if hs.Chapter.SizeEm > 0 {
+			chSize = hs.Chapter.SizeEm
+		}
+		if hs.Chapter.SpaceBeforeEm != nil {
+			chBefore = *hs.Chapter.SpaceBeforeEm
+		}
+		if hs.Chapter.SpaceAfterEm != nil {
+			chAfter = *hs.Chapter.SpaceAfterEm
+		}
+		if hs.Subheading.SizeEm > 0 {
+			subSize = hs.Subheading.SizeEm
+		}
+		if hs.Subheading.SpaceBeforeEm != nil {
+			subBefore = *hs.Subheading.SpaceBeforeEm
+		}
+		if hs.Subheading.SpaceAfterEm != nil {
+			subAfter = *hs.Subheading.SpaceAfterEm
+		}
+	}
 	s.nums = exportNumInputs{
-		widthMm:         formatFloatCompact(w),
-		heightMm:        formatFloatCompact(h),
-		marginTopMm:     formatFloatCompact(s.layout.Page.MarginTopMm),
-		marginBottomMm:  formatFloatCompact(s.layout.Page.MarginBottomMm),
-		marginInnerMm:   formatFloatCompact(s.layout.Page.MarginInnerMm),
-		marginOuterMm:   formatFloatCompact(s.layout.Page.MarginOuterMm),
-		fontSize:        formatFloatCompact(s.layout.Body.FontSize),
-		lineHeight:      formatFloatCompact(s.layout.Body.LineHeight),
-		columnGapMm:     formatFloatCompact(s.layout.Body.ColumnGapMm),
-		startPageNumber: strconv.Itoa(max(1, s.layout.Footer.StartPageNumber)),
-		titleScale:      formatFloatCompact(s.layout.FrontMatter.Cover.TitleScale),
+		widthMm:          formatFloatCompact(w),
+		heightMm:         formatFloatCompact(h),
+		bleedMm:          formatFloatCompact(s.layout.Page.BleedMm),
+		marginTopMm:      formatFloatCompact(s.layout.Page.MarginTopMm),
+		marginBottomMm:   formatFloatCompact(s.layout.Page.MarginBottomMm),
+		marginInnerMm:    formatFloatCompact(s.layout.Page.MarginInnerMm),
+		marginOuterMm:    formatFloatCompact(s.layout.Page.MarginOuterMm),
+		fontSize:         formatFloatCompact(s.layout.Body.FontSize),
+		lineHeight:       formatFloatCompact(s.layout.Body.LineHeight),
+		lineFeedMm:       lineFeedStr,
+		letterSpacingMm:  formatFloatCompact(s.layout.Body.LetterSpacingMm),
+		charsPerLine:     strconv.Itoa(max(1, charsVal)),
+		linesPerPage:     strconv.Itoa(max(1, linesVal)),
+		columnGapMm:      formatFloatCompact(s.layout.Body.ColumnGapMm),
+		startPageNumber:  strconv.Itoa(max(1, s.layout.Footer.StartPageNumber)),
+		titleScale:       formatFloatCompact(s.layout.FrontMatter.Cover.TitleScale),
+		chSizeEm:         formatFloatCompact(chSize),
+		chSpaceBeforeEm:  formatFloatCompact(chBefore),
+		chSpaceAfterEm:   formatFloatCompact(chAfter),
+		subSizeEm:        formatFloatCompact(subSize),
+		subSpaceBeforeEm: formatFloatCompact(subBefore),
+		subSpaceAfterEm:  formatFloatCompact(subAfter),
 	}
 }
 
@@ -201,6 +281,10 @@ func (a *application) moveExportSourceByID(dragID, targetID string, before bool)
 func (s *exportStudioState) markPreviewStale() {
 	if s.viewState == "preview-ready" || s.viewState == "preview-loading" {
 		s.previewStale = true
+		// Invalidate stale layout results so pre-change page counts are never treated as current.
+		s.previewActualPages = 0
+		s.previewBlankPages = nil
+		s.blankListOpen = false
 	}
 }
 
@@ -366,18 +450,19 @@ func (a *application) openExportStudio() {
 	}
 
 	s := &exportStudioState{
-		sessionID:    exportProtocol.nextToken("exp-"),
-		title:        title,
-		projectPath:  projectPath,
-		purpose:      "print",
-		mobileTab:    "files",
-		sources:      sources,
-		sourceError:  readErr,
-		layout:       layout,
-		openSections: map[string]bool{"page": true},
-		viewState:    "no-preview",
-		subOpts:      subOpts,
-		subSepMode:   sepMode,
+		sessionID:     exportProtocol.nextToken("exp-"),
+		title:         title,
+		projectPath:   projectPath,
+		purpose:       "print",
+		mobileTab:     "files",
+		sources:       sources,
+		sourceError:   readErr,
+		layout:        layout,
+		openSections:  map[string]bool{"page": true},
+		viewState:     "no-preview",
+		previewSpread: true,
+		subOpts:       subOpts,
+		subSepMode:    sepMode,
 	}
 	if readErr != "" {
 		s.viewState = "preview-error"
@@ -402,6 +487,15 @@ func (a *application) openExportStudio() {
 				s.layout = export.WithFrontMatterDefaults(s.layout)
 			}
 		}
+		if col, err := document.LoadExportColophon(projectPath); err == nil {
+			s.colophonTitle = col.Title
+			s.colophonAuthor = col.Author
+			s.colophonIssueDate = col.IssueDate
+			s.colophonPublisher = col.Publisher
+			s.colophonPrinter = col.Printer
+			s.colophonNote = col.Note
+			s.layout.Colophon.Enabled = col.Enabled
+		}
 		s.frontLoaded = true
 	}
 
@@ -421,6 +515,7 @@ func (a *application) closeExportStudio() {
 		s.previewWV.Destroy()
 		s.previewWV = nil
 	}
+	exportProtocol.setPreviewCallback(s.previewDocToken, nil)
 	exportProtocol.removeDoc(s.previewDocToken)
 	exportProtocol.setCover(s.sessionID, nil)
 	exportProtocol.setAllowedImages(s.sessionID, "", nil)
@@ -444,15 +539,41 @@ func (a *application) flushExportFrontMatter(s *exportStudioState) {
 			s.flashLabel(a.now(), "表紙・目次の設定を保存できませんでした")
 		}
 	}
+	if s.colophonDirty {
+		s.colophonDirty = false
+		if err := document.SaveExportColophon(s.projectPath, document.StoredExportColophon{
+			Enabled:   s.layout.Colophon.Enabled,
+			Title:     s.colophonTitle,
+			Author:    s.colophonAuthor,
+			IssueDate: s.colophonIssueDate,
+			Publisher: s.colophonPublisher,
+			Printer:   s.colophonPrinter,
+			Note:      s.colophonNote,
+		}); err != nil {
+			s.flashLabel(a.now(), "奥付の情報を保存できませんでした")
+		}
+	}
 }
 
 func (a *application) tickExportFrontMatterSave() {
 	s := a.exportStudio
-	if s == nil || (!s.frontTextDirty && !s.frontLayoutDirty) {
+	if s == nil || (!s.frontTextDirty && !s.frontLayoutDirty && !s.colophonDirty) {
 		return
 	}
 	if !s.frontSaveAt.IsZero() && !a.now().Before(s.frontSaveAt) {
 		a.flushExportFrontMatter(s)
+	}
+}
+
+func (a *application) scheduleColophonSave() {
+	s := a.exportStudio
+	if s == nil || s.projectPath == "" || !s.frontLoaded {
+		return
+	}
+	s.colophonDirty = true
+	s.frontSaveAt = a.now().Add(500 * time.Millisecond)
+	if a.wake != nil {
+		a.wake(520 * time.Millisecond)
 	}
 }
 
@@ -501,6 +622,18 @@ func (a *application) buildCurrentExportJob(format export.Format) (export.Job, [
 		srcs[i] = src.SourceFile
 	}
 
+	var colophonContent *export.ColophonContent
+	if s.layout.Colophon.Enabled {
+		colophonContent = &export.ColophonContent{
+			Title:     s.colophonTitle,
+			Author:    s.colophonAuthor,
+			IssueDate: s.colophonIssueDate,
+			Publisher: s.colophonPublisher,
+			Printer:   s.colophonPrinter,
+			Note:      s.colophonNote,
+		}
+	}
+
 	job := export.Job{
 		Format:  format,
 		Title:   s.workTitle(),
@@ -511,10 +644,113 @@ func (a *application) buildCurrentExportJob(format export.Format) (export.Job, [
 			Author:     s.frontAuthor,
 			CoverImage: coverCopy,
 		},
+		Colophon:             colophonContent,
 		ImageURLBase:         schemeBase,
 		UnavailableImageURLs: unavailable,
 	}
 	return job, unavailable
+}
+
+func (a *application) exportSystemFonts() []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, f := range a.fonts {
+		name := strings.TrimSpace(f)
+		if name == "" || name == defaultFontLabel || seen[name] {
+			continue
+		}
+		seen[name] = true
+		out = append(out, name)
+	}
+	return out
+}
+
+// resolveExportFontAvailability checks whether a custom (non-builtin) font is
+// installed on this device. Builtin Noto CJK names are handled by bundled OTFs
+// or the Japanese serif/sans stack and are always considered available here.
+func (a *application) resolveExportFontAvailability(family string) (available bool, fallback string) {
+	fam := strings.TrimSpace(family)
+	if fam == "" || fam == export.FontNotoSerif || fam == export.FontNotoSans {
+		return true, ""
+	}
+	sysFonts := a.exportSystemFonts()
+	for _, installed := range sysFonts {
+		if strings.EqualFold(installed, fam) {
+			return true, ""
+		}
+	}
+	// Choose a sensible Japanese fallback installed on this device.
+	for _, pref := range []string{"Yu Mincho", "游明朝", "BIZ UDPMincho", "Hiragino Mincho ProN", "MS PMincho"} {
+		for _, installed := range sysFonts {
+			if strings.EqualFold(installed, pref) {
+				return false, installed
+			}
+		}
+	}
+	return false, "明朝系システム書体"
+}
+
+func (a *application) exportMissingFontNotices(layout export.LayoutProfile) (notices []string, fallback string) {
+	if ok, fb := a.resolveExportFontAvailability(layout.Body.FontFamily); !ok {
+		fallback = fb
+		notices = append(notices, fmt.Sprintf("本文書体「%s」が見つかりません（「%s」で代替）", layout.Body.FontFamily, fb))
+	}
+	if hs := layout.Headings; hs != nil {
+		if hs.Chapter.FontFamily != "" {
+			if ok, fb := a.resolveExportFontAvailability(hs.Chapter.FontFamily); !ok {
+				if fallback == "" {
+					fallback = fb
+				}
+				notices = append(notices, fmt.Sprintf("章扉書体「%s」が見つかりません（「%s」で代替）", hs.Chapter.FontFamily, fb))
+			}
+		}
+		if hs.Subheading.FontFamily != "" {
+			if ok, fb := a.resolveExportFontAvailability(hs.Subheading.FontFamily); !ok {
+				if fallback == "" {
+					fallback = fb
+				}
+				notices = append(notices, fmt.Sprintf("小見出し書体「%s」が見つかりません（「%s」で代替）", hs.Subheading.FontFamily, fb))
+			}
+		}
+	}
+	return notices, fallback
+}
+
+func (a *application) applyExportPreviewReport(sessionID, docToken string, report exportPreviewReport) {
+	a.postExportUpdate(func() {
+		s := a.exportStudio
+		if s == nil || s.sessionID != sessionID || s.previewDocToken != docToken || s.previewStale {
+			return
+		}
+		if report.TotalPages > 0 {
+			s.previewActualPages = report.TotalPages
+		}
+		if report.Progression == "rtl" || report.Progression == "ltr" {
+			s.previewProgression = report.Progression
+		}
+		s.previewBlankPages = append([]int(nil), report.BlankPages...)
+	})
+}
+
+func (a *application) setExportPreviewSpread(spread bool) {
+	s := a.exportStudio
+	if s == nil || s.previewSpread == spread {
+		return
+	}
+	s.previewSpread = spread
+	if s.previewWV != nil && s.previewDocToken != "" && s.viewState == "preview-ready" {
+		viewerURL := exportViewerPreviewURL(s.previewDocToken, exportProtocol.seq.Add(1), s.previewSpread)
+		s.previewWV.Page().LoadURL(viewerURL)
+	}
+}
+
+func (a *application) jumpExportPreviewPage(pageNum int) {
+	s := a.exportStudio
+	if s == nil || pageNum < 1 {
+		return
+	}
+	s.previewLastJumpPage = pageNum
+	navigateExportPreviewPage(s.previewWV, pageNum)
 }
 
 func (a *application) refreshExportPreview() {
@@ -528,6 +764,9 @@ func (a *application) refreshExportPreview() {
 	}
 	s.failureKind, s.failureMessage, s.failureDetail, s.failureSourcePath = "", "", "", ""
 	s.previewStale = false
+	s.previewActualPages = 0
+	s.previewBlankPages = nil
+	s.blankListOpen = false
 	s.viewState = "preview-loading"
 
 	job, unavailable := a.buildCurrentExportJob(export.FormatPDF)
@@ -540,27 +779,45 @@ func (a *application) refreshExportPreview() {
 		return
 	}
 	registerExportProtocol()
+	_, fallbackFont := a.exportMissingFontNotices(doc.Layout)
 	html := export.BuildVivliostyleHTML(doc, "/", export.VivliostyleOptions{
-		UseSystemFonts: !exportProtocol.hasBundledFonts(),
+		UseSystemFonts:     !exportProtocol.hasBundledFonts(),
+		FallbackFontFamily: fallbackFont,
 	})
 
+	exportProtocol.setPreviewCallback(s.previewDocToken, nil)
 	exportProtocol.removeDoc(s.previewDocToken)
 	tok := exportProtocol.putDoc("prev-", html)
 	s.previewDocToken = tok
 	s.previewHTML = html
 	s.previewPageCount = export.EstimateTotalPages(doc)
+	if doc.Layout.Body.WritingMode == export.WritingHorizontal {
+		s.previewProgression = "ltr"
+	} else {
+		s.previewProgression = "rtl"
+	}
 	s.unavailableImages = unavailable
 	s.viewState = "preview-ready"
 	s.mobileTab = "preview"
 
+	sessionID := s.sessionID
+	exportProtocol.setPreviewCallback(tok, func(rep exportPreviewReport) {
+		a.applyExportPreviewReport(sessionID, tok, rep)
+	})
+
 	if a.window != nil {
 		if s.previewWV == nil {
-			if wv, err := a.window.NewWebView(mygo.WebViewOptions{BackgroundColor: "#ffffff"}); err == nil {
+			if wv, err := a.window.NewWebView(mygo.WebViewOptions{
+				BackgroundColor: "#ffffff",
+				Page: mygo.PageOptions{
+					PreloadScript: vivliostylePreviewScript,
+				},
+			}); err == nil {
 				s.previewWV = wv
 			}
 		}
 		if s.previewWV != nil {
-			viewerURL := exportViewerPreviewURL(tok, exportProtocol.seq.Add(1))
+			viewerURL := exportViewerPreviewURL(tok, exportProtocol.seq.Add(1), s.previewSpread)
 			s.previewWV.Page().LoadURL(viewerURL)
 		}
 	}
@@ -572,10 +829,12 @@ func (a *application) applyExportPresetChoice(choice string) {
 		return
 	}
 	keepFM := s.layout.FrontMatter
+	keepCol := s.layout.Colophon
 	switch {
 	case strings.HasPrefix(choice, "builtin:"):
 		next := export.BuiltinPreset(strings.TrimPrefix(choice, "builtin:"))
 		next.FrontMatter = keepFM
+		next.Colophon = keepCol
 		s.layout = next
 	case choice == "last":
 		if a.state.ExportLastLayout == nil {
@@ -583,6 +842,7 @@ func (a *application) applyExportPresetChoice(choice string) {
 		}
 		next := export.WithFrontMatterDefaults(*a.state.ExportLastLayout)
 		next.FrontMatter = keepFM
+		next.Colophon = keepCol
 		s.layout = next
 	case strings.HasPrefix(choice, "saved:"):
 		name := strings.TrimPrefix(choice, "saved:")
@@ -591,6 +851,7 @@ func (a *application) applyExportPresetChoice(choice string) {
 			if p.Name == name {
 				next := export.WithFrontMatterDefaults(p.Layout)
 				next.FrontMatter = keepFM
+				next.Colophon = keepCol
 				s.layout = next
 				found = true
 				break
@@ -785,7 +1046,7 @@ func (a *application) runPrintExport(format export.Format) {
 			a.finishExportError(sessionID, format, err)
 			return
 		}
-		pageCount := export.EstimateTotalPages(doc)
+		estPageCount := export.EstimateTotalPages(doc)
 
 		savePath, err := a.showSaveDialog(mygo.SaveDialogOptions{
 			Parent:      a.window,
@@ -799,21 +1060,24 @@ func (a *application) runPrintExport(format export.Format) {
 		}
 
 		var outBytes []byte
+		var completedInfo *exportCompletedInfo
 		if format == export.FormatPDF {
 			a.postExportUpdate(func() {
 				if a.exportStudio != nil && a.exportStudio.sessionID == sessionID {
 					a.exportStudio.progressPercent = 45
-					a.exportStudio.progressCurrent = pageCount
-					a.exportStudio.progressTotal = pageCount
+					a.exportStudio.progressCurrent = estPageCount
+					a.exportStudio.progressTotal = estPageCount
 					a.exportStudio.progressMessage = "Vivliostyleで組版しています"
 				}
 			})
 			registerExportProtocol()
+			fontNotices, fallbackFont := a.exportMissingFontNotices(doc.Layout)
 			html := export.BuildVivliostyleHTML(doc, "/", export.VivliostyleOptions{
-				UseSystemFonts: !exportProtocol.hasBundledFonts(),
+				UseSystemFonts:     !exportProtocol.hasBundledFonts(),
+				FallbackFontFamily: fallbackFont,
 			})
-			wMm, hMm := export.ResolvePageDimensions(doc.Layout)
-			outBytes, err = pdfRunner(context.Background(), html, wMm, hMm)
+			pdfW, pdfH := export.ResolvePDFPageDimensions(doc.Layout)
+			outBytes, err = pdfRunner(context.Background(), html, pdfW, pdfH)
 			if err != nil {
 				a.finishExportError(sessionID, format, err)
 				return
@@ -821,14 +1085,42 @@ func (a *application) runPrintExport(format export.Format) {
 			a.postExportUpdate(func() {
 				if a.exportStudio != nil && a.exportStudio.sessionID == sessionID {
 					a.exportStudio.progressPercent = 92
-					a.exportStudio.progressMessage = "PDFファイルを生成しています"
+					a.exportStudio.progressMessage = "PDFファイルを保存・検査しています"
 				}
 			})
+
+			if err := os.WriteFile(savePath, outBytes, 0o644); err != nil {
+				a.finishExportError(sessionID, format, fmt.Errorf("ファイルを保存できませんでした: %w", err))
+				return
+			}
+
+			ins, insErr := export.InspectPDF(outBytes, pdfW, pdfH)
+			comp := &exportCompletedInfo{
+				path:        savePath,
+				name:        filepath.Base(savePath),
+				format:      format,
+				fontNotices: fontNotices,
+			}
+			if insErr != nil {
+				comp.pageCountErr = insErr.Error()
+			} else {
+				comp.pageCount = ins.PageCount
+				insCopy := ins
+				comp.inspection = &insCopy
+				// Check whether the requested body font was substituted in the generated PDF.
+				if doc.Layout.Body.FontFamily != "" {
+					if sub, actual := export.DetectFontSubstitution(doc.Layout.Body.FontFamily, ins.Fonts); sub && len(actual) > 0 {
+						msg := fmt.Sprintf("PDF内では「%s」に代替されました", strings.Join(actual, "・"))
+						comp.fontNotices = append(comp.fontNotices, msg)
+					}
+				}
+			}
+			completedInfo = comp
 		} else {
 			a.postExportUpdate(func() {
 				if a.exportStudio != nil && a.exportStudio.sessionID == sessionID {
 					a.exportStudio.progressPercent = 76
-					a.exportStudio.progressTotal = pageCount
+					a.exportStudio.progressTotal = estPageCount
 					a.exportStudio.progressMessage = "保存データを準備しています"
 				}
 			})
@@ -837,11 +1129,17 @@ func (a *application) runPrintExport(format export.Format) {
 				a.finishExportError(sessionID, format, err)
 				return
 			}
-		}
-
-		if err := os.WriteFile(savePath, outBytes, 0o644); err != nil {
-			a.finishExportError(sessionID, format, fmt.Errorf("ファイルを保存できませんでした: %w", err))
-			return
+			if err := os.WriteFile(savePath, outBytes, 0o644); err != nil {
+				a.finishExportError(sessionID, format, fmt.Errorf("ファイルを保存できませんでした: %w", err))
+				return
+			}
+			completedInfo = &exportCompletedInfo{
+				path:           savePath,
+				name:           filepath.Base(savePath),
+				format:         format,
+				pageCount:      estPageCount,
+				pageCountIsEst: true,
+			}
 		}
 
 		savedLayout := doc.Layout
@@ -852,15 +1150,15 @@ func (a *application) runPrintExport(format export.Format) {
 			cur := a.exportStudio
 			cur.busy = false
 			cur.progressPercent = 100
-			cur.progressCurrent = pageCount
-			cur.progressTotal = pageCount
-			cur.progressMessage = strings.ToUpper(ext) + "をエクスポートしました"
-			cur.completed = &exportCompletedInfo{
-				path:      savePath,
-				name:      filepath.Base(savePath),
-				format:    format,
-				pageCount: pageCount,
+			if completedInfo.pageCount > 0 {
+				cur.progressCurrent = completedInfo.pageCount
+				cur.progressTotal = completedInfo.pageCount
+			} else {
+				cur.progressCurrent = estPageCount
+				cur.progressTotal = estPageCount
 			}
+			cur.progressMessage = strings.ToUpper(ext) + "をエクスポートしました"
+			cur.completed = completedInfo
 			cur.viewState = "pdf-complete"
 			a.state.ExportLastLayout = &savedLayout
 			a.saveState()

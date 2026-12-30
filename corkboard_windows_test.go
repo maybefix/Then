@@ -312,6 +312,7 @@ func TestCorkboardSections(t *testing.T) {
 
 	writePortalTree(t, fx.work, map[string]string{"海辺の記録.md": "# 星の海\n船を出す。\n## 夜明け\n空が白む。\n# 星の海\n港へ戻る。"})
 	h := startSessionWork(t, portalModes[0], fx)
+	h.app.ui.ctx.SetMenuPresentation(ui.PopoverMenus)
 	h.view.Frame()
 	if _, ok := h.view.AccessNamed("ファイル・見出しパネルを閉じる"); ok {
 		h.click("ファイル・見出しパネルを閉じる")
@@ -380,6 +381,7 @@ func TestCorkSectionDrag(t *testing.T) {
 	fx := newSessionFixture(t)
 	writePortalTree(t, fx.work, map[string]string{"海辺の記録.md": "# 朝\n船\n## 港\n波\n# 夜\n星", "月.md": "---\nsynopsis: " + strings.Repeat("夜空の月。", 80) + "\n---\n# 月\n光"})
 	h := startSessionWork(t, portalModes[0], fx)
+	h.app.ui.ctx.SetMenuPresentation(ui.PopoverMenus)
 	h.view.Frame()
 	if _, ok := h.view.AccessNamed("ファイル・見出しパネルを閉じる"); ok {
 		h.click("ファイル・見出しパネルを閉じる")
@@ -442,6 +444,7 @@ func TestCorkNewSection(t *testing.T) {
 	fx := newSessionFixture(t)
 	writePortalTree(t, fx.work, map[string]string{"海辺の記録.md": "# 朝\n船\n# 昼\n港\n# 夜\n星\n# 月\n海"})
 	h := startSessionWork(t, portalModes[0], fx)
+	h.app.ui.ctx.SetMenuPresentation(ui.PopoverMenus)
 	h.view.Frame()
 	if _, ok := h.view.AccessNamed("ファイル・見出しパネルを閉じる"); ok {
 		h.click("ファイル・見出しパネルを閉じる")
@@ -482,6 +485,7 @@ func TestCorkSectionSynopsisAndFocusEdit(t *testing.T) {
 	initial := "# 朝の港\n潮風が吹いていた。\n船影が近づく。\n## 灯台の下\n白い石段を登る。\n# 夜明け前\n静かな波音。\n"
 	writePortalTree(t, fx.work, map[string]string{"海辺の記録.md": initial})
 	h := startSessionWork(t, portalModes[0], fx)
+	h.app.ui.ctx.SetMenuPresentation(ui.PopoverMenus)
 	h.view.Frame()
 	if _, ok := h.view.AccessNamed("ファイル・見出しパネルを閉じる"); ok {
 		h.click("ファイル・見出しパネルを閉じる")
@@ -658,6 +662,7 @@ func TestCorkSectionFixedHeaderScrollAndDenseGrid(t *testing.T) {
 	writePortalTree(t, fx.work, map[string]string{"Then開発ログ.md": b.String(), "別原稿.md": "# 序章\nメモ"})
 	fx.first = filepath.Join(fx.work, "Then開発ログ.md")
 	h := startSessionWork(t, portalModes[0], fx)
+	h.app.ui.ctx.SetMenuPresentation(ui.PopoverMenus)
 	h.view.Frame()
 	if _, ok := h.view.AccessNamed("ファイル・見出しパネルを閉じる"); ok {
 		h.click("ファイル・見出しパネルを閉じる")
@@ -795,6 +800,7 @@ func TestCorkThemeRadiiSquareAndRounded(t *testing.T) {
 		"別原稿.md":   "# 序章\nメモ",
 	})
 	h := startSessionWork(t, portalModes[0], fx)
+	h.app.ui.ctx.SetMenuPresentation(ui.PopoverMenus)
 	h.view.Frame()
 	if _, ok := h.view.AccessNamed("ファイル・見出しパネルを閉じる"); ok {
 		h.click("ファイル・見出しパネルを閉じる")
@@ -842,5 +848,98 @@ func TestSectionBodyReplaceEdges(t *testing.T) {
 	updated, end3 := replaceSectionBodyInDocument(withNL, 3, 4, "新1\n新2")
 	if updated != "# A\n前\n# B\n新1\n新2\n" || end3 != 5 {
 		t.Fatalf("trailing newline not preserved: %q end=%d", updated, end3)
+	}
+}
+
+func TestCorkSectionInlineRename(t *testing.T) {
+	fx := newSessionFixture(t)
+	initial := "# 朝の港\n潮風が吹く。\n## 灯台の下\n白い石段を登る。\n# 夜明け前\n静かな波音。\n"
+	writePortalTree(t, fx.work, map[string]string{"海辺の記録.md": initial})
+	h := startSessionWork(t, portalModes[0], fx)
+	h.app.ui.ctx.SetMenuPresentation(ui.PopoverMenus)
+	h.view.Frame()
+	if _, ok := h.view.AccessNamed("ファイル・見出しパネルを閉じる"); ok {
+		h.click("ファイル・見出しパネルを閉じる")
+	}
+	h.app.switchToSectionBoardMode()
+	h.app.saveSectionSynopsis(fx.first, sectionSynopsisKey{level: 2, title: "灯台の下", occurrence: 0}, 2, "灯台守と出会う場面。")
+	h.view.Frame()
+
+	// 1. Open inline rename from card's "セクション名を変更" button on card 2 ("H2 灯台の下、3行目").
+	card2, ok := h.view.AccessByRole(ui.RoleGroup, "H2 灯台の下、3行目")
+	if !ok {
+		t.Fatal("section card 2 missing")
+	}
+	var renamePt ui.Point
+	foundRename := false
+	for _, el := range h.view.AccessAll() {
+		if el.Role == ui.RoleButton && el.Name == "セクション名を変更" &&
+			el.Bounds.X >= card2.Bounds.X && el.Bounds.X+el.Bounds.W <= card2.Bounds.X+card2.Bounds.W+2 &&
+			el.Bounds.Y >= card2.Bounds.Y && el.Bounds.Y+el.Bounds.H <= card2.Bounds.Y+card2.Bounds.H+2 {
+			renamePt = ui.Point{X: el.Bounds.X + el.Bounds.W/2, Y: el.Bounds.Y + el.Bounds.H/2}
+			foundRename = true
+			break
+		}
+	}
+	if !foundRename {
+		t.Fatal("セクション名を変更 button missing on card 2")
+	}
+	h.view.ClickAt(renamePt)
+	h.view.Frame()
+	if h.app.corkboard.sectionTitleEdit == nil {
+		t.Fatal("clicking セクション名を変更 did not enter title edit mode")
+	}
+	h.app.corkboard.sectionTitleDraft = "白い灯台の入口"
+	h.view.Frame()
+	if editField, ok := h.view.AccessByRole(ui.RoleTextField, "セクション名"); !ok {
+		t.Fatal("inline section title input missing")
+	} else {
+		cb, eb := card2.Bounds, editField.Bounds
+		if eb.X < cb.X || eb.X+eb.W > cb.X+cb.W || eb.Y < cb.Y || eb.Y+eb.H > cb.Y+cb.H {
+			t.Fatalf("section title input overflowed card bounds: card=%+v edit=%+v", cb, eb)
+		}
+	}
+	writeCorkboardShot(t, "sections33-rename-editing", h.view.Image())
+
+	// Commit with Enter: heading line updates, level (##) preserved, synopsis follows new title.
+	h.view.Key(0, ui.KeyEnter)
+	h.settle()
+	h.view.Frame()
+	if h.app.corkboard.sectionTitleEdit != nil {
+		t.Fatal("Enter did not commit section title edit")
+	}
+	wantDoc := "# 朝の港\n潮風が吹く。\n## 白い灯台の入口\n白い石段を登る。\n# 夜明け前\n静かな波音。\n"
+	if got := h.app.active.editor.Text().String(); got != wantDoc {
+		t.Fatalf("manuscript after inline section rename:\n got: %q\nwant: %q", got, wantDoc)
+	}
+	if got := h.app.sectionSynopsisOf(fx.first, sectionSynopsisKey{level: 2, title: "白い灯台の入口", occurrence: 0}); got != "灯台守と出会う場面。" {
+		t.Fatalf("synopsis did not follow renamed section title: %q", got)
+	}
+	if _, ok := h.view.AccessByRole(ui.RoleGroup, "H2 白い灯台の入口、3行目"); !ok {
+		t.Fatal("renamed section card did not update on board")
+	}
+	writeCorkboardShot(t, "sections33-renamed", h.view.Image())
+
+	// 2. Right-click context menu "セクション名を変更" + Escape cancels without mutating manuscript.
+	card1, ok := h.view.AccessByRole(ui.RoleGroup, "H1 朝の港、1行目")
+	if !ok {
+		t.Fatal("section card 1 missing")
+	}
+	h.view.RightClickAt(ui.Point{X: card1.Bounds.X + card1.Bounds.W/2, Y: card1.Bounds.Y + 40})
+	h.view.Frame()
+	menuItem, ok := h.view.AccessByRole(ui.RoleMenuItem, "セクション名を変更")
+	if !ok {
+		t.Fatal("context menu item セクション名を変更 missing")
+	}
+	h.view.ClickAt(ui.Point{X: menuItem.Bounds.X + menuItem.Bounds.W/2, Y: menuItem.Bounds.Y + menuItem.Bounds.H/2})
+	h.view.Frame()
+	if h.app.corkboard.sectionTitleEdit == nil {
+		t.Fatal("context menu セクション名を変更 did not enter title edit")
+	}
+	h.app.corkboard.sectionTitleDraft = "キャンセルされる名前"
+	h.view.Key(0, ui.KeyEscape)
+	h.view.Frame()
+	if h.app.corkboard.sectionTitleEdit != nil || h.app.active.editor.Text().String() != wantDoc {
+		t.Fatalf("Escape should cancel rename without changing document")
 	}
 }

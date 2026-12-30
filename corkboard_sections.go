@@ -590,6 +590,7 @@ func (a *application) askDeleteCorkSection(path string, h notation.Heading) {
 func (a *application) deleteCorkSection(path string, h notation.Heading, includeChildren bool) {
 	a.commitCorkboardEdit()
 	a.commitSectionSynopsisEdit()
+	a.commitSectionTitleEdit()
 	a.ensureCorkboardTab(path, func(tab *manuscriptTab) {
 		if tab == nil {
 			a.showToast("原稿を開けませんでした")
@@ -649,6 +650,9 @@ func (a *application) startSectionSynopsisEdit(path string, key sectionSynopsisK
 	if cb.editing != "" {
 		a.commitCorkboardEdit()
 	}
+	if cb.sectionTitleEdit != nil {
+		a.commitSectionTitleEdit()
+	}
 	if cb.sectionSynEdit != nil && (cb.sectionSynEdit.path != path || cb.sectionSynEdit.key != key) {
 		a.commitSectionSynopsisEdit()
 	}
@@ -679,6 +683,101 @@ func (a *application) commitSectionSynopsisEdit() {
 	cb.sectionSynFocus = false
 	a.saveSectionSynopsis(target.path, target.key, target.line, text)
 	a.bumpScreen()
+}
+
+func (a *application) startSectionTitleEdit(path string, key sectionSynopsisKey, line int) {
+	cb := &a.corkboard
+	if cb.editing != "" {
+		a.commitCorkboardEdit()
+	}
+	if cb.sectionSynEdit != nil {
+		a.commitSectionSynopsisEdit()
+	}
+	if cb.sectionTitleEdit != nil && (cb.sectionTitleEdit.path != path || cb.sectionTitleEdit.key != key) {
+		a.commitSectionTitleEdit()
+	}
+	cb.selectedSection = &corkSectionEditTarget{path: path, key: key, line: line}
+	cb.sectionTitleEdit = &corkSectionEditTarget{path: path, key: key, line: line}
+	cb.sectionTitleDraft = key.title
+	cb.sectionTitleFocus = true
+	a.bumpScreen()
+}
+
+func (a *application) cancelSectionTitleEdit() {
+	cb := &a.corkboard
+	cb.sectionTitleEdit = nil
+	cb.sectionTitleDraft = ""
+	cb.sectionTitleFocus = false
+	a.bumpScreen()
+}
+
+func (a *application) commitSectionTitleEdit() {
+	cb := &a.corkboard
+	target := cb.sectionTitleEdit
+	if target == nil {
+		return
+	}
+	nextTitle := strings.TrimSpace(corkboardLineBreaks.Replace(cb.sectionTitleDraft))
+	cb.sectionTitleEdit = nil
+	cb.sectionTitleDraft = ""
+	cb.sectionTitleFocus = false
+	if nextTitle == "" || nextTitle == target.key.title {
+		a.bumpScreen()
+		return
+	}
+	a.ensureCorkboardTab(target.path, func(tab *manuscriptTab) {
+		if tab == nil {
+			a.showToast("原稿を開けませんでした")
+			return
+		}
+		if tab.editor.Composing() {
+			a.showToast("日本語の変換を確定してから変更してください")
+			return
+		}
+		full := tab.editor.Text().String()
+		lines, trailing := headingLines(full)
+		headings := notation.Headings(full)
+		occs := sectionOccurrences(headings)
+		lineIdx := -1
+		for i, h := range headings {
+			if h.Line == target.line && h.Level == target.key.level && h.Title == target.key.title {
+				lineIdx = h.Line
+				break
+			}
+			if lineIdx < 0 && h.Level == target.key.level && h.Title == target.key.title && occs[i] == target.key.occurrence {
+				lineIdx = h.Line
+			}
+		}
+		if lineIdx < 0 || lineIdx >= len(lines) {
+			a.showToast("見出しが見つかりませんでした")
+			a.bumpScreen()
+			return
+		}
+		lines[lineIdx] = replaceHeadingTitleInLine(lines[lineIdx], nextTitle)
+		nextFull := strings.Join(lines, "\n")
+		if trailing && len(lines) > 0 {
+			nextFull += "\n"
+		}
+		tab.editor.ReplaceSearchBody(nextFull)
+		a.updateTreeTab(tab)
+		a.trackEdits()
+		a.runAutosaves()
+		a.noteRecovery(tab)
+		nextHeadings := notation.Headings(nextFull)
+		nextOccs := sectionOccurrences(nextHeadings)
+		for i, h := range nextHeadings {
+			if h.Line == lineIdx {
+				newKey := sectionSynopsisKey{level: h.Level, title: h.Title, occurrence: nextOccs[i]}
+				a.renameSectionSynopsis(target.path, target.key, newKey, h.Line)
+				a.corkboard.selectedSection = &corkSectionEditTarget{path: target.path, key: newKey, line: h.Line}
+				break
+			}
+		}
+		a.bumpTabs()
+		a.bumpStatus()
+		a.bumpPanels()
+		a.bumpScreen()
+	})
 }
 
 func (a *application) ensureCorkboardTab(path string, ready func(*manuscriptTab)) {
@@ -714,6 +813,7 @@ func (a *application) ensureCorkboardTab(path string, ready func(*manuscriptTab)
 func (a *application) openCorkSectionEditor(path string, heading notation.Heading, occ int) {
 	a.commitCorkboardEdit()
 	a.commitSectionSynopsisEdit()
+	a.commitSectionTitleEdit()
 	a.ensureCorkboardTab(path, func(tab *manuscriptTab) {
 		if tab == nil {
 			return
@@ -961,6 +1061,7 @@ func (a *application) openHeadingInFullDocument(path string, heading notation.He
 	a.corkboard.sectionEdit = nil
 	a.commitCorkboardEdit()
 	a.commitSectionSynopsisEdit()
+	a.commitSectionTitleEdit()
 	a.openPath(path, func(tab *manuscriptTab) {
 		if tab == nil {
 			return
@@ -1245,11 +1346,12 @@ func (a *application) corkSectionCardView(
 	preview := sectionBodyPreview(bodyLines, bodyStart, bodyEnd)
 	selected := cb.selectedSection != nil && samePath(cb.selectedSection.path, path) && cb.selectedSection.key == key
 	editing := cb.sectionSynEdit != nil && samePath(cb.sectionSynEdit.path, path) && cb.sectionSynEdit.key == key
+	editingTitle := cb.sectionTitleEdit != nil && samePath(cb.sectionTitleEdit.path, path) && cb.sectionTitleEdit.key == key
 	hasSynopsis := strings.TrimSpace(synopsis) != ""
 	showBodyOnly := cb.sectionPreviewBody && !editing
 
 	borderColor := style.Palette.Border
-	if selected || editing {
+	if selected || editing || editingTitle {
 		borderColor = style.Palette.Accent
 	}
 
@@ -1272,7 +1374,7 @@ func (a *application) corkSectionCardView(
 		)
 
 	loc := headingLocation{path, outlineHeadingKey{h.Line, h.Level, h.Title}}
-	if !editing && !disabled {
+	if !editing && !editingTitle && !disabled {
 		card.Drag(corkSectionDrag{loc}).OnDragging(dragging.Set)
 	}
 	corkDrop(card, func(d corkSectionDrag) bool { return d.loc.path == path && d.loc != loc }, func(d corkSectionDrag, pos string) {
@@ -1282,6 +1384,9 @@ func (a *application) corkSectionCardView(
 		a.previewMenu(m)
 		m.Item("ここだけ書く").OnClick(func() { a.openCorkSectionEditor(path, h, occ) })
 		m.Item("原稿全体で開く").OnClick(func() { a.openHeadingInFullDocument(path, h) })
+		m.Item("セクション名を変更").OnClick(func() {
+			a.startSectionTitleEdit(path, key, h.Line)
+		})
 		m.Item("概要を編集").OnClick(func() {
 			cb.sectionPreviewBody = false
 			a.startSectionSynopsisEdit(path, key, h.Line, synopsis)
@@ -1305,6 +1410,9 @@ func (a *application) corkSectionCardView(
 		if editing {
 			a.commitSectionSynopsisEdit()
 		}
+		if editingTitle {
+			a.commitSectionTitleEdit()
+		}
 		cb.selectedSection = &corkSectionEditTarget{path: path, key: key, line: h.Line}
 		a.bumpScreen()
 	}
@@ -1315,7 +1423,7 @@ func (a *application) corkSectionCardView(
 	}
 
 	card.Children(func() {
-		// Clean header: subtle level tag + title + character count (line number stays in tooltip)
+		// Clean header: subtle level tag + title (or inline title editor) + rename button + character count
 		ui.Row().Key(fmt.Sprintf("section-head-row:%d", h.Line)).Style(
 			style.Width(style.Fill), style.NoShrink(true),
 			style.Padding(10, 12, 6, 12), style.Gap(6), style.Align(style.Center),
@@ -1323,16 +1431,73 @@ func (a *application) corkSectionCardView(
 			ui.Text(fmt.Sprintf("H%d", h.Level)).Style(
 				style.FontSize(10.5), style.FontWeight(600), style.TextColor(levelColor), style.NoShrink(true),
 			)
-			head := ui.ButtonBase().Key(fmt.Sprintf("section-head:%d", h.Line)).Role(ui.RoleButton).Label(label).Tooltip(label+"（ダブルクリックでここだけ書く）").
-				Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Align(style.Center), style.Justify(style.Start)).
-				FocusRingOffset(-2).Disabled(disabled)
-			head.Children(func() {
-				ui.Text(h.Title).Style(style.FontSize(13.5), style.FontWeight(600), style.TextColor(style.Palette.Text), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…")).Role(ui.RoleNone)
-			})
-			head.OnClick(handleSelectOrEdit)
-			head.OnShortcut(0, ui.KeyEnter, func() {
-				a.openCorkSectionEditor(path, h, occ)
-			})
+			if editingTitle {
+				titleSig := bindFieldSynced(&cb.sectionTitleDraft, a.ui.screen)
+				var input *ui.TextAreaElement
+				input = ui.TextAreaBase(titleSig).Lines(1, 1).
+					OnTextKey(func(k ui.TextKey) bool {
+						if k.Mods != 0 {
+							return false
+						}
+						switch k.Key {
+						case ui.KeyEnter:
+							a.commitSectionTitleEdit()
+							return true
+						case ui.KeyEscape:
+							a.cancelSectionTitleEdit()
+							return true
+						}
+						return false
+					}).
+					OnChange(func() {
+						cur := titleSig.Peek()
+						if input.Composing() {
+							return
+						}
+						if strings.ContainsAny(cur, "\r\n") {
+							cb.sectionTitleDraft = corkboardLineBreaks.Replace(cur)
+							a.commitSectionTitleEdit()
+							return
+						}
+						cb.sectionTitleDraft = cur
+					})
+				input.Key(fmt.Sprintf("section-title-edit:%d", h.Line)).
+					Label("セクション名").
+					Style(
+						style.Grow(1), style.Shrink(1), style.MinWidth(0),
+						style.FontSize(13), style.FontWeight(600),
+						style.Padding(2, 6), style.Radius(min(float32(4), inputRadius)),
+						style.Background(style.Palette.Background),
+						style.BorderColor(style.Palette.Accent), style.BorderWidth(1),
+						style.TextColor(style.Palette.Text),
+					).
+					Disabled(disabled).
+					OnFocusLeave(func() {
+						if !input.Composing() && cb.sectionTitleEdit != nil && cb.sectionTitleEdit.key == key && samePath(cb.sectionTitleEdit.path, path) {
+							a.commitSectionTitleEdit()
+						}
+					})
+				if cb.sectionTitleFocus {
+					n := len([]rune(cb.sectionTitleDraft))
+					input.AutoFocus()
+					input.SetTextSelection(n, n)
+					cb.sectionTitleFocus = false
+				}
+			} else {
+				head := ui.ButtonBase().Key(fmt.Sprintf("section-head:%d", h.Line)).Role(ui.RoleButton).Label(label).Tooltip(label+"（ダブルクリックでここだけ書く／F2で名前変更）").
+					Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Align(style.Center), style.Justify(style.Start)).
+					FocusRingOffset(-2).Disabled(disabled)
+				head.Children(func() {
+					ui.Text(h.Title).Style(style.FontSize(13.5), style.FontWeight(600), style.TextColor(style.Palette.Text), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…")).Role(ui.RoleNone)
+				})
+				head.OnClick(handleSelectOrEdit)
+				head.OnShortcut(0, ui.KeyEnter, func() {
+					a.openCorkSectionEditor(path, h, occ)
+				})
+				head.OnShortcut(0, ui.KeyF2, func() {
+					a.startSectionTitleEdit(path, key, h.Line)
+				})
+			}
 			ui.Text(formatCount(h.SectionCount)+"字").Style(style.FontSize(11), style.TextColor(colors.faint), style.NoShrink(true), style.SingleLine(true))
 		})
 
@@ -1463,7 +1628,7 @@ func (a *application) corkSectionCardView(
 					style.Align(style.Center), style.Gap(5),
 					style.Background(style.Transparent),
 					style.Hover(style.Background(style.Palette.SurfaceHover)),
-				).Disabled(disabled || editing)
+				).Disabled(disabled || editing || editingTitle)
 			writeBtn.Children(func() {
 				panelIcon("pen", 12, style.Palette.Accent)
 				ui.Text("ここだけ書く").Style(style.FontSize(11), style.FontWeight(500), style.TextColor(style.Palette.Text), style.SingleLine(true)).Role(ui.RoleNone)
@@ -1474,13 +1639,27 @@ func (a *application) corkSectionCardView(
 
 			ui.Box().Style(style.Grow(1))
 
+			renameBtn := ui.ButtonBase().Key(fmt.Sprintf("section-rename:%d", h.Line)).Role(ui.RoleButton).Label("セクション名を変更").Tooltip("セクション名を変更（F2）").
+				Style(
+					style.Height(24), style.Padding(0, 6), style.Radius(footBtnRadius), style.NoShrink(true),
+					style.Align(style.Center), style.Justify(style.Center),
+					style.Background(style.Transparent),
+					style.Hover(style.Background(style.Palette.SurfaceHover)),
+				).Disabled(disabled || editing || editingTitle)
+			renameBtn.Children(func() {
+				ui.Text("名前").Style(style.FontSize(10.5), style.TextColor(colors.faint), style.SingleLine(true)).Role(ui.RoleNone)
+			})
+			renameBtn.OnClick(func() {
+				a.startSectionTitleEdit(path, key, h.Line)
+			})
+
 			fullBtn := ui.ButtonBase().Key(fmt.Sprintf("section-full:%d", h.Line)).Role(ui.RoleButton).Label("原稿全体で開く").Tooltip("原稿全体のこの見出しへ移動（"+fmt.Sprintf("%d行目", h.Line+1)+"）").
 				Style(
 					style.Width(24), style.Height(24), style.Radius(footBtnRadius), style.NoShrink(true),
 					style.Align(style.Center), style.Justify(style.Center),
 					style.Background(style.Transparent),
 					style.Hover(style.Background(style.Palette.SurfaceHover)),
-				).Disabled(disabled || editing)
+				).Disabled(disabled || editing || editingTitle)
 			fullBtn.Children(func() {
 				panelIcon("write", 13, colors.faint)
 			})

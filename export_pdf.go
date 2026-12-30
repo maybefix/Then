@@ -32,10 +32,17 @@ type exportPDFDone struct {
 	err error
 }
 
+type exportPreviewReport struct {
+	TotalPages  int
+	Progression string // "rtl" | "ltr"
+	BlankPages  []int
+}
+
 type exportProtocolServer struct {
 	mu           sync.RWMutex
 	docs         map[string]string
 	doneCh       map[string]chan exportPDFDone
+	previewCb    map[string]func(exportPreviewReport)
 	allowedRoots map[string]string // session token -> allowed project root (or "" if single file)
 	allowedFiles map[string]map[string]bool
 	covers       map[string]*export.CoverImage
@@ -48,6 +55,7 @@ type exportProtocolServer struct {
 var exportProtocol = &exportProtocolServer{
 	docs:         map[string]string{},
 	doneCh:       map[string]chan exportPDFDone{},
+	previewCb:    map[string]func(exportPreviewReport){},
 	allowedRoots: map[string]string{},
 	allowedFiles: map[string]map[string]bool{},
 	covers:       map[string]*export.CoverImage{},
@@ -158,6 +166,28 @@ func (s *exportProtocolServer) clearWaiter(tok string) {
 	s.mu.Unlock()
 }
 
+func (s *exportProtocolServer) setPreviewCallback(tok string, fn func(exportPreviewReport)) {
+	if tok == "" {
+		return
+	}
+	s.mu.Lock()
+	if fn == nil {
+		delete(s.previewCb, tok)
+	} else {
+		s.previewCb[tok] = fn
+	}
+	s.mu.Unlock()
+}
+
+func (s *exportProtocolServer) notifyPreviewReport(tok string, report exportPreviewReport) {
+	s.mu.RLock()
+	fn := s.previewCb[tok]
+	s.mu.RUnlock()
+	if fn != nil {
+		fn(report)
+	}
+}
+
 func (s *exportProtocolServer) resolveWaiter(tok string, err error) {
 	s.mu.Lock()
 	ch := s.doneCh[tok]
@@ -230,6 +260,25 @@ func (s *exportProtocolServer) handler() http.Handler {
 			_, _ = w.Write(data)
 		case p == "/image":
 			s.serveAllowedImage(w, r)
+		case p == "/preview-report":
+			tok := r.URL.Query().Get("token")
+			pages, _ := strconv.Atoi(r.URL.Query().Get("pages"))
+			prog := r.URL.Query().Get("progression")
+			var blanks []int
+			if raw := strings.TrimSpace(r.URL.Query().Get("blanks")); raw != "" {
+				for _, part := range strings.Split(raw, ",") {
+					if n, err := strconv.Atoi(strings.TrimSpace(part)); err == nil && n > 0 {
+						blanks = append(blanks, n)
+					}
+				}
+			}
+			s.notifyPreviewReport(tok, exportPreviewReport{
+				TotalPages:  pages,
+				Progression: prog,
+				BlankPages:  blanks,
+			})
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			_, _ = io.WriteString(w, "ok")
 		case p == "/done":
 			tok := r.URL.Query().Get("token")
 			okVal := r.URL.Query().Get("ok")
@@ -372,20 +421,116 @@ const vivliostylePDFWaitScript = `(function(){
   }
 })();`
 
-func exportViewerPreviewURL(docToken string, seq uint64) string {
+// vivliostylePreviewScript monitors Vivliostyle Viewer inside the preview
+// WebView and reports the laid-out page count, page progression, and blank page
+// candidates back to Go via thenexport://app/preview-report.
+const vivliostylePreviewScript = `(function(){
+  try {
+    if (String(location.pathname).indexOf('vivliostyle-viewer/index.html') < 0) return;
+    var q = new URLSearchParams(location.search);
+    var token = q.get('previewToken');
+    if (!token) return;
+    var reported = '';
+    function inspectPageBlank(container) {
+      try {
+        var iframe = container.querySelector('iframe');
+        var root = (iframe && iframe.contentDocument && iframe.contentDocument.body) ? iframe.contentDocument.body : container;
+        if (root.querySelector('img, svg, canvas, video')) return false;
+        var clone = root.cloneNode(true);
+        // Strip running header/footer margin boxes if present inside container.
+        var marginBoxes = clone.querySelectorAll('[data-vivliostyle-margin-box], .vivliostyle-margin-box');
+        for (var i = 0; i < marginBoxes.length; i++) marginBoxes[i].remove();
+        var text = (clone.textContent || '').replace(/[\s\u3000\u200B\uFEFF]+/g, '');
+        return text.length === 0;
+      } catch (e) {
+        return false;
+      }
+    }
+    function sendReport() {
+      var containers = document.querySelectorAll('[data-vivliostyle-page-container]');
+      var total = containers.length;
+      if (total <= 0) {
+        var tp = document.getElementById('vivliostyle-total-pages');
+        if (tp) total = parseInt(String(tp.textContent || '').replace(/[^0-9]/g, ''), 10) || 0;
+      }
+      var vp = document.getElementById('vivliostyle-viewer-viewport');
+      var prog = vp ? (vp.getAttribute('data-vivliostyle-page-progression') || '') : '';
+      var blanks = [];
+      for (var i = 0; i < containers.length; i++) {
+        if (inspectPageBlank(containers[i])) blanks.push(i + 1);
+      }
+      var sig = total + '|' + prog + '|' + blanks.join(',');
+      if (sig === reported || total <= 0) return;
+      reported = sig;
+      var u = '/preview-report?token=' + encodeURIComponent(token)
+        + '&pages=' + encodeURIComponent(String(total))
+        + '&progression=' + encodeURIComponent(prog)
+        + '&blanks=' + encodeURIComponent(blanks.join(','));
+      fetch(u).catch(function(){});
+    }
+    var iv = setInterval(function(){
+      try {
+        var b = document.body;
+        var st = b ? b.getAttribute('data-vivliostyle-viewer-status') : null;
+        if (st === 'complete') {
+          clearInterval(iv);
+          var ready = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
+          ready.then(function(){
+            requestAnimationFrame(function(){
+              requestAnimationFrame(sendReport);
+            });
+          }).catch(sendReport);
+        }
+      } catch (e) {
+        clearInterval(iv);
+      }
+    }, 180);
+  } catch (e) {
+    // ignore outside preview viewer
+  }
+})();`
+
+func exportViewerPreviewURL(docToken string, seq uint64, spread bool) string {
 	docPath := fmt.Sprintf("/doc/%s.html", docToken)
+	spreadVal := "true"
+	if !spread {
+		spreadVal = "false"
+	}
 	return fmt.Sprintf(
-		"%s/vendor/vivliostyle-viewer/index.html?v=%d#src=%s&bookMode=true&spreadView=true&renderAllPages=true",
-		exportProtocolOrigin, seq, docPath,
+		"%s/vendor/vivliostyle-viewer/index.html?v=%d&previewToken=%s#src=%s&bookMode=true&spread=%s&renderAllPages=true",
+		exportProtocolOrigin, seq, url.QueryEscape(docToken), docPath, spreadVal,
 	)
 }
 
 func exportViewerPDFURL(docToken string) string {
 	docPath := fmt.Sprintf("/doc/%s.html", docToken)
 	return fmt.Sprintf(
-		"%s/vendor/vivliostyle-viewer/index.html?pdfToken=%s#src=%s&renderAllPages=true&bookMode=true&spreadView=false",
+		"%s/vendor/vivliostyle-viewer/index.html?pdfToken=%s#src=%s&renderAllPages=true&bookMode=true&spread=false",
 		exportProtocolOrigin, url.QueryEscape(docToken), docPath,
 	)
+}
+
+func navigateExportPreviewPage(wv *mygo.WebView, pageNum int) {
+	if wv == nil || wv.Page() == nil || pageNum < 1 {
+		return
+	}
+	js := fmt.Sprintf(`(function(){
+  try {
+    var target = %d;
+    var slider = document.getElementById('vivliostyle-page-slider');
+    if (slider) {
+      slider.value = String(target);
+      slider.dispatchEvent(new Event('input', {bubbles: true}));
+      slider.dispatchEvent(new Event('mouseup', {bubbles: true}));
+    }
+    var input = document.getElementById('vivliostyle-page-number');
+    if (input) {
+      input.value = String(target);
+      input.dispatchEvent(new Event('change', {bubbles: true}));
+    }
+  } catch (e) {}
+})();`, pageNum)
+	_, _ = wv.Page().Eval(js)
 }
 
 // exportPDFWithVivliostyle renders flowing CSS Paged Media HTML using the

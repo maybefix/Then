@@ -42,6 +42,9 @@ type corkboardState struct {
 	sectionSynEdit     *corkSectionEditTarget
 	sectionSynDraft    string
 	sectionSynFocus    bool
+	sectionTitleEdit   *corkSectionEditTarget
+	sectionTitleDraft  string
+	sectionTitleFocus  bool
 	sectionPreviewBody bool
 	sectionEdit        *corkSectionEditor
 }
@@ -121,6 +124,7 @@ func (a *application) openCorkboard() {
 	}
 	a.closeSectionEdit()
 	a.commitSectionSynopsisEdit()
+	a.commitSectionTitleEdit()
 	a.corkboard.folder = folder
 	a.corkboard.selected = ""
 	a.corkboard.editing = ""
@@ -352,6 +356,7 @@ func (a *application) cancelCorkboardEdit() {
 
 func (a *application) commitCorkboardEdit() {
 	a.commitSectionSynopsisEdit()
+	a.commitSectionTitleEdit()
 	a.flushSectionEdit(true)
 	cb := &a.corkboard
 	if cb.editing == "" {
@@ -1075,6 +1080,7 @@ func (a *application) corkSectionDisplayToggle() {
 			active: bodyMode,
 			onClick: func() {
 				a.commitSectionSynopsisEdit()
+				a.commitSectionTitleEdit()
 				a.corkboard.sectionPreviewBody = true
 				a.bumpScreen()
 			},

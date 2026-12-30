@@ -443,27 +443,109 @@ func (a *application) exportPrintMainView(s *exportStudioState) {
 	ui.Column().Key("export print main").Style(style.Grow(1), style.MinWidth(0), style.MinHeight(0), style.Height(style.Fill), style.Background(style.Palette.
 		Background)).Children(func() {
 		// Main bar.
-		ui.Row().Key("export main bar").Style(style.Width(style.Fill), style.MinHeight(52), style.NoShrink(true), style.Padding(6, 16), style.Gap(10), style.Align(style.Center), style.Background(style.Palette.
+		ui.Row().Key("export main bar").Style(style.Width(style.Fill), style.MinHeight(52), style.NoShrink(true), style.Padding(6, 16), style.Gap(8), style.Align(style.Center), style.Wrap(true), style.Background(style.Palette.
 			Surface), style.BorderColor(style.Palette.
 			Border), style.BorderWidth(0, 0, 1, 0)).Children(func() {
-			ui.Text("プレビュー").Style(style.FontSize(14), style.FontWeight(700), style.TextColor(style.Palette.Text))
+			ui.Text("プレビュー").Style(style.FontSize(14), style.FontWeight(700), style.TextColor(style.Palette.Text), style.NoShrink(true))
 			layoutName := s.layout.Name
 			if layoutName == "" {
 				layoutName = "カスタム"
 			}
-			ui.Text(layoutName).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+			ui.Text(layoutName).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
+
+			// Binding direction badge.
+			bindLabel := "右綴じ"
+			if s.layout.Body.WritingMode == export.WritingHorizontal {
+				bindLabel = "左綴じ"
+			}
+			ui.Box().Key("export bind badge").Style(style.Padding(2, 8), style.Radius(6), style.Background(style.Palette.SurfaceHover), style.NoShrink(true)).Children(func() {
+				ui.Text(bindLabel).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.SingleLine(true))
+			})
+
+			// Page count badge: prioritize laid-out actual count; label estimates and stale state explicitly.
+			if s.viewState == "preview-ready" || s.previewDocToken != "" {
+				pageLabel := ""
+				if s.previewStale {
+					pageLabel = fmt.Sprintf("更新前・推定 %d 頁", s.previewPageCount)
+				} else if s.previewActualPages > 0 {
+					pageLabel = fmt.Sprintf("全 %d 頁", s.previewActualPages)
+				} else if s.previewPageCount > 0 {
+					pageLabel = fmt.Sprintf("推定 %d 頁", s.previewPageCount)
+				}
+				if pageLabel != "" {
+					ui.Box().Key("export page badge").Style(style.Padding(2, 8), style.Radius(6), style.Background(style.Palette.SurfaceHover), style.NoShrink(true)).Children(func() {
+						ui.Text(pageLabel).Style(style.FontSize(11), style.FontWeight(600), style.TextColor(style.Palette.Text), style.SingleLine(true))
+					})
+				}
+			}
+
 			ui.Box().Style(style.Grow(1))
-			if s.previewStale && s.viewState == "preview-ready" {
-				ui.Row().Key("export stale").Style(style.Padding(3, 4, 3, 12), style.Gap(10), style.Radius(10), style.Background(style.Palette.
+
+			// Spread / single page toggle.
+			exportSegmented(false, []exportSegItem{
+				{label: "見開き", active: s.previewSpread, onClick: func() {
+					a.setExportPreviewSpread(true)
+					a.bumpScreen()
+				}},
+				{label: "単ページ", active: !s.previewSpread, onClick: func() {
+					a.setExportPreviewSpread(false)
+					a.bumpScreen()
+				}},
+			}).Key("export spread seg")
+
+			if len(s.previewBlankPages) > 0 && !s.previewStale && s.viewState == "preview-ready" {
+				exportSmallButton(fmt.Sprintf("白紙候補 %d件", len(s.previewBlankPages)), false, func() {
+					s.blankListOpen = !s.blankListOpen
+					a.bumpScreen()
+				}).Key("export blank toggle")
+			}
+		})
+
+		// Stale preview banner (below main bar so buttons never clip at narrower widths).
+		if s.previewStale && s.viewState == "preview-ready" {
+			ui.Box().Key("export stale wrap").Style(style.Width(style.Fill), style.Padding(10, 16, 0, 16), style.NoShrink(true)).Children(func() {
+				ui.Row().Key("export stale").Style(style.Width(style.Fill), style.Padding(6, 8, 6, 14), style.Gap(10), style.Radius(10), style.Background(style.Palette.
 					SurfaceHover), style.Align(style.Center)).Children(func() {
-					ui.Text("設定が変わりました").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+					ui.Text("設定が変わりました").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.Grow(1), style.MinWidth(0))
 					exportSmallButton("プレビューを更新", includedCount == 0, func() {
 						a.refreshExportPreview()
 						a.bumpScreen()
 					}).Key("export refresh preview")
 				})
-			}
-		})
+			})
+		}
+
+		// Blank page candidates bar (chapter-start blanks are preserved, never auto-deleted).
+		if s.blankListOpen && len(s.previewBlankPages) > 0 && !s.previewStale && s.viewState == "preview-ready" {
+			ui.Box().Key("export blank bar wrap").Style(style.Width(style.Fill), style.Padding(10, 16, 0, 16), style.NoShrink(true)).Children(func() {
+				ui.Row().Key("export blank bar").Style(style.Width(style.Fill), style.Padding(6, 10, 6, 12), style.Gap(8), style.Align(style.Center), style.Wrap(true), style.Radius(10), style.Background(style.Palette.Surface), style.BorderWidth(1), style.BorderColor(style.Palette.Border)).Children(func() {
+					ui.Text("白紙候補").Style(style.FontSize(12), style.FontWeight(600), style.TextColor(style.Palette.TextMuted), style.NoShrink(true))
+					for _, pNum := range s.previewBlankPages {
+						pg := pNum
+						exportSmallButton(fmt.Sprintf("p.%d", pg), false, func() {
+							a.jumpExportPreviewPage(pg)
+							a.bumpScreen()
+						}).Key("blank-jump-" + strconv.Itoa(pg))
+					}
+					ui.Box().Style(style.Grow(1))
+					exportSmallButton("閉じる", false, func() {
+						s.blankListOpen = false
+						a.bumpScreen()
+					}).Key("export blank close")
+				})
+			})
+		}
+
+		// Missing device font warning banner.
+		if missingNotices, _ := a.exportMissingFontNotices(s.layout); len(missingNotices) > 0 {
+			ui.Box().Key("export font notice wrap").Style(style.Width(style.Fill), style.Padding(10, 16, 0, 16), style.NoShrink(true)).Children(func() {
+				ui.Column().Key("export font notice").Style(style.Width(style.Fill), style.Padding(8, 12), style.Gap(4), style.Radius(10), style.Background(style.Palette.Warning.Alpha(.14))).Children(func() {
+					for idx, msg := range missingNotices {
+						ui.Text(msg).Key("fwarn-"+strconv.Itoa(idx)).Style(style.FontSize(12), style.LineHeight(1.45), style.TextColor(style.Palette.Text))
+					}
+				})
+			})
+		}
 
 		// Unavailable images warning banner.
 		if s.viewState == "preview-ready" && len(s.unavailableImages) > 0 {
@@ -565,20 +647,40 @@ func (a *application) exportPrintMainView(s *exportStudioState) {
 	})
 }
 
+func exportFontDisplayLabel(family string) string {
+	switch strings.TrimSpace(family) {
+	case "", export.FontNotoSerif:
+		return "源ノ明朝"
+	case export.FontNotoSans:
+		return "源ノ角ゴシック"
+	default:
+		return family
+	}
+}
+
 // exportFallbackPreviewCard renders a clean print-sheet summary when running
 // without a native WebView (for example, under MyGo Tester).
 func (a *application) exportFallbackPreviewCard(s *exportStudioState) {
 	wMm, hMm := export.ResolvePageDimensions(s.layout)
-	dirLabel := "縦書き"
+	pdfW, pdfH := export.ResolvePDFPageDimensions(s.layout)
+	metrics := export.ComputeBodyMetrics(s.layout)
+	dirLabel := "縦書き・右綴じ"
 	if s.layout.Body.WritingMode == export.WritingHorizontal {
-		dirLabel = "横書き"
+		dirLabel = "横書き・左綴じ"
 	}
-	fontLabel := "源ノ明朝"
-	if s.layout.Body.FontFamily == export.FontNotoSans {
-		fontLabel = "源ノ角ゴシック"
+	fontLabel := exportFontDisplayLabel(s.layout.Body.FontFamily)
+	viewModeLabel := "見開き表示"
+	if !s.previewSpread {
+		viewModeLabel = "単ページ表示"
+	}
+	pageSummary := fmt.Sprintf("組版準備完了（推定 %d 頁）", s.previewPageCount)
+	if s.previewStale {
+		pageSummary = fmt.Sprintf("更新前（推定 %d 頁）", s.previewPageCount)
+	} else if s.previewActualPages > 0 {
+		pageSummary = fmt.Sprintf("組版完了（全 %d 頁）", s.previewActualPages)
 	}
 	ui.Column().Key("ex preview fallback").Style(style.Width(style.Fill), style.Height(style.Fill), style.Radius(10), style.BorderWidth(1), style.BorderColor(style.Palette.Border), style.Background(style.Hex("#f5f4f0")), style.Align(style.Center), style.Justify(style.Center), style.Padding(20), style.Gap(12)).Children(func() {
-		ui.Column().Style(style.Width(280), style.MaxWidth(340), style.Padding(24), style.Gap(10), style.Radius(4), style.Background(style.Hex("#ffffff")), style.BorderWidth(1), style.BorderColor(style.Hex("#d8d5ce"))).Children(func() {
+		ui.Column().Style(style.Width(310), style.MaxWidth(360), style.Padding(24), style.Gap(10), style.Radius(4), style.Background(style.Hex("#ffffff")), style.BorderWidth(1), style.BorderColor(style.Hex("#d8d5ce"))).Children(func() {
 			ui.Text(s.workTitle()).Style(style.FontSize(16), style.FontWeight(700), style.TextColor(style.Hex("#1a1a1a")), style.LineHeight(1.4))
 			if strings.TrimSpace(s.frontSubtitle) != "" {
 				ui.Text(s.frontSubtitle).Style(style.FontSize(12), style.TextColor(style.Hex("#555555")), style.LineHeight(1.4))
@@ -587,14 +689,25 @@ func (a *application) exportFallbackPreviewCard(s *exportStudioState) {
 				ui.Text(s.frontAuthor).Style(style.FontSize(12), style.TextColor(style.Hex("#444444")))
 			}
 			ui.Box().Style(style.Width(style.Fill), style.Height(1), style.Background(style.Hex("#e6e4de")))
-			ui.Textf("Vivliostyle 組版準備完了（推定 %d ページ）", s.previewPageCount).
-				Style(style.FontSize(12), style.FontWeight(600), style.TextColor(style.Hex("#2b5d3f")))
-			ui.Textf("%s (%s×%smm)・%s・%s %s%s・%d段",
+			ui.Text(pageSummary).
+				Style(style.FontSize(12), style.FontWeight(600), style.TextColor(style.Hex("#2b5d3f")), style.LineHeight(1.45))
+			ui.Textf("%s (%s×%smm)・%s・%s",
 				string(s.layout.Page.Size), formatFloatCompact(wMm), formatFloatCompact(hMm),
-				dirLabel, fontLabel, formatFloatCompact(s.layout.Body.FontSize), s.layout.Body.FontSizeUnit, s.layout.Body.Columns).
+				dirLabel, viewModeLabel).
+				Style(style.FontSize(11), style.LineHeight(1.5), style.TextColor(style.Hex("#555555")))
+			if s.layout.Page.BleedMm > 0 {
+				ui.Textf("塗り足し %smm（PDF用紙 %s×%smm）", formatFloatCompact(s.layout.Page.BleedMm), formatFloatCompact(pdfW), formatFloatCompact(pdfH)).
+					Style(style.FontSize(11), style.LineHeight(1.5), style.TextColor(style.Hex("#555555")))
+			}
+			ui.Textf("%s %s%s・%d字×%d行×%d段（最大%d字/頁）",
+				fontLabel, formatFloatCompact(s.layout.Body.FontSize), s.layout.Body.FontSizeUnit,
+				metrics.CharsPerLine, metrics.LinesPerPage, metrics.Columns, metrics.MaxCharsPerPage).
 				Style(style.FontSize(11), style.LineHeight(1.5), style.TextColor(style.Hex("#555555")))
 			if s.layout.FrontMatter.Cover.Enabled || s.layout.FrontMatter.Toc.Enabled {
 				ui.Text("前付け："+exportFrontSummary(s.layout.FrontMatter)).Style(style.FontSize(11), style.TextColor(style.Hex("#555555")))
+			}
+			if s.layout.Colophon.Enabled {
+				ui.Text("奥付：末尾に追加").Style(style.FontSize(11), style.TextColor(style.Hex("#555555")))
 			}
 		})
 	})
@@ -721,9 +834,11 @@ func (a *application) exportPrintSettingsView(s *exportStudioState, narrow bool)
 				a.exportPresetSelectorView(s)
 				a.exportPageCardView(s)
 				a.exportBodyCardView(s)
+				a.exportHeadingsCardView(s)
 				a.exportHeaderCardView(s)
 				a.exportFooterCardView(s)
 				a.exportFrontMatterCardView(s)
+				a.exportColophonCardView(s)
 			})
 		})
 	})
@@ -882,11 +997,14 @@ func (a *application) exportPageCardView(s *exportStudioState) {
 		sizeLabel = "カスタム"
 	}
 	summary := fmt.Sprintf("%s・余白 %smm", sizeLabel, formatFloatCompact(s.layout.Page.MarginTopMm))
+	if s.layout.Page.BleedMm > 0 {
+		summary += fmt.Sprintf("・塗り足し %smm", formatFloatCompact(s.layout.Page.BleedMm))
+	}
 
 	a.exportAccordionCard(s, "page", "ページ", summary, func() {
 		sizeOptions := []string{"B6", "A5", "A6", "B5", "A4", "カスタム"}
 		sizeSig := ui.NewSignal(sizeLabel)
-		ui.Text("サイズ").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+		ui.Text("仕上がりサイズ").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 		ui.Select(sizeSig, sizeOptions).Key("page size").Label("サイズ").Style(style.Width(style.Fill), style.Height(34), style.FontSize(13)).
 			OnChange(func() {
 				curSize := sizeSig.Peek()
@@ -906,15 +1024,30 @@ func (a *application) exportPageCardView(s *exportStudioState) {
 
 		custom := s.layout.Page.Size == export.PageCustom
 		ui.Row().Style(style.Width(style.Fill), style.Gap(10)).Children(func() {
-			a.exportNumField("page w", "幅 mm", &s.nums.widthMm, !custom, func(v float64) {
+			a.exportNumField("page w", "仕上がり幅 mm", &s.nums.widthMm, !custom, func(v float64) {
 				if v > 0 {
 					a.patchExportLayout(func(l *export.LayoutProfile) { l.Page.WidthMm = v })
 				}
 			})
-			a.exportNumField("page h", "高さ mm", &s.nums.heightMm, !custom, func(v float64) {
+			a.exportNumField("page h", "仕上がり高さ mm", &s.nums.heightMm, !custom, func(v float64) {
 				if v > 0 {
 					a.patchExportLayout(func(l *export.LayoutProfile) { l.Page.HeightMm = v })
 				}
+			})
+		})
+
+		ui.Row().Style(style.Width(style.Fill), style.Gap(10), style.Align(style.End)).Children(func() {
+			a.exportNumField("page bleed", "塗り足し mm", &s.nums.bleedMm, false, func(v float64) {
+				if v >= 0 && v <= 20 {
+					a.patchExportLayout(func(l *export.LayoutProfile) { l.Page.BleedMm = v })
+				}
+			})
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(4)).Children(func() {
+				pdfW, pdfH := export.ResolvePDFPageDimensions(s.layout)
+				ui.Text("PDF用紙寸法").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
+				ui.Row().Style(style.Width(style.Fill), style.Height(34), style.Padding(0, 10), style.Radius(6), style.Background(style.Palette.SurfaceHover), style.Align(style.Center)).Children(func() {
+					ui.Textf("%s × %s mm", formatFloatCompact(pdfW), formatFloatCompact(pdfH)).Style(style.FontSize(12), style.TextColor(style.Palette.Text), style.SingleLine(true))
+				})
 			})
 		})
 
@@ -941,7 +1074,54 @@ func (a *application) exportPageCardView(s *exportStudioState) {
 				}
 			})
 		})
+
+		facingSig := ui.NewSignal(s.layout.Page.FacingPages)
+		ui.Checkbox(facingSig, "見開き印刷（左右対称余白）").Key("page facing").OnChange(func() {
+			val := facingSig.Peek()
+			a.patchExportLayout(func(l *export.LayoutProfile) { l.Page.FacingPages = val })
+			a.bumpScreen()
+		})
 	})
+}
+
+func (a *application) buildExportFontOptions(selected string, includeInherit bool) (labels, values []string, currentLabel string) {
+	if includeInherit {
+		labels = append(labels, "本文と同じ")
+		values = append(values, "")
+	}
+	labels = append(labels, "源ノ明朝（明朝体）", "源ノ角ゴシック（ゴシック体）")
+	values = append(values, export.FontNotoSerif, export.FontNotoSans)
+
+	seen := map[string]bool{
+		"":                   true,
+		export.FontNotoSerif: true,
+		export.FontNotoSans:  true,
+	}
+	for _, f := range a.exportSystemFonts() {
+		if seen[f] {
+			continue
+		}
+		seen[f] = true
+		labels = append(labels, f)
+		values = append(values, f)
+	}
+	sel := strings.TrimSpace(selected)
+	if sel != "" && !seen[sel] {
+		missingLabel := sel + "（端末にありません）"
+		// Insert right after builtin fonts so the saved choice stays visible and preserved.
+		insertAt := len(labels)
+		labels = append(labels, missingLabel)
+		values = append(values, sel)
+		_ = insertAt
+	}
+	currentLabel = labels[0]
+	for i, v := range values {
+		if v == sel {
+			currentLabel = labels[i]
+			break
+		}
+	}
+	return labels, values, currentLabel
 }
 
 func (a *application) exportBodyCardView(s *exportStudioState) {
@@ -949,11 +1129,11 @@ func (a *application) exportBodyCardView(s *exportStudioState) {
 	if s.layout.Body.WritingMode == export.WritingHorizontal {
 		dirLabel = "横書き"
 	}
-	fontShort := "明朝"
-	if s.layout.Body.FontFamily == export.FontNotoSans {
-		fontShort = "ゴシック"
-	}
-	summary := fmt.Sprintf("%s・%s %s%s・%d段", dirLabel, fontShort, formatFloatCompact(s.layout.Body.FontSize), s.layout.Body.FontSizeUnit, s.layout.Body.Columns)
+	metrics := export.ComputeBodyMetrics(s.layout)
+	summary := fmt.Sprintf("%s・%s %s%s・%d×%d×%d段",
+		dirLabel, exportFontDisplayLabel(s.layout.Body.FontFamily),
+		formatFloatCompact(s.layout.Body.FontSize), s.layout.Body.FontSizeUnit,
+		metrics.CharsPerLine, metrics.LinesPerPage, metrics.Columns)
 
 	a.exportAccordionCard(s, "body", "本文", summary, func() {
 		ui.Text("組み方向").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
@@ -969,40 +1149,142 @@ func (a *application) exportBodyCardView(s *exportStudioState) {
 		}).Key("body dir seg")
 
 		ui.Text("書体").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
-		fontOpts := []string{"源ノ明朝（明朝体）", "源ノ角ゴシック（ゴシック体）"}
-		curFont := fontOpts[0]
-		if s.layout.Body.FontFamily == export.FontNotoSans {
-			curFont = fontOpts[1]
-		}
+		fontLabels, fontVals, curFont := a.buildExportFontOptions(s.layout.Body.FontFamily, false)
 		fontSig := ui.NewSignal(curFont)
-		ui.Select(fontSig, fontOpts).Key("body font").Label("書体").Style(style.Width(style.Fill), style.Height(34), style.FontSize(13)).
+		ui.Select(fontSig, fontLabels).Key("body font").Label("書体").Style(style.Width(style.Fill), style.Height(34), style.FontSize(13)).
 			OnChange(func() {
 				chosen := fontSig.Peek()
+				for i, lbl := range fontLabels {
+					if lbl == chosen {
+						val := fontVals[i]
+						a.patchExportLayout(func(l *export.LayoutProfile) { l.Body.FontFamily = val })
+						a.bumpScreen()
+						break
+					}
+				}
+			})
+		if ok, fb := a.resolveExportFontAvailability(s.layout.Body.FontFamily); !ok {
+			ui.Box().Key("body font missing").Style(style.Width(style.Fill), style.Padding(6, 8), style.Radius(6), style.Background(style.Palette.Warning.Alpha(.14))).Children(func() {
+				ui.Textf("端末にないため「%s」で代替中", fb).
+					Style(style.FontSize(11), style.LineHeight(1.45), style.TextColor(style.Palette.Warning))
+			})
+		}
+
+		// Live character / line / max-per-page summary box.
+		ui.Column().Key("body metrics box").Style(style.Width(style.Fill), style.Padding(8, 10), style.Gap(3), style.Radius(8), style.Background(style.Palette.SurfaceHover)).Children(func() {
+			prefix := "目安 "
+			if metrics.IsGridMode {
+				prefix = ""
+			}
+			ui.Textf("%s%d字 × %d行 × %d段（最大 %s字/頁）",
+				prefix, metrics.CharsPerLine, metrics.LinesPerPage, metrics.Columns, formatIntComma(metrics.MaxCharsPerPage)).
+				Style(style.FontSize(12), style.FontWeight(600), style.TextColor(style.Palette.Text), style.LineHeight(1.45))
+			if metrics.AutoAdjusted != "" {
+				ui.Text(metrics.AutoAdjusted).
+					Style(style.FontSize(11), style.TextColor(style.Palette.Accent), style.LineHeight(1.4))
+			}
+		})
+		if len(metrics.Issues) > 0 {
+			ui.Column().Key("body metrics issues").Style(style.Width(style.Fill), style.Padding(8, 10), style.Gap(4), style.Radius(8), style.Background(style.Palette.Danger.Alpha(.12))).Children(func() {
+				for idx, issue := range metrics.Issues {
+					ui.Text("• "+issue).Key("bissue-"+strconv.Itoa(idx)).Style(style.FontSize(11), style.LineHeight(1.45), style.TextColor(style.Palette.Danger))
+				}
+			})
+		}
+
+		// Layout basis switcher: spacing-driven vs char/line-grid-driven.
+		ui.Text("レイアウト基準").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+		exportSegmented(false, []exportSegItem{
+			{label: "行間・字間で指定", active: !metrics.IsGridMode, onClick: func() {
+				a.patchExportLayout(func(l *export.LayoutProfile) { l.Body.LayoutMode = "" })
+				s.syncNumInputsFromLayout()
+				a.bumpScreen()
+			}},
+			{label: "字数・行数で指定", active: metrics.IsGridMode, onClick: func() {
+				cur := export.ComputeBodyMetrics(s.layout)
 				a.patchExportLayout(func(l *export.LayoutProfile) {
-					if chosen == fontOpts[1] {
-						l.Body.FontFamily = export.FontNotoSans
-					} else {
-						l.Body.FontFamily = export.FontNotoSerif
+					l.Body.LayoutMode = export.LayoutModeGrid
+					if l.Body.CharsPerLine <= 0 {
+						l.Body.CharsPerLine = max(1, cur.CharsPerLine)
+					}
+					if l.Body.LinesPerPage <= 0 {
+						l.Body.LinesPerPage = max(1, cur.LinesPerPage)
 					}
 				})
+				s.syncNumInputsFromLayout()
 				a.bumpScreen()
-			})
+			}},
+		}).Key("body layout mode seg")
 
-		ui.Row().Style(style.Width(style.Fill), style.Gap(10)).Children(func() {
-			a.exportNumField("font sz", "文字サイズ Q", &s.nums.fontSize, false, func(v float64) {
-				if v >= 6 {
+		// Font size + unit (Q / pt).
+		ui.Row().Style(style.Width(style.Fill), style.Gap(10), style.Align(style.End)).Children(func() {
+			a.exportNumField("font sz", "文字サイズ "+s.layout.Body.FontSizeUnit, &s.nums.fontSize, false, func(v float64) {
+				if v >= 5 {
 					a.patchExportLayout(func(l *export.LayoutProfile) {
 						l.Body.FontSize = v
-						l.Body.FontSizeUnit = "Q"
 					})
 				}
 			})
-			a.exportNumField("line h", "行間", &s.nums.lineHeight, false, func(v float64) {
-				if v >= 1 {
-					a.patchExportLayout(func(l *export.LayoutProfile) { l.Body.LineHeight = v })
-				}
+			ui.Column().Style(style.NoShrink(true), style.Gap(5)).Children(func() {
+				ui.Text("単位").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
+				exportSegmented(false, []exportSegItem{
+					{label: "Q", active: s.layout.Body.FontSizeUnit != "pt", onClick: func() {
+						a.patchExportLayout(func(l *export.LayoutProfile) { l.Body.FontSizeUnit = "Q" })
+						a.bumpScreen()
+					}},
+					{label: "pt", active: s.layout.Body.FontSizeUnit == "pt", onClick: func() {
+						a.patchExportLayout(func(l *export.LayoutProfile) { l.Body.FontSizeUnit = "pt" })
+						a.bumpScreen()
+					}},
+				}).Key("body font unit")
 			})
 		})
+
+		if metrics.IsGridMode {
+			ui.Row().Style(style.Width(style.Fill), style.Gap(10)).Children(func() {
+				a.exportNumField("grid chars", "1段の字数", &s.nums.charsPerLine, false, func(v float64) {
+					if v >= 1 {
+						a.patchExportLayout(func(l *export.LayoutProfile) { l.Body.CharsPerLine = int(v) })
+					}
+				})
+				a.exportNumField("grid lines", "1段の行数", &s.nums.linesPerPage, false, func(v float64) {
+					if v >= 1 {
+						a.patchExportLayout(func(l *export.LayoutProfile) { l.Body.LinesPerPage = int(v) })
+					}
+				})
+			})
+			// Read-only auto-computed letter spacing and line feed.
+			autoLS := formatFloatCompact(metrics.LetterSpacingMm)
+			autoLF := formatFloatCompact(metrics.LineFeedMm)
+			ui.Row().Style(style.Width(style.Fill), style.Gap(10)).Children(func() {
+				a.exportNumField("auto ls", "字間 mm（自動）", &autoLS, true, func(float64) {})
+				a.exportNumField("auto lf", "行送り mm（自動）", &autoLF, true, func(float64) {})
+			})
+		} else {
+			ui.Row().Style(style.Width(style.Fill), style.Gap(10)).Children(func() {
+				a.exportNumField("line h", "行間（倍率）", &s.nums.lineHeight, false, func(v float64) {
+					if v >= 1 {
+						a.patchExportLayout(func(l *export.LayoutProfile) {
+							l.Body.LineHeight = v
+							l.Body.LineFeedMm = 0
+						})
+						s.nums.lineFeedMm = ""
+					}
+				})
+				a.exportNumField("line feed", "行送り mm", &s.nums.lineFeedMm, false, func(v float64) {
+					if v >= 0 {
+						a.patchExportLayout(func(l *export.LayoutProfile) {
+							l.Body.LineFeedMm = v
+						})
+					}
+				})
+			})
+			a.exportNumField("letter sp", "字間 mm", &s.nums.letterSpacingMm, false, func(v float64) {
+				if v >= -2 && v <= 10 {
+					a.patchExportLayout(func(l *export.LayoutProfile) { l.Body.LetterSpacingMm = v })
+				}
+			})
+		}
 
 		ui.Row().Style(style.Width(style.Fill), style.Gap(10), style.Align(style.End)).Children(func() {
 			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(6)).Children(func() {
@@ -1047,6 +1329,184 @@ func (a *application) exportBodyCardView(s *exportStudioState) {
 			val := capSig.Peek()
 			a.patchExportLayout(func(l *export.LayoutProfile) { l.Body.FigureCaptions = &val })
 			a.bumpScreen()
+		})
+	})
+}
+
+func (a *application) ensureExportHeadings(l *export.LayoutProfile) *export.HeadingStylesLayout {
+	if l.Headings == nil {
+		l.Headings = &export.HeadingStylesLayout{}
+	}
+	return l.Headings
+}
+
+var headingAlignOpts = []struct{ val, label string }{
+	{"", "既定（先頭）"},
+	{"start", "先頭揃え"},
+	{"center", "中央揃え"},
+	{"end", "末尾揃え"},
+}
+
+func (a *application) exportHeadingsCardView(s *exportStudioState) {
+	summary := "既定"
+	if hs := s.layout.Headings; hs != nil {
+		var parts []string
+		if hs.Chapter.ChapterPage {
+			parts = append(parts, "章扉あり")
+		}
+		if hs.Chapter.FontFamily != "" {
+			parts = append(parts, exportFontDisplayLabel(hs.Chapter.FontFamily))
+		}
+		if hs.Chapter.SizeEm > 0 {
+			parts = append(parts, formatFloatCompact(hs.Chapter.SizeEm)+"em")
+		}
+		if len(parts) > 0 {
+			summary = strings.Join(parts, "・")
+		}
+	}
+
+	a.exportAccordionCard(s, "headings", "章扉・見出し", summary, func() {
+		var chStyle, subStyle export.HeadingStyle
+		if s.layout.Headings != nil {
+			chStyle = s.layout.Headings.Chapter
+			subStyle = s.layout.Headings.Subheading
+		}
+
+		// --- Chapter / H1 ---
+		ui.Text("章扉・見出し1（#）").Style(style.FontSize(12), style.FontWeight(600), style.TextColor(style.Palette.Text))
+		chPageSig := ui.NewSignal(chStyle.ChapterPage)
+		ui.Checkbox(chPageSig, "章扉を独立ページにする").Key("hd ch page").OnChange(func() {
+			val := chPageSig.Peek()
+			a.patchExportLayout(func(l *export.LayoutProfile) { a.ensureExportHeadings(l).Chapter.ChapterPage = val })
+			a.bumpScreen()
+		})
+
+		ui.Text("書体").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
+		chFontLabels, chFontVals, chCurFont := a.buildExportFontOptions(chStyle.FontFamily, true)
+		chFontSig := ui.NewSignal(chCurFont)
+		ui.Select(chFontSig, chFontLabels).Key("hd ch font").Label("章扉書体").Style(style.Width(style.Fill), style.Height(34), style.FontSize(13)).
+			OnChange(func() {
+				chosen := chFontSig.Peek()
+				for i, lbl := range chFontLabels {
+					if lbl == chosen {
+						val := chFontVals[i]
+						a.patchExportLayout(func(l *export.LayoutProfile) { a.ensureExportHeadings(l).Chapter.FontFamily = val })
+						a.bumpScreen()
+						break
+					}
+				}
+			})
+
+		ui.Row().Style(style.Width(style.Fill), style.Gap(10), style.Align(style.End)).Children(func() {
+			a.exportNumField("hd ch sz", "サイズ em", &s.nums.chSizeEm, false, func(v float64) {
+				if v >= 0.5 && v <= 5 {
+					a.patchExportLayout(func(l *export.LayoutProfile) { a.ensureExportHeadings(l).Chapter.SizeEm = v })
+				}
+			})
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(5)).Children(func() {
+				ui.Text("配置").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
+				aLabels := make([]string, len(headingAlignOpts))
+				curA := headingAlignOpts[0].label
+				for i, opt := range headingAlignOpts {
+					aLabels[i] = opt.label
+					if opt.val == chStyle.Align {
+						curA = opt.label
+					}
+				}
+				aSig := ui.NewSignal(curA)
+				ui.Select(aSig, aLabels).Key("hd ch align").Label("章扉配置").Style(style.Width(style.Fill), style.Height(34), style.FontSize(13)).
+					OnChange(func() {
+						chosen := aSig.Peek()
+						for _, opt := range headingAlignOpts {
+							if opt.label == chosen {
+								val := opt.val
+								a.patchExportLayout(func(l *export.LayoutProfile) { a.ensureExportHeadings(l).Chapter.Align = val })
+								a.bumpScreen()
+								break
+							}
+						}
+					})
+			})
+		})
+		ui.Row().Style(style.Width(style.Fill), style.Gap(10)).Children(func() {
+			a.exportNumField("hd ch before", "前の余白 em", &s.nums.chSpaceBeforeEm, false, func(v float64) {
+				if v >= 0 && v <= 10 {
+					val := v
+					a.patchExportLayout(func(l *export.LayoutProfile) { a.ensureExportHeadings(l).Chapter.SpaceBeforeEm = &val })
+				}
+			})
+			a.exportNumField("hd ch after", "後の余白 em", &s.nums.chSpaceAfterEm, false, func(v float64) {
+				if v >= 0 && v <= 10 {
+					val := v
+					a.patchExportLayout(func(l *export.LayoutProfile) { a.ensureExportHeadings(l).Chapter.SpaceAfterEm = &val })
+				}
+			})
+		})
+
+		ui.Box().Style(style.Width(style.Fill), style.Height(1), style.Background(style.Palette.Border))
+
+		// --- Subheading / H2 ---
+		ui.Text("小見出し・見出し2（##）").Style(style.FontSize(12), style.FontWeight(600), style.TextColor(style.Palette.Text))
+		ui.Text("書体").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
+		subFontLabels, subFontVals, subCurFont := a.buildExportFontOptions(subStyle.FontFamily, true)
+		subFontSig := ui.NewSignal(subCurFont)
+		ui.Select(subFontSig, subFontLabels).Key("hd sub font").Label("小見出し書体").Style(style.Width(style.Fill), style.Height(34), style.FontSize(13)).
+			OnChange(func() {
+				chosen := subFontSig.Peek()
+				for i, lbl := range subFontLabels {
+					if lbl == chosen {
+						val := subFontVals[i]
+						a.patchExportLayout(func(l *export.LayoutProfile) { a.ensureExportHeadings(l).Subheading.FontFamily = val })
+						a.bumpScreen()
+						break
+					}
+				}
+			})
+
+		ui.Row().Style(style.Width(style.Fill), style.Gap(10), style.Align(style.End)).Children(func() {
+			a.exportNumField("hd sub sz", "サイズ em", &s.nums.subSizeEm, false, func(v float64) {
+				if v >= 0.5 && v <= 5 {
+					a.patchExportLayout(func(l *export.LayoutProfile) { a.ensureExportHeadings(l).Subheading.SizeEm = v })
+				}
+			})
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(5)).Children(func() {
+				ui.Text("配置").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
+				aLabels := make([]string, len(headingAlignOpts))
+				curA := headingAlignOpts[0].label
+				for i, opt := range headingAlignOpts {
+					aLabels[i] = opt.label
+					if opt.val == subStyle.Align {
+						curA = opt.label
+					}
+				}
+				aSig := ui.NewSignal(curA)
+				ui.Select(aSig, aLabels).Key("hd sub align").Label("小見出し配置").Style(style.Width(style.Fill), style.Height(34), style.FontSize(13)).
+					OnChange(func() {
+						chosen := aSig.Peek()
+						for _, opt := range headingAlignOpts {
+							if opt.label == chosen {
+								val := opt.val
+								a.patchExportLayout(func(l *export.LayoutProfile) { a.ensureExportHeadings(l).Subheading.Align = val })
+								a.bumpScreen()
+								break
+							}
+						}
+					})
+			})
+		})
+		ui.Row().Style(style.Width(style.Fill), style.Gap(10)).Children(func() {
+			a.exportNumField("hd sub before", "前の余白 em", &s.nums.subSpaceBeforeEm, false, func(v float64) {
+				if v >= 0 && v <= 10 {
+					val := v
+					a.patchExportLayout(func(l *export.LayoutProfile) { a.ensureExportHeadings(l).Subheading.SpaceBeforeEm = &val })
+				}
+			})
+			a.exportNumField("hd sub after", "後の余白 em", &s.nums.subSpaceAfterEm, false, func(v float64) {
+				if v >= 0 && v <= 10 {
+					val := v
+					a.patchExportLayout(func(l *export.LayoutProfile) { a.ensureExportHeadings(l).Subheading.SpaceAfterEm = &val })
+				}
+			})
 		})
 	})
 }
@@ -1498,6 +1958,56 @@ func (a *application) exportFrontMatterCardView(s *exportStudioState) {
 	})
 }
 
+func (a *application) exportColophonCardView(s *exportStudioState) {
+	summary := "なし"
+	if s.layout.Colophon.Enabled {
+		summary = "末尾に追加"
+	}
+	a.exportAccordionCard(s, "colophon", "奥付", summary, func() {
+		enSig := ui.NewSignal(s.layout.Colophon.Enabled)
+		ui.Checkbox(enSig, "末尾に奥付を追加").Key("col en").OnChange(func() {
+			val := enSig.Peek()
+			a.patchExportLayout(func(l *export.LayoutProfile) { l.Colophon.Enabled = val })
+			a.scheduleColophonSave()
+			a.bumpScreen()
+		})
+
+		if s.layout.Colophon.Enabled {
+			colField := func(key, label, placeholder string, target *string) {
+				ui.Text(label).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+				sig := bindField(target)
+				ui.TextInput(sig).Placeholder(placeholder).
+					OnChange(func() {
+						*target = sig.Peek()
+						s.markPreviewStale()
+						a.scheduleColophonSave()
+					}).
+					OnSubmit(func() { a.bumpScreen() }).
+					Key(key).Label(label).Style(style.Width(style.Fill), style.Height(34), style.FontSize(13)).
+					OnFocusLeave(func() { a.bumpScreen() })
+			}
+			colField("col title", "書名", s.workTitle(), &s.colophonTitle)
+			colField("col author", "著者", s.frontAuthor, &s.colophonAuthor)
+			colField("col date", "発行日", "例：2026年12月29日 初版発行", &s.colophonIssueDate)
+			colField("col pub", "発行者", "例：サークル名・発行者名", &s.colophonPublisher)
+			colField("col printer", "印刷所", "例：○○印刷株式会社", &s.colophonPrinter)
+
+			ui.Text("任意文").Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+			noteSig := bindField(&s.colophonNote)
+			ui.TextArea(noteSig).
+				OnChange(func() {
+					s.colophonNote = noteSig.Peek()
+					s.markPreviewStale()
+					a.scheduleColophonSave()
+				}).
+				OnSubmit(func() { a.bumpScreen() }).
+				Key("col note").Label("奥付任意文").
+				Style(style.Width(style.Fill), style.Height(68), style.FontSize(12), style.LineHeight(1.5)).
+				OnFocusLeave(func() { a.bumpScreen() })
+		}
+	})
+}
+
 func (a *application) exportSubmissionSettingsView(s *exportStudioState, narrow bool) {
 	col := ui.Column().Key("export sub settings col").Style(style.Height(style.Fill), style.MinHeight(0), style.Background(style.Palette.
 		SurfaceHover.Alpha(.38)), style.BorderColor(style.Palette.
@@ -1680,14 +2190,110 @@ func (a *application) exportCompleteOverlayView(s *exportStudioState) {
 	comp := s.completed
 	includedCount, _ := s.includedStats()
 	ui.Box().Key("export complete overlay").Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.ZIndex(40), style.Background(style.Hex("#141412").Alpha(.38)), style.Align(style.Center), style.Justify(style.Center), style.Padding(24)).Children(func() {
-		ui.Column().Key("export complete dlg").Style(style.Width(style.Fill), style.MaxWidth(460), style.Padding(24), style.Gap(12), style.Radius(14), style.Background(style.Palette.
+		ui.Column().Key("export complete dlg").Style(style.Width(style.Fill), style.MaxWidth(540), style.MaxHeight(640), style.Padding(24), style.Gap(12), style.Radius(14), style.Background(style.Palette.
 			Surface), style.BorderWidth(1), style.BorderColor(style.Palette.
 			Border)).Children(func() {
 			ui.Text(strings.ToUpper(string(comp.format))+"をエクスポートしました").
 				Style(style.FontSize(18), style.FontWeight(700), style.TextColor(style.Palette.Text))
-			ui.Textf("%dファイル・全%dページを連結しました。", includedCount, comp.pageCount).
-				Style(style.FontSize(14), style.LineHeight(1.6), style.TextColor(style.Palette.TextMuted))
-			ui.Text(comp.name).Style(style.FontSize(12), style.LineHeight(1.5), style.TextColor(style.Palette.TextMuted))
+
+			ui.Textf("%s（%dファイル）", comp.name, includedCount).
+				Style(style.FontSize(13), style.LineHeight(1.5), style.TextColor(style.Palette.TextMuted))
+
+			if comp.format == export.FormatPDF {
+				if comp.pageCountErr != "" {
+					ui.Column().Key("export page err box").Style(style.Width(style.Fill), style.Padding(10, 12), style.Gap(4), style.Radius(8), style.Background(style.Palette.Warning.Alpha(.14))).Children(func() {
+						ui.Text("保存は完了しましたが、総ページ数を取得できませんでした").
+							Style(style.FontSize(13), style.FontWeight(600), style.TextColor(style.Palette.Warning), style.LineHeight(1.45))
+						ui.Text(comp.pageCountErr).Style(style.FontSize(11), style.LineHeight(1.45), style.TextColor(style.Palette.TextMuted))
+					})
+				} else {
+					ui.Textf("全 %d ページ", comp.pageCount).
+						Style(style.FontSize(15), style.FontWeight(700), style.LineHeight(1.4), style.TextColor(style.Palette.Text))
+				}
+			} else {
+				ui.Textf("推定 全 %d ページ", comp.pageCount).
+					Style(style.FontSize(14), style.LineHeight(1.5), style.TextColor(style.Palette.TextMuted))
+			}
+
+			if comp.inspection != nil || len(comp.fontNotices) > 0 {
+				ui.ScrollView().Key("export inspect scroll").Style(style.Width(style.Fill), style.MaxHeight(300)).TrackScroll(a.scrollState("export:inspect")).Children(func() {
+					ui.Column().Style(style.Width(style.Fill), style.Gap(8)).Children(func() {
+						if ins := comp.inspection; ins != nil {
+							ui.Column().Key("export inspect card").Style(style.Width(style.Fill), style.Padding(12), style.Gap(6), style.Radius(10), style.Background(style.Palette.SurfaceHover)).Children(func() {
+								ui.Text("PDF検査").Style(style.FontSize(12), style.FontWeight(700), style.TextColor(style.Palette.Text))
+
+								// Page dimensions summary.
+								if len(ins.DimensionMismatches) == 0 {
+									if len(ins.Pages) > 0 {
+										p0 := ins.Pages[0]
+										ui.Textf("• 寸法：全 %d 頁一致（%.1f × %.1f mm）", ins.PageCount, p0.WidthMm, p0.HeightMm).
+											Style(style.FontSize(12), style.LineHeight(1.45), style.TextColor(style.Palette.Success))
+									}
+								} else {
+									var parts []string
+									for _, mm := range ins.DimensionMismatches {
+										parts = append(parts, fmt.Sprintf("p.%d (%.1f×%.1fmm)", mm.Page, mm.WidthMm, mm.HeightMm))
+									}
+									ui.Text("• 寸法不一致："+strings.Join(parts, "、")).
+										Style(style.FontSize(12), style.LineHeight(1.45), style.TextColor(style.Palette.Danger))
+								}
+
+								// Font embedding summary.
+								if len(ins.Fonts) == 0 {
+									ui.Text("• フォント：検出なし").
+										Style(style.FontSize(12), style.LineHeight(1.45), style.TextColor(style.Palette.TextMuted))
+								} else if len(ins.UnembeddedFonts) == 0 {
+									subsetCount := 0
+									var names []string
+									for _, f := range ins.Fonts {
+										tag := "埋込"
+										if f.Subset {
+											subsetCount++
+											tag = "サブセット"
+										}
+										names = append(names, f.DisplayName+"（"+tag+"）")
+									}
+									ui.Textf("• フォント：全 %d 件埋込済み（サブセット %d）", len(ins.Fonts), subsetCount).
+										Style(style.FontSize(12), style.LineHeight(1.45), style.TextColor(style.Palette.Success))
+									ui.Text("  "+strings.Join(names, " / ")).
+										Style(style.FontSize(11), style.LineHeight(1.45), style.TextColor(style.Palette.TextMuted))
+								} else {
+									ui.Text("• 未埋込フォント："+strings.Join(ins.UnembeddedFonts, "、")).
+										Style(style.FontSize(12), style.LineHeight(1.45), style.TextColor(style.Palette.Danger))
+								}
+
+								// Blank page candidates.
+								if len(ins.BlankCandidatePages) > 0 {
+									var bp []string
+									for _, n := range ins.BlankCandidatePages {
+										bp = append(bp, fmt.Sprintf("p.%d", n))
+									}
+									ui.Text("• 白紙候補："+strings.Join(bp, "、")).
+										Style(style.FontSize(12), style.LineHeight(1.45), style.TextColor(style.Palette.TextMuted))
+								}
+
+								// Unchecked items.
+								if len(ins.UncheckedItems) > 0 {
+									ui.Text("• 未検査項目：").Style(style.FontSize(12), style.FontWeight(600), style.TextColor(style.Palette.Warning))
+									for idx, item := range ins.UncheckedItems {
+										ui.Text("  - "+item).Key("unchk-"+strconv.Itoa(idx)).Style(style.FontSize(11), style.LineHeight(1.45), style.TextColor(style.Palette.Warning))
+									}
+								}
+							})
+						}
+
+						if len(comp.fontNotices) > 0 {
+							ui.Column().Key("export complete font notices").Style(style.Width(style.Fill), style.Padding(10, 12), style.Gap(4), style.Radius(8), style.Background(style.Palette.Warning.Alpha(.14))).Children(func() {
+								ui.Text("書体の代替").Style(style.FontSize(12), style.FontWeight(700), style.TextColor(style.Palette.Warning))
+								for idx, msg := range comp.fontNotices {
+									ui.Text("• "+msg).Key("cfn-"+strconv.Itoa(idx)).Style(style.FontSize(11), style.LineHeight(1.45), style.TextColor(style.Palette.Text))
+								}
+							})
+						}
+					})
+				})
+			}
+
 			ui.Row().Style(style.Width(style.Fill), style.Justify(style.End), style.Gap(8), style.Margin(6, 0, 0, 0)).Children(func() {
 				exportSmallButton("閉じる", false, func() {
 					a.closeExportStudio()
