@@ -107,6 +107,8 @@
 
 ## 現在地（2026年12月30日）
 
+- Backspace で削除した文字の幅は caretMotion.lastTarget から求める。TestBackspaceMotion と .tmp/backspace30/backspace.png を参照。
+
 - 本文カーソルは文字入力・IME 入力時も描画位置だけを補間する。TestCaretMotion と .tmp/typing30b/ を参照。セクション概要の下書きは flushSectionEdit で保存する。TestSectionSynopsisRestart と .tmp/corkboard-20261130/sections34-reopened.png を参照。
 
 - アプリ本体とテストは internal/app に移動。以下の旧直下 Go ファイル名は同フォルダーを参照。go generate . と go build . は従来どおり。ツリーの見出し行と開閉ボタンの中央位置は TestWritingTreeNavigation と .tmp/layout30tree/ で確認する。
@@ -394,7 +396,7 @@
 
 ## 次の作業
 
-- Windows 実機で日本語の連続入力時のカーソル追従と、セクション概要の IME 確定直後に終了した場合の復元を確認する。
+- Windows 実機で日本語の連続入力から Backspace 長押しに切り替えたときの追従と、セクション概要の IME 確定直後に終了した場合の復元を確認する。
 
 - 次の実機確認で、Windows の表示倍率を変えても深い階層の見出しと開閉矢印が中央に揃うか確認する。
 

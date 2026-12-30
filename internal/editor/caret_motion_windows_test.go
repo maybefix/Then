@@ -10,6 +10,38 @@ import (
 	"thennative/internal/platform"
 )
 
+func TestBackspaceMotion(t *testing.T) {
+	for _, horizontal := range []bool{false, true} {
+		e := New("", platform.DefaultFont(), 22)
+		e.SetViewOptions(ViewOptions{Horizontal: horizontal})
+		v := newTester(e)
+		v.Type("春の風i")
+		v.Advance(caretDuration)
+		before := e.geometry.Caret(0, 4)
+		v.Key(0, ui.KeyBackspace)
+		end := e.geometry.Caret(0, 3)
+		m := e.cursorMotion
+		if e.Text().String() != "春の風" || e.doc.Caret != 3 || m.dx != before.X-end.X || m.dy != before.Y-end.Y || m.dx+m.dy <= 0 {
+			t.Fatalf("backspace horizontal=%v: %+v -> %+v, motion %+v", horizontal, before, end, m)
+		}
+		v.Advance(16 * time.Millisecond)
+		v.Key(0, ui.KeyBackspace)
+		if e.doc.Caret != 2 || e.cursorMotion.dx+e.cursorMotion.dy <= 0 {
+			t.Fatal("repeat", horizontal)
+		}
+		v.Advance(16 * time.Millisecond)
+		if dir := os.Getenv("THEN_CURSOR_PNG"); dir != "" && horizontal {
+			writePagePNG(t, filepath.Join(dir, "backspace.png"), v.Image())
+		}
+		v.Type("\n")
+		v.Advance(caretDuration)
+		v.Key(0, ui.KeyBackspace)
+		if e.Text().String() != "春の" || e.cursorMotion.dx != 0 || e.cursorMotion.dy != 0 {
+			t.Fatal("line join", horizontal)
+		}
+	}
+}
+
 func TestCaretMotion(t *testing.T) {
 	e := New("春の窓辺に光が差し込む。", platform.DefaultFont(), 22)
 	v := newTester(e)

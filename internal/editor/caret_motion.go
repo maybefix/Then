@@ -11,30 +11,39 @@ const caretDuration = 80 * time.Millisecond
 
 // Only the painted caret moves. IME and hit testing always use the real position.
 type caretMotion struct {
-	valid    bool
-	revision uint64
-	geometry vertical.Geometry
-	col, row int
-	start    time.Time
-	dx, dy   float32
+	valid      bool
+	revision   uint64
+	geometry   vertical.Geometry
+	col, row   int
+	lastTarget ui.Rect
+	start      time.Time
+	dx, dy     float32
 }
 
 func (m *caretMotion) frame(now time.Time, g vertical.Geometry, rev uint64, col, row int) (ui.Rect, bool) {
 	target := g.Caret(col, row)
 	shape := g
 	shape.Scroll = 0 // Follow scrolling in document coordinates.
-	// A previous row on the same line is still addressable after typing.
-	typing := m.col == col && row >= m.row && row-m.row <= 4
-	if !m.valid || m.revision != rev && !typing || m.geometry != shape {
-		*m = caretMotion{valid: true, revision: rev, geometry: shape, col: col, row: row}
+	shortEdit := m.col == col && row >= m.row-4 && row <= m.row+4
+	if !m.valid || m.revision != rev && !shortEdit || m.geometry != shape {
+		*m = caretMotion{valid: true, revision: rev, geometry: shape, col: col, row: row, lastTarget: target}
 		return target, false
 	}
-	m.revision = rev
+	prev := m.lastTarget
+	m.revision, m.lastTarget = rev, target
 	left := max(0, 1-float32(now.Sub(m.start))/float32(caretDuration))
 	weight := left * left * left
 	if m.col != col || m.row != row {
 		// Retarget from the current interpolated point during key repeat.
-		prev := g.Caret(m.col, m.row)
+		// Deleted glyphs no longer have an advance in the new layout.
+		// Keep the previous inline coordinate but follow scrolling across lines.
+		if m.col != col {
+			prev = g.Caret(m.col, m.row)
+		} else if g.Horizontal {
+			prev.Y = target.Y
+		} else {
+			prev.X = target.X
+		}
 		m.dx = prev.X + m.dx*weight - target.X
 		m.dy = prev.Y + m.dy*weight - target.Y
 		m.col, m.row, m.start = col, row, now

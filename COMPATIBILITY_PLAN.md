@@ -2,6 +2,8 @@
 
 ### 2026-12-30 本文カーソル
 
+固定版の Backspace 処理と caret-color はコードで確認。Go 版は同じ表示行での後退も4セルまで80msで補間する。削除前の描画目標を保持して字幅を反映する。TestBackspaceMotion で縦横の半角英字・全角文字の連続削除と改行削除時の即時移動を確認。
+
 固定版 6b8766b の VerticalTextEditor.tsx と base.css は DOM の選択と caret-color を使用（コード確認）。Go 版では近距離の移動と同じ表示行での入力（IME の未確定入力を含む、前進4セルまで）を描画だけ 80ms で補間する。選択・ドラッグ・ReduceMotion では補間しない。IME の座標計算は従来どおり。TestCaretMotion を参照。
 
 固定版 synopsisWriter.ts のファイル概要はフロントマターに書く。Go 版のセクション概要は .then/section-synopses.json で管理する。TestSectionSynopsisRestart でカード入力後の saveOnClose と新規セッションの読み戻しを確認。手動保存・作品切り替えは同じ flushSectionEdit を通ることをコードで確認。異常終了時の下書き復旧は対象外。
