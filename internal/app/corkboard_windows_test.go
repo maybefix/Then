@@ -480,6 +480,33 @@ func TestCorkNewSection(t *testing.T) {
 	}
 }
 
+func TestSectionSynopsisRestart(t *testing.T) {
+	fx := newSessionFixture(t)
+	writePortalTree(t, fx.work, map[string]string{"海辺の記録.md": "# 朝の港\n潮風。\n"})
+	h := startSessionWork(t, portalModes[0], fx)
+	h.app.openCorkboard()
+	h.view.Frame()
+	h.app.showCorkHeadings(fx.first)
+	h.view.Frame()
+	key := sectionSynopsisKey{level: 1, title: "朝の港"}
+	h.app.startSectionSynopsisEdit(fx.first, key, 0, "")
+	h.view.Frame()
+	h.view.Type("港で再会する。")
+	h.app.saveOnClose()
+	again := startSessionWork(t, portalModes[0], fx)
+	if got := again.app.sectionSynopsisOf(fx.first, key); got != "港で再会する。" {
+		t.Fatalf("reopened synopsis %q, draft %q", got, h.app.corkboard.sectionSynDraft)
+	}
+	again.app.openCorkboard()
+	again.view.Frame()
+	if _, ok := again.view.AccessNamed("ファイル・見出しパネルを閉じる"); ok {
+		again.click("ファイル・見出しパネルを閉じる")
+	}
+	again.app.showCorkHeadings(fx.first)
+	again.view.Frame()
+	writeCorkboardShot(t, "sections34-reopened", again.view.Image())
+}
+
 func TestCorkSectionSynopsisAndFocusEdit(t *testing.T) {
 	fx := newSessionFixture(t)
 	initial := "# 朝の港\n潮風が吹いていた。\n船影が近づく。\n## 灯台の下\n白い石段を登る。\n# 夜明け前\n静かな波音。\n"

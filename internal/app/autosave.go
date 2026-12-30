@@ -544,6 +544,7 @@ func (a *application) finishOverwriteToast() {
 // closes. A tab that cannot be written keeps its recovery record, which the
 // next start offers (Tauri leaves the journal for the same reason).
 func (a *application) saveOnClose() {
+	a.flushSectionEdit(true)
 	for _, tab := range a.tabs {
 		if tab.file.Path == "" || !tab.editor.Dirty() || tab.save.conflict || tab.save.autosaving ||
 			tab.save.held && tab.save.heldRevision == tab.editor.Revision() {

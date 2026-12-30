@@ -222,6 +222,7 @@ func (a *application) setProject(project *document.Project) {
 	}()
 	if changed {
 		if a.project != nil {
+			a.flushSectionEdit(true)
 			a.saveWorkspaceReferences(a.project.Path)
 			a.session.signature = ""
 		}

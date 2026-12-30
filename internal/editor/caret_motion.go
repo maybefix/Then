@@ -23,10 +23,13 @@ func (m *caretMotion) frame(now time.Time, g vertical.Geometry, rev uint64, col,
 	target := g.Caret(col, row)
 	shape := g
 	shape.Scroll = 0 // Follow scrolling in document coordinates.
-	if !m.valid || m.revision != rev || m.geometry != shape {
+	// A previous row on the same line is still addressable after typing.
+	typing := m.col == col && row >= m.row && row-m.row <= 4
+	if !m.valid || m.revision != rev && !typing || m.geometry != shape {
 		*m = caretMotion{valid: true, revision: rev, geometry: shape, col: col, row: row}
 		return target, false
 	}
+	m.revision = rev
 	left := max(0, 1-float32(now.Sub(m.start))/float32(caretDuration))
 	weight := left * left * left
 	if m.col != col || m.row != row {

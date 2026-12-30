@@ -22,8 +22,8 @@ func TestCaretMotion(t *testing.T) {
 		writePagePNG(t, filepath.Join(dir, "mid.png"), v.Image())
 	}
 	v.Compose("に", 1)
-	if e.cursorMotion.valid {
-		t.Fatal("animated composition")
+	if !e.cursorMotion.valid || e.cursorMotion.row != 2 || e.cursorMotion.dy == 0 {
+		t.Fatal("composition did not follow typing")
 	}
 
 	for _, horizontal := range []bool{false, true} {
@@ -46,8 +46,19 @@ func TestCaretMotion(t *testing.T) {
 		if r, active := m.frame(now.Add(caretDuration), g, 1, 0, 2); active || r != g.Caret(0, 2) {
 			t.Fatal("end", r)
 		}
-		if _, active := m.frame(now.Add(caretDuration), g, 2, 0, 3); active {
-			t.Fatal("animated edit")
+		if _, active := m.frame(now.Add(caretDuration), g, 2, 0, 3); !active {
+			t.Fatal("typing did not animate")
+		}
+		ed := New("", platform.DefaultFont(), 22)
+		ed.SetViewOptions(ViewOptions{Horizontal: horizontal})
+		view := newTester(ed)
+		view.Type("春")
+		if ed.doc.Caret != 1 || ed.cursorMotion.dx == 0 && ed.cursorMotion.dy == 0 {
+			t.Fatal("typing", horizontal, ed.cursorMotion)
+		}
+		view.Advance(16 * time.Millisecond)
+		if dir := os.Getenv("THEN_CURSOR_PNG"); dir != "" && horizontal {
+			writePagePNG(t, filepath.Join(dir, "typing.png"), view.Image())
 		}
 	}
 }

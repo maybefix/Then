@@ -915,6 +915,7 @@ func (a *application) syncSectionEditToTab(se *corkSectionEditor, force bool) {
 }
 
 func (a *application) flushSectionEdit(unmark bool) {
+	a.commitSectionSynopsisEdit()
 	se := a.corkboard.sectionEdit
 	if se == nil {
 		return
