@@ -1,5 +1,7 @@
 # Then Go版の全面互換計画
 
+- 2026-12-30 追記。固定版 FloatingPanels.tsx はアイコンと名前を併記（コード確認）。Go 独自のアイコン単独表示で左右9 DIPの余白が残り3 DIP右にずれる問題を修正。名前付きも下記の7 DIPへの切替を廃止し通常の間隔を維持。Precious Light で2書体の描画を検査。
+
 - 2026-12-30 パネルバー。固定版 floatingPanels.css の左右7pxを参考に、Go の WinUI で幅不足時の余白を3から7 DIPに変更。名前の省略と横スクロールはGo版のまま。固定版はコードのみ確認。
 
 12月29日追記（セクションボード UI 刷新）。コルクボード・セクションボードの上部ツールバーを固定してカード一覧のみをスクロール可能にし、一体型セグメント（ファイル / セクション）・統合原稿ピッカー・「概要 / 本文」切替を導入。カード・セグメント・ボタン・入力欄の角丸はテーマ定義（`corkRadii` / `squareControls`）に追従し、Index・Shaping・Paper 等の四角系テーマではすべて直角（0）で描画する。見出しカードは概要設定済みに左アクセント縦線を付けて区別し、未設定時は本文冒頭を自動プレビュー表示（クリックで即概要入力）。常設の枠付きボタン・行番号表示を廃止し、ホバー／選択時に「ここだけ書く」と「原稿全体で開く」アイコン、および右クリックメニュー（「このセクションを削除…」：確認ダイアログ・子見出しあり時は配下含む／本文のみ選択・Ctrl+Z で復元・概要自動追従）を表示。コマンドパレットにも「セクションボードを開く」を追加。TestCorkSectionFixedHeaderScrollAndDenseGrid・TestCorkboardSections・TestCorkSectionDelete・TestCorkThemeRadiiSquareAndRounded と `.tmp/corkboard-20261130/sections31-dense.png`・`sections31-scrolled.png`・`sections31-editing.png`・`sections32-contextmenu.png`・`sections32-square-index.png`・`sections32-square-shaping.png`・`go-corkboard-light.png` で確認。

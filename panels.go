@@ -327,15 +327,14 @@ func (a *application) panelTaskbar() {
 		}
 	}
 	showLabels := a.showPanelTaskbarLabels()
-	// Preserve the icon inset even when wider fonts force shorter labels.
-	tightPadding := min(padding, 7)
+	// Shorten labels without changing the icon inset or the gap.
 	type taskLayout struct {
 		tight        bool
 		limit, total float32
 	}
 	tightWidths := make([]float32, len(items))
 	for i, w := range labelWidths {
-		tightWidths[i] = max(taskFileMinWidth, w-2*(padding-tightPadding)-(glyphGap-4))
+		tightWidths[i] = max(taskFileMinWidth, w)
 	}
 	layout := ui.NewMemo(func() taskLayout {
 		available := widthAvailable()
@@ -531,8 +530,9 @@ func (a *application) panelTaskbar() {
 						Expanded(shown).Style(taskAttrs...)
 					panel.task = task
 					task.Style(s.Dynamic(func() s.Attr {
-						if showLabels && layout.Get().tight {
-							return s.Of(s.Padding(0, tightPadding), s.Gap(4))
+						// The label padding leaves less room than the glyph in a 30 DIP button.
+						if !showLabels && (!clock.Active || clock.Compact == "" || !compact.Get()) {
+							return s.Of(s.Padding(0), s.Gap(0), s.Justify(s.Center))
 						}
 						return s.Of()
 					}))

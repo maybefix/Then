@@ -102,6 +102,38 @@ func TestTabAndSettingsInk(t *testing.T) {
 	}
 }
 
+func TestTaskbarIconCenters(t *testing.T) {
+	h := startSessionWork(t, portalModes[0], newSessionFixture(t))
+	a, v := h.app, h.view
+	a.theme = "precious-light"
+	a.openPanel(&a.panels.ideas)
+	a.openPanel(&a.panels.search)
+	a.state.setSettingBool("showPanelTaskbarLabels", false)
+	v.Resize(640, 480)
+	for i, font := range []string{"BIZ UDゴシック", "Yu Gothic UI"} {
+		a.uiFont = font
+		a.refreshUI()
+		h.settle()
+		saveThemeVerifyPNG(t, v, os.Getenv("THEN_TAB_INK"), fmt.Sprintf("icons-%d.png", i))
+		img := v.Image()
+		for _, title := range []string{outlinePanelTitle, searchPanelTitle, ideaPanelTitle} {
+			b := h.box(title + "（表示中）")
+			// Measure the dark glyph on the light footer, excluding the border and underline.
+			left, right := int(b.W), -1
+			for y := 4; y < int(b.H)-4; y++ {
+				for x := 2; x < int(b.W)-2; x++ {
+					if img.RGBAAt(int(b.X)+x, int(b.Y)+y).R < 140 {
+						left, right = min(left, x), max(right, x)
+					}
+				}
+			}
+			if right < left || abs32(float32(left+right+1)-b.W) > 2 {
+				t.Errorf("%s %s: ink %d..%d in %v", font, title, left, right, b)
+			}
+		}
+	}
+}
+
 func TestWinUIReadingChrome(t *testing.T) {
 	for _, d := range themeCatalog {
 		id := d.id
