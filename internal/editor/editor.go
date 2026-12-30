@@ -24,9 +24,11 @@ type editorViewMode struct {
 }
 
 type Editor struct {
+	menuStyle            func(*ui.Menu)
 	doc                  *document.Document
 	layout               vertical.Layout
 	geometry             vertical.Geometry
+	cursorMotion         caretMotion
 	pages                pageView
 	paper                Paper
 	scroll               scrollState
@@ -66,7 +68,7 @@ type Editor struct {
 	dragUpstream         bool
 	tableColumn          int
 	dragTableColumn      int
-	preferredRow         int
+	preferredOffset      float32
 	canvas               ui.Element
 	scrollbarEl          ui.Element
 	ctx                  *ui.Context
@@ -79,6 +81,7 @@ type Editor struct {
 	pendingView          *ViewportState
 	typewriterGuide      bool
 	hadFocus, passive    bool
+	panelLabel           string
 	gainedFocus          bool
 	stats                metrics.Sample
 	links                editorLinks
@@ -95,7 +98,7 @@ type Editor struct {
 	peerUpstream         bool
 	peerTableCol         int
 	continuousMode       bool
-	onBoundaryMove       func(delta, preferredRow int)
+	onBoundaryMove       func(delta int, preferredOffset float32)
 	onReveal             func(smooth bool)
 	onRepaint            func()
 	OnChange             func()
@@ -122,7 +125,7 @@ func (e *Editor) SetExtraContextMenu(fn func(*ui.Menu)) {
 func New(text, family string, size float32) *Editor {
 	e := &Editor{
 		doc: document.New(text), geometry: vertical.Geometry{Size: size},
-		preferredRow: -1,
+		preferredOffset: -1,
 	}
 	e.geometry.Layout = &e.layout
 	e.SetFont(family, size)
@@ -135,6 +138,9 @@ func (e *Editor) Text() ui.TextSnapshot { return e.doc.Text() }
 // CommittedText lets auxiliary views reuse their indexes while IME preedit
 // changes the working buffer. The editor still lays out and draws the preedit.
 func (e *Editor) CommittedText() ui.TextSnapshot {
+	if owner := e.panelOwner(); owner != nil && owner != e {
+		return owner.CommittedText()
+	}
 	if e.marked != nil {
 		return e.marked.base.Text
 	}
@@ -228,7 +234,7 @@ func (e *Editor) setNotice(msg string) {
 	}
 }
 
-func (e *Editor) Dirty() bool { return e.doc.Dirty() || e.marked != nil || e.sidenote.marked != nil }
+func (e *Editor) Dirty() bool { return e.doc.Dirty() || e.Composing() }
 func (e *Editor) MarkSaved() {
 	e.pending = nil
 	e.doc.MarkSaved()
@@ -269,7 +275,12 @@ func (e *Editor) Rename() {
 }
 
 // Composing reports an IME composition in progress.
-func (e *Editor) Composing() bool { return e.marked != nil || e.sidenote.marked != nil }
+func (e *Editor) Composing() bool {
+	if owner := e.panelOwner(); owner != nil && owner != e {
+		return owner.Composing()
+	}
+	return e.marked != nil || e.sidenote.marked != nil
+}
 
 // HasFocus reports whether the text field (or its sidenote editor) had the
 // keyboard focus in the last frame it was built.
@@ -390,7 +401,7 @@ func (e *Editor) SetViewOptions(options ViewOptions) {
 		}
 	}
 	if g.Horizontal != options.Horizontal {
-		e.upstream, e.preferredRow = false, -1
+		e.upstream, e.preferredOffset = false, -1
 		e.scroll.offset, g.Scroll = 0, 0
 		e.glyphs.items, e.rubyGlyphs.items, e.boldGlyphs.items, e.monoGlyphs.items = nil, nil, nil, nil
 		for i := range e.headingGlyphs {
@@ -534,7 +545,7 @@ func (e *Editor) Load(text string) {
 	e.sidenote.sel = document.Selection{}
 	e.layout.SetOpenFootnote(-1)
 	e.links.suggest = linkSuggest{}
-	e.upstream, e.dragging, e.preferredRow = false, false, -1
+	e.upstream, e.dragging, e.preferredOffset = false, false, -1
 	e.tableColumn = 0
 	e.scroll.offset = 0
 	e.scroll.follow = caretFollow{}
@@ -659,7 +670,7 @@ func (e *Editor) resize(width, height float32) {
 	}
 	work, changed := e.layout.ConfigureWriting(flow, text)
 	if changed {
-		e.upstream, e.preferredRow = false, -1
+		e.upstream, e.preferredOffset = false, -1
 		e.showSourceLine()
 		e.recordLayout(start, work)
 	}
@@ -688,7 +699,7 @@ func (e *Editor) recordLayout(start metrics.Instant, work vertical.Work) {
 
 func (e *Editor) changed(start metrics.Instant, change document.Change, changed bool) {
 	e.stats.Edit, e.stats.EditOK = start.Elapsed()
-	e.upstream, e.preferredRow = false, -1
+	e.upstream, e.preferredOffset = false, -1
 	start = metrics.Now()
 	e.stats.Layout, e.stats.Paragraphs, e.stats.Runes = 0, 0, 0
 	e.stats.LayoutOK = false
@@ -734,7 +745,7 @@ func (e *Editor) changed(start metrics.Instant, change document.Change, changed 
 }
 
 func (e *Editor) showSourceLine() {
-	if (e.continuousMode && e.passive) || e.sidenote.hadFocus {
+	if (e.continuousMode && e.passive) || e.sidenote.hadFocus || (e.panelLabel != "" && !e.hadFocus) {
 		e.layout.SetSourceLines(-1, -1, -1)
 		return
 	}
@@ -848,13 +859,16 @@ type PostTextDrop struct{ ID, Body, Card string }
 func (e *Editor) canvasView(staticDisabled bool, disabled func() bool) {
 	c := ui.Current()
 	e.ctx = c
-	if !e.passive {
+	if !e.passive && e.panelOwner() == nil {
 		e.claimSelection()
 	}
 	e.syncShared()
 	label := "縦書き本文"
 	if e.geometry.Horizontal {
 		label = "横書き本文"
+	}
+	if e.panelLabel != "" {
+		label = e.panelLabel
 	}
 	attrs := []s.Attr{s.Grow(1), s.Overflow(s.Clip), s.MinWidth(0), s.MinHeight(0), s.Cursor(s.CursorText)}
 	if !e.transparentBg {
@@ -888,6 +902,12 @@ func (e *Editor) canvasView(staticDisabled bool, disabled func() bool) {
 		OnFocus(func(focused bool) {
 			e.gainedFocus = focused && !e.hadFocus
 			e.hadFocus = focused
+			if focused && (e.panelLabel != "" || e.panelOwner() != nil) {
+				e.claimSelection()
+			}
+			if !focused && e.panelLabel != "" {
+				e.showSourceLine()
+			}
 			if !focused {
 				e.clearSuggest()
 				if !e.sidenote.hadFocus {
@@ -1036,3 +1056,6 @@ func (e *Editor) measureNarrow() {
 		return e.measureCluster(cluster, face, tight)
 	}
 }
+
+// SetMenuStyle supplies the host window style at menu-open time.
+func (e *Editor) SetMenuStyle(fn func(*ui.Menu)) { e.menuStyle = fn }

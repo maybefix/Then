@@ -3,6 +3,7 @@ package editor
 import (
 	"math"
 	"strings"
+	"thennative/internal/menuui"
 
 	"github.com/egoist/mygo/ui"
 	"thennative/internal/document"
@@ -25,7 +26,7 @@ func (e *Editor) JumpToLine(line int) {
 	}
 	start, _ := e.Text().LineRange(line)
 	e.pending = nil
-	e.preferredRow = -1
+	e.preferredOffset = -1
 	e.move(vertical.Position{Index: start}, false, true)
 	e.revealAfterResize = true
 	e.Focus()
@@ -80,7 +81,9 @@ func (e *Editor) handlePointer(ev ui.PointerEvent) {
 		e.pending = nil
 		e.dragging, e.dragStart, e.dragUpstream = true, e.doc.Selection, e.upstream
 		e.dragTableColumn = e.tableColumn
-		e.preferredRow = -1
+		// A press starts drag tracking even for a simple click.
+		e.cursorMotion.click = ev.Mods&ui.Shift == 0
+		e.preferredOffset = -1
 		e.move(e.positionAt(ev.X, ev.Y), ev.Mods&ui.Shift != 0, false)
 	case ui.PointerMove:
 		if e.dragging {
@@ -94,6 +97,7 @@ func (e *Editor) handlePointer(ev ui.PointerEvent) {
 		if (ev.Kind == ui.PointerCancel || ev.Button == 0) && e.dragging {
 			canceled := ev.Kind == ui.PointerCancel
 			if canceled {
+				e.cursorMotion = caretMotion{}
 				e.doc.Selection, e.upstream = e.dragStart, e.dragUpstream
 				e.tableColumn = e.dragTableColumn
 			} else {
@@ -256,7 +260,7 @@ func (e *Editor) key(ev ui.KeyEvent) bool {
 	}
 	switch ev.Key {
 	case inlineBack, inlineForward:
-		e.preferredRow = -1
+		e.preferredOffset = -1
 		index := e.doc.Caret
 		direction := 1
 		if ev.Key == inlineBack {
@@ -278,8 +282,8 @@ func (e *Editor) key(ev ui.KeyEvent) bool {
 		e.move(vertical.Position{Index: index}, extend, true)
 	case lineBack, lineForward, ui.KeyPageUp, ui.KeyPageDown:
 		column, row := e.caret()
-		if e.preferredRow < 0 {
-			e.preferredRow = row
+		if e.preferredOffset < 0 {
+			e.preferredOffset = e.geometry.InlineOffset(column, row)
 		}
 		delta := 1
 		if ev.Key == lineBack || ev.Key == ui.KeyPageUp {
@@ -288,11 +292,11 @@ func (e *Editor) key(ev ui.KeyEvent) bool {
 		cols := e.layout.Columns()
 		if !extend && e.onBoundaryMove != nil {
 			if delta < 0 && column <= 0 {
-				e.onBoundaryMove(-1, e.preferredRow)
+				e.onBoundaryMove(-1, e.preferredOffset)
 				return true
 			}
 			if delta > 0 && column >= cols-1 {
-				e.onBoundaryMove(1, e.preferredRow)
+				e.onBoundaryMove(1, e.preferredOffset)
 				return true
 			}
 		}
@@ -303,11 +307,11 @@ func (e *Editor) key(ev ui.KeyEvent) bool {
 				page := e.pages.pageOf(column)
 				if !extend && e.onBoundaryMove != nil {
 					if delta < 0 && page <= 0 {
-						e.onBoundaryMove(-1, e.preferredRow)
+						e.onBoundaryMove(-1, e.preferredOffset)
 						return true
 					}
 					if delta > 0 && page >= len(e.pages.starts)-2 {
-						e.onBoundaryMove(1, e.preferredRow)
+						e.onBoundaryMove(1, e.preferredOffset)
 						return true
 					}
 				}
@@ -315,7 +319,7 @@ func (e *Editor) key(ev ui.KeyEvent) bool {
 				from, _ := e.pageBodyRange(page)
 				first, end := e.pageBodyRange(target)
 				next = max(first, min(end-1, first+column-from))
-				e.move(e.layout.Column(e.Text(), next).Position(e.preferredRow), extend, true)
+				e.move(e.layout.Column(e.Text(), next).Position(e.geometry.RowAtOffset(next, e.preferredOffset)), extend, true)
 				return true
 			}
 			g := e.geometry
@@ -332,9 +336,9 @@ func (e *Editor) key(ev ui.KeyEvent) bool {
 			}
 		}
 		next = max(0, min(next, cols-1))
-		e.move(e.layout.Column(e.Text(), next).Position(e.preferredRow), extend, true)
+		e.move(e.layout.Column(e.Text(), next).Position(e.geometry.RowAtOffset(next, e.preferredOffset)), extend, true)
 	case ui.KeyHome, ui.KeyEnd:
-		e.preferredRow = -1
+		e.preferredOffset = -1
 		col, _ := e.caret()
 		column := e.layout.Column(e.Text(), col)
 		to := column.Position(0)
@@ -381,7 +385,7 @@ func (e *Editor) delete(backward bool) {
 func (e *Editor) command(name string) bool {
 	e.UnmarkText()
 	e.pending = nil
-	e.preferredRow = -1
+	e.preferredOffset = -1
 	e.clearSuggest()
 	switch name {
 	case "selectAll":
@@ -428,6 +432,7 @@ func (e *Editor) command(name string) bool {
 }
 
 func (e *Editor) contextMenu(m *ui.Menu) {
+	e.styleMenu(m)
 	a, b := e.doc.Range()
 	for _, item := range []struct {
 		label, command string
@@ -447,7 +452,7 @@ func (e *Editor) contextMenu(m *ui.Menu) {
 			m.Separator()
 		} else {
 			cmd := item.command
-			m.Item(item.label).Shortcut(item.mods, item.key).Disabled(item.disabled).OnClick(func() {
+			menuui.Item(m, item.label).Shortcut(item.mods, item.key).Disabled(item.disabled).OnClick(func() {
 				e.command(cmd)
 				e.Focus()
 			})
@@ -457,32 +462,33 @@ func (e *Editor) contextMenu(m *ui.Menu) {
 	m.Separator()
 	wrap := e.CanWrapInline()
 	m.Submenu("独自記法", func(m *ui.Menu) {
-		m.Item("ルビ...").Disabled(!wrap).Tooltip("[本文(rb,ルビ)]").OnClick(func() {
+		e.styleMenu(m)
+		menuui.Item(m, "ルビ...").Disabled(!wrap).Tooltip("[本文(rb,ルビ)]").OnClick(func() {
 			e.RequestRuby()
 		})
-		m.Item("縦中横").Disabled(!wrap).Tooltip("[本文(tcy)]").OnClick(func() {
+		menuui.Item(m, "縦中横").Disabled(!wrap).Tooltip("[本文(tcy)]").OnClick(func() {
 			e.ToggleTcy()
 		})
-		m.Item("圏点").Disabled(!wrap).Tooltip("[本文(em,goma)]").OnClick(func() {
+		menuui.Item(m, "圏点").Disabled(!wrap).Tooltip("[本文(em,goma)]").OnClick(func() {
 			e.ToggleEmphasis(true)
 		})
-		m.Item("脚注を挿入").Tooltip("[^1]").OnClick(func() {
+		menuui.Item(m, "脚注を挿入").Tooltip("[^1]").OnClick(func() {
 			e.InsertFootnote()
 			if e.SidenoteFocusActive() {
 				e.RequestSidenoteFocus()
 			}
 		})
-		m.Item("改ページを挿入").Tooltip(notation.PageBreakMark).OnClick(e.InsertPageBreak)
-		m.Item("記法をクリア").Tooltip("選択範囲または行の独自記法を外します").OnClick(func() {
+		menuui.Item(m, "改ページを挿入").Tooltip(notation.PageBreakMark).OnClick(e.InsertPageBreak)
+		menuui.Item(m, "記法をクリア").Tooltip("選択範囲または行の独自記法を外します").OnClick(func() {
 			e.ClearNotation()
 		})
 	})
 	if fnID, isDef, ok := e.FootnoteAtCaret(); ok {
 		id := fnID
 		if isDef {
-			m.Item("脚注の参照位置へ移動").OnClick(func() { e.JumpToFootnoteReference(id) })
+			menuui.Item(m, "脚注の参照位置へ移動").OnClick(func() { e.JumpToFootnoteReference(id) })
 		} else {
-			m.Item("対応する脚注へ移動").OnClick(func() {
+			menuui.Item(m, "対応する脚注へ移動").OnClick(func() {
 				e.JumpToFootnote(id)
 				if e.SidenoteFocusActive() {
 					e.RequestSidenoteFocus()
@@ -491,10 +497,11 @@ func (e *Editor) contextMenu(m *ui.Menu) {
 		}
 	}
 	m.Submenu("行の操作", func(m *ui.Menu) {
-		m.Item("文章方向...").Tooltip("[(al:start|center|end)]").OnClick(func() {
+		e.styleMenu(m)
+		menuui.Item(m, "文章方向...").Tooltip("[(al:start|center|end)]").OnClick(func() {
 			e.RequestDirection()
 		})
-		m.Item("原稿を整える...").OnClick(func() {
+		menuui.Item(m, "原稿を整える...").OnClick(func() {
 			e.RequestTidy()
 		})
 	})
@@ -503,9 +510,10 @@ func (e *Editor) contextMenu(m *ui.Menu) {
 	}
 	if a != b && len(e.pluginMenuItems) > 0 {
 		m.Submenu("プラグイン", func(m *ui.Menu) {
+			e.styleMenu(m)
 			for _, item := range e.pluginMenuItems {
 				it := item
-				m.Item(it.Label).OnClick(func() {
+				menuui.Item(m, it.Label).OnClick(func() {
 					if it.Run != nil {
 						it.Run()
 					}
@@ -513,4 +521,12 @@ func (e *Editor) contextMenu(m *ui.Menu) {
 			}
 		})
 	}
+}
+
+func (e *Editor) styleMenu(m *ui.Menu) {
+	if e.menuStyle != nil {
+		e.menuStyle(m)
+		return
+	}
+	menuui.Style(m)
 }

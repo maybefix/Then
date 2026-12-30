@@ -148,8 +148,8 @@ func (cv *ContinuousView) SetSections(sections []ContinuousSection, active int) 
 		ed.continuousMode = true
 		ed.SetPassive(i != cv.active)
 		ed.showSourceLine()
-		ed.onBoundaryMove = func(delta, preferredRow int) {
-			cv.stepSection(delta, preferredRow)
+		ed.onBoundaryMove = func(delta int, preferredOffset float32) {
+			cv.stepSection(delta, preferredOffset)
 		}
 		ed.onReveal = func(smooth bool) {
 			if idx == cv.active {
@@ -259,7 +259,7 @@ func (cv *ContinuousView) requestReveal(smooth bool) {
 	cv.smoothReveal = smooth
 }
 
-func (cv *ContinuousView) stepSection(delta, preferredRow int) {
+func (cv *ContinuousView) stepSection(delta int, preferredOffset float32) {
 	if len(cv.sections) == 0 || delta == 0 {
 		return
 	}
@@ -281,19 +281,19 @@ func (cv *ContinuousView) stepSection(delta, preferredRow int) {
 	if delta > 0 {
 		col := ed.layout.Column(ed.Text(), 0)
 		row := 0
-		if preferredRow >= 0 {
-			row = preferredRow
+		if preferredOffset >= 0 {
+			row = ed.geometry.RowAtOffset(0, preferredOffset)
 		}
 		pos = col.Position(row)
-		ed.preferredRow = preferredRow
+		ed.preferredOffset = preferredOffset
 	} else {
 		col := ed.layout.Column(ed.Text(), cols-1)
 		row := len(col.Cells)
-		if preferredRow >= 0 {
-			row = preferredRow
+		if preferredOffset >= 0 {
+			row = ed.geometry.RowAtOffset(cols-1, preferredOffset)
 		}
 		pos = col.Position(row)
-		ed.preferredRow = preferredRow
+		ed.preferredOffset = preferredOffset
 	}
 	ed.pending = nil
 	ed.move(pos, false, false)
@@ -907,7 +907,9 @@ func (cv *ContinuousView) canvasView(staticDisabled bool, disabled func() bool, 
 	if ed == nil {
 		return
 	}
-	ed.claimSelection()
+	if ed.panelOwner() == nil {
+		ed.claimSelection()
+	}
 	for i := range cv.sections {
 		cv.sections[i].Editor.ctx = c
 		cv.sections[i].Editor.ensureSignals()
@@ -1394,6 +1396,9 @@ func (cv *ContinuousView) IndexForPoint(pt ui.Point) (int, bool) {
 // PageSummary returns the current global page (1-based) and total page count
 // in paged mode.
 func (cv *ContinuousView) PageSummary() (current, total int) {
+	if cv.pageSig != nil {
+		_ = cv.pageSig.Get()
+	}
 	return cv.pageIndex + 1, cv.totalPages()
 }
 

@@ -189,6 +189,21 @@ func (g Geometry) Cell(column, row int) ui.Rect {
 	}
 }
 
+// InlineOffset measures from the text area's origin so the goal survives
+// a change of page or column in a multi-column spread.
+func (g Geometry) InlineOffset(column, row int) float32 {
+	offset, _ := g.Layout.Offset(column, row)
+	return offset * g.Advance() * HeadingScale(g.heading(column))
+}
+
+func (g Geometry) RowAtOffset(column int, offset float32) int {
+	advance := g.Advance() * HeadingScale(g.heading(column))
+	if advance <= 0 {
+		return 0
+	}
+	return g.Layout.RowAt(column, offset/advance)
+}
+
 func (g Geometry) Caret(column, row int) ui.Rect {
 	r := g.Cell(column, row)
 	size := g.Size * HeadingScale(g.heading(column))

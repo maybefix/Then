@@ -10,7 +10,7 @@ import (
 // its first line. It uses the same selection and scroll state as manual movement.
 func (e *Editor) SelectMatch(match document.Match) {
 	e.pending = nil
-	e.preferredRow = -1
+	e.preferredOffset = -1
 	e.doc.Anchor = match.End
 	e.move(vertical.Position{Index: match.Start}, true, true)
 	e.revealAfterResize = true

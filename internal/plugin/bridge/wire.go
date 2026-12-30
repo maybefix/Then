@@ -25,6 +25,7 @@ type message struct {
 	Scale            float32
 	Theme            *ui.Theme `json:",omitempty"`
 	Clock, Focused   bool
+	Cursor           uint8
 	Chip             map[int]p.ClockChip
 	Pointer          ui.PointerEvent
 	Scroll           ui.ScrollEvent

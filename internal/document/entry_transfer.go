@@ -117,7 +117,7 @@ func checkTransferSource(root string, doc *projectDoc, path string) (string, err
 		if kind == "material" {
 			refs := libraryRefsDir(root, doc)
 			if !pathWithinDir(refs, path) {
-				return "", errors.New("画像・PDF は資料フォルダの中だけ送れます")
+				return "", errors.New("画像・PDF は資料フォルダーの中だけ送れます")
 			}
 		}
 		return kind, nil

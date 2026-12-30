@@ -9,10 +9,11 @@ import (
 )
 
 const (
-	vivCoverPage = "thencover"
-	vivFrontPage = "thenfront"
-	vivMainPage  = "thenmain"
-	marginBoxCSS = "font-size: 8pt; color: #555; writing-mode: horizontal-tb; text-orientation: mixed;"
+	vivCoverPage    = "thencover"
+	vivFrontPage    = "thenfront"
+	vivMainPage     = "thenmain"
+	vivColophonPage = "thencolophon"
+	marginBoxCSS    = "font-size: 8pt; color: #555; writing-mode: horizontal-tb; text-orientation: mixed;"
 )
 
 var vivMarginBoxNames = []string{
@@ -106,19 +107,57 @@ func vivFooterContent(layout LayoutProfile, title string) (string, bool) {
 	}
 }
 
-func vivFooterBoxes(layout LayoutProfile, content string) string {
-	box := func(name string) string {
-		return fmt.Sprintf("@%s { content: %s; %s }", name, content, marginBoxCSS)
+func vivMarginBoxStyle(boxName string, bleedMm float64) string {
+	if bleedMm <= 0 {
+		return marginBoxCSS
 	}
+	b := fmtNum(bleedMm) + "mm"
+	switch boxName {
+	case "top-center":
+		return marginBoxCSS + " padding-top: " + b + ";"
+	case "top-left":
+		return marginBoxCSS + " padding-top: " + b + "; padding-left: " + b + ";"
+	case "top-right":
+		return marginBoxCSS + " padding-top: " + b + "; padding-right: " + b + ";"
+	case "bottom-center":
+		return marginBoxCSS + " padding-bottom: " + b + ";"
+	case "bottom-left":
+		return marginBoxCSS + " padding-bottom: " + b + "; padding-left: " + b + ";"
+	case "bottom-right":
+		return marginBoxCSS + " padding-bottom: " + b + "; padding-right: " + b + ";"
+	default:
+		return marginBoxCSS
+	}
+}
+
+func vivFooterBoxes(layout LayoutProfile, content string, bleedMm float64) string {
+	box := func(name string) string {
+		return fmt.Sprintf("@%s { content: %s; %s }", name, content, vivMarginBoxStyle(name, bleedMm))
+	}
+	isHoriz := layout.Body.WritingMode == WritingHorizontal
 	switch layout.Footer.PageNumberPosition {
 	case "top-center":
-		return fmt.Sprintf("@page { @top-center { content: %s; %s } }", content, marginBoxCSS)
+		return fmt.Sprintf("@page { %s }", box("top-center"))
 	case "bottom-center":
 		return fmt.Sprintf("@page { %s }", box("bottom-center"))
 	case "outer":
-		return fmt.Sprintf("@page :recto { %s }\n@page :verso { %s }", box("bottom-left"), box("bottom-right"))
+		if !layout.Page.FacingPages {
+			if isHoriz {
+				return fmt.Sprintf("@page { %s }", box("bottom-right"))
+			}
+			return fmt.Sprintf("@page { %s }", box("bottom-left"))
+		}
+		// On facing spreads, regardless of binding direction (RTL vertical or LTR horizontal),
+		// the outer (fore-edge) side of a left page is always left, and of a right page is always right.
+		return fmt.Sprintf("@page :left { %s }\n@page :right { %s }", box("bottom-left"), box("bottom-right"))
 	case "inner":
-		return fmt.Sprintf("@page :recto { %s }\n@page :verso { %s }", box("bottom-right"), box("bottom-left"))
+		if !layout.Page.FacingPages {
+			if isHoriz {
+				return fmt.Sprintf("@page { %s }", box("bottom-left"))
+			}
+			return fmt.Sprintf("@page { %s }", box("bottom-right"))
+		}
+		return fmt.Sprintf("@page :left { %s }\n@page :right { %s }", box("bottom-right"), box("bottom-left"))
 	default:
 		return fmt.Sprintf("@page { %s }", box("bottom-center"))
 	}
@@ -285,12 +324,14 @@ p.then-cover-author { font-size: 1.15em; margin-block: 0; text-align: inherit; }
 	}
 	imageCSS := ""
 	if fm.Cover != nil && fm.Cover.Kind == "image" {
+		bleed := math.Max(0, page.BleedMm)
+		pdfW, pdfH := ResolvePDFPageDimensions(layout)
 		imageCSS = fmt.Sprintf(`.then-fm-cover-image { page: %s; }
 .then-cover-image { box-sizing: border-box; width: %smm; height: %smm; padding: %smm %smm %smm %smm; background-position: center; background-size: cover; background-repeat: no-repeat; }
 .then-cover-light { color: #fff; text-shadow: 0 0 0.3em rgba(0, 0, 0, 0.6); }
 .then-cover-dark { color: #111; text-shadow: 0 0 0.3em rgba(255, 255, 255, 0.7); }`,
-			vivCoverPage, fmtNum(widthMm), fmtNum(heightMm),
-			fmtNum(page.MarginTopMm), fmtNum(page.MarginOuterMm), fmtNum(page.MarginBottomMm), fmtNum(page.MarginInnerMm))
+			vivCoverPage, fmtNum(pdfW), fmtNum(pdfH),
+			fmtNum(page.MarginTopMm+bleed), fmtNum(page.MarginOuterMm+bleed), fmtNum(page.MarginBottomMm+bleed), fmtNum(page.MarginInnerMm+bleed))
 	}
 	coverCSS := textCSS + "\n" + imageCSS
 	tocBreak := "auto"
@@ -402,7 +443,135 @@ func resolveRelativeURL(ref, baseURL string) string {
 // VivliostyleOptions controls optional runtime adjustments (such as system font
 // fallback when bundled Noto CJK OTF files are not shipped alongside the app).
 type VivliostyleOptions struct {
-	UseSystemFonts bool
+	UseSystemFonts     bool
+	FallbackFontFamily string
+}
+
+func vivFontStack(family, fallback string, useSystem bool) string {
+	fam := strings.TrimSpace(family)
+	if fam == "" {
+		fam = FontNotoSerif
+	}
+	if fam == FontNotoSans {
+		if useSystem {
+			return `"Noto Sans CJK JP", "Yu Gothic", "YuGothic", "BIZ UDPGothic", "Hiragino Sans", "Meiryo", sans-serif`
+		}
+		return fmt.Sprintf(`"%s", serif`, fam)
+	}
+	if fam == FontNotoSerif {
+		if useSystem {
+			return `"Noto Serif CJK JP", "Yu Mincho", "YuMincho", "BIZ UDPMincho", "Hiragino Mincho ProN", "MS PMincho", serif`
+		}
+		return fmt.Sprintf(`"%s", serif`, fam)
+	}
+	var stack []string
+	stack = append(stack, cssString(fam))
+	if fb := strings.TrimSpace(fallback); fb != "" && fb != fam {
+		stack = append(stack, cssString(fb))
+	}
+	stack = append(stack, `"Noto Serif CJK JP"`, `"Yu Mincho"`, `"YuMincho"`, `"BIZ UDPMincho"`, `"Hiragino Mincho ProN"`, `"MS PMincho"`, "serif")
+	return strings.Join(stack, ", ")
+}
+
+func vivHeadingRule(selector string, style HeadingStyle, allowChapterPage bool, opt VivliostyleOptions) string {
+	var decls []string
+	if strings.TrimSpace(style.FontFamily) != "" {
+		decls = append(decls, "font-family: "+vivFontStack(style.FontFamily, opt.FallbackFontFamily, opt.UseSystemFonts)+";")
+	}
+	if style.SizeEm > 0 {
+		decls = append(decls, "font-size: "+fmtNum(style.SizeEm)+"em;")
+	}
+	if style.Align != "" {
+		decls = append(decls, "text-align: "+style.Align+";")
+	}
+	if style.SpaceBeforeEm != nil {
+		decls = append(decls, "margin-block-start: "+fmtNum(*style.SpaceBeforeEm)+"em;")
+	}
+	if style.SpaceAfterEm != nil {
+		decls = append(decls, "margin-block-end: "+fmtNum(*style.SpaceAfterEm)+"em;")
+	}
+	if allowChapterPage && style.ChapterPage {
+		decls = append(decls, "break-before: page; break-after: page;")
+	}
+	if len(decls) == 0 {
+		return ""
+	}
+	return selector + " { " + strings.Join(decls, " ") + " }"
+}
+
+func vivHeadingsCSS(layout LayoutProfile, opt VivliostyleOptions) string {
+	if layout.Headings == nil {
+		return ""
+	}
+	var rules []string
+	if r := vivHeadingRule("h1", layout.Headings.Chapter, true, opt); r != "" {
+		rules = append(rules, r)
+	}
+	if r := vivHeadingRule("h2", layout.Headings.Subheading, false, opt); r != "" {
+		rules = append(rules, r)
+	}
+	if len(rules) == 0 {
+		return ""
+	}
+	return "\n" + strings.Join(rules, "\n")
+}
+
+func vivColophonCSS(doc LinkedDocument) string {
+	if doc.Colophon == nil {
+		return ""
+	}
+	none := vivEmptyMarginBoxes()
+	trimW, trimH := ResolvePageDimensions(doc.Layout)
+	page := doc.Layout.Page
+	areaW := math.Max(10, trimW-page.MarginInnerMm-page.MarginOuterMm)
+	areaH := math.Max(10, trimH-page.MarginTopMm-page.MarginBottomMm)
+	return fmt.Sprintf(`
+@page %s { counter-increment: page 0; %s }
+.then-colophon { page: %s; break-before: page; column-count: 1; box-sizing: border-box; width: %smm; height: %smm; display: flex; flex-direction: column; justify-content: flex-end; }
+.then-colophon-box { border-block-start: 0.6pt solid #333; border-block-end: 0.6pt solid #333; padding-block: 0.8em; font-size: 0.88em; line-height: 1.65; }
+p.then-colophon-title { font-size: 1.15em; font-weight: 700; margin-block: 0 0.7em; }
+.then-colophon-meta { list-style: none; margin: 0; padding: 0; }
+.then-colophon-meta li { margin-block: 0 0.25em; }
+.then-colophon-label { display: inline-block; min-inline-size: 4.5em; color: #444; }
+p.then-colophon-note { margin-block: 0.8em 0 0; font-size: 0.92em; color: #333; }`,
+		vivColophonPage, none, vivColophonPage, fmtNum(areaW), fmtNum(areaH-1))
+}
+
+func vivColophonHTML(col ResolvedColophon) string {
+	var sb strings.Builder
+	sb.WriteString(`<section class="then-colophon" aria-label="奥付"><div class="then-colophon-box">`)
+	if col.Title != "" {
+		sb.WriteString(`<p class="then-colophon-title">` + escapeHTML(col.Title) + `</p>`)
+	}
+	var rows []struct{ label, val string }
+	if col.IssueDate != "" {
+		rows = append(rows, struct{ label, val string }{"発行日", col.IssueDate})
+	}
+	if col.Author != "" {
+		rows = append(rows, struct{ label, val string }{"著　者", col.Author})
+	}
+	if col.Publisher != "" {
+		rows = append(rows, struct{ label, val string }{"発行者", col.Publisher})
+	}
+	if col.Printer != "" {
+		rows = append(rows, struct{ label, val string }{"印刷所", col.Printer})
+	}
+	if len(rows) > 0 {
+		sb.WriteString(`<ul class="then-colophon-meta">`)
+		for _, r := range rows {
+			sb.WriteString(`<li><span class="then-colophon-label">` + escapeHTML(r.label) + `</span>` + escapeHTML(r.val) + `</li>`)
+		}
+		sb.WriteString(`</ul>`)
+	}
+	if col.Note != "" {
+		lines := strings.Split(normalizeNewlines(col.Note), "\n")
+		for i, ln := range lines {
+			lines[i] = escapeHTML(ln)
+		}
+		sb.WriteString(`<p class="then-colophon-note">` + strings.Join(lines, "<br>") + `</p>`)
+	}
+	sb.WriteString(`</div></section>`)
+	return sb.String()
 }
 
 // A forced page boundary around a column container is handled by the page
@@ -881,17 +1050,19 @@ func vivSectionsHTML(doc LinkedDocument, sideBreak, groupColumns string, fnPlan 
 	return strings.Join(sections, "\n")
 }
 
-// BuildVivliostyleHTML builds the CSS Paged Media HTML document matching Tauri's
-// buildLinkedVivliostyleHtml byte-for-byte when UseSystemFonts is false.
+// BuildVivliostyleHTML builds the CSS Paged Media HTML document for Vivliostyle.
 func BuildVivliostyleHTML(doc LinkedDocument, baseURL string, opts ...VivliostyleOptions) string {
 	var opt VivliostyleOptions
 	if len(opts) > 0 {
 		opt = opts[0]
 	}
-	layout := doc.Layout
-	widthMm, heightMm := ResolvePageDimensions(layout)
+	layout := WithFrontMatterDefaults(doc.Layout)
+	doc.Layout = layout
+	pdfW, pdfH := ResolvePDFPageDimensions(layout)
 	body := layout.Body
 	page := layout.Page
+	bleed := math.Max(0, page.BleedMm)
+	metrics := ComputeBodyMetrics(layout)
 	fontURL := resolveRelativeURL("/fonts/"+vivFontFile(body.FontFamily), baseURL)
 	codeFontURL := resolveRelativeURL("/fonts/NotoSansCJKjp-Regular.otf", baseURL)
 
@@ -905,11 +1076,11 @@ func BuildVivliostyleHTML(doc LinkedDocument, baseURL string, opts ...Vivliostyl
 
 	headerBox := ""
 	if h, ok := vivHeaderContent(layout, doc.Title); ok {
-		headerBox = fmt.Sprintf("@page { @top-center { content: %s; %s } }", h, marginBoxCSS)
+		headerBox = fmt.Sprintf("@page { @top-center { content: %s; %s } }", h, vivMarginBoxStyle("top-center", bleed))
 	}
 	footerBox := ""
 	if f, ok := vivFooterContent(layout, doc.Title); ok {
-		footerBox = vivFooterBoxes(layout, f)
+		footerBox = vivFooterBoxes(layout, f, bleed)
 	}
 	startOffset := max(0, layout.Footer.StartPageNumber-1)
 	sideBreak := "page"
@@ -931,6 +1102,9 @@ func BuildVivliostyleHTML(doc LinkedDocument, baseURL string, opts ...Vivliostyl
 	if doc.FrontMatter != nil {
 		docHTML = vivFrontMatterHTML(*doc.FrontMatter) + `<div class="then-main">` + sectionsHTML + `</div>`
 	}
+	if doc.Colophon != nil {
+		docHTML += "\n" + vivColophonHTML(*doc.Colophon)
+	}
 
 	frontCSS := ""
 	if doc.FrontMatter != nil {
@@ -944,27 +1118,84 @@ func BuildVivliostyleHTML(doc LinkedDocument, baseURL string, opts ...Vivliostyl
 		mainRule = fmt.Sprintf(".then-main { page: %s; %s }", vivMainPage, columnsCSS)
 	}
 
-	bodyFontFace := fmt.Sprintf(`@font-face {
+	isBuiltinBodyFont := body.FontFamily == FontNotoSerif || body.FontFamily == FontNotoSans
+	bodyFontFace := ""
+	if isBuiltinBodyFont && !opt.UseSystemFonts {
+		bodyFontFace = fmt.Sprintf(`@font-face {
   font-family: "%s";
   src: url("%s") format("opentype");
   font-style: normal; font-weight: 400; font-display: block;
 }`, body.FontFamily, fontURL)
-	rootFontStack := fmt.Sprintf(`"%s", serif`, body.FontFamily)
-	codeFontFace := fmt.Sprintf(`@font-face {
+	}
+	rootFontStack := vivFontStack(body.FontFamily, opt.FallbackFontFamily, opt.UseSystemFonts)
+	codeFontFace := ""
+	if !opt.UseSystemFonts {
+		codeFontFace = fmt.Sprintf(`@font-face {
   font-family: "Then Code";
   src: url("%s") format("opentype");
   font-style: normal; font-weight: 400; font-display: block;
 }`, codeFontURL)
+	}
 
-	if opt.UseSystemFonts {
-		bodyFontFace = ""
-		codeFontFace = ""
-		if body.FontFamily == FontNotoSans {
-			rootFontStack = `"Noto Sans CJK JP", "Yu Gothic", "YuGothic", "BIZ UDPGothic", "Hiragino Sans", "Meiryo", sans-serif`
+	// Facing-page margins use physical :left / :right selectors so that both
+	// vertical right-bound (RTL) and horizontal left-bound (LTR) books place the
+	// inner (gutter) margin on the right edge of left pages and left edge of right pages.
+	var sideMarginCSS string
+	if page.FacingPages {
+		sideMarginCSS = fmt.Sprintf("@page :left { margin-left: %smm; margin-right: %smm; }\n@page :right { margin-left: %smm; margin-right: %smm; }",
+			fmtNum(page.MarginOuterMm+bleed), fmtNum(page.MarginInnerMm+bleed),
+			fmtNum(page.MarginInnerMm+bleed), fmtNum(page.MarginOuterMm+bleed),
+		)
+	} else if isHoriz {
+		sideMarginCSS = fmt.Sprintf("@page { margin-left: %smm; margin-right: %smm; }",
+			fmtNum(page.MarginInnerMm+bleed), fmtNum(page.MarginOuterMm+bleed),
+		)
+	} else {
+		sideMarginCSS = fmt.Sprintf("@page { margin-left: %smm; margin-right: %smm; }",
+			fmtNum(page.MarginOuterMm+bleed), fmtNum(page.MarginInnerMm+bleed),
+		)
+	}
+
+	sideMarginCSS += "\n@page :blank { " + vivEmptyMarginBoxes() + " }"
+
+	lineHeightCSS := fmtNum(body.LineHeight)
+	letterSpacingCSS := ""
+	gridLayoutCSS := ""
+	if metrics.IsGridMode {
+		if metrics.LineFeedMm > 0 {
+			lineHeightCSS = fmtNum(metrics.LineFeedMm) + "mm"
+		}
+		if metrics.LetterSpacingMm > 0 {
+			letterSpacingCSS = "\n  letter-spacing: " + fmtNum(metrics.LetterSpacingMm) + "mm;"
+		}
+		if metrics.LineFeedMm > 0 {
+			// Gyodori (行取り): keep heading block + before/after margins equal to integer
+			// multiples of LineFeedMm (H1/H2: 3 lines, H3-H6: 2 lines) with more space
+			// before than after so headings group visually with their following text.
+			roundMm3 := func(v float64) float64 { return math.Round(v*1000) / 1000 }
+			l := metrics.LineFeedMm
+			h12Before := roundMm3(l * 1.25)
+			h12After := roundMm3(2*l - h12Before)
+			h36Before := roundMm3(l * 0.7)
+			h36After := roundMm3(l - h36Before)
+			gridLayoutCSS = fmt.Sprintf(
+				"\np { margin-block: 0; }\np.then-blank { margin-block: 0; }\nh1, h2 { margin-block: %smm %smm; }\nh3, h4, h5, h6 { margin-block: %smm %smm; }",
+				fmtNum(h12Before), fmtNum(h12After),
+				fmtNum(h36Before), fmtNum(h36After),
+			)
 		} else {
-			rootFontStack = `"Noto Serif CJK JP", "Yu Mincho", "YuMincho", "BIZ UDPMincho", "Hiragino Mincho ProN", "MS PMincho", serif`
+			gridLayoutCSS = "\np { margin-block: 0; }\np.then-blank { margin-block: 0; }\nh1, h2 { margin-block: 1.4em 0.8em; }\nh3, h4, h5, h6 { margin-block: 0.9em 0.45em; }"
+		}
+	} else {
+		if body.LineFeedMm > 0 {
+			lineHeightCSS = fmtNum(body.LineFeedMm) + "mm"
+		}
+		if body.LetterSpacingMm != 0 {
+			letterSpacingCSS = "\n  letter-spacing: " + fmtNum(body.LetterSpacingMm) + "mm;"
 		}
 	}
+
+	extraTailCSS := exportImageCSS(layout) + vivFootnoteCSS(layout, fnPlan) + gridLayoutCSS + vivHeadingsCSS(layout, opt) + vivColophonCSS(doc)
 
 	return fmt.Sprintf(`<!doctype html>
 <html lang="ja">
@@ -979,15 +1210,14 @@ func BuildVivliostyleHTML(doc LinkedDocument, baseURL string, opts ...Vivliostyl
   margin-top: %smm;
   margin-bottom: %smm;
 }
-@page :recto { margin-left: %smm; margin-right: %smm; }
-@page :verso { margin-left: %smm; margin-right: %smm; }
+%s
 %s
 %s
 %s
 :root {
   font-family: %s;
   font-size: %s;
-  line-height: %s;
+  line-height: %s;%s
   writing-mode: %s;
   text-orientation: mixed;
   orphans: 2; widows: 2;
@@ -1002,6 +1232,7 @@ body {
 .then-viv-section { break-after: auto; }
 .then-viv-srcmark { display: inline; font-size: 0; line-height: 0; }
 p, h1, h2, h3, h4, h5, h6 { margin-block: 0 0.9em; margin-inline: 0; padding: 0; text-align: start; }
+p { text-align: justify; }
 p.then-blank { margin-block-end: 0.9em; }
 h1, h2, h3, h4, h5, h6 { break-after: avoid-page; font-weight: 700; string-set: chaptertitle content(text); }
 h1 { font-size: 1.4em; }
@@ -1027,23 +1258,23 @@ strong { font-weight: 700; }
 		escapeHTML(baseURL),
 		escapeHTML(doc.Title),
 		bodyFontFace,
-		fmtNum(widthMm), fmtNum(heightMm),
-		fmtNum(page.MarginTopMm), fmtNum(page.MarginBottomMm),
-		fmtNum(page.MarginInnerMm), fmtNum(page.MarginOuterMm),
-		fmtNum(page.MarginOuterMm), fmtNum(page.MarginInnerMm),
+		fmtNum(pdfW), fmtNum(pdfH),
+		fmtNum(page.MarginTopMm+bleed), fmtNum(page.MarginBottomMm+bleed),
+		sideMarginCSS,
 		headerBox,
 		footerBox,
 		frontCSS,
 		rootFontStack,
 		vivBodyFontSize(body),
-		fmtNum(body.LineHeight),
+		lineHeightCSS,
+		letterSpacingCSS,
 		string(body.WritingMode),
 		bodyTail,
 		mainRule,
 		emphasisPos,
 		tcyStyle,
 		codeFontFace,
-		exportImageCSS(layout)+vivFootnoteCSS(layout, fnPlan),
+		extraTailCSS,
 		docHTML,
 	)
 }

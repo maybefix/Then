@@ -85,7 +85,7 @@ func WithSourceExtension(name, source string) string {
 // name gets "-2", "-3", ... as in Tauri.
 func CreateTextFile(folder, name string) (string, error) {
 	if info, err := os.Stat(folder); err != nil || !info.IsDir() {
-		return "", errors.New("作成先のフォルダがありません: " + folder)
+		return "", errors.New("作成先のフォルダーがありません: " + folder)
 	}
 	name, err := TextFileName(name)
 	if err != nil {
@@ -120,7 +120,7 @@ func CreateTextFile(folder, name string) (string, error) {
 
 // CreateFolder makes folder/name; an existing name is an error.
 func CreateFolder(folder, name string) (string, error) {
-	name, err := checkEntryName(name, "フォルダ名")
+	name, err := checkEntryName(name, "フォルダー名")
 	if err != nil {
 		return "", err
 	}
@@ -151,7 +151,7 @@ func validMaterialsFolderName(name string) bool {
 }
 
 func materialsFolderNameFor(root, name string) (string, *projectDoc, error) {
-	checked, err := checkEntryName(name, "フォルダ名")
+	checked, err := checkEntryName(name, "フォルダー名")
 	if err != nil || !validMaterialsFolderName(checked) {
 		return "", nil, fmt.Errorf("%w: %s", ErrInvalidMaterialsFolder, name)
 	}
@@ -178,7 +178,7 @@ func CreateMaterialsFolder(root, name string) (string, error) {
 		return "", err
 	}
 	if info, err := os.Stat(absRoot); err != nil || !info.IsDir() {
-		return "", errors.New("作品フォルダがありません: " + absRoot)
+		return "", errors.New("作品フォルダーがありません: " + absRoot)
 	}
 	folderName, doc, err := materialsFolderNameFor(absRoot, name)
 	if err != nil {
@@ -212,13 +212,13 @@ func SetMaterialsFolder(root, folderPath string) error {
 		return err
 	}
 	if info, err := os.Stat(absRoot); err != nil || !info.IsDir() {
-		return errors.New("作品フォルダがありません: " + absRoot)
+		return errors.New("作品フォルダーがありません: " + absRoot)
 	}
 	if info, err := os.Stat(absFolder); err != nil || !info.IsDir() {
-		return errors.New("フォルダがありません: " + absFolder)
+		return errors.New("フォルダーがありません: " + absFolder)
 	}
 	if !sameFilePath(filepath.Dir(absFolder), absRoot) {
-		return errors.New("作品直下のフォルダだけ素材フォルダにできます")
+		return errors.New("作品直下のフォルダーだけ素材フォルダーにできます")
 	}
 	folderName, doc, err := materialsFolderNameFor(absRoot, filepath.Base(absFolder))
 	if err != nil {
@@ -456,7 +456,7 @@ func displayNames(root, folder string, doc *projectDoc) ([]string, error) {
 
 func checkInside(root, path string) error {
 	if samePathFold(root, path) {
-		return errors.New("作品のフォルダそのものは操作できません")
+		return errors.New("作品のフォルダーそのものは操作できません")
 	}
 	key, err := orderKey(root, path)
 	if err != nil {
@@ -486,7 +486,7 @@ func RenameEntry(root, path, name string) (string, error) {
 		return "", err
 	}
 	if info.IsDir() {
-		name, err = checkEntryName(name, "フォルダ名")
+		name, err = checkEntryName(name, "フォルダー名")
 	} else if isMaterialBinaryExt(path) {
 		origExt := filepath.Ext(path)
 		name, err = checkEntryName(name, "ファイル名")
@@ -572,7 +572,7 @@ func MoveEntry(root, source, target, next, position string) (string, error) {
 		return "", err
 	}
 	if t, err := os.Stat(target); err != nil || !t.IsDir() {
-		return "", errors.New("移動先のフォルダがありません: " + target)
+		return "", errors.New("移動先のフォルダーがありません: " + target)
 	}
 	if !info.IsDir() && !isTextName(source) {
 		return "", errors.New("ファイルツリーで移動できるのはテキストファイルだけです")
@@ -581,10 +581,10 @@ func MoveEntry(root, source, target, next, position string) (string, error) {
 		return "", err
 	}
 	if samePathFold(filepath.Dir(source), target) {
-		return "", errors.New("すでにそのフォルダにあります")
+		return "", errors.New("すでにそのフォルダーにあります")
 	}
 	if info.IsDir() && (samePathFold(source, target) || within(target, source)) {
-		return "", errors.New("フォルダを自分自身の中へ移動できません")
+		return "", errors.New("フォルダーを自分自身の中へ移動できません")
 	}
 	dest := filepath.Join(target, filepath.Base(source))
 	if _, err := os.Lstat(dest); err == nil {

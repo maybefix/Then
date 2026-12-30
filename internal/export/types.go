@@ -61,6 +61,9 @@ const (
 	FootnotePage     FootnotePlacement = "page"
 	FootnoteSection  FootnotePlacement = "section"
 	FootnoteDocument FootnotePlacement = "document"
+
+	LayoutModeLegacy = "legacy"
+	LayoutModeGrid   = "grid"
 )
 
 type SourceFile struct {
@@ -164,6 +167,7 @@ type PageLayout struct {
 	Size           PageSize `json:"size"`
 	WidthMm        float64  `json:"widthMm,omitempty"`
 	HeightMm       float64  `json:"heightMm,omitempty"`
+	BleedMm        float64  `json:"bleedMm,omitempty"`
 	MarginTopMm    float64  `json:"marginTopMm"`
 	MarginBottomMm float64  `json:"marginBottomMm"`
 	MarginInnerMm  float64  `json:"marginInnerMm"`
@@ -175,12 +179,53 @@ type BodyLayout struct {
 	WritingMode       WritingMode       `json:"writingMode"`
 	Columns           int               `json:"columns"` // 1 or 2
 	ColumnGapMm       float64           `json:"columnGapMm"`
-	FontFamily        string            `json:"fontFamily"` // FontNotoSerif or FontNotoSans
+	FontFamily        string            `json:"fontFamily"` // built-in or system font name
 	FontSize          float64           `json:"fontSize"`
 	FontSizeUnit      string            `json:"fontSizeUnit"` // "Q" | "pt"
 	LineHeight        float64           `json:"lineHeight"`
-	FigureCaptions    *bool             `json:"figureCaptions,omitempty"`    // nil means true
-	FootnotePlacement FootnotePlacement `json:"footnotePlacement,omitempty"` // "" (= page) | "page" | "section" | "document"
+	LayoutMode        string            `json:"layoutMode,omitempty"`      // "" / "legacy" | "grid"
+	CharsPerLine      int               `json:"charsPerLine,omitempty"`    // grid mode: chars per column line
+	LinesPerPage      int               `json:"linesPerPage,omitempty"`    // grid mode: lines per column
+	LetterSpacingMm   float64           `json:"letterSpacingMm,omitempty"` // legacy mode: extra spacing in mm
+	LineFeedMm        float64           `json:"lineFeedMm,omitempty"`      // legacy mode: explicit line feed in mm (0 = use LineHeight ratio)
+	FigureCaptions    *bool             `json:"figureCaptions,omitempty"`  // nil means true
+	FootnotePlacement FootnotePlacement `json:"footnotePlacement,omitempty"`
+}
+
+type HeadingStyle struct {
+	FontFamily    string   `json:"fontFamily,omitempty"`    // "" = inherit body font
+	SizeEm        float64  `json:"sizeEm,omitempty"`        // 0 = default (h1: 1.4, h2: 1.25)
+	Align         string   `json:"align,omitempty"`         // "" | "start" | "center" | "end"
+	SpaceBeforeEm *float64 `json:"spaceBeforeEm,omitempty"` // nil = default (0)
+	SpaceAfterEm  *float64 `json:"spaceAfterEm,omitempty"`  // nil = default (0.9)
+	ChapterPage   bool     `json:"chapterPage,omitempty"`   // chapter (h1): dedicated chapter title page
+}
+
+type HeadingStylesLayout struct {
+	Chapter    HeadingStyle `json:"chapter,omitempty"`    // 章扉 / 見出し1 (h1)
+	Subheading HeadingStyle `json:"subheading,omitempty"` // 小見出し / 見出し2 (h2)
+}
+
+type ColophonLayout struct {
+	Enabled bool `json:"enabled"`
+}
+
+type ColophonContent struct {
+	Title     string `json:"title,omitempty"`
+	Author    string `json:"author,omitempty"`
+	IssueDate string `json:"issueDate,omitempty"`
+	Publisher string `json:"publisher,omitempty"`
+	Printer   string `json:"printer,omitempty"`
+	Note      string `json:"note,omitempty"`
+}
+
+type ResolvedColophon struct {
+	Title     string `json:"title"`
+	Author    string `json:"author,omitempty"`
+	IssueDate string `json:"issueDate,omitempty"`
+	Publisher string `json:"publisher,omitempty"`
+	Printer   string `json:"printer,omitempty"`
+	Note      string `json:"note,omitempty"`
 }
 
 func (b BodyLayout) ShowFigureCaptions() bool {
@@ -218,12 +263,14 @@ type FooterLayout struct {
 }
 
 type LayoutProfile struct {
-	Name        string            `json:"name,omitempty"`
-	Page        PageLayout        `json:"page"`
-	Body        BodyLayout        `json:"body"`
-	Header      HeaderLayout      `json:"header"`
-	Footer      FooterLayout      `json:"footer"`
-	FrontMatter FrontMatterLayout `json:"frontMatter"`
+	Name        string               `json:"name,omitempty"`
+	Page        PageLayout           `json:"page"`
+	Body        BodyLayout           `json:"body"`
+	Header      HeaderLayout         `json:"header"`
+	Footer      FooterLayout         `json:"footer"`
+	FrontMatter FrontMatterLayout    `json:"frontMatter"`
+	Headings    *HeadingStylesLayout `json:"headings,omitempty"`
+	Colophon    ColophonLayout       `json:"colophon,omitempty"`
 }
 
 type SavedPreset struct {
@@ -237,6 +284,7 @@ type Job struct {
 	Sources              []SourceFile        `json:"sources"`
 	Layout               LayoutProfile       `json:"layout"`
 	FrontMatter          *FrontMatterContent `json:"frontMatter,omitempty"`
+	Colophon             *ColophonContent    `json:"colophon,omitempty"`
 	ImageURLBase         string              `json:"imageUrlBase,omitempty"`
 	UnavailableImageURLs []string            `json:"unavailableImageUrls,omitempty"`
 }
@@ -317,6 +365,7 @@ type LinkedDocument struct {
 	Layout        LayoutProfile        `json:"layout"`
 	Sections      []Section            `json:"sections"`
 	FrontMatter   *ResolvedFrontMatter `json:"frontMatter,omitempty"`
+	Colophon      *ResolvedColophon    `json:"colophon,omitempty"`
 	Author        string               `json:"author,omitempty"`
 }
 
@@ -413,17 +462,57 @@ func WithFrontMatterDefaults(layout LayoutProfile) LayoutProfile {
 		fm.Toc.Title = def.Toc.Title
 	}
 	layout.FrontMatter = fm
+	if layout.Page.BleedMm < 0 {
+		layout.Page.BleedMm = 0
+	}
 	if layout.Body.Columns != 2 {
 		layout.Body.Columns = 1
 	}
-	if layout.Body.FontFamily != FontNotoSans && layout.Body.FontFamily != FontNotoSerif {
+	layout.Body.FontFamily = strings.TrimSpace(layout.Body.FontFamily)
+	if layout.Body.FontFamily == "" {
 		layout.Body.FontFamily = FontNotoSerif
 	}
 	if layout.Body.FontSizeUnit != "pt" {
 		layout.Body.FontSizeUnit = "Q"
 	}
+	if layout.Body.LayoutMode != LayoutModeGrid {
+		layout.Body.LayoutMode = ""
+	}
+	if layout.Body.CharsPerLine < 0 {
+		layout.Body.CharsPerLine = 0
+	}
+	if layout.Body.LinesPerPage < 0 {
+		layout.Body.LinesPerPage = 0
+	}
+	if layout.Body.LineFeedMm < 0 {
+		layout.Body.LineFeedMm = 0
+	}
 	if layout.Body.WritingMode != WritingHorizontal {
 		layout.Body.WritingMode = WritingVertical
+	}
+	if layout.Headings != nil {
+		normalizeHeadingStyle := func(h *HeadingStyle) {
+			h.FontFamily = strings.TrimSpace(h.FontFamily)
+			if h.SizeEm < 0 {
+				h.SizeEm = 0
+			}
+			switch h.Align {
+			case "", "start", "center", "end":
+			default:
+				h.Align = ""
+			}
+			if h.SpaceBeforeEm != nil && *h.SpaceBeforeEm < 0 {
+				z := 0.0
+				h.SpaceBeforeEm = &z
+			}
+			if h.SpaceAfterEm != nil && *h.SpaceAfterEm < 0 {
+				z := 0.0
+				h.SpaceAfterEm = &z
+			}
+		}
+		normalizeHeadingStyle(&layout.Headings.Chapter)
+		normalizeHeadingStyle(&layout.Headings.Subheading)
+		layout.Headings.Subheading.ChapterPage = false
 	}
 	switch layout.Body.FootnotePlacement {
 	case "", FootnotePage, FootnoteSection, FootnoteDocument:
@@ -490,6 +579,18 @@ func ResolvePageDimensions(layout LayoutProfile) (float64, float64) {
 		return dims[0], dims[1]
 	}
 	return 128, 182
+}
+
+// ResolvePDFPageDimensions returns the physical PDF sheet size including bleed
+// on all four edges (trim + 2*bleed). When BleedMm is 0 it matches
+// ResolvePageDimensions.
+func ResolvePDFPageDimensions(layout LayoutProfile) (float64, float64) {
+	w, h := ResolvePageDimensions(layout)
+	bleed := layout.Page.BleedMm
+	if bleed < 0 {
+		bleed = 0
+	}
+	return w + 2*bleed, h + 2*bleed
 }
 
 var (

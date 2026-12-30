@@ -23,20 +23,24 @@ func (e *Editor) NewMirror() *Editor {
 	}
 	sel := e.selection()
 	m := &Editor{
-		doc:          e.doc,
-		geometry:     vertical.Geometry{Size: e.geometry.Size},
-		preferredRow: -1,
-		passive:      true,
-		shared:       e.shared,
-		syncedText:   e.doc.Text(),
-		peerSel:      sel,
-		peerUpstream: e.upstream,
-		peerTableCol: e.tableColumn,
+		menuStyle:       e.menuStyle,
+		doc:             e.doc,
+		geometry:        vertical.Geometry{Size: e.geometry.Size},
+		preferredOffset: -1,
+		passive:         true,
+		shared:          e.shared,
+		syncedText:      e.doc.Text(),
+		peerSel:         sel,
+		peerUpstream:    e.upstream,
+		peerTableCol:    e.tableColumn,
 	}
 	m.geometry.Layout = &m.layout
 	if e.glyphs.font.Family != "" {
 		m.SetFonts(e.glyphs.font.Family, e.boldGlyphs.font.Family, e.glyphs.font.Size)
 	}
+	// Like New, build the initial line index before SetViewOptions can
+	// locate the caret to preserve its position when folding notes or comments.
+	m.resize(e.geometry.Width, e.geometry.Height)
 	if v, ok := e.ViewportState(); ok {
 		m.RestoreViewport(v)
 	}
@@ -54,6 +58,7 @@ func (e *Editor) DetachMirror() {
 	shared.peers = slices.DeleteFunc(shared.peers, func(p *Editor) bool { return p == e })
 	if shared.owner == e {
 		e.UnmarkText()
+		e.sidenoteUnmarkText()
 		if len(shared.peers) > 0 {
 			shared.peers[0].claimSelection()
 		} else {
@@ -90,6 +95,7 @@ func (e *Editor) claimSelection() {
 	}
 	if prev := e.shared.owner; prev != nil {
 		prev.UnmarkText()
+		prev.sidenoteUnmarkText()
 		prev.peerSel = prev.doc.Selection
 		prev.peerUpstream = prev.upstream
 		prev.peerTableCol = prev.tableColumn
@@ -162,4 +168,21 @@ func mapSpliceOffset(old, current ui.TextSnapshot, offset int) int {
 	default:
 		return max(0, min(min(newEnd, max(prefix, offset)), newLen))
 	}
+}
+
+// SetPanelLabel identifies an independently focused panel view. Outside the
+// editing field, show the formatted version of every line.
+func (e *Editor) SetPanelLabel(label string) {
+	if e.panelLabel != label {
+		e.panelLabel = label
+		e.showSourceLine()
+	}
+}
+
+// A tab rebuild must not take selection or IME ownership from a document panel.
+func (e *Editor) panelOwner() *Editor {
+	if e.shared != nil && e.shared.owner != nil && e.shared.owner.panelLabel != "" {
+		return e.shared.owner
+	}
+	return nil
 }

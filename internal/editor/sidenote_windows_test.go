@@ -650,3 +650,29 @@ func TestSidenoteVisualShots(t *testing.T) {
 	vno.Frame()
 	saveEditorShot(t, vno, dir, "04-vertical-no-footnotes-no-gutter.png")
 }
+
+func TestSidenoteFollowsLineHeight(t *testing.T) {
+	const source = "駅を出た。\n海へ続く道。\n風が吹く。\n灯台が見える[^a]。\n[^a]: 岬の先端にある。"
+	for _, horizontal := range []bool{false, true} {
+		t.Run(fmt.Sprintf("horizontal=%v", horizontal), func(t *testing.T) {
+			e := New(source, platform.DefaultFont(), 16)
+			options := ViewOptions{Horizontal: horizontal, SidenoteMode: true, LineHeight: 1.5}
+			e.SetViewOptions(options)
+			v := newTester(e)
+			for i, height := range []float32{1.5, 2.5, 1.5} {
+				options.LineHeight = height
+				e.SetViewOptions(options)
+				v.Frame()
+				item := e.sidenote.byID["a"]
+				if item == nil {
+					t.Fatal("missing note")
+				}
+				want := e.geometry.LineStart(3) + e.geometry.Scroll
+				if item.docStart != want {
+					t.Fatalf("line height %.1f: note at %v, reference at %v", height, item.docStart, want)
+				}
+				saveEditorShot(t, v, os.Getenv("THEN_SIDENOTE_SHOTS"), fmt.Sprintf("spacing-%t-%d.png", horizontal, i))
+			}
+		})
+	}
+}

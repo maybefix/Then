@@ -108,6 +108,9 @@ func (su *surface) handle(m message) message {
 	state := t.TextInputState()
 	caret, active := t.TextCaret()
 	result := message{Focused: active, Input: ui.TextInputState{Caret: caret, Text: state.Text, Start: state.Start, End: state.End}}
+	if m.Op == "pointer" {
+		result.Cursor = uint8(t.Cursor())
+	}
 	if m.Op == "frame" {
 		img := t.Image()
 		result.W = img.Rect.Dx()
@@ -124,6 +127,7 @@ type remoteView struct {
 	chip    *ui.Signal[p.ClockChip]
 
 	element ui.Element
+	cursor  *ui.Signal[s.CursorShape]
 	input   ui.TextInputState
 	active  bool
 	ctx     *ui.Context
@@ -137,6 +141,15 @@ func (v *remoteView) invalidate() {
 func (v *remoteView) request(m message) message {
 	m.ID = v.id
 	r := v.process.invoke(m)
+	if m.Op == "pointer" && v.cursor != nil {
+		shape := s.CursorShape(r.Cursor)
+		switch shape {
+		case s.CursorResizeEW, s.CursorMove, s.CursorPointer, s.CursorText:
+		default:
+			shape = 0
+		}
+		v.cursor.Set(shape)
+	}
 	v.input = r.Input
 	v.active = r.Focused
 	if v.active && m.Op == "pointer" && m.Pointer.Kind == ui.PointerRelease {
@@ -164,11 +177,15 @@ func (v *remoteView) TextInputState() ui.TextInputState {
 }
 func (v *remoteView) render() {
 	v.ctx = ui.Current()
+	if v.cursor == nil {
+		v.cursor = ui.NewSignal(s.CursorShape(0))
+	}
 	el := ui.Box().Key(v.id).TextClient(v).Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Overflow(s.Clip))
 	if v.modal {
 		el.Style(s.Height(func() float32 { return min(700, max(180, v.ctx.Size().Get().Height-54)) })).AutoFocus()
 	}
 	v.element = el
+	el.Style(s.Cursor(func() s.CursorShape { return v.cursor.Get() }))
 	el.OnPointer(func(ev ui.PointerEvent) { v.request(message{Op: "pointer", Pointer: ev}) })
 	el.OnPointerMove(func(x, y float32) {
 		v.request(message{Op: "pointer", Pointer: ui.PointerEvent{Kind: ui.PointerMove, X: x, Y: y}})

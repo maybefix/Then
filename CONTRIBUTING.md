@@ -1,5 +1,7 @@
 # Then の開発に参加する
 
+起動用の main.go は直下にあり、画面と操作の実装は [internal/app](internal/app) にあります。アプリのテストを個別に実行する例は `go test ./internal/app -run TestWritingTreeNavigation` です。
+
 Then は Go と MyGo で実装しています。Windows x64 を配布対象とし、macOS arm64 と Linux amd64 はクロスビルドを確認する構成です。Go のバージョンは [go.mod](go.mod) で指定しています。Windows で次のコマンドを実行すると、全テストと Windows x64 向けビルドを確認できます。
 
 ```powershell
