@@ -65,6 +65,7 @@ func TestCorkboardViewEditReorderAndNavigation(t *testing.T) {
 	openTabPath := filepath.Join(fx.work, "02-灯台へ.md")
 	fx.first = openTabPath
 	h := startSessionWork(t, portalModes[0], fx)
+	h.app.ui.ctx.SetMenuPresentation(ui.PopoverMenus)
 	h.view.Frame()
 	// Close the floating files panel so the corkboard cards are unobstructed for inspection.
 	if _, ok := h.view.AccessNamed("ファイル・見出しパネルを閉じる"); ok {
@@ -116,12 +117,18 @@ func TestCorkboardViewEditReorderAndNavigation(t *testing.T) {
 	if _, ok := h.view.AccessByRole(ui.RoleButton, "20-第二章"); ok {
 		t.Fatal("subfolder should not appear as a corkboard card")
 	}
-	for _, label := range []string{"執筆中", "推敲中", "完了", "未着手", "アーカイブ"} {
+	for _, label := range []string{"01-港の朝 の進捗: 執筆中", "02-灯台へ.md の進捗: 推敲中", "03-霧笛 の進捗: 完了", "04-帰路.md の進捗: 未着手", "05-記録.md の進捗: アーカイブ"} {
 		if _, ok := h.view.AccessNamed(label); !ok {
 			t.Errorf("progress mark %q missing", label)
 		}
 	}
 	writeCorkboardShot(t, "go-corkboard-light", h.view.Image())
+	h.click("01-港の朝 の進捗: 執筆中")
+	writeCorkboardShot(t, "progress30-menu", h.view.Image())
+	h.click("完了")
+	if _, ok := h.view.AccessNamed("01-港の朝 の進捗: 完了"); !ok || h.app.fileProgress("01-港の朝.txt") != "done" {
+		t.Fatal("card progress did not update")
+	}
 
 	// 1. Edit closed BOM+CRLF manuscript's synopsis inline and verify byte preservation.
 	closedPath := filepath.Join(fx.work, "01-港の朝.txt")

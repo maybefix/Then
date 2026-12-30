@@ -685,12 +685,16 @@ func (a *application) corkboardCardView(
 			head.OnShortcut(0, ui.KeyEnter, func() {
 				a.openFromCorkboard(file.Path)
 			})
-			statusLabel := treeProgressLabels[status]
-			ui.Box().Style(style.NoShrink(true)).Role(ui.RoleText).Label(statusLabel).Tooltip(statusLabel).Children(func() {
-				if status != treeAll {
+			label := name + " の進捗: " + treeProgressLabels[status]
+			ui.ButtonBase().Key("card progress:"+file.Path).Label(label).Tooltip("進捗を変更: "+treeProgressLabels[status]).
+				Disabled(disabled || a.project == nil).
+				Style(style.NoShrink(true), style.Width(24), style.Height(22), buttonRadius(4),
+					style.Align(style.Center), style.Justify(style.Center), style.Hover(style.Background(style.Palette.SurfaceHover))).
+				Children(func() {
 					panelIcon(treeProgressIcons[status], 14, statusInk)
-				}
-			})
+				}).PopoverMenuButton(func(m *ui.Menu) {
+				a.fileProgressMenu(m, file.Path, status)
+			}, ui.PopoverMenuButtonOptions{Placement: ui.Placement{Side: ui.SideBottom, Align: style.End}})
 		})
 
 		// .corkboardSynopsis / .corkboardSynopsisInput

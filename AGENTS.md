@@ -107,6 +107,8 @@
 
 ## 現在地（2026年12月30日）
 
+- コルクボードのファイルカードとツリーの進捗変更は fileProgressMenu を共有。TestCorkboardViewEditReorderAndNavigation と .tmp/corkboard-20261130/progress30-menu.png を参照。
+
 - パネルバーのアイコン単独表示は余白ゼロで中央配置。名前付きは幅不足でも余白と間隔を維持。TestTaskbarIconCenters、TestTabAndSettingsInk、.tmp/center30fixed/ を参照。
 
 - コルクボード・セクションボードの上部ツールバーを固定（一体型セグメント「ファイル / セクション」、統合原稿ピッカー、「概要 / 本文」表示切替、「+ 追加」）し、下のカード一覧だけをスクロール可能にした。カード・セグメント・ボタン・入力欄の角丸はテーマ定義（corkRadii / squareControls）へ連動し、Index・Shaping・Paper 等の四角系テーマでは直角になる。セクションカードは概要を主役とし、概要設定済みは左アクセント縦線付きで表示、未入力時は本文冒頭を自動プレビュー表示してクリックで即概要編集に入れる。ホバー／選択時に「ここだけ書く」と「原稿全体で開く」アイコン、右クリックメニュー（「このセクションを削除…」確認・子見出し有無の選択・Ctrl+Z 復元・概要追従を含む）を出し、コマンドパレット（table_palette.go）からも「セクションボードを開く」を追加した。TestCorkboardSections、TestCorkSectionDrag、TestCorkNewSection、TestCorkSectionSynopsisAndFocusEdit、TestCorkSectionFixedHeaderScrollAndDenseGrid、TestCorkSectionDelete、TestCorkThemeRadiiSquareAndRounded と .tmp/corkboard-20261130/sections31-dense.png・sections31-scrolled.png・sections31-editing.png・sections32-contextmenu.png・sections32-square-index.png・sections32-square-shaping.png・go-corkboard-light.png を参照。
@@ -383,6 +385,8 @@
   - ページ送りは Tauri が滑らかにスクロールし、Go は用紙単位で即時に切り替える。
 
 ## 次の作業
+
+- 実作品のコルクボードでカード右上の進捗を変更し、ツリーの進捗フィルターと再起動後の表示を確認する。
 
 - Windows の表示倍率125%で、BIZ UDゴシックのアイコン中央配置と長い資料名の収まりを確認する。
 

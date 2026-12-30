@@ -279,16 +279,22 @@ func (a *application) treeStatusMark(data treeRow, disabled, inverted bool) {
 			panelIcon(treeProgressIcons[status], 12, ink)
 		}
 	}).PopoverMenuButton(func(m *ui.Menu) {
-		for _, option := range sceneProgress {
-			option := option
-			m.Item(option.label).Radio(option.tree == status).OnClick(func() {
-				if option.tree != status {
-					a.setFileProgress(data.Path, option.status)
-					a.bumpPanels()
-				}
-			})
-		}
+		a.fileProgressMenu(m, data.Path, status)
 	}, ui.PopoverMenuButtonOptions{Placement: ui.Placement{Side: ui.SideLeft, Align: s.Start}})
+}
+
+func (a *application) fileProgressMenu(m *ui.Menu, path string, status treeProgress) {
+	for _, option := range sceneProgress {
+		option := option
+		m.Item(option.label).Radio(option.tree == status).OnClick(func() {
+			if option.tree != status {
+				a.setFileProgress(path, option.status)
+				if a.corkboard.open {
+					a.bumpScreen()
+				}
+			}
+		})
+	}
 }
 
 func (a *application) fileTreeSummary(total int) {
