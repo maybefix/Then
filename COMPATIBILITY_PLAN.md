@@ -1,5 +1,9 @@
 # Then Go版の全面互換計画
 
+### 2026-12-30 本文カーソル
+
+固定版 6b8766b の VerticalTextEditor.tsx と base.css は DOM の選択と caret-color を使用（コード確認）。Go 版では近距離の移動を描画だけ 80ms で補間する。選択・ドラッグ・変換中、本文変更、ReduceMotion では補間しない。IME の座標計算は従来どおり。TestCaretMotion を参照。
+
 - 2026-12-30 固定版 fileTree.css の開閉ボタンは中央配置（コード確認）。Go 版では見出し行と矢印の高さを共有し、34 DIP の行で矢印が 4.5 DIP 上にずれていた問題を修正。アプリ本体とテストを internal/app に移し、起動と Windows リソース生成の入口は直下に維持。
 
 - 2026-12-30 固定版の Corkboard.tsx と corkboard.css では進捗は表示のみ。Go 版はファイルカード右上からツリーと共通のメニューで進捗を変更できる。保存先は作品の fileProgress。セクションごとの進捗は追加していない。

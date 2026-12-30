@@ -107,6 +107,8 @@
 
 ## 現在地（2026年12月30日）
 
+- 本文カーソルは internal/editor/caret_motion.go で描画位置だけを補間する。TestCaretMotion と .tmp/cursor30a/ を参照。
+
 - アプリ本体とテストは internal/app に移動。以下の旧直下 Go ファイル名は同フォルダーを参照。go generate . と go build . は従来どおり。ツリーの見出し行と開閉ボタンの中央位置は TestWritingTreeNavigation と .tmp/layout30tree/ で確認する。
 
 - コルクボードのファイルカードとツリーの進捗変更は fileProgressMenu を共有。TestCorkboardViewEditReorderAndNavigation と .tmp/corkboard-20261130/progress30-menu.png を参照。
@@ -391,6 +393,8 @@
   - ページ送りは Tauri が滑らかにスクロールし、Go は用紙単位で即時に切り替える。
 
 ## 次の作業
+
+- Windows 実機で縦横の矢印キー長押しから日本語入力へ移ったときのカーソルの追従感を確認する。
 
 - 次の実機確認で、Windows の表示倍率を変えても深い階層の見出しと開閉矢印が中央に揃うか確認する。
 

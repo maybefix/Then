@@ -28,6 +28,7 @@ type Editor struct {
 	doc                  *document.Document
 	layout               vertical.Layout
 	geometry             vertical.Geometry
+	cursorMotion         caretMotion
 	pages                pageView
 	paper                Paper
 	scroll               scrollState
