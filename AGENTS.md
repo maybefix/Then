@@ -107,6 +107,8 @@
 
 ## 現在地（2026年12月30日）
 
+- アプリ本体とテストは internal/app に移動。以下の旧直下 Go ファイル名は同フォルダーを参照。go generate . と go build . は従来どおり。ツリーの見出し行と開閉ボタンの中央位置は TestWritingTreeNavigation と .tmp/layout30tree/ で確認する。
+
 - コルクボードのファイルカードとツリーの進捗変更は fileProgressMenu を共有。TestCorkboardViewEditReorderAndNavigation と .tmp/corkboard-20261130/progress30-menu.png を参照。
 
 - パネルバーのアイコン単独表示は余白ゼロで中央配置。名前付きは幅不足でも余白と間隔を維持。TestTaskbarIconCenters、TestTabAndSettingsInk、.tmp/center30fixed/ を参照。
@@ -389,6 +391,8 @@
   - ページ送りは Tauri が滑らかにスクロールし、Go は用紙単位で即時に切り替える。
 
 ## 次の作業
+
+- 次の実機確認で、Windows の表示倍率を変えても深い階層の見出しと開閉矢印が中央に揃うか確認する。
 
 - 実作品のコルクボードでカード右上の進捗を変更し、ツリーの進捗フィルターと再起動後の表示を確認する。
 
