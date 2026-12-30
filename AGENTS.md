@@ -45,7 +45,7 @@
   - `scripts/build-release.ps1 -AllPlatforms` で `dist/Then.exe` と Windows x64 配布 ZIP を作成し、`scripts/build-windows-installer.ps1 -PackagePath <ZIP>` で NSIS セットアップ EXE をビルドする。版番号は `internal/release/VERSION` で管理し、変更時は先に `go generate .` で `.syso` を更新する。
   - macOS arm64 と Linux amd64 のクロスビルドも確認する（手順は CONTRIBUTING.md）
 - 記録の書き方
-  - README.md には、利用者向けの説明を短く書きます。
+  - README.md はアプリの紹介、導入、主要機能と案内先に絞ります。作業ごとの追記はせず、版ごとの変更は CHANGELOG.md と docs/RELEASE_<版番号>.md、操作手順は docs/QUICKSTART.md、実験や検証の記録は COMPATIBILITY_PLAN.md に書きます。
   - COMPATIBILITY_PLAN.md には、比較の結果、コードだけで確かめた経路、残る違いを書きます。
   - PNG とログは、前回のものと取り違えない名前にします。
 
@@ -106,6 +106,8 @@
   - 保存は settings_state.go で、Tauri の `EditorSettings` と同じキー名を使います。設定を足したら、ここにも足してください。
 
 ## 現在地（2026年12月31日）
+
+- README.md を初めて使う人向けに整理し、0.8.2 の更新内容を CHANGELOG.md と docs/RELEASE_0.8.2.md に集約した。
 
 - v0.8.2 は 1ac2cd1 からローカルで全テスト・3環境のビルド・NSIS 作成を行い、GitHub Releases で Windows x64 セットアップを公開済み。Actions の実行待ちに伴う今回限りの手順。dist/release-1ac2cd1/ と .tmp/release082-1ac2cd1.log を参照。
 
@@ -409,6 +411,8 @@
   - ページ送りは Tauri が滑らかにスクロールし、Go は用紙単位で即時に切り替える。
 
 ## 次の作業
+
+- 次のリリースでは CHANGELOG.md から版別リリースノートへのリンクと、README.md の導入手順が現状に合っているか確認する。
 
 - 次回のリリースまでに PR の全テストとクロスビルド成功を main へのマージ条件にする。リリース時は Actions で対象コミットを再検証し、ビルド・NSIS 作成・Release 下書きへの添付まで行う。人が確認して正式公開する。
 
