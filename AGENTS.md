@@ -107,6 +107,8 @@
 
 ## 現在地（2026年12月31日）
 
+- main は PR と最新の main に対する GitHub Actions の build 成功が必須。リリースは CONTRIBUTING.md の手順で main から手動実行し、Actions が検証済みの NSIS セットアップを下書きへ添付する。正式公開は人が行う。
+
 - README.md を初めて使う人向けに整理し、0.8.2 の更新内容を CHANGELOG.md と docs/RELEASE_0.8.2.md に集約した。
 
 - v0.8.2 は 1ac2cd1 からローカルで全テスト・3環境のビルド・NSIS 作成を行い、GitHub Releases で Windows x64 セットアップを公開済み。Actions の実行待ちに伴う今回限りの手順。dist/release-1ac2cd1/ と .tmp/release082-1ac2cd1.log を参照。
@@ -414,7 +416,7 @@
 
 - 次のリリースでは CHANGELOG.md から版別リリースノートへのリンクと、README.md の導入手順が現状に合っているか確認する。
 
-- 次回のリリースまでに PR の全テストとクロスビルド成功を main へのマージ条件にする。リリース時は Actions で対象コミットを再検証し、ビルド・NSIS 作成・Release 下書きへの添付まで行う。人が確認して正式公開する。
+- 次回の未公開版で初回の下書き作成を確認する。対象 SHA と添付 EXE のハッシュを照合し、正式公開は手動で行う。
 
 - 統合版でセクション概要の保存・再起動後の復元と、資料 PDF を開いたままの本文入力を実機確認する。
 
