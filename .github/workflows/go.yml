@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      draft:
+        description: Create a draft release from main (never publish)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -13,6 +18,9 @@ jobs:
   build:
     runs-on: windows-latest
     timeout-minutes: 25
+    outputs:
+      version: ${{ steps.setup.outputs.version }}
+      sha256: ${{ steps.setup.outputs.sha256 }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -28,6 +36,21 @@ jobs:
       - name: Test and package
         shell: powershell
         run: ./scripts/build-release.ps1 -AllPlatforms
+      - name: Build Windows installer
+        id: setup
+        run: |
+          $compiler = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          if (!(Test-Path -LiteralPath $compiler)) {
+            choco install nsis -y --no-progress
+            if ($LASTEXITCODE) { throw 'NSIS installation failed' }
+          }
+          $version = (Get-Content internal/release/VERSION -Raw).Trim()
+          $base = "dist/Then-$version-windows-amd64"
+          ./scripts/build-windows-installer.ps1 -PackagePath "$base.zip" -Makensis $compiler
+          $hash = (Get-FileHash "$base-setup.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  Then-$version-windows-amd64-setup.exe" >> dist/SHA256SUMS.txt
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "sha256=$hash" >> $env:GITHUB_OUTPUT
       - name: Save distribution artifacts
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v6
@@ -35,3 +58,45 @@ jobs:
           name: then-builds
           path: dist/*
           if-no-files-found: error
+          overwrite: true
+
+  release-draft:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.draft && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: then-release-draft
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v5
+        with:
+          name: then-builds
+          path: dist
+      - name: Verify installer and create unpublished draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+          SHA256: ${{ needs.build.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          setup="dist/Then-$VERSION-windows-amd64-setup.exe"
+          notes="docs/RELEASE_$VERSION.md"
+          test -s "$notes"
+          echo "$SHA256  $setup" | sha256sum --check
+          main=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          [[ "$main" == "$GITHUB_SHA" ]] || { echo "main advanced; run again"; exit 1; }
+          tags=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq '.[].ref')
+          releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          if grep -Fxq "refs/tags/$tag" <<< "$tags" || grep -Fxq "$tag" <<< "$releases"; then
+            echo "Tag, draft or release already exists for $tag"
+            exit 1
+          fi
+          gh release create "$tag" "$setup" --draft --target "$GITHUB_SHA" \
+            --title "Then $VERSION" --notes-file "$notes"
+          gh release view "$tag" --json isDraft,targetCommitish,assets |
+            jq -e --arg sha "$GITHUB_SHA" --arg digest "sha256:$SHA256" \
+              '.isDraft and .targetCommitish == $sha and (.assets | length == 1) and .assets[0].digest == $digest'
